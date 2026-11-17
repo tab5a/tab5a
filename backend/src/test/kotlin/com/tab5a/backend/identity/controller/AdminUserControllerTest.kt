@@ -8,6 +8,10 @@ import com.tab5a.backend.identity.service.AdminUserService
 import com.tab5a.backend.security.FirebaseTokenFilter
 import com.tab5a.backend.security.SecurityConfig
 import io.mockk.every
+import jakarta.servlet.FilterChain
+import jakarta.servlet.ServletRequest
+import jakarta.servlet.ServletResponse
+import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest
@@ -29,11 +33,22 @@ class AdminUserControllerTest {
     @MockkBean
     private lateinit var adminUserService: AdminUserService
 
-    @MockkBean(relaxed = true)
+    @MockkBean(relaxed = true, relaxUnitFun = true)
     private lateinit var firebaseTokenFilter: FirebaseTokenFilter
 
-    @MockkBean(relaxed = true)
+    @MockkBean(relaxed = true, relaxUnitFun = true)
     private lateinit var firebaseConfig: FirebaseConfig
+
+    @BeforeEach
+    fun setUp() {
+        // forward request through the filter chain
+        every { firebaseTokenFilter.doFilter(any(), any(), any()) } answers {
+            val req = firstArg<ServletRequest>()
+            val res = secondArg<ServletResponse>()
+            val chain = thirdArg<FilterChain>()
+            chain.doFilter(req, res)
+        }
+    }
 
     // 1. admin can ban a user (200 ok)
     @Test
