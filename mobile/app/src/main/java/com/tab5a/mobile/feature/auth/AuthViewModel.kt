@@ -1,10 +1,14 @@
 package com.tab5a.mobile.feature.auth
 
 import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
 import com.google.firebase.auth.FirebaseAuth
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.tasks.await
 
 data class AuthUiState(
     val isLoggedIn: Boolean = false,
@@ -14,7 +18,7 @@ data class AuthUiState(
     val errorMessage: String? = null
 )
 
-// viewmodel stub: auth-02 and auth-03 (tdd phase)
+// viewmodel for authentication flows (auth-02: email login)
 class AuthViewModel(
     private val auth: FirebaseAuth = FirebaseAuth.getInstance()
 ) : ViewModel() {
@@ -23,19 +27,63 @@ class AuthViewModel(
 
     // auth-02: email and password login
     fun loginWithEmail(email: String, pass: String) {
-        // todo: implement in next commit
-        throw NotImplementedError("TODO: implement in next commit")
+        val trimmedEmail = email.trim()
+        val trimmedPass = pass.trim()
+
+        // field validation
+        if (trimmedEmail.isEmpty() || trimmedPass.isEmpty()) {
+            _uiState.update {
+                it.copy(
+                    isLoggedIn = false,
+                    isLoading = false,
+                    errorMessage = "Please enter email and password"
+                )
+            }
+            return
+        }
+
+        viewModelScope.launch {
+            _uiState.update { it.copy(isLoading = true, errorMessage = null) }
+            try {
+                val result = auth.signInWithEmailAndPassword(trimmedEmail, trimmedPass).await()
+                val signedInEmail = try {
+                    result.user?.email?.takeIf { it.isNotBlank() }
+                } catch (_: Exception) {
+                    null
+                } ?: trimmedEmail
+
+                _uiState.update {
+                    it.copy(
+                        isLoggedIn = true,
+                        isLoading = false,
+                        userEmail = signedInEmail,
+                        errorMessage = null
+                    )
+                }
+            } catch (e: Exception) {
+                _uiState.update {
+                    it.copy(
+                        isLoggedIn = false,
+                        isLoading = false,
+                        errorMessage = e.localizedMessage ?: "Invalid credentials"
+                    )
+                }
+            }
+        }
     }
 
-    // auth-03: google sign-in
+    // auth-03: google sign-in (placeholder for tab-40)
     fun loginWithGoogle(idToken: String) {
-        // todo: implement in next commit
-        throw NotImplementedError("TODO: implement in next commit")
+        // implemented in tab-40 branch
     }
 
     // logout helper
     fun logout() {
-        // todo: implement in next commit
-        throw NotImplementedError("TODO: implement in next commit")
+        try {
+            auth.signOut()
+        } catch (_: Exception) {
+            // ignore sign out failures
+        }
+        _uiState.value = AuthUiState()
     }
 }

@@ -46,12 +46,13 @@ class AuthViewModelTest {
     // 2. auth-02: successful email login should update state to logged in
     @Test
     fun `successful email login should update isLoggedIn to true`() = runTest {
-        val mockTask = mockk<Task<AuthResult>>()
-        val mockResult = mockk<AuthResult>()
+        val mockTask = mockk<Task<AuthResult>>(relaxed = true)
+        val mockResult = mockk<AuthResult>(relaxed = true)
 
         every { auth.signInWithEmailAndPassword("test@tab5a.com", "secret123") } returns mockTask
         every { mockTask.isComplete } returns true
         every { mockTask.isSuccessful } returns true
+        every { mockTask.isCanceled } returns false
         every { mockTask.result } returns mockResult
         every { mockTask.exception } returns null
 
@@ -67,11 +68,12 @@ class AuthViewModelTest {
     // 3. auth-02: failed login should show error message
     @Test
     fun `failed email login should set error message`() = runTest {
-        val mockTask = mockk<Task<AuthResult>>()
+        val mockTask = mockk<Task<AuthResult>>(relaxed = true)
 
         every { auth.signInWithEmailAndPassword("test@tab5a.com", "wrong") } returns mockTask
         every { mockTask.isComplete } returns true
         every { mockTask.isSuccessful } returns false
+        every { mockTask.isCanceled } returns false
         every { mockTask.result } throws RuntimeException("Invalid credentials")
         every { mockTask.exception } returns RuntimeException("Invalid credentials")
 
