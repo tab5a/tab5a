@@ -1,0 +1,49 @@
+# Build Outputs
+target/
+build/
+*.class
+*.jar
+*.war
+*.nar
+*.ear
+*.zip
+*.tar.gz
+*.rar
+
+# Maven Wrapper & Cache
+.mvn/wrapper/maven-wrapper.jar
+.m2/
+
+# Gradle (Android)
+.gradle/
+mobile/build/
+mobile/app/build/
+local.properties
+Captures/
+*.apk
+*.aab
+
+# IDE & Editor Specifics
+.idea/
+*.iml
+.vscode/
+*.swp
+*.swo
+.DS_Store
+Thumbs.db
+*.bak
+*.tmp
+
+# Sensitive & Secret Files (NFR-SEC-03)
+.env
+*.env
+secrets/
+firebase-key.json
+google-services.json
+*.pem
+*.key
+*.jks
+*.keystore
+
+# Reference Chats (keep repo lightweight)
+docs/chat_references/
