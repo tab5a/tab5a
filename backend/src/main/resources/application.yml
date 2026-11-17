@@ -1,0 +1,31 @@
+spring:
+  application:
+    name: tab5a-backend
+  datasource:
+    url: ${DB_URL:jdbc:mysql://localhost:3306/tab5a?useSSL=false&serverTimezone=UTC&allowPublicKeyRetrieval=true}
+    username: ${DB_USERNAME:root}
+    password: ${DB_PASSWORD:change-me}
+    driver-class-name: com.mysql.cj.jdbc.Driver
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    open-in-view: false
+    show-sql: false
+    properties:
+      hibernate:
+        format_sql: true
+  flyway:
+    enabled: true
+    baseline-on-migrate: true
+
+firebase:
+  credentials-path: ${FIREBASE_CREDENTIALS_PATH:./secrets/firebase-key.json}
+
+server:
+  port: ${SERVER_PORT:8080}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info

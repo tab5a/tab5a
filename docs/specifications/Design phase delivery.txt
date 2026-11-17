@@ -1,0 +1,13 @@
+Design phase delivery
+For next Saturday phase delivery 
+Here's summary of required points as discussed in the last section 
+At least these diagrams are required
+ERD
+component diagram
+Interaction diagram 
+System design (architectural design)
+And high level class diagram
+
+Also features breakdown and components grouping as explained
+
+You'll present these and discuss in front of the class in order to share the knowledge of different cases and domains with each other

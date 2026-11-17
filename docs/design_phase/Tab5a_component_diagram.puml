@@ -1,0 +1,187 @@
+@startuml Tab5A_Component_Diagram
+'==========================================================
+' Tab5A Food Platform - Component Diagram
+'
+' Architecture : modular monolith (one Spring Boot app, 6 functional modules)
+' How to read  : top to bottom, following the numbered arrows
+'   1 Sign in -> 2 HTTPS REST -> 3 Security checks
+'   -> 4 Domain modules -> 5 Adapters -> External systems
+'==========================================================
+
+title Tab5A Food Platform - Component Diagram\n<size:12><color:#475569>Spring Boot modular monolith  |  PostgreSQL  |  Firebase  |  S3</color></size>
+
+'---------- Look & feel ----------
+skinparam shadowing false
+skinparam defaultFontName Arial
+skinparam defaultFontSize 12
+skinparam roundCorner 12
+skinparam packageStyle rectangle
+skinparam ArrowColor #475569
+skinparam ArrowFontSize 11
+skinparam ArrowFontColor #334155
+skinparam nodesep 28
+skinparam ranksep 55
+
+skinparam component {
+  BackgroundColor #FFFFFF
+  BorderColor #64748B
+  FontColor #0F172A
+}
+skinparam package {
+  BorderColor #94A3B8
+  FontColor #0F172A
+}
+skinparam cloud {
+  BackgroundColor #FFF7ED
+  BorderColor #C2410C
+}
+skinparam database {
+  BackgroundColor #ECFDF5
+  BorderColor #0F766E
+}
+skinparam note {
+  BackgroundColor #FFFBEB
+  BorderColor #D97706
+  FontColor #78350F
+}
+
+'==========================================================
+' 1. USERS, CLIENT, FIREBASE AUTH
+'==========================================================
+actor "Guest"                   as GUEST
+actor "Customer"                as CUST
+actor "Vendor\n(Kitchen Owner)" as VEND
+actor "Admin"                   as ADMIN
+
+package "PRESENTATION LAYER" as PRES #EFF6FF {
+  component "Client Application\nCustomer UI  |  Vendor Dashboard  |  Admin Console" as CLIENT
+}
+
+cloud "Firebase Authentication\nemail/password + Google OAuth 2.0" as FBAUTH
+
+'==========================================================
+' 2. SPRING BOOT BACKEND
+'==========================================================
+package "SPRING BOOT BACKEND   (one deployable application)" as BACKEND #F8FAFC {
+
+  '---------------- API LAYER ----------------
+  package "API / INTERFACE LAYER  -  REST controllers, DTO validation, pagination" as API #FFFFFF {
+    component "Identity & Profile API\n/api/users/**" as A_USER
+    component "Community API\n/api/recipes/**" as A_COMM
+    component "Kitchen & Vendor API\n/api/vendor/**\n/api/vendor-applications/**" as A_KIT
+    component "Commerce API\n/api/cart/**\n/api/orders/**" as A_COM
+    component "Admin & Analytics API\n/api/admin/**" as A_ADM
+    component "Public Catalog API\n(public allowlist)\nsearch, menu browse" as A_PUB
+  }
+
+  '---------------- SECURITY LAYER ----------------
+  package "SECURITY & REQUEST GOVERNANCE  -  stateless, runs on every request" as SEC #FEF2F2 {
+    component "Rate Limit / CORS" as S_RATE
+    component "Firebase JWT Filter\nverify ID token" as S_JWT
+    component "User & Status Resolver\nfirebase_uid -> SQL user\nACTIVE / DISABLED / banned" as S_RES
+    component "RBAC Authorizer\nroles read from SQL\nCUSTOMER | VENDOR | ADMIN" as S_RBAC
+    component "Email / Input Guards\nverified email for writes" as S_GUARD
+    component "Audit / Error Handler\nstandard 401 / 403 / 429" as S_ERR
+  }
+
+  '---------------- DOMAIN MODULES ----------------
+  package "APPLICATION / DOMAIN SERVICE LAYER  -  6 cohesive modules" as DOM #ECFDF5 {
+
+    component "**06  Analytics & Admin**\n----\nVendorVerificationService\nModerationService\nAuditLogService\nReportingService\n----\n<size:10><i>ModerationAction, BanRecord,</i></size>\n<size:10><i>AuditLog</i></size>" as M_ADM #FCE7F3
+
+    component "**01  User & Access**\n----\nIdentityService\nProfileService\nRoleService\nDeviceTokenService\n----\n<size:10><i>User, DeviceToken</i></size>" as M_USER #DBEAFE
+
+    component "**03  Vendor Kitchen & Menu**\n----\nKitchenApplicationService\nKitchenProfileService\nMenuService\nBatchInventoryService\nPromotionService\n----\n<size:10><i>Kitchen, KitchenApplication,</i></size>\n<size:10><i>VendorDocument, Agreement,</i></size>\n<size:10><i>MenuItem, Allergen, DailyBatch,</i></size>\n<size:10><i>RawMaterial, StockTransaction,</i></size>\n<size:10><i>FlashSale, Announcement</i></size>" as M_KIT #FFEDD5
+
+    component "**04  Cart, Checkout & Safety**\n----\nCartService\nAllergenSafetyEngine\nPricingService\nCheckoutService\nPaymentService\nLoyaltyService\n----\n<size:10><i>Cart, CartItem, Payment,</i></size>\n<size:10><i>LoyaltyAccount,</i></size>\n<size:10><i>LoyaltyTransaction</i></size>" as M_CART #CCFBF1
+
+    component "**05  Orders & Live Queue**\n----\nOrderLifecycleService\nLiveQueueService\nReviewService\nComplaintService\nNotificationService\n----\n<size:10><i>CustomerOrder, OrderItem,</i></size>\n<size:10><i>OrderStatusHistory,</i></size>\n<size:10><i>OrderCancellation, Review,</i></size>\n<size:10><i>Complaint, Notification</i></size>" as M_ORD #E0E7FF
+
+    component "**02  Food Hub & Community**\n----\nRecipeService\nFeedService\nEngagementService\nCookbookService\n----\n<size:10><i>Recipe, RecipeStep, Ingredient,</i></size>\n<size:10><i>Tag, SavedRecipe, Follow</i></size>" as M_FOOD #EDE9FE
+  }
+
+  '---------------- INFRASTRUCTURE ADAPTERS ----------------
+  package "INFRASTRUCTURE ADAPTERS  -  replaceable integrations and persistence" as INFRA #F5F3FF {
+    component "PostgreSQL Adapter\nSpring Data JPA + Flyway\n(used by every module)" as AD_PG
+    component "Private File Storage\nAdapter\nS3 upload + short-lived\nadmin download links" as AD_S3
+    component "Payment Adapter\nwebhooks, payment ledger" as AD_PAY
+    component "Real-time / Event\nAdapter\nlive queue updates <= 2 s\n(transport TBD)" as AD_RT
+    component "Observability / Config\nenv secrets\ndev / prod split" as AD_CFG
+    component "Firebase Adapter\nAdmin SDK: verify token,\ndelete identity, send push" as AD_FB
+  }
+}
+
+'==========================================================
+' 3. EXTERNAL SYSTEMS
+'==========================================================
+database "PostgreSQL\nsource of truth" as PG
+cloud "AWS S3\nprivate bucket" as S3
+cloud "Sandbox Payment\nGateway" as PAYGW
+cloud "Firebase Cloud\nMessaging (FCM)" as FCM
+
+'==========================================================
+' 4. LAYOUT HELPERS  (invisible links, only for tidy rows)
+'==========================================================
+A_USER  -[hidden]right- A_COMM
+A_COMM  -[hidden]right- A_KIT
+A_KIT   -[hidden]right- A_COM
+A_COM   -[hidden]right- A_ADM
+A_ADM   -[hidden]right- A_PUB
+
+S_RATE  -[hidden]right- S_JWT
+S_JWT   -[hidden]right- S_RES
+S_RES   -[hidden]right- S_RBAC
+S_RBAC  -[hidden]right- S_GUARD
+S_GUARD -[hidden]right- S_ERR
+
+M_ADM   -[hidden]right- M_USER
+M_USER  -[hidden]right- M_KIT
+M_KIT   -[hidden]right- M_CART
+M_CART  -[hidden]right- M_ORD
+M_ORD   -[hidden]right- M_FOOD
+
+AD_PG   -[hidden]right- AD_S3
+AD_S3   -[hidden]right- AD_PAY
+AD_PAY  -[hidden]right- AD_RT
+AD_RT   -[hidden]right- AD_CFG
+AD_CFG  -[hidden]right- AD_FB
+
+'==========================================================
+' 5. MAIN REQUEST FLOW
+'==========================================================
+GUEST -down-> CLIENT
+CUST  -down-> CLIENT
+VEND  -down-> CLIENT
+ADMIN -down-> CLIENT
+
+CLIENT -right-> FBAUTH : **1. Sign in**\n(Firebase client SDK)
+CLIENT -down->  API    : **2. HTTPS REST**\nBearer Firebase ID token
+API    -down->  SEC    : **3. Every request** is checked
+SEC    -down->  DOM    : **4. Authorized request**
+DOM    -down->  INFRA  : **5. Adapter calls**
+
+'-- adapters to external systems
+AD_PG  -down-> PG    : SQL
+AD_S3  -down-> S3    : files
+AD_PAY -down-> PAYGW : pay / webhook
+AD_FB  -down-> FCM   : push
+AD_FB  -[#C2410C,dashed]up-> FBAUTH : verify / delete\nidentity
+
+'==========================================================
+' 6. KEY DEPENDENCIES BETWEEN MODULES
+'==========================================================
+M_ADM  -right-> M_USER : grant VENDOR\nrole on approval
+M_CART -left->  M_KIT  : capacity +\nallergen tags
+M_CART -right-> M_ORD  : place order
+M_ORD  -[#475569,dashed]up-> M_KIT : restore stock\non cancel / expiry
+
+'==========================================================
+' 7. NOTE
+'==========================================================
+note bottom of BACKEND
+  **Partitioning note:** the 6 modules live inside ONE Spring Boot application
+  (not 6 separately deployed microservices). The security layer is stateless:
+  roles are read from PostgreSQL on every request, never from token claims.
+end note
+
+@enduml

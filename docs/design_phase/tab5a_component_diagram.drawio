@@ -1,0 +1,202 @@
+<mxfile host="app.diagrams.net">
+  <diagram id="tab5a-component" name="05 Component Diagram">
+    <mxGraphModel grid="1" page="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" pageScale="1" pageWidth="1900" pageHeight="1900" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="title" parent="1" style="text;html=1;align=center;verticalAlign=middle;" value="&lt;b style=&quot;font-size:20px&quot;&gt;Tab5A Food Platform - Component Diagram&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:12px&quot; color=&quot;#475569&quot;&gt;Spring Boot modular monolith | PostgreSQL | Firebase | S3&lt;/font&gt;" vertex="1">
+          <mxGeometry height="50" width="840" x="420" y="-70" as="geometry" />
+        </mxCell>
+        <mxCell id="act_guest" parent="1" style="shape=umlActor;verticalLabelPosition=bottom;verticalAlign=top;html=1;outlineConnect=0;fontSize=11;strokeColor=#475569;fillColor=#FFFFFF;" value="Guest" vertex="1">
+          <mxGeometry height="62" width="40" x="600" as="geometry" />
+        </mxCell>
+        <mxCell id="act_cust" parent="1" style="shape=umlActor;verticalLabelPosition=bottom;verticalAlign=top;html=1;outlineConnect=0;fontSize=11;strokeColor=#475569;fillColor=#FFFFFF;" value="Customer" vertex="1">
+          <mxGeometry height="62" width="40" x="730" as="geometry" />
+        </mxCell>
+        <mxCell id="act_vend" parent="1" style="shape=umlActor;verticalLabelPosition=bottom;verticalAlign=top;html=1;outlineConnect=0;fontSize=11;strokeColor=#475569;fillColor=#FFFFFF;" value="Vendor&lt;br&gt;(Kitchen Owner)" vertex="1">
+          <mxGeometry height="62" width="40" x="860" as="geometry" />
+        </mxCell>
+        <mxCell id="act_admin" parent="1" style="shape=umlActor;verticalLabelPosition=bottom;verticalAlign=top;html=1;outlineConnect=0;fontSize=11;strokeColor=#475569;fillColor=#FFFFFF;" value="Admin" vertex="1">
+          <mxGeometry height="62" width="40" x="990" as="geometry" />
+        </mxCell>
+        <mxCell id="pres" parent="1" style="rounded=1;arcSize=3;whiteSpace=wrap;html=1;container=1;collapsible=0;verticalAlign=top;align=left;spacingLeft=14;spacingTop=6;fontStyle=1;fontSize=13;fontColor=#0F172A;strokeWidth=1.5;fillColor=#EFF6FF;strokeColor=#94A3B8;" value="PRESENTATION LAYER" vertex="1">
+          <mxGeometry height="120" width="640" x="520" y="140" as="geometry" />
+        </mxCell>
+        <mxCell id="client" parent="pres" style="rounded=1;arcSize=10;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#64748B;strokeWidth=1.4;fontSize=11;fontColor=#0F172A;" value="&lt;b&gt;Client Application&lt;/b&gt;&lt;br&gt;Customer UI | Vendor Dashboard | Admin Console" vertex="1">
+          <mxGeometry height="55" width="520" x="60" y="45" as="geometry" />
+        </mxCell>
+        <mxCell id="fbauth" parent="1" style="ellipse;shape=cloud;whiteSpace=wrap;html=1;fillColor=#FFF7ED;strokeColor=#C2410C;strokeWidth=1.6;fontSize=11;fontColor=#0F172A;" value="&lt;b&gt;Firebase Authentication&lt;/b&gt;&lt;br&gt;email/password + Google OAuth 2.0" vertex="1">
+          <mxGeometry height="90" width="300" x="1340" y="155" as="geometry" />
+        </mxCell>
+        <mxCell id="backend" parent="1" style="rounded=1;arcSize=3;whiteSpace=wrap;html=1;container=1;collapsible=0;verticalAlign=top;align=left;spacingLeft=14;spacingTop=6;fontStyle=1;fontSize=13;fontColor=#0F172A;strokeWidth=1.5;fillColor=#F8FAFC;strokeColor=#94A3B8;fontSize=14;" value="SPRING BOOT BACKEND  (one deployable application)" vertex="1">
+          <mxGeometry height="1190" width="1620" x="-85" y="600" as="geometry" />
+        </mxCell>
+        <mxCell id="api" parent="backend" style="rounded=1;arcSize=3;whiteSpace=wrap;html=1;container=1;collapsible=0;verticalAlign=top;align=left;spacingLeft=14;spacingTop=6;fontStyle=1;fontSize=13;fontColor=#0F172A;strokeWidth=1.5;fillColor=#FFFFFF;strokeColor=#1D3552;" value="API / INTERFACE LAYER - REST controllers, DTO validation, pagination" vertex="1">
+          <mxGeometry height="130" width="1560" x="30" y="40" as="geometry" />
+        </mxCell>
+        <mxCell id="a_user" parent="api" style="rounded=1;arcSize=10;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#64748B;strokeWidth=1.4;fontSize=11;fontColor=#0F172A;" value="&lt;b&gt;Identity &amp;amp; Profile API&lt;/b&gt;&lt;br&gt;/api/users/**" vertex="1">
+          <mxGeometry height="70" width="230" x="40" y="45" as="geometry" />
+        </mxCell>
+        <mxCell id="a_comm" parent="api" style="rounded=1;arcSize=10;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#64748B;strokeWidth=1.4;fontSize=11;fontColor=#0F172A;" value="&lt;b&gt;Community API&lt;/b&gt;&lt;br&gt;/api/recipes/**" vertex="1">
+          <mxGeometry height="70" width="230" x="290" y="45" as="geometry" />
+        </mxCell>
+        <mxCell id="a_kit" parent="api" style="rounded=1;arcSize=10;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#64748B;strokeWidth=1.4;fontSize=11;fontColor=#0F172A;" value="&lt;b&gt;Kitchen &amp;amp; Vendor API&lt;/b&gt;&lt;br&gt;/api/vendor/**&lt;br&gt;/api/vendor-applications/**" vertex="1">
+          <mxGeometry height="70" width="230" x="540" y="45" as="geometry" />
+        </mxCell>
+        <mxCell id="a_com" parent="api" style="rounded=1;arcSize=10;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#64748B;strokeWidth=1.4;fontSize=11;fontColor=#0F172A;" value="&lt;b&gt;Commerce API&lt;/b&gt;&lt;br&gt;/api/cart/**&lt;br&gt;/api/orders/**" vertex="1">
+          <mxGeometry height="70" width="230" x="790" y="45" as="geometry" />
+        </mxCell>
+        <mxCell id="a_adm" parent="api" style="rounded=1;arcSize=10;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#64748B;strokeWidth=1.4;fontSize=11;fontColor=#0F172A;" value="&lt;b&gt;Admin &amp;amp; Analytics API&lt;/b&gt;&lt;br&gt;/api/admin/**" vertex="1">
+          <mxGeometry height="70" width="230" x="1040" y="45" as="geometry" />
+        </mxCell>
+        <mxCell id="a_pub" parent="api" style="rounded=1;arcSize=10;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#64748B;strokeWidth=1.4;fontSize=11;fontColor=#0F172A;" value="&lt;b&gt;Public Catalog API&lt;/b&gt;&lt;br&gt;(public allowlist)&lt;br&gt;search, menu browse" vertex="1">
+          <mxGeometry height="70" width="230" x="1290" y="45" as="geometry" />
+        </mxCell>
+        <mxCell id="sec" parent="backend" style="rounded=1;arcSize=3;whiteSpace=wrap;html=1;container=1;collapsible=0;verticalAlign=top;align=left;spacingLeft=14;spacingTop=6;fontStyle=1;fontSize=13;fontColor=#0F172A;strokeWidth=1.5;fillColor=#FEF2F2;strokeColor=#B91C1C;" value="SECURITY &amp;amp; REQUEST GOVERNANCE - stateless, runs on every request" vertex="1">
+          <mxGeometry height="130" width="1560" x="30" y="210" as="geometry" />
+        </mxCell>
+        <mxCell id="s_rate" parent="sec" style="rounded=1;arcSize=10;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#64748B;strokeWidth=1.4;fontSize=11;fontColor=#0F172A;" value="&lt;b&gt;Rate Limit / CORS&lt;/b&gt;&lt;br&gt;public + upload limits&lt;br&gt;frontend allowlist" vertex="1">
+          <mxGeometry height="70" width="230" x="40" y="45" as="geometry" />
+        </mxCell>
+        <mxCell id="s_jwt" parent="sec" style="rounded=1;arcSize=10;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#64748B;strokeWidth=1.4;fontSize=11;fontColor=#0F172A;" value="&lt;b&gt;Firebase JWT Filter&lt;/b&gt;&lt;br&gt;verify ID token&lt;br&gt;on every request" vertex="1">
+          <mxGeometry height="70" width="230" x="290" y="45" as="geometry" />
+        </mxCell>
+        <mxCell id="s_res" parent="sec" style="rounded=1;arcSize=10;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#64748B;strokeWidth=1.4;fontSize=11;fontColor=#0F172A;" value="&lt;b&gt;User &amp;amp; Status Resolver&lt;/b&gt;&lt;br&gt;firebase_uid -&gt; SQL user&lt;br&gt;ACTIVE / DISABLED / banned" vertex="1">
+          <mxGeometry height="70" width="230" x="540" y="45" as="geometry" />
+        </mxCell>
+        <mxCell id="s_rbac" parent="sec" style="rounded=1;arcSize=10;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#64748B;strokeWidth=1.4;fontSize=11;fontColor=#0F172A;" value="&lt;b&gt;RBAC Authorizer&lt;/b&gt;&lt;br&gt;roles read from SQL&lt;br&gt;CUSTOMER | VENDOR | ADMIN" vertex="1">
+          <mxGeometry height="70" width="230" x="790" y="45" as="geometry" />
+        </mxCell>
+        <mxCell id="s_guard" parent="sec" style="rounded=1;arcSize=10;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#64748B;strokeWidth=1.4;fontSize=11;fontColor=#0F172A;" value="&lt;b&gt;Email / Input Guards&lt;/b&gt;&lt;br&gt;verified email for writes&lt;br&gt;DTO validation" vertex="1">
+          <mxGeometry height="70" width="230" x="1040" y="45" as="geometry" />
+        </mxCell>
+        <mxCell id="s_err" parent="sec" style="rounded=1;arcSize=10;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#64748B;strokeWidth=1.4;fontSize=11;fontColor=#0F172A;" value="&lt;b&gt;Audit / Error Handler&lt;/b&gt;&lt;br&gt;standard 401 / 403 / 429&lt;br&gt;audit privileged changes" vertex="1">
+          <mxGeometry height="70" width="230" x="1290" y="45" as="geometry" />
+        </mxCell>
+        <mxCell id="dom" parent="backend" style="rounded=1;arcSize=3;whiteSpace=wrap;html=1;container=1;collapsible=0;verticalAlign=top;align=left;spacingLeft=14;spacingTop=6;fontStyle=1;fontSize=13;fontColor=#0F172A;strokeWidth=1.5;fillColor=#ECFDF5;strokeColor=#0F766E;" value="APPLICATION / DOMAIN SERVICE LAYER - 6 cohesive modules" vertex="1">
+          <mxGeometry height="600" width="1560" x="30" y="380" as="geometry" />
+        </mxCell>
+        <mxCell id="m_adm" parent="dom" style="rounded=1;arcSize=6;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacingLeft=12;spacingTop=8;spacingRight=10;fillColor=#FCE7F3;strokeColor=#BE185D;strokeWidth=1.6;fontSize=12;fontColor=#0F172A;" value="&lt;b&gt;06  Analytics &amp;amp; Admin&lt;/b&gt;&lt;hr style=&quot;margin:4px 0&quot;&gt;VendorVerificationService&lt;br&gt;ModerationService&lt;br&gt;AuditLogService&lt;br&gt;ReportingService&lt;hr style=&quot;margin:4px 0&quot;&gt;&lt;i&gt;&lt;font style=&quot;font-size:10px&quot; color=&quot;#475569&quot;&gt;ModerationAction, BanRecord, AuditLog&lt;/font&gt;&lt;/i&gt;" vertex="1">
+          <mxGeometry height="230" width="330" x="155" y="45" as="geometry" />
+        </mxCell>
+        <mxCell id="m_user" parent="dom" style="rounded=1;arcSize=6;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacingLeft=12;spacingTop=8;spacingRight=10;fillColor=#DBEAFE;strokeColor=#2563EB;strokeWidth=1.6;fontSize=12;fontColor=#0F172A;" value="&lt;b&gt;01  User &amp;amp; Access&lt;/b&gt;&lt;hr style=&quot;margin:4px 0&quot;&gt;IdentityService (login, lockout)&lt;br&gt;ProfileService (profile, addresses, allergens)&lt;br&gt;RoleService&lt;br&gt;DeviceTokenService&lt;hr style=&quot;margin:4px 0&quot;&gt;&lt;i&gt;&lt;font style=&quot;font-size:10px&quot; color=&quot;#475569&quot;&gt;User, DeviceToken&lt;/font&gt;&lt;/i&gt;" vertex="1">
+          <mxGeometry height="230" width="330" x="615" y="45" as="geometry" />
+        </mxCell>
+        <mxCell id="m_kit" parent="dom" style="rounded=1;arcSize=6;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacingLeft=12;spacingTop=8;spacingRight=10;fillColor=#FFEDD5;strokeColor=#C2410C;strokeWidth=1.6;fontSize=12;fontColor=#0F172A;" value="&lt;b&gt;03  Vendor Kitchen &amp;amp; Menu&lt;/b&gt;&lt;hr style=&quot;margin:4px 0&quot;&gt;KitchenApplicationService&lt;br&gt;KitchenProfileService&lt;br&gt;MenuService&lt;br&gt;BatchInventoryService&lt;br&gt;PromotionService&lt;hr style=&quot;margin:4px 0&quot;&gt;&lt;i&gt;&lt;font style=&quot;font-size:10px&quot; color=&quot;#475569&quot;&gt;Kitchen, KitchenApplication, VendorDocument, Agreement, MenuItem, Allergen, DailyBatch, RawMaterial, StockTransaction, FlashSale, Announcement&lt;/font&gt;&lt;/i&gt;" vertex="1">
+          <mxGeometry height="230" width="330" x="1075" y="45" as="geometry" />
+        </mxCell>
+        <mxCell id="m_ord" parent="dom" style="rounded=1;arcSize=6;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacingLeft=12;spacingTop=8;spacingRight=10;fillColor=#E0E7FF;strokeColor=#4338CA;strokeWidth=1.6;fontSize=12;fontColor=#0F172A;" value="&lt;b&gt;05  Orders &amp;amp; Live Queue&lt;/b&gt;&lt;hr style=&quot;margin:4px 0&quot;&gt;OrderLifecycleService&lt;br&gt;LiveQueueService&lt;br&gt;ReviewService&lt;br&gt;ComplaintService&lt;br&gt;NotificationService&lt;hr style=&quot;margin:4px 0&quot;&gt;&lt;i&gt;&lt;font style=&quot;font-size:10px&quot; color=&quot;#475569&quot;&gt;CustomerOrder, OrderItem, OrderStatusHistory, OrderCancellation, Review, Complaint, Notification&lt;/font&gt;&lt;/i&gt;" vertex="1">
+          <mxGeometry height="230" width="330" x="615" y="345" as="geometry" />
+        </mxCell>
+        <mxCell id="m_cart" parent="dom" style="rounded=1;arcSize=6;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacingLeft=12;spacingTop=8;spacingRight=10;fillColor=#CCFBF1;strokeColor=#0F766E;strokeWidth=1.6;fontSize=12;fontColor=#0F172A;" value="&lt;b&gt;04  Cart, Checkout &amp;amp; Safety&lt;/b&gt;&lt;hr style=&quot;margin:4px 0&quot;&gt;CartService&lt;br&gt;AllergenSafetyEngine&lt;br&gt;PricingService&lt;br&gt;CheckoutService&lt;br&gt;PaymentService&lt;br&gt;LoyaltyService&lt;hr style=&quot;margin:4px 0&quot;&gt;&lt;i&gt;&lt;font style=&quot;font-size:10px&quot; color=&quot;#475569&quot;&gt;Cart, CartItem, Payment, LoyaltyAccount, LoyaltyTransaction&lt;/font&gt;&lt;/i&gt;" vertex="1">
+          <mxGeometry height="230" width="330" x="1075" y="345" as="geometry" />
+        </mxCell>
+        <mxCell id="infra" parent="backend" style="rounded=1;arcSize=3;whiteSpace=wrap;html=1;container=1;collapsible=0;verticalAlign=top;align=left;spacingLeft=14;spacingTop=6;fontStyle=1;fontSize=13;fontColor=#0F172A;strokeWidth=1.5;fillColor=#F5F3FF;strokeColor=#6D28D9;" value="INFRASTRUCTURE ADAPTERS - replaceable integrations and persistence" vertex="1">
+          <mxGeometry height="130" width="1560" x="30" y="1020" as="geometry" />
+        </mxCell>
+        <mxCell id="ad_pg" parent="infra" style="rounded=1;arcSize=10;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#64748B;strokeWidth=1.4;fontSize=11;fontColor=#0F172A;" value="&lt;b&gt;PostgreSQL Adapter&lt;/b&gt;&lt;br&gt;Spring Data JPA + Flyway&lt;br&gt;(used by every module)" vertex="1">
+          <mxGeometry height="70" width="230" x="40" y="45" as="geometry" />
+        </mxCell>
+        <mxCell id="ad_s3" parent="infra" style="rounded=1;arcSize=10;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#64748B;strokeWidth=1.4;fontSize=11;fontColor=#0F172A;" value="&lt;b&gt;Private File Storage Adapter&lt;/b&gt;&lt;br&gt;S3 upload + short-lived&lt;br&gt;admin download links" vertex="1">
+          <mxGeometry height="70" width="230" x="290" y="45" as="geometry" />
+        </mxCell>
+        <mxCell id="ad_pay" parent="infra" style="rounded=1;arcSize=10;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#64748B;strokeWidth=1.4;fontSize=11;fontColor=#0F172A;" value="&lt;b&gt;Payment Adapter&lt;/b&gt;&lt;br&gt;webhooks, payment ledger&lt;br&gt;idempotent callbacks" vertex="1">
+          <mxGeometry height="70" width="230" x="540" y="45" as="geometry" />
+        </mxCell>
+        <mxCell id="ad_rt" parent="infra" style="rounded=1;arcSize=10;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#64748B;strokeWidth=1.4;fontSize=11;fontColor=#0F172A;" value="&lt;b&gt;Real-time / Event Adapter&lt;/b&gt;&lt;br&gt;live queue updates &amp;lt;= 2 s&lt;br&gt;(transport TBD)" vertex="1">
+          <mxGeometry height="70" width="230" x="790" y="45" as="geometry" />
+        </mxCell>
+        <mxCell id="ad_cfg" parent="infra" style="rounded=1;arcSize=10;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#64748B;strokeWidth=1.4;fontSize=11;fontColor=#0F172A;" value="&lt;b&gt;Observability / Config&lt;/b&gt;&lt;br&gt;env secrets&lt;br&gt;dev / prod split" vertex="1">
+          <mxGeometry height="70" width="230" x="1040" y="45" as="geometry" />
+        </mxCell>
+        <mxCell id="ad_fb" parent="infra" style="rounded=1;arcSize=10;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#64748B;strokeWidth=1.4;fontSize=11;fontColor=#0F172A;" value="&lt;b&gt;Firebase Adapter&lt;/b&gt;&lt;br&gt;Admin SDK: verify token,&lt;br&gt;delete identity, send push" vertex="1">
+          <mxGeometry height="70" width="230" x="1290" y="45" as="geometry" />
+        </mxCell>
+        <mxCell id="pg" parent="1" style="shape=cylinder3;whiteSpace=wrap;html=1;boundedLbl=1;backgroundOutline=1;size=12;fillColor=#ECFDF5;strokeColor=#0F766E;strokeWidth=1.6;fontSize=11;" value="&lt;b&gt;PostgreSQL&lt;/b&gt;&lt;br&gt;source of truth" vertex="1">
+          <mxGeometry height="80" width="170" x="140" y="1580" as="geometry" />
+        </mxCell>
+        <mxCell id="s3" parent="1" style="ellipse;shape=cloud;whiteSpace=wrap;html=1;fillColor=#FFF7ED;strokeColor=#C2410C;strokeWidth=1.6;fontSize=11;" value="&lt;b&gt;AWS S3&lt;/b&gt;&lt;br&gt;private bucket" vertex="1">
+          <mxGeometry height="80" width="170" x="390" y="1580" as="geometry" />
+        </mxCell>
+        <mxCell id="paygw" parent="1" style="ellipse;shape=cloud;whiteSpace=wrap;html=1;fillColor=#FFF7ED;strokeColor=#C2410C;strokeWidth=1.6;fontSize=11;" value="&lt;b&gt;Sandbox Payment&lt;/b&gt;&lt;br&gt;Gateway" vertex="1">
+          <mxGeometry height="80" width="170" x="640" y="1580" as="geometry" />
+        </mxCell>
+        <mxCell id="fcm" parent="1" style="ellipse;shape=cloud;whiteSpace=wrap;html=1;fillColor=#FFF7ED;strokeColor=#C2410C;strokeWidth=1.6;fontSize=11;" value="&lt;b&gt;Firebase Cloud&lt;/b&gt;&lt;br&gt;Messaging (FCM)" vertex="1">
+          <mxGeometry height="80" width="170" x="1390" y="1580" as="geometry" />
+        </mxCell>
+        <mxCell id="note" parent="1" style="shape=note;whiteSpace=wrap;html=1;align=left;spacingLeft=10;fillColor=#FFFBEB;strokeColor=#D97706;fontColor=#78350F;fontSize=11;size=12;" value="&lt;b&gt;Partitioning note:&lt;/b&gt; the 6 modules live inside ONE Spring Boot application (not 6 separately deployed microservices). The security layer is stateless: roles are read from PostgreSQL on every request, never from token claims." vertex="1">
+          <mxGeometry height="50" width="1620" x="40" y="1700" as="geometry" />
+        </mxCell>
+        <mxCell id="e_act_guest" edge="1" parent="1" source="act_guest" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#475569;strokeWidth=1.6;endArrow=block;endFill=1;fontSize=11;fontColor=#334155;labelBackgroundColor=#FFFFFF;strokeWidth=1.2;" target="pres" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e_act_cust" edge="1" parent="1" source="act_cust" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#475569;strokeWidth=1.6;endArrow=block;endFill=1;fontSize=11;fontColor=#334155;labelBackgroundColor=#FFFFFF;strokeWidth=1.2;" target="pres" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e_act_vend" edge="1" parent="1" source="act_vend" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#475569;strokeWidth=1.6;endArrow=block;endFill=1;fontSize=11;fontColor=#334155;labelBackgroundColor=#FFFFFF;strokeWidth=1.2;" target="pres" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e_act_admin" edge="1" parent="1" source="act_admin" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#475569;strokeWidth=1.6;endArrow=block;endFill=1;fontSize=11;fontColor=#334155;labelBackgroundColor=#FFFFFF;strokeWidth=1.2;" target="pres" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e1" edge="1" parent="1" source="pres" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#475569;strokeWidth=1.6;endArrow=block;endFill=1;fontSize=11;fontColor=#334155;labelBackgroundColor=#FFFFFF;exitX=1;exitY=0.5;entryX=0;entryY=0.5;" target="fbauth" value="&lt;b&gt;1. Sign in&lt;/b&gt;&lt;br&gt;(Firebase client SDK)">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e2" edge="1" parent="1" source="pres" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#475569;strokeWidth=1.6;endArrow=block;endFill=1;fontSize=11;fontColor=#334155;labelBackgroundColor=#FFFFFF;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" target="api" value="&lt;b&gt;2. HTTPS REST&lt;/b&gt;&lt;br&gt;Bearer Firebase ID token">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e3" edge="1" parent="1" source="api" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#475569;strokeWidth=1.6;endArrow=block;endFill=1;fontSize=11;fontColor=#334155;labelBackgroundColor=#FFFFFF;strokeColor=#B91C1C;" target="sec" value="&lt;b&gt;3. Every request&lt;/b&gt; is checked">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e4" edge="1" parent="1" source="sec" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#475569;strokeWidth=1.6;endArrow=block;endFill=1;fontSize=11;fontColor=#334155;labelBackgroundColor=#FFFFFF;strokeColor=#0F766E;" target="dom" value="&lt;b&gt;4. Authorized request&lt;/b&gt;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e5" edge="1" parent="1" source="dom" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#475569;strokeWidth=1.6;endArrow=block;endFill=1;fontSize=11;fontColor=#334155;labelBackgroundColor=#FFFFFF;strokeColor=#6D28D9;" target="infra" value="&lt;b&gt;5. Adapter calls&lt;/b&gt;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="x_pg" edge="1" parent="1" source="ad_pg" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#475569;strokeWidth=1.6;endArrow=block;endFill=1;fontSize=11;fontColor=#334155;labelBackgroundColor=#FFFFFF;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" target="pg" value="SQL">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="x_s3" edge="1" parent="1" source="ad_s3" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#475569;strokeWidth=1.6;endArrow=block;endFill=1;fontSize=11;fontColor=#334155;labelBackgroundColor=#FFFFFF;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" target="s3" value="files">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="x_pay" edge="1" parent="1" source="ad_pay" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#475569;strokeWidth=1.6;endArrow=block;endFill=1;fontSize=11;fontColor=#334155;labelBackgroundColor=#FFFFFF;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" target="paygw" value="pay / webhook">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="x_fcm" edge="1" parent="1" source="ad_fb" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#475569;strokeWidth=1.6;endArrow=block;endFill=1;fontSize=11;fontColor=#334155;labelBackgroundColor=#FFFFFF;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" target="fcm" value="push">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="x_fbauth" edge="1" parent="1" source="ad_fb" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#475569;strokeWidth=1.6;endArrow=block;endFill=1;fontSize=11;fontColor=#334155;labelBackgroundColor=#FFFFFF;dashed=1;strokeColor=#C2410C;exitX=1;exitY=0.5;entryX=1;entryY=0.5;" target="fbauth" value="verify / delete&lt;br&gt;identity">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1710" y="1405" />
+              <mxPoint x="1710" y="200" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="d1" edge="1" parent="1" source="m_adm" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#475569;strokeWidth=1.6;endArrow=block;endFill=1;fontSize=11;fontColor=#334155;labelBackgroundColor=#FFFFFF;exitX=1;exitY=0.25;entryX=0;entryY=0.25;" target="m_user" value="grant VENDOR role&lt;br&gt;on approval">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="d2" edge="1" parent="1" source="m_cart" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#475569;strokeWidth=1.6;endArrow=block;endFill=1;fontSize=11;fontColor=#334155;labelBackgroundColor=#FFFFFF;exitX=0.5;exitY=0;entryX=0.5;entryY=1;" target="m_kit" value="capacity +&lt;br&gt;allergen tags">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="d3" edge="1" parent="1" source="m_cart" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#475569;strokeWidth=1.6;endArrow=block;endFill=1;fontSize=11;fontColor=#334155;labelBackgroundColor=#FFFFFF;exitX=0;exitY=0.5;entryX=1;entryY=0.5;" target="m_ord" value="place order">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="d4" edge="1" parent="1" source="m_ord" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#475569;strokeWidth=1.6;endArrow=block;endFill=1;fontSize=11;fontColor=#334155;labelBackgroundColor=#FFFFFF;dashed=1;exitX=0.85;exitY=0;entryX=0.12;entryY=1;" target="m_kit" value="restore stock&lt;br&gt;on cancel / expiry">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="hCMsTu4r0QcPs2Y4LK_F-1" edge="1" parent="1" style="edgeStyle=none;orthogonalLoop=1;jettySize=auto;html=1;endArrow=classic;startArrow=classic;endSize=8;startSize=8;rounded=0;fontSize=12;defaultLabelBackgroundColor=page;curved=1;" value="">
+          <mxGeometry relative="1" width="140" as="geometry">
+            <Array as="points" />
+            <mxPoint x="1860" y="1260" as="sourcePoint" />
+            <mxPoint x="2000" y="1260" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="m_food" parent="1" style="rounded=1;arcSize=6;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacingLeft=12;spacingTop=8;spacingRight=10;fillColor=#EDE9FE;strokeColor=#6D28D9;strokeWidth=1.6;fontSize=12;fontColor=#0F172A;" value="&lt;b&gt;02  Food Hub &amp;amp; Community&lt;/b&gt;&lt;hr style=&quot;margin:4px 0&quot;&gt;RecipeService&lt;br&gt;FeedService&lt;br&gt;EngagementService&lt;br&gt;CookbookService&lt;hr style=&quot;margin:4px 0&quot;&gt;&lt;i&gt;&lt;font style=&quot;font-size:10px&quot; color=&quot;#475569&quot;&gt;Recipe, RecipeStep, Ingredient, Tag, SavedRecipe, Follow&lt;/font&gt;&lt;/i&gt;" vertex="1">
+          <mxGeometry height="230" width="330" x="60" y="1990" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

@@ -1,0 +1,31 @@
+package com.tab5a.backend.identity.model
+
+import jakarta.persistence.*
+import java.time.Instant
+
+@Entity
+@Table(name = "users")
+class User(
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    val id: Long = 0,
+
+    @Column(name = "firebase_uid", nullable = false, unique = true, length = 128)
+    val firebaseUid: String,
+
+    @Column(nullable = false, unique = true, length = 255)
+    var email: String,
+
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 20)
+    var role: Role = Role.CUSTOMER,
+
+    @Column(name = "is_banned", nullable = false)
+    var isBanned: Boolean = false,
+
+    @Column(name = "lock_until")
+    var lockUntil: Instant? = null,
+
+    @Column(name = "created_at", nullable = false, updatable = false)
+    val createdAt: Instant = Instant.now()
+)

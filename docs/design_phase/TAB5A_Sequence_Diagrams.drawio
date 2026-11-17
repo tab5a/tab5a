@@ -1,0 +1,2287 @@
+<mxfile host="app.diagrams.net" pages="9">
+  <diagram id="seq05" name="05 Seq – End-to-End Overview">
+    <mxGraphModel grid="1" page="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" pageScale="1" pageWidth="1632" pageHeight="1984" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="seq05_title" parent="1" style="text;html=1;align=left;verticalAlign=top;whiteSpace=wrap;" value="&lt;b style=&quot;font-size: 18px; color: rgb(15, 118, 110);&quot;&gt;TAB5A&amp;nbsp;&lt;/b&gt;&lt;div&gt;&lt;br/&gt;&lt;/div&gt;" vertex="1">
+          <mxGeometry height="48" width="1532" x="30" y="8" as="geometry" />
+        </mxCell>
+        <mxCell id="seq05_Lcust" parent="1" style="shape=umlLifeline;perimeter=lifelinePerimeter;whiteSpace=wrap;html=1;container=0;dropTarget=0;collapsible=0;recursiveResize=0;outlineConnect=0;portConstraint=eastwest;size=46;fillColor=#E0F2FE;strokeColor=#0369A1;fontStyle=1;fontSize=12;fontColor=#0F172A;" value="Customer" vertex="1">
+          <mxGeometry height="3370" width="147" x="40" y="70" as="geometry" />
+        </mxCell>
+        <mxCell id="seq05_Lvend" parent="1" style="shape=umlLifeline;perimeter=lifelinePerimeter;whiteSpace=wrap;html=1;container=0;dropTarget=0;collapsible=0;recursiveResize=0;outlineConnect=0;portConstraint=eastwest;size=46;fillColor=#CCFBF1;strokeColor=#0F766E;fontStyle=1;fontSize=12;fontColor=#0F172A;" value="Vendor (Kitchen Owner)" vertex="1">
+          <mxGeometry height="3360" width="147" x="235" y="70" as="geometry" />
+        </mxCell>
+        <mxCell id="seq05_Lclient" parent="1" style="shape=umlLifeline;perimeter=lifelinePerimeter;whiteSpace=wrap;html=1;container=0;dropTarget=0;collapsible=0;recursiveResize=0;outlineConnect=0;portConstraint=eastwest;size=46;fillColor=#DBEAFE;strokeColor=#2563EB;fontStyle=1;fontSize=12;fontColor=#0F172A;" value="Frontend Application" vertex="1">
+          <mxGeometry height="3380" width="147" x="430" y="70" as="geometry" />
+        </mxCell>
+        <mxCell id="seq05_Lapi" parent="1" style="shape=umlLifeline;perimeter=lifelinePerimeter;whiteSpace=wrap;html=1;container=0;dropTarget=0;collapsible=0;recursiveResize=0;outlineConnect=0;portConstraint=eastwest;size=46;fillColor=#D1FAE5;strokeColor=#047857;fontStyle=1;fontSize=12;fontColor=#0F172A;" value="Spring Boot REST API" vertex="1">
+          <mxGeometry height="3380" width="147" x="625" y="70" as="geometry" />
+        </mxCell>
+        <mxCell id="seq05_Lfb" parent="1" style="shape=umlLifeline;perimeter=lifelinePerimeter;whiteSpace=wrap;html=1;container=0;dropTarget=0;collapsible=0;recursiveResize=0;outlineConnect=0;portConstraint=eastwest;size=46;fillColor=#FFEDD5;strokeColor=#C2410C;fontStyle=1;fontSize=12;fontColor=#0F172A;" value="Firebase Authentication" vertex="1">
+          <mxGeometry height="3390" width="147" x="820" y="70" as="geometry" />
+        </mxCell>
+        <mxCell id="seq05_Ldb" parent="1" style="shape=umlLifeline;perimeter=lifelinePerimeter;whiteSpace=wrap;html=1;container=0;dropTarget=0;collapsible=0;recursiveResize=0;outlineConnect=0;portConstraint=eastwest;size=46;fillColor=#EDE9FE;strokeColor=#6D28D9;fontStyle=1;fontSize=12;fontColor=#0F172A;" value="Application Database" vertex="1">
+          <mxGeometry height="3390" width="147" x="1015" y="70" as="geometry" />
+        </mxCell>
+        <mxCell id="seq05_Lpay" parent="1" style="shape=umlLifeline;perimeter=lifelinePerimeter;whiteSpace=wrap;html=1;container=0;dropTarget=0;collapsible=0;recursiveResize=0;outlineConnect=0;portConstraint=eastwest;size=46;fillColor=#FEF9C3;strokeColor=#A16207;fontStyle=1;fontSize=12;fontColor=#0F172A;" value="Sandbox Payment Gateway" vertex="1">
+          <mxGeometry height="3410" width="147" x="1210" y="70" as="geometry" />
+        </mxCell>
+        <mxCell id="seq05_Lfcm" parent="1" style="shape=umlLifeline;perimeter=lifelinePerimeter;whiteSpace=wrap;html=1;container=0;dropTarget=0;collapsible=0;recursiveResize=0;outlineConnect=0;portConstraint=eastwest;size=46;fillColor=#FFEDD5;strokeColor=#C2410C;fontStyle=1;fontSize=12;fontColor=#0F172A;" value="Firebase Cloud Messaging" vertex="1">
+          <mxGeometry height="3410" width="147" x="1405" y="70" as="geometry" />
+        </mxCell>
+        <mxCell id="seq05_11" parent="1" style="rounded=0;html=1;fillColor=#0F766E;strokeColor=none;fontColor=#FFFFFF;fontStyle=1;fontSize=13;align=left;spacingLeft=10;" value="1. Sign-in &amp;amp; request authentication" vertex="1">
+          <mxGeometry height="26" width="1532" x="30" y="136" as="geometry" />
+        </mxCell>
+        <mxCell id="seq05_12" edge="1" parent="1" style="html=1;endArrow=block;endFill=1;strokeColor=#334155;fontColor=#334155;fontSize=11;labelBackgroundColor=#FFFFFF;verticalAlign=bottom;" value="1. Sign in with email/password or Google OAuth 2.0">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="113" y="196" as="sourcePoint" />
+            <mxPoint x="503" y="196" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="seq05_13" edge="1" parent="1" style="html=1;endArrow=block;endFill=1;strokeColor=#334155;fontColor=#334155;fontSize=11;labelBackgroundColor=#FFFFFF;verticalAlign=bottom;" value="2. Firebase SDK authenticate">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="503" y="230" as="sourcePoint" />
+            <mxPoint x="893" y="230" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="seq05_14" edge="1" parent="1" style="html=1;endArrow=open;endFill=0;dashed=1;strokeColor=#334155;fontColor=#334155;fontSize=11;labelBackgroundColor=#FFFFFF;verticalAlign=bottom;" value="3. Signed Firebase ID token">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="893" y="264" as="sourcePoint" />
+            <mxPoint x="503" y="264" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="seq05_15" edge="1" parent="1" style="html=1;endArrow=block;endFill=1;strokeColor=#334155;fontColor=#334155;fontSize=11;labelBackgroundColor=#FFFFFF;verticalAlign=bottom;" value="4. Any API request + Bearer&lt;br&gt;token">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="503" y="312" as="sourcePoint" />
+            <mxPoint x="698" y="312" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="seq05_16" edge="1" parent="1" style="html=1;endArrow=block;endFill=1;strokeColor=#334155;fontColor=#334155;fontSize=11;labelBackgroundColor=#FFFFFF;verticalAlign=bottom;" value="5. Verify token (Admin SDK)&lt;br&gt;on every request">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="698" y="360" as="sourcePoint" />
+            <mxPoint x="893" y="360" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="seq05_17" edge="1" parent="1" style="html=1;endArrow=block;endFill=1;strokeColor=#334155;fontColor=#334155;fontSize=11;labelBackgroundColor=#FFFFFF;verticalAlign=bottom;" value="6. Resolve user by firebase_uid • roles • status">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="698" y="394" as="sourcePoint" />
+            <mxPoint x="1088" y="394" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="seq05_18" edge="1" parent="1" style="html=1;endArrow=open;endFill=0;dashed=1;strokeColor=#334155;fontColor=#334155;fontSize=11;labelBackgroundColor=#FFFFFF;verticalAlign=bottom;" value="7. 401 / 403 / 429 – or&lt;br&gt;continue to controller">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="698" y="442" as="sourcePoint" />
+            <mxPoint x="503" y="442" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="seq05_19" parent="1" style="rounded=0;html=1;fillColor=#0F766E;strokeColor=none;fontColor=#FFFFFF;fontStyle=1;fontSize=13;align=left;spacingLeft=10;" value="2. Discover &amp;amp; engage – Food Hub, community feed&amp;nbsp;" vertex="1">
+          <mxGeometry height="26" width="1532" x="30" y="468" as="geometry" />
+        </mxCell>
+        <mxCell id="seq05_20" edge="1" parent="1" style="html=1;endArrow=block;endFill=1;strokeColor=#334155;fontColor=#334155;fontSize=11;labelBackgroundColor=#FFFFFF;verticalAlign=bottom;" value="8. Browse feed / search recipes and menus">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="113" y="528" as="sourcePoint" />
+            <mxPoint x="503" y="528" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="seq05_21" edge="1" parent="1" style="html=1;endArrow=block;endFill=1;strokeColor=#334155;fontColor=#334155;fontSize=11;labelBackgroundColor=#FFFFFF;verticalAlign=bottom;" value="9. GET feed, catalog• like / comment /&lt;br&gt;follow / save">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="503" y="590" as="sourcePoint" />
+            <mxPoint x="698" y="590" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="seq05_22" edge="1" parent="1" style="html=1;endArrow=block;endFill=1;strokeColor=#334155;fontColor=#334155;fontSize=11;labelBackgroundColor=#FFFFFF;verticalAlign=bottom;" value="10. Query / write Recipe, Likes, Comment, Follow, SavedRecipe">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="698" y="624" as="sourcePoint" />
+            <mxPoint x="1088" y="624" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="seq05_23" edge="1" parent="1" style="html=1;endArrow=open;endFill=0;dashed=1;strokeColor=#334155;fontColor=#334155;fontSize=11;labelBackgroundColor=#FFFFFF;verticalAlign=bottom;" value="11. Paginated results">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="698" y="658" as="sourcePoint" />
+            <mxPoint x="503" y="658" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="seq05_24" parent="1" style="rounded=0;html=1;fillColor=#0F766E;strokeColor=none;fontColor=#FFFFFF;fontStyle=1;fontSize=13;align=left;spacingLeft=10;" value="3. Become a vendor – kitchen application &amp;amp; approval&amp;nbsp;" vertex="1">
+          <mxGeometry height="26" width="1532" x="30" y="684" as="geometry" />
+        </mxCell>
+        <mxCell id="seq05_25" edge="1" parent="1" style="html=1;endArrow=block;endFill=1;strokeColor=#334155;fontColor=#334155;fontSize=11;labelBackgroundColor=#FFFFFF;verticalAlign=bottom;" value="12. Apply for kitchen (documents, ID, hours)">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="113" y="744" as="sourcePoint" />
+            <mxPoint x="503" y="744" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="seq05_26" edge="1" parent="1" style="html=1;endArrow=block;endFill=1;strokeColor=#334155;fontColor=#334155;fontSize=11;labelBackgroundColor=#FFFFFF;verticalAlign=bottom;" value="13. POST /api/vendor-&lt;br&gt;applications (multipart)">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="503" y="792" as="sourcePoint" />
+            <mxPoint x="698" y="792" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="seq05_27" edge="1" parent="1" style="html=1;endArrow=block;endFill=1;strokeColor=#334155;fontColor=#334155;fontSize=11;labelBackgroundColor=#FFFFFF;verticalAlign=bottom;" value="14. Store application PENDING (+ document keys)">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="698" y="826" as="sourcePoint" />
+            <mxPoint x="1088" y="826" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="seq05_28" parent="1" style="shape=note;size=10;whiteSpace=wrap;html=1;fillColor=#F1F5F9;strokeColor=#94A3B8;fontSize=11;fontColor=#0F172A;" value="Administrator verifies application → VENDOR role granted + audit entry; applicant notified by&amp;nbsp;Firebase Cloud Messaging" vertex="1">
+          <mxGeometry height="44" width="536" x="625" y="840" as="geometry" />
+        </mxCell>
+        <mxCell id="seq05_29" parent="1" style="rounded=0;html=1;fillColor=#0F766E;strokeColor=none;fontColor=#FFFFFF;fontStyle=1;fontSize=13;align=left;spacingLeft=10;" value="4. Vendor sets up kitchen &amp;amp; menu&amp;nbsp;" vertex="1">
+          <mxGeometry height="26" width="1532" x="30" y="910" as="geometry" />
+        </mxCell>
+        <mxCell id="seq05_30" edge="1" parent="1" style="html=1;endArrow=block;endFill=1;strokeColor=#334155;fontColor=#334155;fontSize=11;labelBackgroundColor=#FFFFFF;verticalAlign=bottom;" value="15. Manage menu items,&lt;br&gt;allergen tags, daily batch&lt;br&gt;caps, FlashSale">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="308" y="998" as="sourcePoint" />
+            <mxPoint x="503" y="998" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="seq05_31" edge="1" parent="1" style="html=1;endArrow=block;endFill=1;strokeColor=#334155;fontColor=#334155;fontSize=11;labelBackgroundColor=#FFFFFF;verticalAlign=bottom;" value="16. /api/vendor/** (VENDOR&lt;br&gt;only)">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="503" y="1046" as="sourcePoint" />
+            <mxPoint x="698" y="1046" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="seq05_32" edge="1" parent="1" style="html=1;endArrow=block;endFill=1;strokeColor=#334155;fontColor=#334155;fontSize=11;labelBackgroundColor=#FFFFFF;verticalAlign=bottom;" value="17. Persist MenuItem, DailyBatch, FlashSale, Announcement">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="698" y="1080" as="sourcePoint" />
+            <mxPoint x="1088" y="1080" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="seq05_33" parent="1" style="rounded=0;html=1;fillColor=#0F766E;strokeColor=none;fontColor=#FFFFFF;fontStyle=1;fontSize=13;align=left;spacingLeft=10;" value="5. Cart, safety checks, checkout &amp;amp; payment&amp;nbsp;" vertex="1">
+          <mxGeometry height="26" width="1532" x="30" y="1106" as="geometry" />
+        </mxCell>
+        <mxCell id="seq05_34" edge="1" parent="1" style="html=1;endArrow=block;endFill=1;strokeColor=#334155;fontColor=#334155;fontSize=11;labelBackgroundColor=#FFFFFF;verticalAlign=bottom;" value="18. Add to cart → checkout (delivery / pickup, COD or card,&lt;br&gt;points)">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="113" y="1180" as="sourcePoint" />
+            <mxPoint x="503" y="1180" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="seq05_35" edge="1" parent="1" style="html=1;endArrow=block;endFill=1;strokeColor=#334155;fontColor=#334155;fontSize=11;labelBackgroundColor=#FFFFFF;verticalAlign=bottom;" value="19. /api/cart/** •&lt;br&gt;/api/orders/checkout">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="503" y="1228" as="sourcePoint" />
+            <mxPoint x="698" y="1228" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="seq05_38" edge="1" parent="1" style="html=1;endArrow=block;endFill=1;strokeColor=#334155;fontColor=#334155;fontSize=11;labelBackgroundColor=#FFFFFF;verticalAlign=bottom;" value="21. Reserve batch quantity • create Order + Payment">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="698" y="1316" as="sourcePoint" />
+            <mxPoint x="1088" y="1316" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="seq05_39" edge="1" parent="1" style="html=1;endArrow=block;endFill=1;strokeColor=#334155;fontColor=#334155;fontSize=11;labelBackgroundColor=#FFFFFF;verticalAlign=bottom;" value="22. Create sandbox payment (card / wallet)">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="698" y="1350" as="sourcePoint" />
+            <mxPoint x="1283" y="1350" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="seq05_40" edge="1" parent="1" style="html=1;endArrow=open;endFill=0;dashed=1;strokeColor=#334155;fontColor=#334155;fontSize=11;labelBackgroundColor=#FFFFFF;verticalAlign=bottom;" value="23. Webhook callback&amp;nbsp;">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="1283" y="1384" as="sourcePoint" />
+            <mxPoint x="698" y="1384" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="seq05_41" edge="1" parent="1" style="html=1;endArrow=block;endFill=1;strokeColor=#334155;fontColor=#334155;fontSize=11;labelBackgroundColor=#FFFFFF;verticalAlign=bottom;" value="24. Ledger entry • Order → PLACED • history">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="698" y="1418" as="sourcePoint" />
+            <mxPoint x="1088" y="1418" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="seq05_42" edge="1" parent="1" style="html=1;endArrow=block;endFill=1;strokeColor=#334155;fontColor=#334155;fontSize=11;labelBackgroundColor=#FFFFFF;verticalAlign=bottom;" value="25. Push new order to vendor devices">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="698" y="1452" as="sourcePoint" />
+            <mxPoint x="1478" y="1452" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="seq05_43" parent="1" style="rounded=0;html=1;fillColor=#0F766E;strokeColor=none;fontColor=#FFFFFF;fontStyle=1;fontSize=13;align=left;spacingLeft=10;" value="6. Live queue, tracking, reviews &amp;amp; disputes&amp;nbsp;" vertex="1">
+          <mxGeometry height="26" width="1532" x="30" y="1478" as="geometry" />
+        </mxCell>
+        <mxCell id="seq05_44" edge="1" parent="1" style="html=1;endArrow=open;endFill=0;dashed=1;strokeColor=#334155;fontColor=#334155;fontSize=11;labelBackgroundColor=#FFFFFF;verticalAlign=bottom;" value="26. New order notification">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="1478" y="1538" as="sourcePoint" />
+            <mxPoint x="308" y="1538" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="seq05_45" edge="1" parent="1" style="html=1;endArrow=block;endFill=1;strokeColor=#334155;fontColor=#334155;fontSize=11;labelBackgroundColor=#FFFFFF;verticalAlign=bottom;" value="27. Accept → Prepare → Ready&lt;br&gt;→ Out for delivery → Complete">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="308" y="1586" as="sourcePoint" />
+            <mxPoint x="503" y="1586" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="seq05_46" edge="1" parent="1" style="html=1;endArrow=block;endFill=1;strokeColor=#334155;fontColor=#334155;fontSize=11;labelBackgroundColor=#FFFFFF;verticalAlign=bottom;" value="28. PUT order status (allowed&lt;br&gt;transitions only)">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="503" y="1634" as="sourcePoint" />
+            <mxPoint x="698" y="1634" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="seq05_47" edge="1" parent="1" style="html=1;endArrow=block;endFill=1;strokeColor=#334155;fontColor=#334155;fontSize=11;labelBackgroundColor=#FFFFFF;verticalAlign=bottom;" value="29. Update Order • append immutable OrderStatusHistory •&lt;br&gt;loyalty points on COMPLETED">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="698" y="1682" as="sourcePoint" />
+            <mxPoint x="1088" y="1682" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="seq05_48" edge="1" parent="1" style="html=1;endArrow=block;endFill=1;strokeColor=#334155;fontColor=#334155;fontSize=11;labelBackgroundColor=#FFFFFF;verticalAlign=bottom;" value="30. Status push to customer (≤ 2 s live update)">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="698" y="1716" as="sourcePoint" />
+            <mxPoint x="1478" y="1716" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="seq05_49" edge="1" parent="1" style="html=1;endArrow=block;endFill=1;strokeColor=#334155;fontColor=#334155;fontSize=11;labelBackgroundColor=#FFFFFF;verticalAlign=bottom;" value="31. Verified review (completed orders only) or complaint&lt;br&gt;ticket">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="113" y="1764" as="sourcePoint" />
+            <mxPoint x="503" y="1764" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="seq05_50" parent="1" style="rounded=0;html=1;fillColor=#0F766E;strokeColor=none;fontColor=#FFFFFF;fontStyle=1;fontSize=13;align=left;spacingLeft=10;" value="7. Administration, moderation &amp;amp; analytics&amp;nbsp;" vertex="1">
+          <mxGeometry height="26" width="1532" x="30" y="1790" as="geometry" />
+        </mxCell>
+        <mxCell id="seq05_51" parent="1" style="shape=note;size=10;whiteSpace=wrap;html=1;fillColor=#F1F5F9;strokeColor=#94A3B8;fontSize=11;fontColor=#0F172A;" value="Admin: role promote/demote, account status, bans, complaint arbitration, audit_log • Vendor / admin analytics via ReportingService" vertex="1">
+          <mxGeometry height="44" width="536" x="625" y="1830" as="geometry" />
+        </mxCell>
+        <mxCell id="seq05_p8_head" parent="1" style="rounded=0;html=1;fillColor=#0F766E;strokeColor=none;fontColor=#FFFFFF;fontStyle=1;fontSize=13;align=left;spacingLeft=10;" value="8. Publishing a Post (Customer)" vertex="1">
+          <mxGeometry height="26" width="1532" x="30" y="1900" as="geometry" />
+        </mxCell>
+        <mxCell id="2" edge="1" parent="1" style="html=1;endArrow=block;endFill=1;strokeColor=#334155;fontColor=#334155;fontSize=11;labelBackgroundColor=#FFFFFF;verticalAlign=bottom;" value="32. Write post &amp; click &#39;Publish&#39;">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="113" y="1960" as="sourcePoint" />
+            <mxPoint x="503" y="1960" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="3" edge="1" parent="1" style="html=1;endArrow=block;endFill=1;strokeColor=#334155;fontColor=#334155;fontSize=11;labelBackgroundColor=#FFFFFF;verticalAlign=bottom;" value="33. POST /api/posts {content}">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="503" y="1994" as="sourcePoint" />
+            <mxPoint x="698" y="1994" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="seq05_34_new" edge="1" parent="1" style="html=1;endArrow=block;endFill=1;strokeColor=#334155;fontColor=#334155;fontSize=11;labelBackgroundColor=#FFFFFF;verticalAlign=bottom;" value="34. INSERT INTO POST (user_id, content, type)">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="698" y="2028" as="sourcePoint" />
+            <mxPoint x="1088" y="2028" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="seq05_35_new" edge="1" parent="1" style="html=1;endArrow=open;endFill=0;dashed=1;strokeColor=#334155;fontColor=#334155;fontSize=11;labelBackgroundColor=#FFFFFF;verticalAlign=bottom;" value="35. Confirm Post Created">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="1088" y="2062" as="sourcePoint" />
+            <mxPoint x="698" y="2062" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="seq05_36" edge="1" parent="1" style="html=1;endArrow=open;endFill=0;dashed=1;strokeColor=#334155;fontColor=#334155;fontSize=11;labelBackgroundColor=#FFFFFF;verticalAlign=bottom;" value="36. 201 Created (Post Details)">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="698" y="2096" as="sourcePoint" />
+            <mxPoint x="503" y="2096" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="seq05_37" edge="1" parent="1" style="html=1;endArrow=open;endFill=0;dashed=1;strokeColor=#334155;fontColor=#334155;fontSize=11;labelBackgroundColor=#FFFFFF;verticalAlign=bottom;" value="37. Display Post in Feed">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="503" y="2130" as="sourcePoint" />
+            <mxPoint x="113" y="2130" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="seq05_p9_head" parent="1" style="rounded=0;html=1;fillColor=#0F766E;strokeColor=none;fontColor=#FFFFFF;fontStyle=1;fontSize=13;align=left;spacingLeft=10;" value="9. Interacting with Post (Like, Comment &amp; Save)" vertex="1">
+          <mxGeometry height="26" width="1532" x="30" y="2180" as="geometry" />
+        </mxCell>
+        <mxCell id="seq05_38_new" edge="1" parent="1" style="html=1;endArrow=block;endFill=1;strokeColor=#334155;fontColor=#334155;fontSize=11;labelBackgroundColor=#FFFFFF;verticalAlign=bottom;" value="38. Click &#39;Like&#39; on Post">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="113" y="2240" as="sourcePoint" />
+            <mxPoint x="503" y="2240" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="seq05_39_new" edge="1" parent="1" style="html=1;endArrow=block;endFill=1;strokeColor=#334155;fontColor=#334155;fontSize=11;labelBackgroundColor=#FFFFFF;verticalAlign=bottom;" value="39. POST /api/posts/{postId}/like">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="503" y="2274" as="sourcePoint" />
+            <mxPoint x="698" y="2274" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="seq05_40_new" edge="1" parent="1" style="html=1;endArrow=block;endFill=1;strokeColor=#334155;fontColor=#334155;fontSize=11;labelBackgroundColor=#FFFFFF;verticalAlign=bottom;" value="40. INSERT INTO LIKES (user_id, post_id)">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="698" y="2308" as="sourcePoint" />
+            <mxPoint x="1088" y="2308" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="seq05_41_new" edge="1" parent="1" style="html=1;endArrow=open;endFill=0;dashed=1;strokeColor=#334155;fontColor=#334155;fontSize=11;labelBackgroundColor=#FFFFFF;verticalAlign=bottom;" value="41. Success">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="1088" y="2342" as="sourcePoint" />
+            <mxPoint x="698" y="2342" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="seq05_42_new" edge="1" parent="1" style="html=1;endArrow=open;endFill=0;dashed=1;strokeColor=#334155;fontColor=#334155;fontSize=11;labelBackgroundColor=#FFFFFF;verticalAlign=bottom;" value="42. 200 OK (Updated Like Count)">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="698" y="2376" as="sourcePoint" />
+            <mxPoint x="503" y="2376" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="seq05_43_new" edge="1" parent="1" style="html=1;endArrow=open;endFill=0;dashed=1;strokeColor=#334155;fontColor=#334155;fontSize=11;labelBackgroundColor=#FFFFFF;verticalAlign=bottom;" value="43. Update Like Icon State">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="503" y="2410" as="sourcePoint" />
+            <mxPoint x="113" y="2410" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="seq05_44_new" edge="1" parent="1" style="html=1;endArrow=block;endFill=1;strokeColor=#334155;fontColor=#334155;fontSize=11;labelBackgroundColor=#FFFFFF;verticalAlign=bottom;" value="44. Write comment &amp; click &#39;Send&#39;">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="113" y="2458" as="sourcePoint" />
+            <mxPoint x="503" y="2458" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="seq05_45_new" edge="1" parent="1" style="html=1;endArrow=block;endFill=1;strokeColor=#334155;fontColor=#334155;fontSize=11;labelBackgroundColor=#FFFFFF;verticalAlign=bottom;" value="45. POST /api/posts/{postId}/comments {content}">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="503" y="2492" as="sourcePoint" />
+            <mxPoint x="698" y="2492" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="seq05_46_new" edge="1" parent="1" style="html=1;endArrow=block;endFill=1;strokeColor=#334155;fontColor=#334155;fontSize=11;labelBackgroundColor=#FFFFFF;verticalAlign=bottom;" value="46. INSERT INTO COMMENT (post_id, user_id, content)">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="698" y="2526" as="sourcePoint" />
+            <mxPoint x="1088" y="2526" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="seq05_47_new" edge="1" parent="1" style="html=1;endArrow=open;endFill=0;dashed=1;strokeColor=#334155;fontColor=#334155;fontSize=11;labelBackgroundColor=#FFFFFF;verticalAlign=bottom;" value="47. Confirm Comment Saved">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="1088" y="2560" as="sourcePoint" />
+            <mxPoint x="698" y="2560" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="seq05_48_new" edge="1" parent="1" style="html=1;endArrow=open;endFill=0;dashed=1;strokeColor=#334155;fontColor=#334155;fontSize=11;labelBackgroundColor=#FFFFFF;verticalAlign=bottom;" value="48. 201 Created (New Comment)">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="698" y="2594" as="sourcePoint" />
+            <mxPoint x="503" y="2594" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="seq05_49_new" edge="1" parent="1" style="html=1;endArrow=open;endFill=0;dashed=1;strokeColor=#334155;fontColor=#334155;fontSize=11;labelBackgroundColor=#FFFFFF;verticalAlign=bottom;" value="49. Append Comment Under Post">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="503" y="2628" as="sourcePoint" />
+            <mxPoint x="113" y="2628" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="seq05_50_new" edge="1" parent="1" style="html=1;endArrow=block;endFill=1;strokeColor=#334155;fontColor=#334155;fontSize=11;labelBackgroundColor=#FFFFFF;verticalAlign=bottom;" value="50. Click &#39;Save&#39; on Post">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="113" y="2676" as="sourcePoint" />
+            <mxPoint x="503" y="2676" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="seq05_51_new" edge="1" parent="1" style="html=1;endArrow=block;endFill=1;strokeColor=#334155;fontColor=#334155;fontSize=11;labelBackgroundColor=#FFFFFF;verticalAlign=bottom;" value="51. POST /api/posts/{postId}/save">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="503" y="2710" as="sourcePoint" />
+            <mxPoint x="698" y="2710" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="seq05_52_new" edge="1" parent="1" style="html=1;endArrow=block;endFill=1;strokeColor=#334155;fontColor=#334155;fontSize=11;labelBackgroundColor=#FFFFFF;verticalAlign=bottom;" value="52. INSERT INTO SAVED_POST (user_id, post_id)">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="698" y="2744" as="sourcePoint" />
+            <mxPoint x="1088" y="2744" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="seq05_53_new" edge="1" parent="1" style="html=1;endArrow=open;endFill=0;dashed=1;strokeColor=#334155;fontColor=#334155;fontSize=11;labelBackgroundColor=#FFFFFF;verticalAlign=bottom;" value="53. Success">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="1088" y="2778" as="sourcePoint" />
+            <mxPoint x="698" y="2778" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="seq05_54_new" edge="1" parent="1" style="html=1;endArrow=open;endFill=0;dashed=1;strokeColor=#334155;fontColor=#334155;fontSize=11;labelBackgroundColor=#FFFFFF;verticalAlign=bottom;" value="54. 200 OK (Saved)">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="698" y="2812" as="sourcePoint" />
+            <mxPoint x="503" y="2812" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="seq05_55_new" edge="1" parent="1" style="html=1;endArrow=open;endFill=0;dashed=1;strokeColor=#334155;fontColor=#334155;fontSize=11;labelBackgroundColor=#FFFFFF;verticalAlign=bottom;" value="55. Update Bookmark Icon State">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="503" y="2846" as="sourcePoint" />
+            <mxPoint x="113" y="2846" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="seq05_p10_head" parent="1" style="rounded=0;html=1;fillColor=#0F766E;strokeColor=none;fontColor=#FFFFFF;fontStyle=1;fontSize=13;align=left;spacingLeft=10;" value="10. Follow Kitchen or Another User" vertex="1">
+          <mxGeometry height="26" width="1532" x="30" y="2896" as="geometry" />
+        </mxCell>
+        <mxCell id="seq05_56_new" edge="1" parent="1" style="html=1;endArrow=block;endFill=1;strokeColor=#334155;fontColor=#334155;fontSize=11;labelBackgroundColor=#FFFFFF;verticalAlign=bottom;" value="56. Click &#39;Follow&#39; on Profile">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="113" y="2956" as="sourcePoint" />
+            <mxPoint x="503" y="2956" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="seq05_57_new" edge="1" parent="1" style="html=1;endArrow=block;endFill=1;strokeColor=#334155;fontColor=#334155;fontSize=11;labelBackgroundColor=#FFFFFF;verticalAlign=bottom;" value="57. POST /api/kitchens/{id}/follow">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="503" y="2990" as="sourcePoint" />
+            <mxPoint x="698" y="2990" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="seq05_58_new" edge="1" parent="1" style="html=1;endArrow=block;endFill=1;strokeColor=#334155;fontColor=#334155;fontSize=11;labelBackgroundColor=#FFFFFF;verticalAlign=bottom;" value="58. INSERT INTO USER_FOLLOWS_KITCHEN">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="698" y="3024" as="sourcePoint" />
+            <mxPoint x="1088" y="3024" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="seq05_59_new" edge="1" parent="1" style="html=1;endArrow=open;endFill=0;dashed=1;strokeColor=#334155;fontColor=#334155;fontSize=11;labelBackgroundColor=#FFFFFF;verticalAlign=bottom;" value="59. Success">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="1088" y="3058" as="sourcePoint" />
+            <mxPoint x="698" y="3058" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="seq05_60_new" edge="1" parent="1" style="html=1;endArrow=open;endFill=0;dashed=1;strokeColor=#334155;fontColor=#334155;fontSize=11;labelBackgroundColor=#FFFFFF;verticalAlign=bottom;" value="60. 200 OK (Status: Following)">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="698" y="3092" as="sourcePoint" />
+            <mxPoint x="503" y="3092" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="seq05_61_new" edge="1" parent="1" style="html=1;endArrow=open;endFill=0;dashed=1;strokeColor=#334155;fontColor=#334155;fontSize=11;labelBackgroundColor=#FFFFFF;verticalAlign=bottom;" value="61. Change Button to &#39;Following&#39;">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="503" y="3126" as="sourcePoint" />
+            <mxPoint x="113" y="3126" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="seq05_p11_head" parent="1" style="rounded=0;html=1;fillColor=#0F766E;strokeColor=none;fontColor=#FFFFFF;fontStyle=1;fontSize=13;align=left;spacingLeft=10;" value="11. Vendor Publishes Announcement Post" vertex="1">
+          <mxGeometry height="26" width="1532" x="30" y="3176" as="geometry" />
+        </mxCell>
+        <mxCell id="seq05_62_new" edge="1" parent="1" style="html=1;endArrow=block;endFill=1;strokeColor=#334155;fontColor=#334155;fontSize=11;labelBackgroundColor=#FFFFFF;verticalAlign=bottom;" value="62. Write offer/announcement &amp; publish">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="308" y="3236" as="sourcePoint" />
+            <mxPoint x="503" y="3236" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="seq05_63_new" edge="1" parent="1" style="html=1;endArrow=block;endFill=1;strokeColor=#334155;fontColor=#334155;fontSize=11;labelBackgroundColor=#FFFFFF;verticalAlign=bottom;" value="63. POST /api/posts {type: &#39;ANNOUNCEMENT&#39;, content}">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="503" y="3270" as="sourcePoint" />
+            <mxPoint x="698" y="3270" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="seq05_64_new" edge="1" parent="1" style="html=1;endArrow=block;endFill=1;strokeColor=#334155;fontColor=#334155;fontSize=11;labelBackgroundColor=#FFFFFF;verticalAlign=bottom;" value="64. INSERT INTO POST (user_id, content, type)">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="698" y="3304" as="sourcePoint" />
+            <mxPoint x="1088" y="3304" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="seq05_65_new" edge="1" parent="1" style="html=1;endArrow=open;endFill=0;dashed=1;strokeColor=#334155;fontColor=#334155;fontSize=11;labelBackgroundColor=#FFFFFF;verticalAlign=bottom;" value="65. Confirm Post Created">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="1088" y="3338" as="sourcePoint" />
+            <mxPoint x="698" y="3338" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="seq05_66_new" edge="1" parent="1" style="html=1;endArrow=open;endFill=0;dashed=1;strokeColor=#334155;fontColor=#334155;fontSize=11;labelBackgroundColor=#FFFFFF;verticalAlign=bottom;" value="66. 201 Created (Post Details)">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="698" y="3372" as="sourcePoint" />
+            <mxPoint x="503" y="3372" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="seq05_67_new" edge="1" parent="1" style="html=1;endArrow=open;endFill=0;dashed=1;strokeColor=#334155;fontColor=#334155;fontSize=11;labelBackgroundColor=#FFFFFF;verticalAlign=bottom;" value="67. Display Post in Feed &amp; Vendor Tab">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="503" y="3406" as="sourcePoint" />
+            <mxPoint x="308" y="3406" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+  <diagram id="seq06" name="06 Seq – Sign-in, Auth &amp; RBAC">
+    <mxGraphModel grid="1" page="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" pageScale="1" pageWidth="1572" pageHeight="2124" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="seq06_title" parent="1" style="text;html=1;align=left;verticalAlign=top;whiteSpace=wrap;" value="&lt;b style=&quot;font-size: 18px; color: rgb(15, 118, 110);&quot;&gt;TAB5A | SEQUENCE – SIGN-IN, REQUEST AUTHENTICATION &amp;amp; RBAC&lt;/b&gt;&lt;div&gt;&lt;br/&gt;&lt;/div&gt;" vertex="1">
+          <mxGeometry height="48" width="1472" x="30" y="8" as="geometry" />
+        </mxCell>
+        <mxCell id="seq06_Lcust" parent="1" style="shape=umlLifeline;perimeter=lifelinePerimeter;whiteSpace=wrap;html=1;container=0;dropTarget=0;collapsible=0;recursiveResize=0;outlineConnect=0;portConstraint=eastwest;size=46;fillColor=#E0F2FE;strokeColor=#0369A1;fontStyle=1;fontSize=12;fontColor=#0F172A;" value="Customer" vertex="1">
+          <mxGeometry height="1994" width="202" x="40" y="70" as="geometry" />
+        </mxCell>
+        <mxCell id="seq06_Lclient" parent="1" style="shape=umlLifeline;perimeter=lifelinePerimeter;whiteSpace=wrap;html=1;container=0;dropTarget=0;collapsible=0;recursiveResize=0;outlineConnect=0;portConstraint=eastwest;size=46;fillColor=#DBEAFE;strokeColor=#2563EB;fontStyle=1;fontSize=12;fontColor=#0F172A;" value="Client Application" vertex="1">
+          <mxGeometry height="1994" width="202" x="290" y="70" as="geometry" />
+        </mxCell>
+        <mxCell id="seq06_Lfb" parent="1" style="shape=umlLifeline;perimeter=lifelinePerimeter;whiteSpace=wrap;html=1;container=0;dropTarget=0;collapsible=0;recursiveResize=0;outlineConnect=0;portConstraint=eastwest;size=46;fillColor=#FFEDD5;strokeColor=#C2410C;fontStyle=1;fontSize=12;fontColor=#0F172A;" value="Firebase Authentication" vertex="1">
+          <mxGeometry height="1994" width="202" x="540" y="70" as="geometry" />
+        </mxCell>
+        <mxCell id="seq06_Lapi" parent="1" style="shape=umlLifeline;perimeter=lifelinePerimeter;whiteSpace=wrap;html=1;container=0;dropTarget=0;collapsible=0;recursiveResize=0;outlineConnect=0;portConstraint=eastwest;size=46;fillColor=#D1FAE5;strokeColor=#047857;fontStyle=1;fontSize=12;fontColor=#0F172A;" value="Spring Boot REST API" vertex="1">
+          <mxGeometry height="1994" width="202" x="790" y="70" as="geometry" />
+        </mxCell>
+        <mxCell id="seq06_Ldb" parent="1" style="shape=umlLifeline;perimeter=lifelinePerimeter;whiteSpace=wrap;html=1;container=0;dropTarget=0;collapsible=0;recursiveResize=0;outlineConnect=0;portConstraint=eastwest;size=46;fillColor=#EDE9FE;strokeColor=#6D28D9;fontStyle=1;fontSize=12;fontColor=#0F172A;" value="Application Database" vertex="1">
+          <mxGeometry height="1994" width="202" x="1040" y="70" as="geometry" />
+        </mxCell>
+        <mxCell id="seq06_Lfcm" parent="1" style="shape=umlLifeline;perimeter=lifelinePerimeter;whiteSpace=wrap;html=1;container=0;dropTarget=0;collapsible=0;recursiveResize=0;outlineConnect=0;portConstraint=eastwest;size=46;fillColor=#FFEDD5;strokeColor=#C2410C;fontStyle=1;fontSize=12;fontColor=#0F172A;" value="Firebase Cloud Messaging" vertex="1">
+          <mxGeometry height="1994" width="202" x="1290" y="70" as="geometry" />
+        </mxCell>
+        <mxCell id="seq06_11" parent="1" style="rounded=0;html=1;fillColor=#0F766E;strokeColor=none;fontColor=#FFFFFF;fontStyle=1;fontSize=13;align=left;spacingLeft=10;" value="A. Sign-in / registration (Firebase manages credentials)" vertex="1">
+          <mxGeometry height="26" width="1472" x="30" y="136" as="geometry" />
+        </mxCell>
+        <mxCell id="seq06_12" edge="1" parent="1" style="html=1;endArrow=block;endFill=1;strokeColor=#334155;fontColor=#334155;fontSize=11;labelBackgroundColor=#FFFFFF;verticalAlign=bottom;" value="1. Email + password, or “Continue with&lt;br&gt;Google”">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="141" y="210" as="sourcePoint" />
+            <mxPoint x="391" y="210" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="seq06_13" edge="1" parent="1" style="html=1;endArrow=block;endFill=1;strokeColor=#334155;fontColor=#334155;fontSize=11;labelBackgroundColor=#FFFFFF;verticalAlign=bottom;" value="2. Firebase Client SDK: sign-in /&lt;br&gt;register (OAuth 2.0 for Google)">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="391" y="258" as="sourcePoint" />
+            <mxPoint x="641" y="258" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="seq06_14" parent="1" style="shape=note;size=10;whiteSpace=wrap;html=1;fillColor=#F1F5F9;strokeColor=#94A3B8;fontSize=11;fontColor=#0F172A;" value="Providers sharing the same verified email are linked to one Firebase UID · password hashing, reset and email verification stay in Firebase – the backend never sees raw passwords" vertex="1">
+          <mxGeometry height="59" width="452" x="290" y="272" as="geometry" />
+        </mxCell>
+        <mxCell id="seq06_15" edge="1" parent="1" style="html=1;endArrow=open;endFill=0;dashed=1;strokeColor=#334155;fontColor=#334155;fontSize=11;labelBackgroundColor=#FFFFFF;verticalAlign=bottom;" value="3. Signed Firebase ID token (+&lt;br&gt;verification e-mail for new accounts)">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="641" y="401" as="sourcePoint" />
+            <mxPoint x="391" y="401" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="seq06_16" edge="1" parent="1" style="endArrow=none;dashed=1;html=1;strokeColor=#64748B;" value="">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="30" y="429" as="sourcePoint" />
+            <mxPoint x="1502" y="429" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="seq06_17" parent="1" style="text;html=1;align=left;fontSize=11;fontStyle=2;fontColor=#475569;" value="[ invalid credentials ]" vertex="1">
+          <mxGeometry height="18" width="900" x="38" y="430" as="geometry" />
+        </mxCell>
+        <mxCell id="seq06_18" edge="1" parent="1" style="html=1;endArrow=open;endFill=0;dashed=1;strokeColor=#DC2626;fontColor=#DC2626;fontSize=11;labelBackgroundColor=#FFFFFF;verticalAlign=bottom;" value="4. Auth error">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="641" y="481" as="sourcePoint" />
+            <mxPoint x="391" y="481" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="seq06_19" parent="1" style="shape=note;size=10;whiteSpace=wrap;html=1;fillColor=#FEF2F2;strokeColor=#DC2626;fontSize=11;fontColor=#0F172A;" value="After 5 consecutive failed sign-ins the application applies lockUntil = now + 15 min (kept separate from ACTIVE / DISABLED status)" vertex="1">
+          <mxGeometry height="44" width="702" x="290" y="495" as="geometry" />
+        </mxCell>
+        <mxCell id="seq06_20" parent="1" style="rounded=0;html=1;fillColor=none;strokeColor=#64748B;strokeWidth=1.4;" value="" vertex="1">
+          <mxGeometry height="202" width="1472" x="30" y="353" as="geometry" />
+        </mxCell>
+        <mxCell id="seq06_21" parent="1" style="shape=card;size=8;html=1;fillColor=#F1F5F9;strokeColor=#64748B;fontStyle=1;fontSize=11;" value="alt" vertex="1">
+          <mxGeometry height="20" width="58" x="30" y="353" as="geometry" />
+        </mxCell>
+        <mxCell id="seq06_22" parent="1" style="text;html=1;align=left;fontSize=11;fontStyle=2;fontColor=#475569;" value="[ credentials valid ]" vertex="1">
+          <mxGeometry height="20" width="900" x="96" y="353" as="geometry" />
+        </mxCell>
+        <mxCell id="seq06_23" parent="1" style="rounded=0;html=1;fillColor=#0F766E;strokeColor=none;fontColor=#FFFFFF;fontStyle=1;fontSize=13;align=left;spacingLeft=10;" value="B. Every authenticated request – stateless, no server-side session" vertex="1">
+          <mxGeometry height="26" width="1472" x="30" y="581" as="geometry" />
+        </mxCell>
+        <mxCell id="seq06_24" edge="1" parent="1" style="html=1;endArrow=block;endFill=1;strokeColor=#334155;fontColor=#334155;fontSize=11;labelBackgroundColor=#FFFFFF;verticalAlign=bottom;" value="5. API request + Bearer ID token">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="391" y="641" as="sourcePoint" />
+            <mxPoint x="891" y="641" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="seq06_25" edge="1" parent="1" style="html=1;endArrow=block;endFill=1;strokeColor=#334155;fontColor=#334155;fontSize=11;labelBackgroundColor=#FFFFFF;verticalAlign=bottom;" value="6. JWT filter: verify signed ID token&lt;br&gt;(Admin SDK)">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="891" y="689" as="sourcePoint" />
+            <mxPoint x="641" y="689" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="seq06_26" edge="1" parent="1" style="html=1;endArrow=open;endFill=0;dashed=1;strokeColor=#334155;fontColor=#334155;fontSize=11;labelBackgroundColor=#FFFFFF;verticalAlign=bottom;" value="7. uid, email, email_verified">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="641" y="723" as="sourcePoint" />
+            <mxPoint x="891" y="723" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="seq06_27" edge="1" parent="1" style="html=1;endArrow=block;endFill=1;strokeColor=#334155;fontColor=#334155;fontSize=11;labelBackgroundColor=#FFFFFF;verticalAlign=bottom;" value="8. Find User by firebaseUid">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="891" y="757" as="sourcePoint" />
+            <mxPoint x="1141" y="757" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="seq06_28" edge="1" parent="1" style="html=1;endArrow=block;endFill=1;strokeColor=#334155;fontColor=#334155;fontSize=11;labelBackgroundColor=#FFFFFF;verticalAlign=bottom;" value="9. Create User (unique email +&lt;br&gt;username, default role CUSTOMER)">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="891" y="827" as="sourcePoint" />
+            <mxPoint x="1141" y="827" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="seq06_29" edge="1" parent="1" style="html=1;endArrow=open;endFill=0;dashed=1;strokeColor=#B45309;fontColor=#B45309;fontSize=11;labelBackgroundColor=#FFFFFF;verticalAlign=bottom;" value="10. Google users: username required → client prompts → PUT profile">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="891" y="861" as="sourcePoint" />
+            <mxPoint x="391" y="861" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="seq06_30" parent="1" style="rounded=0;html=1;fillColor=none;strokeColor=#64748B;strokeWidth=1.4;" value="" vertex="1">
+          <mxGeometry height="98" width="1472" x="30" y="779" as="geometry" />
+        </mxCell>
+        <mxCell id="seq06_31" parent="1" style="shape=card;size=8;html=1;fillColor=#F1F5F9;strokeColor=#64748B;fontStyle=1;fontSize=11;" value="opt" vertex="1">
+          <mxGeometry height="20" width="58" x="30" y="779" as="geometry" />
+        </mxCell>
+        <mxCell id="seq06_32" parent="1" style="text;html=1;align=left;fontSize=11;fontStyle=2;fontColor=#475569;" value="[ first login – no SQL user ]" vertex="1">
+          <mxGeometry height="20" width="900" x="96" y="779" as="geometry" />
+        </mxCell>
+        <mxCell id="seq06_33" edge="1" parent="1" style="html=1;endArrow=block;endFill=1;strokeColor=#334155;fontColor=#334155;fontSize=11;labelBackgroundColor=#FFFFFF;verticalAlign=bottom;" value="11. Load roles from user_roles (never&lt;br&gt;from token claims) + status + lockUntil">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="891" y="925" as="sourcePoint" />
+            <mxPoint x="1141" y="925" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="seq06_34" edge="1" parent="1" style="html=1;endArrow=open;endFill=0;dashed=1;strokeColor=#334155;fontColor=#334155;fontSize=11;labelBackgroundColor=#FFFFFF;verticalAlign=bottom;" value="12. user, roles, status">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="1141" y="959" as="sourcePoint" />
+            <mxPoint x="891" y="959" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="seq06_35" edge="1" parent="1" style="html=1;endArrow=open;endFill=0;dashed=1;strokeColor=#DC2626;fontColor=#DC2626;fontSize=11;labelBackgroundColor=#FFFFFF;verticalAlign=bottom;" value="13. 401 Unauthorized">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="891" y="1015" as="sourcePoint" />
+            <mxPoint x="391" y="1015" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="seq06_36" edge="1" parent="1" style="endArrow=none;dashed=1;html=1;strokeColor=#64748B;" value="">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="30" y="1043" as="sourcePoint" />
+            <mxPoint x="1502" y="1043" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="seq06_37" parent="1" style="text;html=1;align=left;fontSize=11;fontStyle=2;fontColor=#475569;" value="[ DISABLED / banned / locked, or unverified e-mail on a write ]" vertex="1">
+          <mxGeometry height="18" width="900" x="38" y="1044" as="geometry" />
+        </mxCell>
+        <mxCell id="seq06_38" edge="1" parent="1" style="html=1;endArrow=open;endFill=0;dashed=1;strokeColor=#DC2626;fontColor=#DC2626;fontSize=11;labelBackgroundColor=#FFFFFF;verticalAlign=bottom;" value="14. 403 Forbidden (blocked)">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="891" y="1095" as="sourcePoint" />
+            <mxPoint x="391" y="1095" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="seq06_39" edge="1" parent="1" style="endArrow=none;dashed=1;html=1;strokeColor=#64748B;" value="">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="30" y="1123" as="sourcePoint" />
+            <mxPoint x="1502" y="1123" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="seq06_40" parent="1" style="text;html=1;align=left;fontSize=11;fontStyle=2;fontColor=#475569;" value="[ rate limit exceeded ]" vertex="1">
+          <mxGeometry height="18" width="900" x="38" y="1124" as="geometry" />
+        </mxCell>
+        <mxCell id="seq06_41" edge="1" parent="1" style="html=1;endArrow=open;endFill=0;dashed=1;strokeColor=#DC2626;fontColor=#DC2626;fontSize=11;labelBackgroundColor=#FFFFFF;verticalAlign=bottom;" value="15. 429 Too Many Requests">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="891" y="1175" as="sourcePoint" />
+            <mxPoint x="391" y="1175" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="seq06_42" edge="1" parent="1" style="endArrow=none;dashed=1;html=1;strokeColor=#64748B;" value="">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="30" y="1203" as="sourcePoint" />
+            <mxPoint x="1502" y="1203" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="seq06_43" parent="1" style="text;html=1;align=left;fontSize=11;fontStyle=2;fontColor=#475569;" value="[ authorized ]" vertex="1">
+          <mxGeometry height="18" width="900" x="38" y="1204" as="geometry" />
+        </mxCell>
+        <mxCell id="seq06_44" edge="1" parent="1" style="html=1;endArrow=block;endFill=1;strokeColor=#047857;" value="">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="936" y="1237" />
+              <mxPoint x="936" y="1290" />
+            </Array>
+            <mxPoint x="891" y="1237" as="sourcePoint" />
+            <mxPoint x="891" y="1290" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="seq06_45" parent="1" style="text;html=1;align=left;verticalAlign=middle;fontSize=11;fontColor=#047857;whiteSpace=wrap;" value="16. RBAC: ADMIN → /api/admin/** only&lt;br&gt;VENDOR → /api/vendor/** • CUSTOMER features&lt;br&gt;CUSTOMER + VENDOR combinable, ADMIN exclusive" vertex="1">
+          <mxGeometry height="53" width="340" x="943" y="1237" as="geometry" />
+        </mxCell>
+        <mxCell id="seq06_46" edge="1" parent="1" style="html=1;endArrow=open;endFill=0;dashed=1;strokeColor=#047857;fontColor=#047857;fontSize=11;labelBackgroundColor=#FFFFFF;verticalAlign=bottom;" value="17. 200 – controller response">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="891" y="1324" as="sourcePoint" />
+            <mxPoint x="391" y="1324" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="seq06_47" parent="1" style="rounded=0;html=1;fillColor=none;strokeColor=#64748B;strokeWidth=1.4;" value="" vertex="1">
+          <mxGeometry height="359" width="1472" x="30" y="981" as="geometry" />
+        </mxCell>
+        <mxCell id="seq06_48" parent="1" style="shape=card;size=8;html=1;fillColor=#F1F5F9;strokeColor=#64748B;fontStyle=1;fontSize=11;" value="alt" vertex="1">
+          <mxGeometry height="20" width="58" x="30" y="981" as="geometry" />
+        </mxCell>
+        <mxCell id="seq06_49" parent="1" style="text;html=1;align=left;fontSize=11;fontStyle=2;fontColor=#475569;" value="[ token missing / invalid ]" vertex="1">
+          <mxGeometry height="20" width="900" x="96" y="981" as="geometry" />
+        </mxCell>
+        <mxCell id="seq06_50" parent="1" style="rounded=0;html=1;fillColor=#0F766E;strokeColor=none;fontColor=#FFFFFF;fontStyle=1;fontSize=13;align=left;spacingLeft=10;" value="C. Device registry for push notifications (verified accounts)" vertex="1">
+          <mxGeometry height="26" width="1472" x="30" y="1366" as="geometry" />
+        </mxCell>
+        <mxCell id="seq06_51" edge="1" parent="1" style="html=1;endArrow=block;endFill=1;strokeColor=#334155;fontColor=#334155;fontSize=11;labelBackgroundColor=#FFFFFF;verticalAlign=bottom;" value="18. Register device">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="391" y="1426" as="sourcePoint" />
+            <mxPoint x="1391" y="1426" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="seq06_52" edge="1" parent="1" style="html=1;endArrow=open;endFill=0;dashed=1;strokeColor=#334155;fontColor=#334155;fontSize=11;labelBackgroundColor=#FFFFFF;verticalAlign=bottom;" value="19. FCM token">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="1391" y="1460" as="sourcePoint" />
+            <mxPoint x="391" y="1460" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="seq06_53" edge="1" parent="1" style="html=1;endArrow=block;endFill=1;strokeColor=#334155;fontColor=#334155;fontSize=11;labelBackgroundColor=#FFFFFF;verticalAlign=bottom;" value="20. Register device token (Bearer)">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="391" y="1494" as="sourcePoint" />
+            <mxPoint x="891" y="1494" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="seq06_54" edge="1" parent="1" style="html=1;endArrow=block;endFill=1;strokeColor=#334155;fontColor=#334155;fontSize=11;labelBackgroundColor=#FFFFFF;verticalAlign=bottom;" value="21. Upsert DeviceToken (multi-device&lt;br&gt;per user, verified e-mail only)">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="891" y="1542" as="sourcePoint" />
+            <mxPoint x="1141" y="1542" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="seq06_55" edge="1" parent="1" style="html=1;endArrow=open;endFill=0;dashed=1;strokeColor=#334155;fontColor=#334155;fontSize=11;labelBackgroundColor=#FFFFFF;verticalAlign=bottom;" value="22. 204 No Content">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="891" y="1576" as="sourcePoint" />
+            <mxPoint x="391" y="1576" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="seq06_56" parent="1" style="rounded=0;html=1;fillColor=#0F766E;strokeColor=none;fontColor=#FFFFFF;fontStyle=1;fontSize=13;align=left;spacingLeft=10;" value="D. Profile &amp; account deletion" vertex="1">
+          <mxGeometry height="26" width="1472" x="30" y="1602" as="geometry" />
+        </mxCell>
+        <mxCell id="seq06_57" edge="1" parent="1" style="html=1;endArrow=block;endFill=1;strokeColor=#334155;fontColor=#334155;fontSize=11;labelBackgroundColor=#FFFFFF;verticalAlign=bottom;" value="23. Edit profile / addresses / allergen&lt;br&gt;profile">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="141" y="1676" as="sourcePoint" />
+            <mxPoint x="391" y="1676" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="seq06_58" edge="1" parent="1" style="html=1;endArrow=block;endFill=1;strokeColor=#334155;fontColor=#334155;fontSize=11;labelBackgroundColor=#FFFFFF;verticalAlign=bottom;" value="24. PUT /api/users/me/**">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="391" y="1710" as="sourcePoint" />
+            <mxPoint x="891" y="1710" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="seq06_59" edge="1" parent="1" style="html=1;endArrow=block;endFill=1;strokeColor=#334155;fontColor=#334155;fontSize=11;labelBackgroundColor=#FFFFFF;verticalAlign=bottom;" value="25. Update Profile, Address,&lt;br&gt;AllergenProfile (unique email /&lt;br&gt;username enforced)">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="891" y="1772" as="sourcePoint" />
+            <mxPoint x="1141" y="1772" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="seq06_60" edge="1" parent="1" style="html=1;endArrow=block;endFill=1;strokeColor=#334155;fontColor=#334155;fontSize=11;labelBackgroundColor=#FFFFFF;verticalAlign=bottom;" value="26. Delete my account">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="141" y="1806" as="sourcePoint" />
+            <mxPoint x="391" y="1806" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="seq06_61" edge="1" parent="1" style="html=1;endArrow=block;endFill=1;strokeColor=#334155;fontColor=#334155;fontSize=11;labelBackgroundColor=#FFFFFF;verticalAlign=bottom;" value="27. DELETE /api/users/me">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="391" y="1840" as="sourcePoint" />
+            <mxPoint x="891" y="1840" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="seq06_62" edge="1" parent="1" style="html=1;endArrow=block;endFill=1;strokeColor=#334155;fontColor=#334155;fontSize=11;labelBackgroundColor=#FFFFFF;verticalAlign=bottom;" value="28. Delete Firebase identity (Admin&lt;br&gt;SDK)">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="891" y="1888" as="sourcePoint" />
+            <mxPoint x="641" y="1888" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="seq06_63" edge="1" parent="1" style="html=1;endArrow=block;endFill=1;strokeColor=#334155;fontColor=#334155;fontSize=11;labelBackgroundColor=#FFFFFF;verticalAlign=bottom;" value="29. Delete SQL user record">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="891" y="1922" as="sourcePoint" />
+            <mxPoint x="1141" y="1922" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="seq06_65" edge="1" parent="1" style="html=1;endArrow=open;endFill=0;dashed=1;strokeColor=#334155;fontColor=#334155;fontSize=11;labelBackgroundColor=#FFFFFF;verticalAlign=bottom;" value="30. 204 No Content">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="891" y="2014" as="sourcePoint" />
+            <mxPoint x="391" y="2014" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+  <diagram id="seq07" name="07 Seq – Kitchen Application &amp; Approval">
+    <mxGraphModel grid="1" page="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" pageScale="1" pageWidth="1626" pageHeight="1686" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="seq07_title" parent="1" style="text;html=1;align=left;verticalAlign=top;whiteSpace=wrap;" value="&lt;b style=&quot;font-size: 18px; color: rgb(15, 118, 110);&quot;&gt;TAB5A | SEQUENCE – KITCHEN APPLICATION, DOCUMENTS &amp;amp; ADMIN APPROVAL&lt;/b&gt;&lt;div&gt;&lt;br/&gt;&lt;/div&gt;" vertex="1">
+          <mxGeometry height="48" width="1526" x="30" y="8" as="geometry" />
+        </mxCell>
+        <mxCell id="seq07_Lcust" parent="1" style="shape=umlLifeline;perimeter=lifelinePerimeter;whiteSpace=wrap;html=1;container=0;dropTarget=0;collapsible=0;recursiveResize=0;outlineConnect=0;portConstraint=eastwest;size=46;fillColor=#E0F2FE;strokeColor=#0369A1;fontStyle=1;fontSize=12;fontColor=#0F172A;" value="Applicant (Customer)" vertex="1">
+          <mxGeometry height="1556" width="174" x="40" y="70" as="geometry" />
+        </mxCell>
+        <mxCell id="seq07_Ladm" parent="1" style="shape=umlLifeline;perimeter=lifelinePerimeter;whiteSpace=wrap;html=1;container=0;dropTarget=0;collapsible=0;recursiveResize=0;outlineConnect=0;portConstraint=eastwest;size=46;fillColor=#FCE7F3;strokeColor=#BE185D;fontStyle=1;fontSize=12;fontColor=#0F172A;" value="Administrator" vertex="1">
+          <mxGeometry height="1556" width="174" x="262" y="70" as="geometry" />
+        </mxCell>
+        <mxCell id="seq07_Lclient" parent="1" style="shape=umlLifeline;perimeter=lifelinePerimeter;whiteSpace=wrap;html=1;container=0;dropTarget=0;collapsible=0;recursiveResize=0;outlineConnect=0;portConstraint=eastwest;size=46;fillColor=#DBEAFE;strokeColor=#2563EB;fontStyle=1;fontSize=12;fontColor=#0F172A;" value="Client Application" vertex="1">
+          <mxGeometry height="1556" width="174" x="484" y="70" as="geometry" />
+        </mxCell>
+        <mxCell id="seq07_Lapi" parent="1" style="shape=umlLifeline;perimeter=lifelinePerimeter;whiteSpace=wrap;html=1;container=0;dropTarget=0;collapsible=0;recursiveResize=0;outlineConnect=0;portConstraint=eastwest;size=46;fillColor=#D1FAE5;strokeColor=#047857;fontStyle=1;fontSize=12;fontColor=#0F172A;" value="Spring Boot REST API" vertex="1">
+          <mxGeometry height="1556" width="174" x="706" y="70" as="geometry" />
+        </mxCell>
+        <mxCell id="seq07_Ls3" parent="1" style="shape=umlLifeline;perimeter=lifelinePerimeter;whiteSpace=wrap;html=1;container=0;dropTarget=0;collapsible=0;recursiveResize=0;outlineConnect=0;portConstraint=eastwest;size=46;fillColor=#E2E8F0;strokeColor=#475569;fontStyle=1;fontSize=12;fontColor=#0F172A;" value="Private Object Storage (S3)" vertex="1">
+          <mxGeometry height="1556" width="174" x="928" y="70" as="geometry" />
+        </mxCell>
+        <mxCell id="seq07_Ldb" parent="1" style="shape=umlLifeline;perimeter=lifelinePerimeter;whiteSpace=wrap;html=1;container=0;dropTarget=0;collapsible=0;recursiveResize=0;outlineConnect=0;portConstraint=eastwest;size=46;fillColor=#EDE9FE;strokeColor=#6D28D9;fontStyle=1;fontSize=12;fontColor=#0F172A;" value="Application Database" vertex="1">
+          <mxGeometry height="1556" width="174" x="1150" y="70" as="geometry" />
+        </mxCell>
+        <mxCell id="seq07_Lfcm" parent="1" style="shape=umlLifeline;perimeter=lifelinePerimeter;whiteSpace=wrap;html=1;container=0;dropTarget=0;collapsible=0;recursiveResize=0;outlineConnect=0;portConstraint=eastwest;size=46;fillColor=#FFEDD5;strokeColor=#C2410C;fontStyle=1;fontSize=12;fontColor=#0F172A;" value="Firebase Cloud Messaging" vertex="1">
+          <mxGeometry height="1556" width="174" x="1372" y="70" as="geometry" />
+        </mxCell>
+        <mxCell id="seq07_11" parent="1" style="rounded=0;html=1;fillColor=#0F766E;strokeColor=none;fontColor=#FFFFFF;fontStyle=1;fontSize=13;align=left;spacingLeft=10;" value="A. Submit application" vertex="1">
+          <mxGeometry height="26" width="1526" x="30" y="136" as="geometry" />
+        </mxCell>
+        <mxCell id="seq07_12" edge="1" parent="1" style="html=1;endArrow=block;endFill=1;strokeColor=#334155;fontColor=#334155;fontSize=11;labelBackgroundColor=#FFFFFF;verticalAlign=bottom;" value="1. Fill kitchen profile, operating hours, national ID, permits,&lt;br&gt;agreement">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="127" y="210" as="sourcePoint" />
+            <mxPoint x="571" y="210" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="seq07_13" edge="1" parent="1" style="html=1;endArrow=block;endFill=1;strokeColor=#334155;fontColor=#334155;fontSize=11;labelBackgroundColor=#FFFFFF;verticalAlign=bottom;" value="2. POST /api/vendor-applications&lt;br&gt;(multipart/form-data) + Bearer">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="571" y="258" as="sourcePoint" />
+            <mxPoint x="793" y="258" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="seq07_14" edge="1" parent="1" style="html=1;endArrow=block;endFill=1;strokeColor=#334155;fontColor=#334155;fontSize=11;labelBackgroundColor=#FFFFFF;verticalAlign=bottom;" value="3. Eligibility: CUSTOMER • not VENDOR / ADMIN • one PENDING per user">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="793" y="292" as="sourcePoint" />
+            <mxPoint x="1237" y="292" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="seq07_15" edge="1" parent="1" style="html=1;endArrow=open;endFill=0;dashed=1;strokeColor=#DC2626;fontColor=#DC2626;fontSize=11;labelBackgroundColor=#FFFFFF;verticalAlign=bottom;" value="4. 409 / 403 – cannot apply">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="793" y="348" as="sourcePoint" />
+            <mxPoint x="571" y="348" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="seq07_16" edge="1" parent="1" style="endArrow=none;dashed=1;html=1;strokeColor=#64748B;" value="">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="30" y="376" as="sourcePoint" />
+            <mxPoint x="1556" y="376" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="seq07_17" parent="1" style="text;html=1;align=left;fontSize=11;fontStyle=2;fontColor=#475569;" value="[ eligible ]" vertex="1">
+          <mxGeometry height="18" width="900" x="38" y="377" as="geometry" />
+        </mxCell>
+        <mxCell id="seq07_18" edge="1" parent="1" style="html=1;endArrow=block;endFill=1;strokeColor=#334155;fontColor=#334155;fontSize=11;labelBackgroundColor=#FFFFFF;verticalAlign=bottom;" value="5. Upload PDF / JPG / PNG (type +&lt;br&gt;size limits, random object keys)">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="793" y="442" as="sourcePoint" />
+            <mxPoint x="1015" y="442" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="seq07_19" edge="1" parent="1" style="html=1;endArrow=open;endFill=0;dashed=1;strokeColor=#334155;fontColor=#334155;fontSize=11;labelBackgroundColor=#FFFFFF;verticalAlign=bottom;" value="6. Stored">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="1015" y="476" as="sourcePoint" />
+            <mxPoint x="793" y="476" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="seq07_20" edge="1" parent="1" style="html=1;endArrow=block;endFill=1;strokeColor=#334155;fontColor=#334155;fontSize=11;labelBackgroundColor=#FFFFFF;verticalAlign=bottom;" value="7. Insert KitchenApplication (PENDING) + KitchenApplicationDocument&lt;br&gt;keys only • VendorAgreementAcceptance">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="793" y="524" as="sourcePoint" />
+            <mxPoint x="1237" y="524" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="seq07_21" edge="1" parent="1" style="html=1;endArrow=open;endFill=0;dashed=1;strokeColor=#047857;fontColor=#047857;fontSize=11;labelBackgroundColor=#FFFFFF;verticalAlign=bottom;" value="8. 201 – application PENDING">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="793" y="558" as="sourcePoint" />
+            <mxPoint x="571" y="558" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="seq07_22" parent="1" style="rounded=0;html=1;fillColor=none;strokeColor=#64748B;strokeWidth=1.4;" value="" vertex="1">
+          <mxGeometry height="260" width="1526" x="30" y="314" as="geometry" />
+        </mxCell>
+        <mxCell id="seq07_23" parent="1" style="shape=card;size=8;html=1;fillColor=#F1F5F9;strokeColor=#64748B;fontStyle=1;fontSize=11;" value="alt" vertex="1">
+          <mxGeometry height="20" width="58" x="30" y="314" as="geometry" />
+        </mxCell>
+        <mxCell id="seq07_24" parent="1" style="text;html=1;align=left;fontSize=11;fontStyle=2;fontColor=#475569;" value="[ not eligible ]" vertex="1">
+          <mxGeometry height="20" width="900" x="96" y="314" as="geometry" />
+        </mxCell>
+        <mxCell id="seq07_25" parent="1" style="rounded=0;html=1;fillColor=#0F766E;strokeColor=none;fontColor=#FFFFFF;fontStyle=1;fontSize=13;align=left;spacingLeft=10;" value="B. Track or withdraw" vertex="1">
+          <mxGeometry height="26" width="1526" x="30" y="600" as="geometry" />
+        </mxCell>
+        <mxCell id="seq07_26" edge="1" parent="1" style="html=1;endArrow=block;endFill=1;strokeColor=#334155;fontColor=#334155;fontSize=11;labelBackgroundColor=#FFFFFF;verticalAlign=bottom;" value="9. GET /api/vendor-applications/me">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="571" y="660" as="sourcePoint" />
+            <mxPoint x="793" y="660" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="seq07_27" edge="1" parent="1" style="html=1;endArrow=open;endFill=0;dashed=1;strokeColor=#334155;fontColor=#334155;fontSize=11;labelBackgroundColor=#FFFFFF;verticalAlign=bottom;" value="10. Status + rejection reason">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="793" y="694" as="sourcePoint" />
+            <mxPoint x="571" y="694" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="seq07_28" edge="1" parent="1" style="html=1;endArrow=block;endFill=1;strokeColor=#334155;fontColor=#334155;fontSize=11;labelBackgroundColor=#FFFFFF;verticalAlign=bottom;" value="11. DELETE /api/vendor-&lt;br&gt;applications/me">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="571" y="764" as="sourcePoint" />
+            <mxPoint x="793" y="764" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="seq07_29" edge="1" parent="1" style="html=1;endArrow=block;endFill=1;strokeColor=#334155;fontColor=#334155;fontSize=11;labelBackgroundColor=#FFFFFF;verticalAlign=bottom;" value="12. PENDING → WITHDRAWN (only while PENDING)">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="793" y="798" as="sourcePoint" />
+            <mxPoint x="1237" y="798" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="seq07_30" parent="1" style="rounded=0;html=1;fillColor=none;strokeColor=#64748B;strokeWidth=1.4;" value="" vertex="1">
+          <mxGeometry height="98" width="1526" x="30" y="716" as="geometry" />
+        </mxCell>
+        <mxCell id="seq07_31" parent="1" style="shape=card;size=8;html=1;fillColor=#F1F5F9;strokeColor=#64748B;fontStyle=1;fontSize=11;" value="opt" vertex="1">
+          <mxGeometry height="20" width="58" x="30" y="716" as="geometry" />
+        </mxCell>
+        <mxCell id="seq07_32" parent="1" style="text;html=1;align=left;fontSize=11;fontStyle=2;fontColor=#475569;" value="[ applicant withdraws ]" vertex="1">
+          <mxGeometry height="20" width="900" x="96" y="716" as="geometry" />
+        </mxCell>
+        <mxCell id="seq07_33" parent="1" style="rounded=0;html=1;fillColor=#0F766E;strokeColor=none;fontColor=#FFFFFF;fontStyle=1;fontSize=13;align=left;spacingLeft=10;" value="C. Administrator review" vertex="1">
+          <mxGeometry height="26" width="1526" x="30" y="840" as="geometry" />
+        </mxCell>
+        <mxCell id="seq07_34" edge="1" parent="1" style="html=1;endArrow=block;endFill=1;strokeColor=#334155;fontColor=#334155;fontSize=11;labelBackgroundColor=#FFFFFF;verticalAlign=bottom;" value="13. Open verification queue">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="349" y="900" as="sourcePoint" />
+            <mxPoint x="571" y="900" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="seq07_35" edge="1" parent="1" style="html=1;endArrow=block;endFill=1;strokeColor=#334155;fontColor=#334155;fontSize=11;labelBackgroundColor=#FFFFFF;verticalAlign=bottom;" value="14. GET /api/admin/vendor-&lt;br&gt;applications?status=PENDING">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="571" y="948" as="sourcePoint" />
+            <mxPoint x="793" y="948" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="seq07_36" edge="1" parent="1" style="html=1;endArrow=block;endFill=1;strokeColor=#334155;fontColor=#334155;fontSize=11;labelBackgroundColor=#FFFFFF;verticalAlign=bottom;" value="15. List PENDING applications">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="793" y="982" as="sourcePoint" />
+            <mxPoint x="1237" y="982" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="seq07_37" edge="1" parent="1" style="html=1;endArrow=block;endFill=1;strokeColor=#334155;fontColor=#334155;fontSize=11;labelBackgroundColor=#FFFFFF;verticalAlign=bottom;" value="16. GET /api/admin/vendor-&lt;br&gt;applications/{id}">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="571" y="1030" as="sourcePoint" />
+            <mxPoint x="793" y="1030" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="seq07_38" edge="1" parent="1" style="html=1;endArrow=block;endFill=1;strokeColor=#334155;fontColor=#334155;fontSize=11;labelBackgroundColor=#FFFFFF;verticalAlign=bottom;" value="17. Create short-lived pre-signed&lt;br&gt;document links">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="793" y="1078" as="sourcePoint" />
+            <mxPoint x="1015" y="1078" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="seq07_39" edge="1" parent="1" style="html=1;endArrow=open;endFill=0;dashed=1;strokeColor=#334155;fontColor=#334155;fontSize=11;labelBackgroundColor=#FFFFFF;verticalAlign=bottom;" value="18. Application detail + pre-&lt;br&gt;signed links">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="793" y="1126" as="sourcePoint" />
+            <mxPoint x="571" y="1126" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="seq07_40" edge="1" parent="1" style="html=1;endArrow=block;endFill=1;strokeColor=#334155;fontColor=#334155;fontSize=11;labelBackgroundColor=#FFFFFF;verticalAlign=bottom;" value="19. Download ID / permits via pre-signed URL">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="571" y="1160" as="sourcePoint" />
+            <mxPoint x="1015" y="1160" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="seq07_41" parent="1" style="rounded=0;html=1;fillColor=#0F766E;strokeColor=none;fontColor=#FFFFFF;fontStyle=1;fontSize=13;align=left;spacingLeft=10;" value="D. Decision – transactional" vertex="1">
+          <mxGeometry height="26" width="1526" x="30" y="1186" as="geometry" />
+        </mxCell>
+        <mxCell id="seq07_42" edge="1" parent="1" style="html=1;endArrow=block;endFill=1;strokeColor=#334155;fontColor=#334155;fontSize=11;labelBackgroundColor=#FFFFFF;verticalAlign=bottom;" value="20. Approve, or reject with&lt;br&gt;reviewer feedback">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="349" y="1260" as="sourcePoint" />
+            <mxPoint x="571" y="1260" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="seq07_43" edge="1" parent="1" style="html=1;endArrow=block;endFill=1;strokeColor=#334155;fontColor=#334155;fontSize=11;labelBackgroundColor=#FFFFFF;verticalAlign=bottom;" value="21. PUT /api/admin/vendor-&lt;br&gt;applications/{id}/decision">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="571" y="1308" as="sourcePoint" />
+            <mxPoint x="793" y="1308" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="seq07_44" edge="1" parent="1" style="html=1;endArrow=block;endFill=1;strokeColor=#334155;fontColor=#334155;fontSize=11;labelBackgroundColor=#FFFFFF;verticalAlign=bottom;" value="22. ONE TRANSACTION: status APPROVED • grant VENDOR (keep CUSTOMER) •&lt;br&gt;create Kitchen • audit entry">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="793" y="1378" as="sourcePoint" />
+            <mxPoint x="1237" y="1378" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="seq07_45" edge="1" parent="1" style="endArrow=none;dashed=1;html=1;strokeColor=#64748B;" value="">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="30" y="1406" as="sourcePoint" />
+            <mxPoint x="1556" y="1406" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="seq07_46" parent="1" style="text;html=1;align=left;fontSize=11;fontStyle=2;fontColor=#475569;" value="[ REJECTED – reason required ]" vertex="1">
+          <mxGeometry height="18" width="900" x="38" y="1407" as="geometry" />
+        </mxCell>
+        <mxCell id="seq07_47" edge="1" parent="1" style="html=1;endArrow=block;endFill=1;strokeColor=#334155;fontColor=#334155;fontSize=11;labelBackgroundColor=#FFFFFF;verticalAlign=bottom;" value="23. ONE TRANSACTION: status REJECTED + reason • audit entry">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="793" y="1458" as="sourcePoint" />
+            <mxPoint x="1237" y="1458" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="seq07_48" parent="1" style="rounded=0;html=1;fillColor=none;strokeColor=#64748B;strokeWidth=1.4;" value="" vertex="1">
+          <mxGeometry height="144" width="1526" x="30" y="1330" as="geometry" />
+        </mxCell>
+        <mxCell id="seq07_49" parent="1" style="shape=card;size=8;html=1;fillColor=#F1F5F9;strokeColor=#64748B;fontStyle=1;fontSize=11;" value="alt" vertex="1">
+          <mxGeometry height="20" width="58" x="30" y="1330" as="geometry" />
+        </mxCell>
+        <mxCell id="seq07_50" parent="1" style="text;html=1;align=left;fontSize=11;fontStyle=2;fontColor=#475569;" value="[ APPROVED ]" vertex="1">
+          <mxGeometry height="20" width="900" x="96" y="1330" as="geometry" />
+        </mxCell>
+        <mxCell id="seq07_51" edge="1" parent="1" style="html=1;endArrow=block;endFill=1;strokeColor=#334155;fontColor=#334155;fontSize=11;labelBackgroundColor=#FFFFFF;verticalAlign=bottom;" value="24. Push decision to applicant device tokens">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="793" y="1508" as="sourcePoint" />
+            <mxPoint x="1459" y="1508" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="seq07_52" edge="1" parent="1" style="html=1;endArrow=open;endFill=0;dashed=1;strokeColor=#334155;fontColor=#334155;fontSize=11;labelBackgroundColor=#FFFFFF;verticalAlign=bottom;" value="25. APPROVED / REJECTED notification">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="1459" y="1542" as="sourcePoint" />
+            <mxPoint x="127" y="1542" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="seq07_53" edge="1" parent="1" style="html=1;endArrow=open;endFill=0;dashed=1;strokeColor=#047857;fontColor=#047857;fontSize=11;labelBackgroundColor=#FFFFFF;verticalAlign=bottom;" value="26. 200 – decision recorded">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="793" y="1576" as="sourcePoint" />
+            <mxPoint x="571" y="1576" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+  <diagram id="seq08" name="08 Seq – Kitchen, Menu &amp; Batches">
+    <mxGraphModel dx="1200" dy="700" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1322" pageHeight="1460" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="seq08_title" value="&lt;b style=&#39;font-size:18px;color:#0F766E&#39;&gt;TAB5A | SEQUENCE – VENDOR KITCHEN PROFILE, MENU, BATCH INVENTORY &amp; PROMOTIONS&lt;/b&gt;&lt;br&gt;&lt;span style=&#39;font-size:12px;color:#475569&#39;&gt;Subsystem 03 · Vendor (Kitchen Owner). Bearer = Authorization: Bearer &lt;Firebase ID token&gt; over TLS 1.3 · solid arrow = request · dashed arrow = response · endpoint paths follow the design doc; where it gives only a route group they are illustrative&lt;/span&gt;" style="text;html=1;align=left;verticalAlign=top;whiteSpace=wrap;" vertex="1" parent="1">
+          <mxGeometry x="30" y="8" width="1222" height="48" as="geometry" />
+        </mxCell>
+        <mxCell id="seq08_Lvend" value="Vendor (Kitchen Owner)" style="shape=umlLifeline;perimeter=lifelinePerimeter;whiteSpace=wrap;html=1;container=0;dropTarget=0;collapsible=0;recursiveResize=0;outlineConnect=0;portConstraint=eastwest;size=46;fillColor=#CCFBF1;strokeColor=#0F766E;fontStyle=1;fontSize=12;fontColor=#0F172A;" vertex="1" parent="1">
+          <mxGeometry x="40" y="70" width="202" height="1330" as="geometry" />
+        </mxCell>
+        <mxCell id="seq08_Lvc" value="Vendor Dashboard (client)" style="shape=umlLifeline;perimeter=lifelinePerimeter;whiteSpace=wrap;html=1;container=0;dropTarget=0;collapsible=0;recursiveResize=0;outlineConnect=0;portConstraint=eastwest;size=46;fillColor=#CCFBF1;strokeColor=#0F766E;fontStyle=1;fontSize=12;fontColor=#0F172A;" vertex="1" parent="1">
+          <mxGeometry x="290" y="70" width="202" height="1330" as="geometry" />
+        </mxCell>
+        <mxCell id="seq08_Lapi" value="Spring Boot REST API" style="shape=umlLifeline;perimeter=lifelinePerimeter;whiteSpace=wrap;html=1;container=0;dropTarget=0;collapsible=0;recursiveResize=0;outlineConnect=0;portConstraint=eastwest;size=46;fillColor=#D1FAE5;strokeColor=#047857;fontStyle=1;fontSize=12;fontColor=#0F172A;" vertex="1" parent="1">
+          <mxGeometry x="540" y="70" width="202" height="1330" as="geometry" />
+        </mxCell>
+        <mxCell id="seq08_Ldb" value="PostgreSQL" style="shape=umlLifeline;perimeter=lifelinePerimeter;whiteSpace=wrap;html=1;container=0;dropTarget=0;collapsible=0;recursiveResize=0;outlineConnect=0;portConstraint=eastwest;size=46;fillColor=#EDE9FE;strokeColor=#6D28D9;fontStyle=1;fontSize=12;fontColor=#0F172A;" vertex="1" parent="1">
+          <mxGeometry x="790" y="70" width="202" height="1330" as="geometry" />
+        </mxCell>
+        <mxCell id="seq08_Lcust" value="Customer App (client)" style="shape=umlLifeline;perimeter=lifelinePerimeter;whiteSpace=wrap;html=1;container=0;dropTarget=0;collapsible=0;recursiveResize=0;outlineConnect=0;portConstraint=eastwest;size=46;fillColor=#E0F2FE;strokeColor=#0369A1;fontStyle=1;fontSize=12;fontColor=#0F172A;" vertex="1" parent="1">
+          <mxGeometry x="1040" y="70" width="202" height="1330" as="geometry" />
+        </mxCell>
+        <mxCell id="seq08_11" value="A. Kitchen profile" style="rounded=0;html=1;fillColor=#0F766E;strokeColor=none;fontColor=#FFFFFF;fontStyle=1;fontSize=13;align=left;spacingLeft=10;" vertex="1" parent="1">
+          <mxGeometry x="30" y="136" width="1222" height="26" as="geometry" />
+        </mxCell>
+        <mxCell id="seq08_12" value="1. Edit hours, bio, location&lt;br&gt;coordinates, delivery zones, banner" style="html=1;endArrow=block;endFill=1;strokeColor=#334155;fontColor=#334155;fontSize=11;labelBackgroundColor=#FFFFFF;verticalAlign=bottom;" edge="1" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="141" y="210" as="sourcePoint" />
+            <mxPoint x="391" y="210" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="seq08_13" value="2. PUT /api/vendor/kitchen + Bearer" style="html=1;endArrow=block;endFill=1;strokeColor=#334155;fontColor=#334155;fontSize=11;labelBackgroundColor=#FFFFFF;verticalAlign=bottom;" edge="1" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="391" y="244" as="sourcePoint" />
+            <mxPoint x="641" y="244" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="seq08_14" value="" style="html=1;endArrow=block;endFill=1;strokeColor=#047857;" edge="1" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="641" y="260" as="sourcePoint" />
+            <mxPoint x="641" y="294" as="targetPoint" />
+            <Array as="points">
+              <mxPoint x="686" y="260" />
+              <mxPoint x="686" y="294" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="seq08_15" value="3. RBAC: VENDOR role; owner of this kitchen" style="text;html=1;align=left;verticalAlign=middle;fontSize=11;fontColor=#047857;whiteSpace=wrap;" vertex="1" parent="1">
+          <mxGeometry x="693" y="260" width="340" height="34" as="geometry" />
+        </mxCell>
+        <mxCell id="seq08_16" value="4. Update Kitchen" style="html=1;endArrow=block;endFill=1;strokeColor=#334155;fontColor=#334155;fontSize=11;labelBackgroundColor=#FFFFFF;verticalAlign=bottom;" edge="1" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="641" y="328" as="sourcePoint" />
+            <mxPoint x="891" y="328" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="seq08_17" value="5. 200" style="html=1;endArrow=open;endFill=0;dashed=1;strokeColor=#334155;fontColor=#334155;fontSize=11;labelBackgroundColor=#FFFFFF;verticalAlign=bottom;" edge="1" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="641" y="362" as="sourcePoint" />
+            <mxPoint x="391" y="362" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="seq08_18" value="B. Menu catalog – CRUD with allergen tags" style="rounded=0;html=1;fillColor=#0F766E;strokeColor=none;fontColor=#FFFFFF;fontStyle=1;fontSize=13;align=left;spacingLeft=10;" vertex="1" parent="1">
+          <mxGeometry x="30" y="388" width="1222" height="26" as="geometry" />
+        </mxCell>
+        <mxCell id="seq08_19" value="6. Create menu item (price, photo,&lt;br&gt;category, allergen tags)" style="html=1;endArrow=block;endFill=1;strokeColor=#334155;fontColor=#334155;fontSize=11;labelBackgroundColor=#FFFFFF;verticalAlign=bottom;" edge="1" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="141" y="462" as="sourcePoint" />
+            <mxPoint x="391" y="462" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="seq08_20" value="7. POST /api/vendor/menu-items" style="html=1;endArrow=block;endFill=1;strokeColor=#334155;fontColor=#334155;fontSize=11;labelBackgroundColor=#FFFFFF;verticalAlign=bottom;" edge="1" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="391" y="496" as="sourcePoint" />
+            <mxPoint x="641" y="496" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="seq08_21" value="" style="html=1;endArrow=block;endFill=1;strokeColor=#047857;" edge="1" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="641" y="512" as="sourcePoint" />
+            <mxPoint x="641" y="546" as="targetPoint" />
+            <Array as="points">
+              <mxPoint x="686" y="512" />
+              <mxPoint x="686" y="546" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="seq08_22" value="8. Validate: price &gt; 0 • standardized allergen tags" style="text;html=1;align=left;verticalAlign=middle;fontSize=11;fontColor=#047857;whiteSpace=wrap;" vertex="1" parent="1">
+          <mxGeometry x="693" y="512" width="340" height="34" as="geometry" />
+        </mxCell>
+        <mxCell id="seq08_23" value="9. Insert MenuItem + Allergen links" style="html=1;endArrow=block;endFill=1;strokeColor=#334155;fontColor=#334155;fontSize=11;labelBackgroundColor=#FFFFFF;verticalAlign=bottom;" edge="1" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="641" y="580" as="sourcePoint" />
+            <mxPoint x="891" y="580" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="seq08_24" value="10. 201 Created" style="html=1;endArrow=open;endFill=0;dashed=1;strokeColor=#334155;fontColor=#334155;fontSize=11;labelBackgroundColor=#FFFFFF;verticalAlign=bottom;" edge="1" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="641" y="614" as="sourcePoint" />
+            <mxPoint x="391" y="614" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="seq08_25" value="11. DELETE /api/vendor/menu-items/{id}" style="html=1;endArrow=block;endFill=1;strokeColor=#334155;fontColor=#334155;fontSize=11;labelBackgroundColor=#FFFFFF;verticalAlign=bottom;" edge="1" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="391" y="670" as="sourcePoint" />
+            <mxPoint x="641" y="670" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="seq08_26" value="12. Soft delete – hidden from catalog,&lt;br&gt;OrderItem history preserved" style="html=1;endArrow=block;endFill=1;strokeColor=#334155;fontColor=#334155;fontSize=11;labelBackgroundColor=#FFFFFF;verticalAlign=bottom;" edge="1" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="641" y="718" as="sourcePoint" />
+            <mxPoint x="891" y="718" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="seq08_27" value="" style="rounded=0;html=1;fillColor=none;strokeColor=#64748B;strokeWidth=1.4;" vertex="1" parent="1">
+          <mxGeometry x="30" y="636" width="1222" height="98" as="geometry" />
+        </mxCell>
+        <mxCell id="seq08_28" value="opt" style="shape=card;size=8;html=1;fillColor=#F1F5F9;strokeColor=#64748B;fontStyle=1;fontSize=11;" vertex="1" parent="1">
+          <mxGeometry x="30" y="636" width="58" height="20" as="geometry" />
+        </mxCell>
+        <mxCell id="seq08_29" value="[ vendor deletes an item ]" style="text;html=1;align=left;fontSize=11;fontStyle=2;fontColor=#475569;" vertex="1" parent="1">
+          <mxGeometry x="96" y="636" width="900" height="20" as="geometry" />
+        </mxCell>
+        <mxCell id="seq08_30" value="C. Daily batch inventory" style="rounded=0;html=1;fillColor=#0F766E;strokeColor=none;fontColor=#FFFFFF;fontStyle=1;fontSize=13;align=left;spacingLeft=10;" vertex="1" parent="1">
+          <mxGeometry x="30" y="760" width="1222" height="26" as="geometry" />
+        </mxCell>
+        <mxCell id="seq08_31" value="13. PUT daily batch cap per dish" style="html=1;endArrow=block;endFill=1;strokeColor=#334155;fontColor=#334155;fontSize=11;labelBackgroundColor=#FFFFFF;verticalAlign=bottom;" edge="1" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="391" y="820" as="sourcePoint" />
+            <mxPoint x="641" y="820" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="seq08_32" value="14. Upsert DailyBatch (cap, remaining)" style="html=1;endArrow=block;endFill=1;strokeColor=#334155;fontColor=#334155;fontSize=11;labelBackgroundColor=#FFFFFF;verticalAlign=bottom;" edge="1" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="641" y="854" as="sourcePoint" />
+            <mxPoint x="891" y="854" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="seq08_33" value="15. Toggle manual Sold Out" style="html=1;endArrow=block;endFill=1;strokeColor=#334155;fontColor=#334155;fontSize=11;labelBackgroundColor=#FFFFFF;verticalAlign=bottom;" edge="1" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="391" y="888" as="sourcePoint" />
+            <mxPoint x="641" y="888" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="seq08_34" value="16. Update availability flag" style="html=1;endArrow=block;endFill=1;strokeColor=#334155;fontColor=#334155;fontSize=11;labelBackgroundColor=#FFFFFF;verticalAlign=bottom;" edge="1" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="641" y="922" as="sourcePoint" />
+            <mxPoint x="891" y="922" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="seq08_35" value="Capacity is deducted on confirmed order placement; remaining = 0 → automatic Sold Out (see page 10)" style="shape=note;size=10;whiteSpace=wrap;html=1;fillColor=#FFFBEB;strokeColor=#D97706;fontSize=11;fontColor=#0F172A;" vertex="1" parent="1">
+          <mxGeometry x="540" y="936" width="452" height="44" as="geometry" />
+        </mxCell>
+        <mxCell id="seq08_36" value="D. Promotions &amp; announcements" style="rounded=0;html=1;fillColor=#0F766E;strokeColor=none;fontColor=#FFFFFF;fontStyle=1;fontSize=13;align=left;spacingLeft=10;" vertex="1" parent="1">
+          <mxGeometry x="30" y="1006" width="1222" height="26" as="geometry" />
+        </mxCell>
+        <mxCell id="seq08_37" value="17. POST FlashSale (percentage,&lt;br&gt;activation + expiration time)" style="html=1;endArrow=block;endFill=1;strokeColor=#334155;fontColor=#334155;fontSize=11;labelBackgroundColor=#FFFFFF;verticalAlign=bottom;" edge="1" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="391" y="1080" as="sourcePoint" />
+            <mxPoint x="641" y="1080" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="seq08_38" value="18. Insert FlashSale" style="html=1;endArrow=block;endFill=1;strokeColor=#334155;fontColor=#334155;fontSize=11;labelBackgroundColor=#FFFFFF;verticalAlign=bottom;" edge="1" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="641" y="1114" as="sourcePoint" />
+            <mxPoint x="891" y="1114" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="seq08_39" value="19. POST kitchen announcement banner" style="html=1;endArrow=block;endFill=1;strokeColor=#334155;fontColor=#334155;fontSize=11;labelBackgroundColor=#FFFFFF;verticalAlign=bottom;" edge="1" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="391" y="1148" as="sourcePoint" />
+            <mxPoint x="641" y="1148" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="seq08_40" value="20. Insert Announcement" style="html=1;endArrow=block;endFill=1;strokeColor=#334155;fontColor=#334155;fontSize=11;labelBackgroundColor=#FFFFFF;verticalAlign=bottom;" edge="1" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="641" y="1182" as="sourcePoint" />
+            <mxPoint x="891" y="1182" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="seq08_41" value="E. Public discovery (guest-accessible allowlist)" style="rounded=0;html=1;fillColor=#0F766E;strokeColor=none;fontColor=#FFFFFF;fontStyle=1;fontSize=13;align=left;spacingLeft=10;" vertex="1" parent="1">
+          <mxGeometry x="30" y="1208" width="1222" height="26" as="geometry" />
+        </mxCell>
+        <mxCell id="seq08_42" value="21. GET catalog search / menu browse (no auth required)" style="html=1;endArrow=block;endFill=1;strokeColor=#334155;fontColor=#334155;fontSize=11;labelBackgroundColor=#FFFFFF;verticalAlign=bottom;" edge="1" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="1141" y="1268" as="sourcePoint" />
+            <mxPoint x="641" y="1268" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="seq08_43" value="22. Query menu: exclude soft-deleted •&lt;br&gt;flag sold out • apply active FlashSale" style="html=1;endArrow=block;endFill=1;strokeColor=#334155;fontColor=#334155;fontSize=11;labelBackgroundColor=#FFFFFF;verticalAlign=bottom;" edge="1" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="641" y="1316" as="sourcePoint" />
+            <mxPoint x="891" y="1316" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="seq08_44" value="23. Results ≤ 1.0 s under normal load" style="html=1;endArrow=open;endFill=0;dashed=1;strokeColor=#047857;fontColor=#047857;fontSize=11;labelBackgroundColor=#FFFFFF;verticalAlign=bottom;" edge="1" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="641" y="1350" as="sourcePoint" />
+            <mxPoint x="1141" y="1350" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+  <diagram id="seq09" name="09 Seq – Food Hub &amp; Community">
+    <mxGraphModel dx="1200" dy="700" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1322" pageHeight="1548" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="seq09_title" value="&lt;b style=&#39;font-size:18px;color:#0F766E&#39;&gt;TAB5A | SEQUENCE – FOOD HUB, RECIPES, DUAL-MODE PUBLISHING &amp; ENGAGEMENT&lt;/b&gt;&lt;br&gt;&lt;span style=&#39;font-size:12px;color:#475569&#39;&gt;Subsystem 02 · Customer and Vendor. Bearer = Authorization: Bearer &lt;Firebase ID token&gt; over TLS 1.3 · solid arrow = request · dashed arrow = response · endpoint paths follow the design doc; where it gives only a route group they are illustrative&lt;/span&gt;" style="text;html=1;align=left;verticalAlign=top;whiteSpace=wrap;" vertex="1" parent="1">
+          <mxGeometry x="30" y="8" width="1222" height="48" as="geometry" />
+        </mxCell>
+        <mxCell id="seq09_Luser" value="Customer / Vendor" style="shape=umlLifeline;perimeter=lifelinePerimeter;whiteSpace=wrap;html=1;container=0;dropTarget=0;collapsible=0;recursiveResize=0;outlineConnect=0;portConstraint=eastwest;size=46;fillColor=#E0F2FE;strokeColor=#0369A1;fontStyle=1;fontSize=12;fontColor=#0F172A;" vertex="1" parent="1">
+          <mxGeometry x="40" y="70" width="202" height="1418" as="geometry" />
+        </mxCell>
+        <mxCell id="seq09_Lclient" value="Client Application" style="shape=umlLifeline;perimeter=lifelinePerimeter;whiteSpace=wrap;html=1;container=0;dropTarget=0;collapsible=0;recursiveResize=0;outlineConnect=0;portConstraint=eastwest;size=46;fillColor=#DBEAFE;strokeColor=#2563EB;fontStyle=1;fontSize=12;fontColor=#0F172A;" vertex="1" parent="1">
+          <mxGeometry x="290" y="70" width="202" height="1418" as="geometry" />
+        </mxCell>
+        <mxCell id="seq09_Lapi" value="Spring Boot REST API" style="shape=umlLifeline;perimeter=lifelinePerimeter;whiteSpace=wrap;html=1;container=0;dropTarget=0;collapsible=0;recursiveResize=0;outlineConnect=0;portConstraint=eastwest;size=46;fillColor=#D1FAE5;strokeColor=#047857;fontStyle=1;fontSize=12;fontColor=#0F172A;" vertex="1" parent="1">
+          <mxGeometry x="540" y="70" width="202" height="1418" as="geometry" />
+        </mxCell>
+        <mxCell id="seq09_Ldb" value="PostgreSQL" style="shape=umlLifeline;perimeter=lifelinePerimeter;whiteSpace=wrap;html=1;container=0;dropTarget=0;collapsible=0;recursiveResize=0;outlineConnect=0;portConstraint=eastwest;size=46;fillColor=#EDE9FE;strokeColor=#6D28D9;fontStyle=1;fontSize=12;fontColor=#0F172A;" vertex="1" parent="1">
+          <mxGeometry x="790" y="70" width="202" height="1418" as="geometry" />
+        </mxCell>
+        <mxCell id="seq09_Lreader" value="Customer (reader)" style="shape=umlLifeline;perimeter=lifelinePerimeter;whiteSpace=wrap;html=1;container=0;dropTarget=0;collapsible=0;recursiveResize=0;outlineConnect=0;portConstraint=eastwest;size=46;fillColor=#E0F2FE;strokeColor=#0369A1;fontStyle=1;fontSize=12;fontColor=#0F172A;" vertex="1" parent="1">
+          <mxGeometry x="1040" y="70" width="202" height="1418" as="geometry" />
+        </mxCell>
+        <mxCell id="seq09_11" value="A. Author and publish a recipe / post" style="rounded=0;html=1;fillColor=#0F766E;strokeColor=none;fontColor=#FFFFFF;fontStyle=1;fontSize=13;align=left;spacingLeft=10;" vertex="1" parent="1">
+          <mxGeometry x="30" y="136" width="1222" height="26" as="geometry" />
+        </mxCell>
+        <mxCell id="seq09_12" value="1. Create recipe: ingredient&lt;br&gt;quantities, prep time, dietary tags,&lt;br&gt;ordered steps" style="html=1;endArrow=block;endFill=1;strokeColor=#334155;fontColor=#334155;fontSize=11;labelBackgroundColor=#FFFFFF;verticalAlign=bottom;" edge="1" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="141" y="224" as="sourcePoint" />
+            <mxPoint x="391" y="224" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="seq09_13" value="2. Choose publishing mode: CUSTOMER or&lt;br&gt;VENDOR kitchen profile" style="html=1;endArrow=block;endFill=1;strokeColor=#334155;fontColor=#334155;fontSize=11;labelBackgroundColor=#FFFFFF;verticalAlign=bottom;" edge="1" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="141" y="272" as="sourcePoint" />
+            <mxPoint x="391" y="272" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="seq09_14" value="3. POST /api/recipes (mode) + Bearer" style="html=1;endArrow=block;endFill=1;strokeColor=#334155;fontColor=#334155;fontSize=11;labelBackgroundColor=#FFFFFF;verticalAlign=bottom;" edge="1" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="391" y="306" as="sourcePoint" />
+            <mxPoint x="641" y="306" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="seq09_15" value="4. Verify VENDOR role + owned Kitchen" style="html=1;endArrow=block;endFill=1;strokeColor=#334155;fontColor=#334155;fontSize=11;labelBackgroundColor=#FFFFFF;verticalAlign=bottom;" edge="1" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="641" y="362" as="sourcePoint" />
+            <mxPoint x="891" y="362" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="seq09_16" value="" style="endArrow=none;dashed=1;html=1;strokeColor=#64748B;" edge="1" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="30" y="390" as="sourcePoint" />
+            <mxPoint x="1252" y="390" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="seq09_17" value="[ mode = CUSTOMER context ]" style="text;html=1;align=left;fontSize=11;fontStyle=2;fontColor=#475569;" vertex="1" parent="1">
+          <mxGeometry x="38" y="391" width="900" height="18" as="geometry" />
+        </mxCell>
+        <mxCell id="seq09_18" value="5. Attach to customer profile" style="html=1;endArrow=block;endFill=1;strokeColor=#334155;fontColor=#334155;fontSize=11;labelBackgroundColor=#FFFFFF;verticalAlign=bottom;" edge="1" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="641" y="442" as="sourcePoint" />
+            <mxPoint x="891" y="442" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="seq09_19" value="" style="rounded=0;html=1;fillColor=none;strokeColor=#64748B;strokeWidth=1.4;" vertex="1" parent="1">
+          <mxGeometry x="30" y="328" width="1222" height="130" as="geometry" />
+        </mxCell>
+        <mxCell id="seq09_20" value="alt" style="shape=card;size=8;html=1;fillColor=#F1F5F9;strokeColor=#64748B;fontStyle=1;fontSize=11;" vertex="1" parent="1">
+          <mxGeometry x="30" y="328" width="58" height="20" as="geometry" />
+        </mxCell>
+        <mxCell id="seq09_21" value="[ mode = VENDOR kitchen context ]" style="text;html=1;align=left;fontSize=11;fontStyle=2;fontColor=#475569;" vertex="1" parent="1">
+          <mxGeometry x="96" y="328" width="900" height="20" as="geometry" />
+        </mxCell>
+        <mxCell id="seq09_22" value="6. Insert Recipe + Ingredient rows +&lt;br&gt;RecipeStep (ordered)" style="html=1;endArrow=block;endFill=1;strokeColor=#334155;fontColor=#334155;fontSize=11;labelBackgroundColor=#FFFFFF;verticalAlign=bottom;" edge="1" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="641" y="506" as="sourcePoint" />
+            <mxPoint x="891" y="506" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="seq09_23" value="7. 201 Created" style="html=1;endArrow=open;endFill=0;dashed=1;strokeColor=#047857;fontColor=#047857;fontSize=11;labelBackgroundColor=#FFFFFF;verticalAlign=bottom;" edge="1" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="641" y="540" as="sourcePoint" />
+            <mxPoint x="391" y="540" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="seq09_24" value="8. PUT /api/recipes/{id} (edit, author&lt;br&gt;only)" style="html=1;endArrow=block;endFill=1;strokeColor=#334155;fontColor=#334155;fontSize=11;labelBackgroundColor=#FFFFFF;verticalAlign=bottom;" edge="1" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="391" y="588" as="sourcePoint" />
+            <mxPoint x="641" y="588" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="seq09_25" value="9. Update recipe (ownership checked)" style="html=1;endArrow=block;endFill=1;strokeColor=#334155;fontColor=#334155;fontSize=11;labelBackgroundColor=#FFFFFF;verticalAlign=bottom;" edge="1" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="641" y="622" as="sourcePoint" />
+            <mxPoint x="891" y="622" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="seq09_26" value="B. Discovery feed" style="rounded=0;html=1;fillColor=#0F766E;strokeColor=none;fontColor=#FFFFFF;fontStyle=1;fontSize=13;align=left;spacingLeft=10;" vertex="1" parent="1">
+          <mxGeometry x="30" y="648" width="1222" height="26" as="geometry" />
+        </mxCell>
+        <mxCell id="seq09_27" value="10. Open feed, search keyword, filter tags, sort" style="html=1;endArrow=block;endFill=1;strokeColor=#334155;fontColor=#334155;fontSize=11;labelBackgroundColor=#FFFFFF;verticalAlign=bottom;" edge="1" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="1141" y="708" as="sourcePoint" />
+            <mxPoint x="391" y="708" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="seq09_28" value="11. GET feed ?q &amp;tag&lt;br&gt;&amp;sort=recent|saved|rated &amp;page" style="html=1;endArrow=block;endFill=1;strokeColor=#334155;fontColor=#334155;fontSize=11;labelBackgroundColor=#FFFFFF;verticalAlign=bottom;" edge="1" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="391" y="756" as="sourcePoint" />
+            <mxPoint x="641" y="756" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="seq09_29" value="12. Paginated query (recipes + posts)" style="html=1;endArrow=block;endFill=1;strokeColor=#334155;fontColor=#334155;fontSize=11;labelBackgroundColor=#FFFFFF;verticalAlign=bottom;" edge="1" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="641" y="790" as="sourcePoint" />
+            <mxPoint x="891" y="790" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="seq09_30" value="13. Page of results" style="html=1;endArrow=open;endFill=0;dashed=1;strokeColor=#047857;fontColor=#047857;fontSize=11;labelBackgroundColor=#FFFFFF;verticalAlign=bottom;" edge="1" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="641" y="824" as="sourcePoint" />
+            <mxPoint x="391" y="824" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="seq09_31" value="14. GET profile feed filtered by&lt;br&gt;publishing mode" style="html=1;endArrow=block;endFill=1;strokeColor=#334155;fontColor=#334155;fontSize=11;labelBackgroundColor=#FFFFFF;verticalAlign=bottom;" edge="1" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="391" y="872" as="sourcePoint" />
+            <mxPoint x="641" y="872" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="seq09_32" value="15. Query by author + mode" style="html=1;endArrow=block;endFill=1;strokeColor=#334155;fontColor=#334155;fontSize=11;labelBackgroundColor=#FFFFFF;verticalAlign=bottom;" edge="1" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="641" y="906" as="sourcePoint" />
+            <mxPoint x="891" y="906" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="seq09_33" value="C. Social engagement &amp; cookbook" style="rounded=0;html=1;fillColor=#0F766E;strokeColor=none;fontColor=#FFFFFF;fontStyle=1;fontSize=13;align=left;spacingLeft=10;" vertex="1" parent="1">
+          <mxGeometry x="30" y="932" width="1222" height="26" as="geometry" />
+        </mxCell>
+        <mxCell id="seq09_34" value="16. Like / unlike a post or recipe" style="html=1;endArrow=block;endFill=1;strokeColor=#334155;fontColor=#334155;fontSize=11;labelBackgroundColor=#FFFFFF;verticalAlign=bottom;" edge="1" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="1141" y="992" as="sourcePoint" />
+            <mxPoint x="391" y="992" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="seq09_35" value="17. Toggle like" style="html=1;endArrow=block;endFill=1;strokeColor=#334155;fontColor=#334155;fontSize=11;labelBackgroundColor=#FFFFFF;verticalAlign=bottom;" edge="1" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="391" y="1026" as="sourcePoint" />
+            <mxPoint x="641" y="1026" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="seq09_36" value="18. Insert / delete Likes (unique per&lt;br&gt;user + item)" style="html=1;endArrow=block;endFill=1;strokeColor=#334155;fontColor=#334155;fontSize=11;labelBackgroundColor=#FFFFFF;verticalAlign=bottom;" edge="1" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="641" y="1074" as="sourcePoint" />
+            <mxPoint x="891" y="1074" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="seq09_37" value="19. Comment" style="html=1;endArrow=block;endFill=1;strokeColor=#334155;fontColor=#334155;fontSize=11;labelBackgroundColor=#FFFFFF;verticalAlign=bottom;" edge="1" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="1141" y="1108" as="sourcePoint" />
+            <mxPoint x="391" y="1108" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="seq09_38" value="20. POST comment" style="html=1;endArrow=block;endFill=1;strokeColor=#334155;fontColor=#334155;fontSize=11;labelBackgroundColor=#FFFFFF;verticalAlign=bottom;" edge="1" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="391" y="1142" as="sourcePoint" />
+            <mxPoint x="641" y="1142" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="seq09_39" value="21. Insert Comment" style="html=1;endArrow=block;endFill=1;strokeColor=#334155;fontColor=#334155;fontSize=11;labelBackgroundColor=#FFFFFF;verticalAlign=bottom;" edge="1" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="641" y="1176" as="sourcePoint" />
+            <mxPoint x="891" y="1176" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="seq09_40" value="22. Follow a kitchen" style="html=1;endArrow=block;endFill=1;strokeColor=#334155;fontColor=#334155;fontSize=11;labelBackgroundColor=#FFFFFF;verticalAlign=bottom;" edge="1" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="1141" y="1210" as="sourcePoint" />
+            <mxPoint x="391" y="1210" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="seq09_41" value="23. POST follow" style="html=1;endArrow=block;endFill=1;strokeColor=#334155;fontColor=#334155;fontSize=11;labelBackgroundColor=#FFFFFF;verticalAlign=bottom;" edge="1" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="391" y="1244" as="sourcePoint" />
+            <mxPoint x="641" y="1244" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="seq09_42" value="24. Insert Follow" style="html=1;endArrow=block;endFill=1;strokeColor=#334155;fontColor=#334155;fontSize=11;labelBackgroundColor=#FFFFFF;verticalAlign=bottom;" edge="1" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="641" y="1278" as="sourcePoint" />
+            <mxPoint x="891" y="1278" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="seq09_43" value="25. Save recipe to cookbook" style="html=1;endArrow=block;endFill=1;strokeColor=#334155;fontColor=#334155;fontSize=11;labelBackgroundColor=#FFFFFF;verticalAlign=bottom;" edge="1" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="1141" y="1312" as="sourcePoint" />
+            <mxPoint x="391" y="1312" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="seq09_44" value="26. POST saved recipe" style="html=1;endArrow=block;endFill=1;strokeColor=#334155;fontColor=#334155;fontSize=11;labelBackgroundColor=#FFFFFF;verticalAlign=bottom;" edge="1" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="391" y="1346" as="sourcePoint" />
+            <mxPoint x="641" y="1346" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="seq09_45" value="27. Insert SavedRecipe" style="html=1;endArrow=block;endFill=1;strokeColor=#334155;fontColor=#334155;fontSize=11;labelBackgroundColor=#FFFFFF;verticalAlign=bottom;" edge="1" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="641" y="1380" as="sourcePoint" />
+            <mxPoint x="891" y="1380" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="seq09_46" value="Saved recipes are available in the personal cookbook for quick offline access" style="shape=note;size=10;whiteSpace=wrap;html=1;fillColor=#ECFDF5;strokeColor=#059669;fontSize=11;fontColor=#0F172A;" vertex="1" parent="1">
+          <mxGeometry x="290" y="1394" width="452" height="44" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+  <diagram id="seq10" name="10 Seq – Cart, Safety &amp; Checkout">
+    <mxGraphModel dx="1200" dy="700" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1626" pageHeight="2051" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="seq10_title" value="&lt;b style=&#39;font-size:18px;color:#0F766E&#39;&gt;TAB5A | SEQUENCE – CART, SMART SAFETY, CHECKOUT &amp; PAYMENT&lt;/b&gt;&lt;br&gt;&lt;span style=&#39;font-size:12px;color:#475569&#39;&gt;Subsystem 04 · Customer. Bearer = Authorization: Bearer &lt;Firebase ID token&gt; over TLS 1.3 · solid arrow = request · dashed arrow = response · endpoint paths follow the design doc; where it gives only a route group they are illustrative&lt;/span&gt;" style="text;html=1;align=left;verticalAlign=top;whiteSpace=wrap;" vertex="1" parent="1">
+          <mxGeometry x="30" y="8" width="1526" height="48" as="geometry" />
+        </mxCell>
+        <mxCell id="seq10_Lcust" value="Customer" style="shape=umlLifeline;perimeter=lifelinePerimeter;whiteSpace=wrap;html=1;container=0;dropTarget=0;collapsible=0;recursiveResize=0;outlineConnect=0;portConstraint=eastwest;size=46;fillColor=#E0F2FE;strokeColor=#0369A1;fontStyle=1;fontSize=12;fontColor=#0F172A;" vertex="1" parent="1">
+          <mxGeometry x="40" y="70" width="174" height="1921" as="geometry" />
+        </mxCell>
+        <mxCell id="seq10_Lclient" value="Client Application" style="shape=umlLifeline;perimeter=lifelinePerimeter;whiteSpace=wrap;html=1;container=0;dropTarget=0;collapsible=0;recursiveResize=0;outlineConnect=0;portConstraint=eastwest;size=46;fillColor=#DBEAFE;strokeColor=#2563EB;fontStyle=1;fontSize=12;fontColor=#0F172A;" vertex="1" parent="1">
+          <mxGeometry x="262" y="70" width="174" height="1921" as="geometry" />
+        </mxCell>
+        <mxCell id="seq10_Lapi" value="Spring Boot REST API" style="shape=umlLifeline;perimeter=lifelinePerimeter;whiteSpace=wrap;html=1;container=0;dropTarget=0;collapsible=0;recursiveResize=0;outlineConnect=0;portConstraint=eastwest;size=46;fillColor=#D1FAE5;strokeColor=#047857;fontStyle=1;fontSize=12;fontColor=#0F172A;" vertex="1" parent="1">
+          <mxGeometry x="484" y="70" width="174" height="1921" as="geometry" />
+        </mxCell>
+        <mxCell id="seq10_Lfb" value="Firebase Authentication" style="shape=umlLifeline;perimeter=lifelinePerimeter;whiteSpace=wrap;html=1;container=0;dropTarget=0;collapsible=0;recursiveResize=0;outlineConnect=0;portConstraint=eastwest;size=46;fillColor=#FFEDD5;strokeColor=#C2410C;fontStyle=1;fontSize=12;fontColor=#0F172A;" vertex="1" parent="1">
+          <mxGeometry x="706" y="70" width="174" height="1921" as="geometry" />
+        </mxCell>
+        <mxCell id="seq10_Ldb" value="PostgreSQL" style="shape=umlLifeline;perimeter=lifelinePerimeter;whiteSpace=wrap;html=1;container=0;dropTarget=0;collapsible=0;recursiveResize=0;outlineConnect=0;portConstraint=eastwest;size=46;fillColor=#EDE9FE;strokeColor=#6D28D9;fontStyle=1;fontSize=12;fontColor=#0F172A;" vertex="1" parent="1">
+          <mxGeometry x="928" y="70" width="174" height="1921" as="geometry" />
+        </mxCell>
+        <mxCell id="seq10_Lpay" value="Sandbox Payment Gateway" style="shape=umlLifeline;perimeter=lifelinePerimeter;whiteSpace=wrap;html=1;container=0;dropTarget=0;collapsible=0;recursiveResize=0;outlineConnect=0;portConstraint=eastwest;size=46;fillColor=#FEF9C3;strokeColor=#A16207;fontStyle=1;fontSize=12;fontColor=#0F172A;" vertex="1" parent="1">
+          <mxGeometry x="1150" y="70" width="174" height="1921" as="geometry" />
+        </mxCell>
+        <mxCell id="seq10_Lfcm" value="Firebase Cloud Messaging" style="shape=umlLifeline;perimeter=lifelinePerimeter;whiteSpace=wrap;html=1;container=0;dropTarget=0;collapsible=0;recursiveResize=0;outlineConnect=0;portConstraint=eastwest;size=46;fillColor=#FFEDD5;strokeColor=#C2410C;fontStyle=1;fontSize=12;fontColor=#0F172A;" vertex="1" parent="1">
+          <mxGeometry x="1372" y="70" width="174" height="1921" as="geometry" />
+        </mxCell>
+        <mxCell id="seq10_11" value="A. Add to cart – Smart Safety + batch capacity" style="rounded=0;html=1;fillColor=#0F766E;strokeColor=none;fontColor=#FFFFFF;fontStyle=1;fontSize=13;align=left;spacingLeft=10;" vertex="1" parent="1">
+          <mxGeometry x="30" y="136" width="1526" height="26" as="geometry" />
+        </mxCell>
+        <mxCell id="seq10_12" value="1. Tap “Add to cart” (menu item,&lt;br&gt;qty)" style="html=1;endArrow=block;endFill=1;strokeColor=#334155;fontColor=#334155;fontSize=11;labelBackgroundColor=#FFFFFF;verticalAlign=bottom;" edge="1" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="127" y="210" as="sourcePoint" />
+            <mxPoint x="349" y="210" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="seq10_13" value="2. POST /api/cart/items + Bearer" style="html=1;endArrow=block;endFill=1;strokeColor=#334155;fontColor=#334155;fontSize=11;labelBackgroundColor=#FFFFFF;verticalAlign=bottom;" edge="1" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="349" y="244" as="sourcePoint" />
+            <mxPoint x="571" y="244" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="seq10_14" value="3. Verify ID token" style="html=1;endArrow=block;endFill=1;strokeColor=#334155;fontColor=#334155;fontSize=11;labelBackgroundColor=#FFFFFF;verticalAlign=bottom;" edge="1" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="571" y="278" as="sourcePoint" />
+            <mxPoint x="793" y="278" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="seq10_15" value="4. uid valid" style="html=1;endArrow=open;endFill=0;dashed=1;strokeColor=#334155;fontColor=#334155;fontSize=11;labelBackgroundColor=#FFFFFF;verticalAlign=bottom;" edge="1" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="793" y="312" as="sourcePoint" />
+            <mxPoint x="571" y="312" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="seq10_16" value="5. Resolve user, roles, status, verified e-mail" style="html=1;endArrow=block;endFill=1;strokeColor=#334155;fontColor=#334155;fontSize=11;labelBackgroundColor=#FFFFFF;verticalAlign=bottom;" edge="1" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="571" y="346" as="sourcePoint" />
+            <mxPoint x="1015" y="346" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="seq10_17" value="DISABLED / banned → 403 · unverified e-mail on write → 403 · invalid token → 401" style="shape=note;size=10;whiteSpace=wrap;html=1;fillColor=#FEF2F2;strokeColor=#DC2626;fontSize=11;fontColor=#0F172A;" vertex="1" parent="1">
+          <mxGeometry x="484" y="360" width="174" height="74" as="geometry" />
+        </mxCell>
+        <mxCell id="seq10_18" value="6. Load MenuItem + allergen tags, customer AllergenProfile, DailyBatch&lt;br&gt;remaining" style="html=1;endArrow=block;endFill=1;strokeColor=#334155;fontColor=#334155;fontSize=11;labelBackgroundColor=#FFFFFF;verticalAlign=bottom;" edge="1" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="571" y="482" as="sourcePoint" />
+            <mxPoint x="1015" y="482" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="seq10_19" value="7. item, tags, profile, capacity" style="html=1;endArrow=open;endFill=0;dashed=1;strokeColor=#334155;fontColor=#334155;fontSize=11;labelBackgroundColor=#FFFFFF;verticalAlign=bottom;" edge="1" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="1015" y="516" as="sourcePoint" />
+            <mxPoint x="571" y="516" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="seq10_20" value="" style="html=1;endArrow=block;endFill=1;strokeColor=#047857;" edge="1" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="571" y="532" as="sourcePoint" />
+            <mxPoint x="571" y="570" as="targetPoint" />
+            <Array as="points">
+              <mxPoint x="616" y="532" />
+              <mxPoint x="616" y="570" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="seq10_21" value="8. SafetyEngine: allergen tags vs profile&lt;br&gt;CapacityCheck: qty ≤ remaining batch" style="text;html=1;align=left;verticalAlign=middle;fontSize=11;fontColor=#047857;whiteSpace=wrap;" vertex="1" parent="1">
+          <mxGeometry x="623" y="532" width="340" height="38" as="geometry" />
+        </mxCell>
+        <mxCell id="seq10_22" value="9. 409 – confirm clear cart" style="html=1;endArrow=open;endFill=0;dashed=1;strokeColor=#B45309;fontColor=#B45309;fontSize=11;labelBackgroundColor=#FFFFFF;verticalAlign=bottom;" edge="1" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="571" y="626" as="sourcePoint" />
+            <mxPoint x="349" y="626" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="seq10_23" value="10. Confirmation modal" style="html=1;endArrow=open;endFill=0;dashed=1;strokeColor=#B45309;fontColor=#B45309;fontSize=11;labelBackgroundColor=#FFFFFF;verticalAlign=bottom;" edge="1" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="349" y="660" as="sourcePoint" />
+            <mxPoint x="127" y="660" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="seq10_24" value="11. Confirm / cancel" style="html=1;endArrow=block;endFill=1;strokeColor=#334155;fontColor=#334155;fontSize=11;labelBackgroundColor=#FFFFFF;verticalAlign=bottom;" edge="1" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="127" y="694" as="sourcePoint" />
+            <mxPoint x="349" y="694" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="seq10_25" value="12. Retry with confirmClear = true" style="html=1;endArrow=block;endFill=1;strokeColor=#334155;fontColor=#334155;fontSize=11;labelBackgroundColor=#FFFFFF;verticalAlign=bottom;" edge="1" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="349" y="728" as="sourcePoint" />
+            <mxPoint x="571" y="728" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="seq10_26" value="" style="rounded=0;html=1;fillColor=none;strokeColor=#64748B;strokeWidth=1.4;" vertex="1" parent="1">
+          <mxGeometry x="30" y="592" width="1526" height="152" as="geometry" />
+        </mxCell>
+        <mxCell id="seq10_27" value="alt" style="shape=card;size=8;html=1;fillColor=#F1F5F9;strokeColor=#64748B;fontStyle=1;fontSize=11;" vertex="1" parent="1">
+          <mxGeometry x="30" y="592" width="58" height="20" as="geometry" />
+        </mxCell>
+        <mxCell id="seq10_28" value="[ item is from a different kitchen than the cart ]" style="text;html=1;align=left;fontSize=11;fontStyle=2;fontColor=#475569;" vertex="1" parent="1">
+          <mxGeometry x="96" y="592" width="900" height="20" as="geometry" />
+        </mxCell>
+        <mxCell id="seq10_29" value="13. 422 – blocking warning /&lt;br&gt;insufficient capacity" style="html=1;endArrow=open;endFill=0;dashed=1;strokeColor=#DC2626;fontColor=#DC2626;fontSize=11;labelBackgroundColor=#FFFFFF;verticalAlign=bottom;" edge="1" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="571" y="814" as="sourcePoint" />
+            <mxPoint x="349" y="814" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="seq10_30" value="" style="endArrow=none;dashed=1;html=1;strokeColor=#64748B;" edge="1" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="30" y="842" as="sourcePoint" />
+            <mxPoint x="1556" y="842" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="seq10_31" value="[ non-blocking warning or all checks pass ]" style="text;html=1;align=left;fontSize=11;fontStyle=2;fontColor=#475569;" vertex="1" parent="1">
+          <mxGeometry x="38" y="843" width="900" height="18" as="geometry" />
+        </mxCell>
+        <mxCell id="seq10_32" value="14. Upsert Cart + CartItem, recalc subtotal, packaging, fees, discounts" style="html=1;endArrow=block;endFill=1;strokeColor=#334155;fontColor=#334155;fontSize=11;labelBackgroundColor=#FFFFFF;verticalAlign=bottom;" edge="1" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="571" y="894" as="sourcePoint" />
+            <mxPoint x="1015" y="894" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="seq10_33" value="15. 200 – cart + non-blocking&lt;br&gt;safety warnings" style="html=1;endArrow=open;endFill=0;dashed=1;strokeColor=#047857;fontColor=#047857;fontSize=11;labelBackgroundColor=#FFFFFF;verticalAlign=bottom;" edge="1" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="571" y="942" as="sourcePoint" />
+            <mxPoint x="349" y="942" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="seq10_34" value="" style="rounded=0;html=1;fillColor=none;strokeColor=#64748B;strokeWidth=1.4;" vertex="1" parent="1">
+          <mxGeometry x="30" y="766" width="1526" height="192" as="geometry" />
+        </mxCell>
+        <mxCell id="seq10_35" value="alt" style="shape=card;size=8;html=1;fillColor=#F1F5F9;strokeColor=#64748B;fontStyle=1;fontSize=11;" vertex="1" parent="1">
+          <mxGeometry x="30" y="766" width="58" height="20" as="geometry" />
+        </mxCell>
+        <mxCell id="seq10_36" value="[ blocking allergen conflict or qty &gt; remaining batch ]" style="text;html=1;align=left;fontSize=11;fontStyle=2;fontColor=#475569;" vertex="1" parent="1">
+          <mxGeometry x="96" y="766" width="900" height="20" as="geometry" />
+        </mxCell>
+        <mxCell id="seq10_37" value="B. Checkout – fulfillment, pricing, loyalty, payment" style="rounded=0;html=1;fillColor=#0F766E;strokeColor=none;fontColor=#FFFFFF;fontStyle=1;fontSize=13;align=left;spacingLeft=10;" vertex="1" parent="1">
+          <mxGeometry x="30" y="984" width="1526" height="26" as="geometry" />
+        </mxCell>
+        <mxCell id="seq10_38" value="16. Checkout: Delivery (address)&lt;br&gt;or Pickup • COD or sandbox card /&lt;br&gt;wallet • redeem points" style="html=1;endArrow=block;endFill=1;strokeColor=#334155;fontColor=#334155;fontSize=11;labelBackgroundColor=#FFFFFF;verticalAlign=bottom;" edge="1" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="127" y="1072" as="sourcePoint" />
+            <mxPoint x="349" y="1072" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="seq10_39" value="17. POST /api/orders/checkout +&lt;br&gt;Bearer" style="html=1;endArrow=block;endFill=1;strokeColor=#334155;fontColor=#334155;fontSize=11;labelBackgroundColor=#FFFFFF;verticalAlign=bottom;" edge="1" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="349" y="1120" as="sourcePoint" />
+            <mxPoint x="571" y="1120" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="seq10_40" value="JWT filter + RBAC repeated on every request" style="shape=note;size=10;whiteSpace=wrap;html=1;fillColor=#ECFDF5;strokeColor=#059669;fontSize=11;fontColor=#0F172A;" vertex="1" parent="1">
+          <mxGeometry x="484" y="1134" width="396" height="29" as="geometry" />
+        </mxCell>
+        <mxCell id="seq10_41" value="18. Re-validate capacity • reserve batch qty • recalc totals • redeem&lt;br&gt;points" style="html=1;endArrow=block;endFill=1;strokeColor=#334155;fontColor=#334155;fontSize=11;labelBackgroundColor=#FFFFFF;verticalAlign=bottom;" edge="1" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="571" y="1211" as="sourcePoint" />
+            <mxPoint x="1015" y="1211" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="seq10_42" value="19. reservation OK (else 409 capacity conflict)" style="html=1;endArrow=open;endFill=0;dashed=1;strokeColor=#334155;fontColor=#334155;fontSize=11;labelBackgroundColor=#FFFFFF;verticalAlign=bottom;" edge="1" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="1015" y="1245" as="sourcePoint" />
+            <mxPoint x="571" y="1245" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="seq10_43" value="20. Create Order (pending, expires in 15 min) + Payment" style="html=1;endArrow=block;endFill=1;strokeColor=#334155;fontColor=#334155;fontSize=11;labelBackgroundColor=#FFFFFF;verticalAlign=bottom;" edge="1" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="571" y="1279" as="sourcePoint" />
+            <mxPoint x="1015" y="1279" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="seq10_44" value="21. Order → PLACED • OrderStatusHistory entry" style="html=1;endArrow=block;endFill=1;strokeColor=#334155;fontColor=#334155;fontSize=11;labelBackgroundColor=#FFFFFF;verticalAlign=bottom;" edge="1" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="571" y="1335" as="sourcePoint" />
+            <mxPoint x="1015" y="1335" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="seq10_45" value="" style="endArrow=none;dashed=1;html=1;strokeColor=#64748B;" edge="1" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="30" y="1363" as="sourcePoint" />
+            <mxPoint x="1556" y="1363" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="seq10_46" value="[ Sandbox card / wallet ]" style="text;html=1;align=left;fontSize=11;fontStyle=2;fontColor=#475569;" vertex="1" parent="1">
+          <mxGeometry x="38" y="1364" width="900" height="18" as="geometry" />
+        </mxCell>
+        <mxCell id="seq10_47" value="22. Create payment (amount, order ref, idempotency key)" style="html=1;endArrow=block;endFill=1;strokeColor=#334155;fontColor=#334155;fontSize=11;labelBackgroundColor=#FFFFFF;verticalAlign=bottom;" edge="1" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="571" y="1415" as="sourcePoint" />
+            <mxPoint x="1237" y="1415" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="seq10_48" value="23. Payment session" style="html=1;endArrow=open;endFill=0;dashed=1;strokeColor=#334155;fontColor=#334155;fontSize=11;labelBackgroundColor=#FFFFFF;verticalAlign=bottom;" edge="1" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="1237" y="1449" as="sourcePoint" />
+            <mxPoint x="571" y="1449" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="seq10_49" value="24. 202 – payment pending" style="html=1;endArrow=open;endFill=0;dashed=1;strokeColor=#334155;fontColor=#334155;fontSize=11;labelBackgroundColor=#FFFFFF;verticalAlign=bottom;" edge="1" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="571" y="1483" as="sourcePoint" />
+            <mxPoint x="349" y="1483" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="seq10_50" value="25. Customer completes simulated payment" style="html=1;endArrow=block;endFill=1;strokeColor=#334155;fontColor=#334155;fontSize=11;labelBackgroundColor=#FFFFFF;verticalAlign=bottom;" edge="1" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="349" y="1517" as="sourcePoint" />
+            <mxPoint x="1237" y="1517" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="seq10_51" value="26. Webhook callback (authenticity verified)" style="html=1;endArrow=block;endFill=1;strokeColor=#334155;fontColor=#334155;fontSize=11;labelBackgroundColor=#FFFFFF;verticalAlign=bottom;" edge="1" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="1237" y="1551" as="sourcePoint" />
+            <mxPoint x="571" y="1551" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="seq10_52" value="27. Ledger entry (unique key) • Payment PAID • Order → PLACED • history" style="html=1;endArrow=block;endFill=1;strokeColor=#334155;fontColor=#334155;fontSize=11;labelBackgroundColor=#FFFFFF;verticalAlign=bottom;" edge="1" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="571" y="1585" as="sourcePoint" />
+            <mxPoint x="1015" y="1585" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="seq10_53" value="Duplicate webhook → unique key hit → no second ledger entry, still return 200" style="shape=note;size=10;whiteSpace=wrap;html=1;fillColor=#FFFBEB;strokeColor=#D97706;fontSize=11;fontColor=#0F172A;" vertex="1" parent="1">
+          <mxGeometry x="484" y="1599" width="618" height="29" as="geometry" />
+        </mxCell>
+        <mxCell id="seq10_54" value="" style="rounded=0;html=1;fillColor=none;strokeColor=#64748B;strokeWidth=1.4;" vertex="1" parent="1">
+          <mxGeometry x="30" y="1301" width="1526" height="343" as="geometry" />
+        </mxCell>
+        <mxCell id="seq10_55" value="alt" style="shape=card;size=8;html=1;fillColor=#F1F5F9;strokeColor=#64748B;fontStyle=1;fontSize=11;" vertex="1" parent="1">
+          <mxGeometry x="30" y="1301" width="58" height="20" as="geometry" />
+        </mxCell>
+        <mxCell id="seq10_56" value="[ Cash on Delivery ]" style="text;html=1;align=left;fontSize=11;fontStyle=2;fontColor=#475569;" vertex="1" parent="1">
+          <mxGeometry x="96" y="1301" width="900" height="20" as="geometry" />
+        </mxCell>
+        <mxCell id="seq10_57" value="28. Order → EXPIRED • release reserved batch quantity • restore&lt;br&gt;redeemed points" style="html=1;endArrow=block;endFill=1;strokeColor=#334155;fontColor=#334155;fontSize=11;labelBackgroundColor=#FFFFFF;verticalAlign=bottom;" edge="1" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="571" y="1714" as="sourcePoint" />
+            <mxPoint x="1015" y="1714" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="seq10_58" value="" style="rounded=0;html=1;fillColor=none;strokeColor=#64748B;strokeWidth=1.4;" vertex="1" parent="1">
+          <mxGeometry x="30" y="1666" width="1526" height="64" as="geometry" />
+        </mxCell>
+        <mxCell id="seq10_59" value="opt" style="shape=card;size=8;html=1;fillColor=#F1F5F9;strokeColor=#64748B;fontStyle=1;fontSize=11;" vertex="1" parent="1">
+          <mxGeometry x="30" y="1666" width="58" height="20" as="geometry" />
+        </mxCell>
+        <mxCell id="seq10_60" value="[ unpaid after 15 minutes ]" style="text;html=1;align=left;fontSize=11;fontStyle=2;fontColor=#475569;" vertex="1" parent="1">
+          <mxGeometry x="96" y="1666" width="900" height="20" as="geometry" />
+        </mxCell>
+        <mxCell id="seq10_61" value="C. Confirmation" style="rounded=0;html=1;fillColor=#0F766E;strokeColor=none;fontColor=#FFFFFF;fontStyle=1;fontSize=13;align=left;spacingLeft=10;" vertex="1" parent="1">
+          <mxGeometry x="30" y="1756" width="1526" height="26" as="geometry" />
+        </mxCell>
+        <mxCell id="seq10_62" value="29. Push to vendor (new order) and customer (confirmation)" style="html=1;endArrow=block;endFill=1;strokeColor=#334155;fontColor=#334155;fontSize=11;labelBackgroundColor=#FFFFFF;verticalAlign=bottom;" edge="1" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="571" y="1816" as="sourcePoint" />
+            <mxPoint x="1459" y="1816" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="seq10_63" value="30. Delivered to registered device tokens" style="html=1;endArrow=open;endFill=0;dashed=1;strokeColor=#334155;fontColor=#334155;fontSize=11;labelBackgroundColor=#FFFFFF;verticalAlign=bottom;" edge="1" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="1459" y="1850" as="sourcePoint" />
+            <mxPoint x="349" y="1850" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="seq10_64" value="31. 201 – order confirmation +&lt;br&gt;tracking id" style="html=1;endArrow=open;endFill=0;dashed=1;strokeColor=#047857;fontColor=#047857;fontSize=11;labelBackgroundColor=#FFFFFF;verticalAlign=bottom;" edge="1" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="571" y="1898" as="sourcePoint" />
+            <mxPoint x="349" y="1898" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="seq10_65" value="Loyalty points accrue only after the order reaches COMPLETED (page 11), not at checkout" style="shape=note;size=10;whiteSpace=wrap;html=1;fillColor=#ECFDF5;strokeColor=#059669;fontSize=11;fontColor=#0F172A;" vertex="1" parent="1">
+          <mxGeometry x="484" y="1912" width="618" height="29" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+  <diagram id="seq11" name="11 Seq – Live Queue, Tracking &amp; Disputes">
+    <mxGraphModel dx="1200" dy="700" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1626" pageHeight="1813" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="seq11_title" value="&lt;b style=&#39;font-size:18px;color:#0F766E&#39;&gt;TAB5A | SEQUENCE – LIVE KITCHEN QUEUE, ORDER LIFECYCLE, REVIEWS &amp; COMPLAINTS&lt;/b&gt;&lt;br&gt;&lt;span style=&#39;font-size:12px;color:#475569&#39;&gt;Subsystem 05 · Customer, Vendor, Administrator. Bearer = Authorization: Bearer &lt;Firebase ID token&gt; over TLS 1.3 · solid arrow = request · dashed arrow = response · endpoint paths follow the design doc; where it gives only a route group they are illustrative&lt;/span&gt;" style="text;html=1;align=left;verticalAlign=top;whiteSpace=wrap;" vertex="1" parent="1">
+          <mxGeometry x="30" y="8" width="1526" height="48" as="geometry" />
+        </mxCell>
+        <mxCell id="seq11_Lcc" value="Customer App" style="shape=umlLifeline;perimeter=lifelinePerimeter;whiteSpace=wrap;html=1;container=0;dropTarget=0;collapsible=0;recursiveResize=0;outlineConnect=0;portConstraint=eastwest;size=46;fillColor=#DBEAFE;strokeColor=#2563EB;fontStyle=1;fontSize=12;fontColor=#0F172A;" vertex="1" parent="1">
+          <mxGeometry x="40" y="70" width="174" height="1683" as="geometry" />
+        </mxCell>
+        <mxCell id="seq11_Lvc" value="Vendor Dashboard" style="shape=umlLifeline;perimeter=lifelinePerimeter;whiteSpace=wrap;html=1;container=0;dropTarget=0;collapsible=0;recursiveResize=0;outlineConnect=0;portConstraint=eastwest;size=46;fillColor=#CCFBF1;strokeColor=#0F766E;fontStyle=1;fontSize=12;fontColor=#0F172A;" vertex="1" parent="1">
+          <mxGeometry x="262" y="70" width="174" height="1683" as="geometry" />
+        </mxCell>
+        <mxCell id="seq11_Lapi" value="Spring Boot REST API" style="shape=umlLifeline;perimeter=lifelinePerimeter;whiteSpace=wrap;html=1;container=0;dropTarget=0;collapsible=0;recursiveResize=0;outlineConnect=0;portConstraint=eastwest;size=46;fillColor=#D1FAE5;strokeColor=#047857;fontStyle=1;fontSize=12;fontColor=#0F172A;" vertex="1" parent="1">
+          <mxGeometry x="484" y="70" width="174" height="1683" as="geometry" />
+        </mxCell>
+        <mxCell id="seq11_Ldb" value="PostgreSQL" style="shape=umlLifeline;perimeter=lifelinePerimeter;whiteSpace=wrap;html=1;container=0;dropTarget=0;collapsible=0;recursiveResize=0;outlineConnect=0;portConstraint=eastwest;size=46;fillColor=#EDE9FE;strokeColor=#6D28D9;fontStyle=1;fontSize=12;fontColor=#0F172A;" vertex="1" parent="1">
+          <mxGeometry x="706" y="70" width="174" height="1683" as="geometry" />
+        </mxCell>
+        <mxCell id="seq11_Lrt" value="Real-time / Event Adapter" style="shape=umlLifeline;perimeter=lifelinePerimeter;whiteSpace=wrap;html=1;container=0;dropTarget=0;collapsible=0;recursiveResize=0;outlineConnect=0;portConstraint=eastwest;size=46;fillColor=#CFFAFE;strokeColor=#0E7490;fontStyle=1;fontSize=12;fontColor=#0F172A;" vertex="1" parent="1">
+          <mxGeometry x="928" y="70" width="174" height="1683" as="geometry" />
+        </mxCell>
+        <mxCell id="seq11_Lfcm" value="Firebase Cloud Messaging" style="shape=umlLifeline;perimeter=lifelinePerimeter;whiteSpace=wrap;html=1;container=0;dropTarget=0;collapsible=0;recursiveResize=0;outlineConnect=0;portConstraint=eastwest;size=46;fillColor=#FFEDD5;strokeColor=#C2410C;fontStyle=1;fontSize=12;fontColor=#0F172A;" vertex="1" parent="1">
+          <mxGeometry x="1150" y="70" width="174" height="1683" as="geometry" />
+        </mxCell>
+        <mxCell id="seq11_Lac" value="Admin Console" style="shape=umlLifeline;perimeter=lifelinePerimeter;whiteSpace=wrap;html=1;container=0;dropTarget=0;collapsible=0;recursiveResize=0;outlineConnect=0;portConstraint=eastwest;size=46;fillColor=#FCE7F3;strokeColor=#BE185D;fontStyle=1;fontSize=12;fontColor=#0F172A;" vertex="1" parent="1">
+          <mxGeometry x="1372" y="70" width="174" height="1683" as="geometry" />
+        </mxCell>
+        <mxCell id="seq11_11" value="A. New order reaches the kitchen" style="rounded=0;html=1;fillColor=#0F766E;strokeColor=none;fontColor=#FFFFFF;fontStyle=1;fontSize=13;align=left;spacingLeft=10;" vertex="1" parent="1">
+          <mxGeometry x="30" y="136" width="1526" height="26" as="geometry" />
+        </mxCell>
+        <mxCell id="seq11_12" value="1. Order PLACED +&lt;br&gt;OrderStatusHistory (initiator,&lt;br&gt;timestamp, note)" style="html=1;endArrow=block;endFill=1;strokeColor=#334155;fontColor=#334155;fontSize=11;labelBackgroundColor=#FFFFFF;verticalAlign=bottom;" edge="1" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="571" y="224" as="sourcePoint" />
+            <mxPoint x="793" y="224" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="seq11_13" value="2. Publish order event" style="html=1;endArrow=block;endFill=1;strokeColor=#334155;fontColor=#334155;fontSize=11;labelBackgroundColor=#FFFFFF;verticalAlign=bottom;" edge="1" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="571" y="258" as="sourcePoint" />
+            <mxPoint x="1015" y="258" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="seq11_14" value="3. Live queue update ≤ 2 s – grouped by urgency / scheduled time" style="html=1;endArrow=open;endFill=0;dashed=1;strokeColor=#334155;fontColor=#334155;fontSize=11;labelBackgroundColor=#FFFFFF;verticalAlign=bottom;" edge="1" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="1015" y="292" as="sourcePoint" />
+            <mxPoint x="349" y="292" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="seq11_15" value="4. Push to vendor devices" style="html=1;endArrow=block;endFill=1;strokeColor=#334155;fontColor=#334155;fontSize=11;labelBackgroundColor=#FFFFFF;verticalAlign=bottom;" edge="1" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="571" y="326" as="sourcePoint" />
+            <mxPoint x="1237" y="326" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="seq11_16" value="B. Order lifecycle" style="rounded=0;html=1;fillColor=#0F766E;strokeColor=none;fontColor=#FFFFFF;fontStyle=1;fontSize=13;align=left;spacingLeft=10;" vertex="1" parent="1">
+          <mxGeometry x="30" y="352" width="1526" height="26" as="geometry" />
+        </mxCell>
+        <mxCell id="seq11_17" value="5. PUT /api/orders/{id}/status →&lt;br&gt;ACCEPTED + Bearer" style="html=1;endArrow=block;endFill=1;strokeColor=#334155;fontColor=#334155;fontSize=11;labelBackgroundColor=#FFFFFF;verticalAlign=bottom;" edge="1" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="349" y="426" as="sourcePoint" />
+            <mxPoint x="571" y="426" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="seq11_18" value="" style="html=1;endArrow=block;endFill=1;strokeColor=#047857;" edge="1" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="571" y="442" as="sourcePoint" />
+            <mxPoint x="571" y="480" as="targetPoint" />
+            <Array as="points">
+              <mxPoint x="616" y="442" />
+              <mxPoint x="616" y="480" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="seq11_19" value="6. RBAC: VENDOR owns this kitchen&lt;br&gt;Validate allowed transition (state machine)" style="text;html=1;align=left;verticalAlign=middle;fontSize=11;fontColor=#047857;whiteSpace=wrap;" vertex="1" parent="1">
+          <mxGeometry x="623" y="442" width="340" height="38" as="geometry" />
+        </mxCell>
+        <mxCell id="seq11_20" value="7. Update Order • append immutable&lt;br&gt;OrderStatusHistory (initiator ID,&lt;br&gt;time, note)" style="html=1;endArrow=block;endFill=1;strokeColor=#334155;fontColor=#334155;fontSize=11;labelBackgroundColor=#FFFFFF;verticalAlign=bottom;" edge="1" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="571" y="542" as="sourcePoint" />
+            <mxPoint x="793" y="542" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="seq11_21" value="8. Publish status event" style="html=1;endArrow=block;endFill=1;strokeColor=#334155;fontColor=#334155;fontSize=11;labelBackgroundColor=#FFFFFF;verticalAlign=bottom;" edge="1" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="571" y="576" as="sourcePoint" />
+            <mxPoint x="1015" y="576" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="seq11_22" value="9. Customer tracking updated ≤ 2 s" style="html=1;endArrow=open;endFill=0;dashed=1;strokeColor=#334155;fontColor=#334155;fontSize=11;labelBackgroundColor=#FFFFFF;verticalAlign=bottom;" edge="1" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="1015" y="610" as="sourcePoint" />
+            <mxPoint x="127" y="610" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="seq11_23" value="10. Push status change to customer" style="html=1;endArrow=block;endFill=1;strokeColor=#334155;fontColor=#334155;fontSize=11;labelBackgroundColor=#FFFFFF;verticalAlign=bottom;" edge="1" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="571" y="644" as="sourcePoint" />
+            <mxPoint x="1237" y="644" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="seq11_24" value="Repeat the same steps for PREPARING → READY → OUT FOR DELIVERY (delivery only) → COMPLETED. Every transition is stored in OrderStatusHistory." style="shape=note;size=10;whiteSpace=wrap;html=1;fillColor=#F1F5F9;strokeColor=#94A3B8;fontSize=11;fontColor=#0F172A;" vertex="1" parent="1">
+          <mxGeometry x="40" y="658" width="396" height="59" as="geometry" />
+        </mxCell>
+        <mxCell id="seq11_25" value="11. PUT status → REJECTED (+ note)" style="html=1;endArrow=block;endFill=1;strokeColor=#334155;fontColor=#334155;fontSize=11;labelBackgroundColor=#FFFFFF;verticalAlign=bottom;" edge="1" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="349" y="773" as="sourcePoint" />
+            <mxPoint x="571" y="773" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="seq11_26" value="12. Order REJECTED • release batch&lt;br&gt;quantity • history" style="html=1;endArrow=block;endFill=1;strokeColor=#334155;fontColor=#334155;fontSize=11;labelBackgroundColor=#FFFFFF;verticalAlign=bottom;" edge="1" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="571" y="821" as="sourcePoint" />
+            <mxPoint x="793" y="821" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="seq11_27" value="" style="endArrow=none;dashed=1;html=1;strokeColor=#64748B;" edge="1" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="30" y="849" as="sourcePoint" />
+            <mxPoint x="1556" y="849" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="seq11_28" value="[ customer cancels (allowed states only) / payment expires ]" style="text;html=1;align=left;fontSize=11;fontStyle=2;fontColor=#475569;" vertex="1" parent="1">
+          <mxGeometry x="38" y="850" width="900" height="18" as="geometry" />
+        </mxCell>
+        <mxCell id="seq11_29" value="13. PUT status → CANCELLED" style="html=1;endArrow=block;endFill=1;strokeColor=#334155;fontColor=#334155;fontSize=11;labelBackgroundColor=#FFFFFF;verticalAlign=bottom;" edge="1" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="127" y="901" as="sourcePoint" />
+            <mxPoint x="571" y="901" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="seq11_30" value="14. Order CANCELLED / EXPIRED •&lt;br&gt;release batch quantity • history" style="html=1;endArrow=block;endFill=1;strokeColor=#334155;fontColor=#334155;fontSize=11;labelBackgroundColor=#FFFFFF;verticalAlign=bottom;" edge="1" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="571" y="949" as="sourcePoint" />
+            <mxPoint x="793" y="949" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="seq11_31" value="" style="rounded=0;html=1;fillColor=none;strokeColor=#64748B;strokeWidth=1.4;" vertex="1" parent="1">
+          <mxGeometry x="30" y="739" width="1526" height="226" as="geometry" />
+        </mxCell>
+        <mxCell id="seq11_32" value="alt" style="shape=card;size=8;html=1;fillColor=#F1F5F9;strokeColor=#64748B;fontStyle=1;fontSize=11;" vertex="1" parent="1">
+          <mxGeometry x="30" y="739" width="58" height="20" as="geometry" />
+        </mxCell>
+        <mxCell id="seq11_33" value="[ vendor rejects ]" style="text;html=1;align=left;fontSize=11;fontStyle=2;fontColor=#475569;" vertex="1" parent="1">
+          <mxGeometry x="96" y="739" width="900" height="20" as="geometry" />
+        </mxCell>
+        <mxCell id="seq11_34" value="C. Completion &amp; loyalty" style="rounded=0;html=1;fillColor=#0F766E;strokeColor=none;fontColor=#FFFFFF;fontStyle=1;fontSize=13;align=left;spacingLeft=10;" vertex="1" parent="1">
+          <mxGeometry x="30" y="991" width="1526" height="26" as="geometry" />
+        </mxCell>
+        <mxCell id="seq11_35" value="15. PUT status → COMPLETED" style="html=1;endArrow=block;endFill=1;strokeColor=#334155;fontColor=#334155;fontSize=11;labelBackgroundColor=#FFFFFF;verticalAlign=bottom;" edge="1" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="349" y="1051" as="sourcePoint" />
+            <mxPoint x="571" y="1051" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="seq11_36" value="16. Order COMPLETED • accrue&lt;br&gt;points (LoyaltyTransaction)" style="html=1;endArrow=block;endFill=1;strokeColor=#334155;fontColor=#334155;fontSize=11;labelBackgroundColor=#FFFFFF;verticalAlign=bottom;" edge="1" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="571" y="1099" as="sourcePoint" />
+            <mxPoint x="793" y="1099" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="seq11_37" value="D. Customer tracking, review &amp; complaint" style="rounded=0;html=1;fillColor=#0F766E;strokeColor=none;fontColor=#FFFFFF;fontStyle=1;fontSize=13;align=left;spacingLeft=10;" vertex="1" parent="1">
+          <mxGeometry x="30" y="1125" width="1526" height="26" as="geometry" />
+        </mxCell>
+        <mxCell id="seq11_38" value="17. GET /api/orders/{id} (status + history)" style="html=1;endArrow=block;endFill=1;strokeColor=#334155;fontColor=#334155;fontSize=11;labelBackgroundColor=#FFFFFF;verticalAlign=bottom;" edge="1" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="127" y="1185" as="sourcePoint" />
+            <mxPoint x="571" y="1185" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="seq11_39" value="18. Load order, items, history&lt;br&gt;(own orders only)" style="html=1;endArrow=block;endFill=1;strokeColor=#334155;fontColor=#334155;fontSize=11;labelBackgroundColor=#FFFFFF;verticalAlign=bottom;" edge="1" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="571" y="1233" as="sourcePoint" />
+            <mxPoint x="793" y="1233" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="seq11_40" value="19. Tracking details" style="html=1;endArrow=open;endFill=0;dashed=1;strokeColor=#334155;fontColor=#334155;fontSize=11;labelBackgroundColor=#FFFFFF;verticalAlign=bottom;" edge="1" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="571" y="1267" as="sourcePoint" />
+            <mxPoint x="127" y="1267" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="seq11_41" value="20. POST verified review (stars + text)" style="html=1;endArrow=block;endFill=1;strokeColor=#334155;fontColor=#334155;fontSize=11;labelBackgroundColor=#FFFFFF;verticalAlign=bottom;" edge="1" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="127" y="1323" as="sourcePoint" />
+            <mxPoint x="571" y="1323" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="seq11_42" value="21. Insert Review (verified)" style="html=1;endArrow=block;endFill=1;strokeColor=#334155;fontColor=#334155;fontSize=11;labelBackgroundColor=#FFFFFF;verticalAlign=bottom;" edge="1" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="571" y="1357" as="sourcePoint" />
+            <mxPoint x="793" y="1357" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="seq11_43" value="" style="endArrow=none;dashed=1;html=1;strokeColor=#64748B;" edge="1" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="30" y="1385" as="sourcePoint" />
+            <mxPoint x="1556" y="1385" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="seq11_44" value="[ order not completed ]" style="text;html=1;align=left;fontSize=11;fontStyle=2;fontColor=#475569;" vertex="1" parent="1">
+          <mxGeometry x="38" y="1386" width="900" height="18" as="geometry" />
+        </mxCell>
+        <mxCell id="seq11_45" value="22. 403 – not eligible for review" style="html=1;endArrow=open;endFill=0;dashed=1;strokeColor=#DC2626;fontColor=#DC2626;fontSize=11;labelBackgroundColor=#FFFFFF;verticalAlign=bottom;" edge="1" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="571" y="1437" as="sourcePoint" />
+            <mxPoint x="127" y="1437" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="seq11_46" value="" style="rounded=0;html=1;fillColor=none;strokeColor=#64748B;strokeWidth=1.4;" vertex="1" parent="1">
+          <mxGeometry x="30" y="1289" width="1526" height="164" as="geometry" />
+        </mxCell>
+        <mxCell id="seq11_47" value="alt" style="shape=card;size=8;html=1;fillColor=#F1F5F9;strokeColor=#64748B;fontStyle=1;fontSize=11;" vertex="1" parent="1">
+          <mxGeometry x="30" y="1289" width="58" height="20" as="geometry" />
+        </mxCell>
+        <mxCell id="seq11_48" value="[ order COMPLETED and owned by customer ]" style="text;html=1;align=left;fontSize=11;fontStyle=2;fontColor=#475569;" vertex="1" parent="1">
+          <mxGeometry x="96" y="1289" width="900" height="20" as="geometry" />
+        </mxCell>
+        <mxCell id="seq11_49" value="23. POST complaint ticket (order discrepancy)" style="html=1;endArrow=block;endFill=1;strokeColor=#334155;fontColor=#334155;fontSize=11;labelBackgroundColor=#FFFFFF;verticalAlign=bottom;" edge="1" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="127" y="1487" as="sourcePoint" />
+            <mxPoint x="571" y="1487" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="seq11_50" value="24. Insert Complaint (OPEN)" style="html=1;endArrow=block;endFill=1;strokeColor=#334155;fontColor=#334155;fontSize=11;labelBackgroundColor=#FFFFFF;verticalAlign=bottom;" edge="1" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="571" y="1521" as="sourcePoint" />
+            <mxPoint x="793" y="1521" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="seq11_51" value="E. Admin arbitration" style="rounded=0;html=1;fillColor=#0F766E;strokeColor=none;fontColor=#FFFFFF;fontStyle=1;fontSize=13;align=left;spacingLeft=10;" vertex="1" parent="1">
+          <mxGeometry x="30" y="1547" width="1526" height="26" as="geometry" />
+        </mxCell>
+        <mxCell id="seq11_52" value="25. GET complaints • PUT resolution" style="html=1;endArrow=block;endFill=1;strokeColor=#334155;fontColor=#334155;fontSize=11;labelBackgroundColor=#FFFFFF;verticalAlign=bottom;" edge="1" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="1459" y="1607" as="sourcePoint" />
+            <mxPoint x="571" y="1607" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="seq11_53" value="26. Complaint resolved • refund&lt;br&gt;approval or operational warning&lt;br&gt;(ModerationAction) • audit entry" style="html=1;endArrow=block;endFill=1;strokeColor=#334155;fontColor=#334155;fontSize=11;labelBackgroundColor=#FFFFFF;verticalAlign=bottom;" edge="1" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="571" y="1669" as="sourcePoint" />
+            <mxPoint x="793" y="1669" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="seq11_54" value="27. Notify customer and vendor" style="html=1;endArrow=block;endFill=1;strokeColor=#334155;fontColor=#334155;fontSize=11;labelBackgroundColor=#FFFFFF;verticalAlign=bottom;" edge="1" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="571" y="1703" as="sourcePoint" />
+            <mxPoint x="1237" y="1703" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+  <diagram id="seq12" name="12 Seq – Admin, Roles &amp; Moderation">
+    <mxGraphModel dx="1200" dy="700" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1322" pageHeight="1405" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="seq12_title" value="&lt;b style=&#39;font-size:18px;color:#0F766E&#39;&gt;TAB5A | SEQUENCE – ADMIN BOOTSTRAP, ROLE MANAGEMENT, MODERATION &amp; AUDIT&lt;/b&gt;&lt;br&gt;&lt;span style=&#39;font-size:12px;color:#475569&#39;&gt;Subsystems 01 + 06 · Administrator. Bearer = Authorization: Bearer &lt;Firebase ID token&gt; over TLS 1.3 · solid arrow = request · dashed arrow = response · endpoint paths follow the design doc; where it gives only a route group they are illustrative&lt;/span&gt;" style="text;html=1;align=left;verticalAlign=top;whiteSpace=wrap;" vertex="1" parent="1">
+          <mxGeometry x="30" y="8" width="1222" height="48" as="geometry" />
+        </mxCell>
+        <mxCell id="seq12_Lenv" value="Environment Config" style="shape=umlLifeline;perimeter=lifelinePerimeter;whiteSpace=wrap;html=1;container=0;dropTarget=0;collapsible=0;recursiveResize=0;outlineConnect=0;portConstraint=eastwest;size=46;fillColor=#F1F5F9;strokeColor=#64748B;fontStyle=1;fontSize=12;fontColor=#0F172A;" vertex="1" parent="1">
+          <mxGeometry x="40" y="70" width="202" height="1275" as="geometry" />
+        </mxCell>
+        <mxCell id="seq12_Lapi" value="Spring Boot REST API" style="shape=umlLifeline;perimeter=lifelinePerimeter;whiteSpace=wrap;html=1;container=0;dropTarget=0;collapsible=0;recursiveResize=0;outlineConnect=0;portConstraint=eastwest;size=46;fillColor=#D1FAE5;strokeColor=#047857;fontStyle=1;fontSize=12;fontColor=#0F172A;" vertex="1" parent="1">
+          <mxGeometry x="290" y="70" width="202" height="1275" as="geometry" />
+        </mxCell>
+        <mxCell id="seq12_Ldb" value="PostgreSQL" style="shape=umlLifeline;perimeter=lifelinePerimeter;whiteSpace=wrap;html=1;container=0;dropTarget=0;collapsible=0;recursiveResize=0;outlineConnect=0;portConstraint=eastwest;size=46;fillColor=#EDE9FE;strokeColor=#6D28D9;fontStyle=1;fontSize=12;fontColor=#0F172A;" vertex="1" parent="1">
+          <mxGeometry x="540" y="70" width="202" height="1275" as="geometry" />
+        </mxCell>
+        <mxCell id="seq12_Lac" value="Admin Console" style="shape=umlLifeline;perimeter=lifelinePerimeter;whiteSpace=wrap;html=1;container=0;dropTarget=0;collapsible=0;recursiveResize=0;outlineConnect=0;portConstraint=eastwest;size=46;fillColor=#FCE7F3;strokeColor=#BE185D;fontStyle=1;fontSize=12;fontColor=#0F172A;" vertex="1" parent="1">
+          <mxGeometry x="790" y="70" width="202" height="1275" as="geometry" />
+        </mxCell>
+        <mxCell id="seq12_Lfb" value="Firebase Authentication" style="shape=umlLifeline;perimeter=lifelinePerimeter;whiteSpace=wrap;html=1;container=0;dropTarget=0;collapsible=0;recursiveResize=0;outlineConnect=0;portConstraint=eastwest;size=46;fillColor=#FFEDD5;strokeColor=#C2410C;fontStyle=1;fontSize=12;fontColor=#0F172A;" vertex="1" parent="1">
+          <mxGeometry x="1040" y="70" width="202" height="1275" as="geometry" />
+        </mxCell>
+        <mxCell id="seq12_11" value="A. Admin bootstrap (application startup)" style="rounded=0;html=1;fillColor=#0F766E;strokeColor=none;fontColor=#FFFFFF;fontStyle=1;fontSize=13;align=left;spacingLeft=10;" vertex="1" parent="1">
+          <mxGeometry x="30" y="136" width="1222" height="26" as="geometry" />
+        </mxCell>
+        <mxCell id="seq12_12" value="1. Read ADMIN_EMAIL and&lt;br&gt;ADMIN_FIREBASE_UID" style="html=1;endArrow=block;endFill=1;strokeColor=#334155;fontColor=#334155;fontSize=11;labelBackgroundColor=#FFFFFF;verticalAlign=bottom;" edge="1" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="391" y="210" as="sourcePoint" />
+            <mxPoint x="141" y="210" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="seq12_13" value="2. Does an ADMIN exist?" style="html=1;endArrow=block;endFill=1;strokeColor=#334155;fontColor=#334155;fontSize=11;labelBackgroundColor=#FFFFFF;verticalAlign=bottom;" edge="1" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="391" y="244" as="sourcePoint" />
+            <mxPoint x="641" y="244" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="seq12_14" value="3. Create / link SQL user for that&lt;br&gt;firebase_uid with ADMIN role only" style="html=1;endArrow=block;endFill=1;strokeColor=#334155;fontColor=#334155;fontSize=11;labelBackgroundColor=#FFFFFF;verticalAlign=bottom;" edge="1" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="391" y="314" as="sourcePoint" />
+            <mxPoint x="641" y="314" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="seq12_15" value="4. Audit entry" style="html=1;endArrow=block;endFill=1;strokeColor=#334155;fontColor=#334155;fontSize=11;labelBackgroundColor=#FFFFFF;verticalAlign=bottom;" edge="1" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="391" y="348" as="sourcePoint" />
+            <mxPoint x="641" y="348" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="seq12_16" value="" style="rounded=0;html=1;fillColor=none;strokeColor=#64748B;strokeWidth=1.4;" vertex="1" parent="1">
+          <mxGeometry x="30" y="266" width="1222" height="98" as="geometry" />
+        </mxCell>
+        <mxCell id="seq12_17" value="opt" style="shape=card;size=8;html=1;fillColor=#F1F5F9;strokeColor=#64748B;fontStyle=1;fontSize=11;" vertex="1" parent="1">
+          <mxGeometry x="30" y="266" width="58" height="20" as="geometry" />
+        </mxCell>
+        <mxCell id="seq12_18" value="[ no admin in PostgreSQL ]" style="text;html=1;align=left;fontSize=11;fontStyle=2;fontColor=#475569;" vertex="1" parent="1">
+          <mxGeometry x="96" y="266" width="900" height="20" as="geometry" />
+        </mxCell>
+        <mxCell id="seq12_19" value="First admin account is created in Firebase once, out of band" style="shape=note;size=10;whiteSpace=wrap;html=1;fillColor=#F1F5F9;strokeColor=#94A3B8;fontSize=11;fontColor=#0F172A;" vertex="1" parent="1">
+          <mxGeometry x="40" y="378" width="1202" height="29" as="geometry" />
+        </mxCell>
+        <mxCell id="seq12_20" value="B. Promote / demote" style="rounded=0;html=1;fillColor=#0F766E;strokeColor=none;fontColor=#FFFFFF;fontStyle=1;fontSize=13;align=left;spacingLeft=10;" vertex="1" parent="1">
+          <mxGeometry x="30" y="433" width="1222" height="26" as="geometry" />
+        </mxCell>
+        <mxCell id="seq12_21" value="5. PUT /api/admin/users/{userId}/promote + Bearer" style="html=1;endArrow=block;endFill=1;strokeColor=#334155;fontColor=#334155;fontSize=11;labelBackgroundColor=#FFFFFF;verticalAlign=bottom;" edge="1" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="891" y="493" as="sourcePoint" />
+            <mxPoint x="391" y="493" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="seq12_22" value="" style="html=1;endArrow=block;endFill=1;strokeColor=#047857;" edge="1" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="391" y="509" as="sourcePoint" />
+            <mxPoint x="391" y="543" as="targetPoint" />
+            <Array as="points">
+              <mxPoint x="436" y="509" />
+              <mxPoint x="436" y="543" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="seq12_23" value="6. RBAC: ADMIN only" style="text;html=1;align=left;verticalAlign=middle;fontSize=11;fontColor=#047857;whiteSpace=wrap;" vertex="1" parent="1">
+          <mxGeometry x="443" y="509" width="340" height="34" as="geometry" />
+        </mxCell>
+        <mxCell id="seq12_24" value="7. Check target: not already ADMIN, not&lt;br&gt;VENDOR" style="html=1;endArrow=block;endFill=1;strokeColor=#334155;fontColor=#334155;fontSize=11;labelBackgroundColor=#FFFFFF;verticalAlign=bottom;" edge="1" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="391" y="591" as="sourcePoint" />
+            <mxPoint x="641" y="591" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="seq12_25" value="8. ONE TRANSACTION: replace CUSTOMER&lt;br&gt;with ADMIN • audit_log" style="html=1;endArrow=block;endFill=1;strokeColor=#334155;fontColor=#334155;fontSize=11;labelBackgroundColor=#FFFFFF;verticalAlign=bottom;" edge="1" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="391" y="661" as="sourcePoint" />
+            <mxPoint x="641" y="661" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="seq12_26" value="" style="endArrow=none;dashed=1;html=1;strokeColor=#64748B;" edge="1" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="30" y="689" as="sourcePoint" />
+            <mxPoint x="1252" y="689" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="seq12_27" value="[ already ADMIN or target is VENDOR ]" style="text;html=1;align=left;fontSize=11;fontStyle=2;fontColor=#475569;" vertex="1" parent="1">
+          <mxGeometry x="38" y="690" width="900" height="18" as="geometry" />
+        </mxCell>
+        <mxCell id="seq12_28" value="9. 409 Conflict" style="html=1;endArrow=open;endFill=0;dashed=1;strokeColor=#DC2626;fontColor=#DC2626;fontSize=11;labelBackgroundColor=#FFFFFF;verticalAlign=bottom;" edge="1" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="391" y="741" as="sourcePoint" />
+            <mxPoint x="891" y="741" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="seq12_29" value="" style="rounded=0;html=1;fillColor=none;strokeColor=#64748B;strokeWidth=1.4;" vertex="1" parent="1">
+          <mxGeometry x="30" y="613" width="1222" height="144" as="geometry" />
+        </mxCell>
+        <mxCell id="seq12_30" value="alt" style="shape=card;size=8;html=1;fillColor=#F1F5F9;strokeColor=#64748B;fontStyle=1;fontSize=11;" vertex="1" parent="1">
+          <mxGeometry x="30" y="613" width="58" height="20" as="geometry" />
+        </mxCell>
+        <mxCell id="seq12_31" value="[ valid ]" style="text;html=1;align=left;fontSize=11;fontStyle=2;fontColor=#475569;" vertex="1" parent="1">
+          <mxGeometry x="96" y="613" width="900" height="20" as="geometry" />
+        </mxCell>
+        <mxCell id="seq12_32" value="10. PUT /api/admin/users/{userId}/demote" style="html=1;endArrow=block;endFill=1;strokeColor=#334155;fontColor=#334155;fontSize=11;labelBackgroundColor=#FFFFFF;verticalAlign=bottom;" edge="1" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="891" y="791" as="sourcePoint" />
+            <mxPoint x="391" y="791" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="seq12_33" value="11. Never demote the last admin •&lt;br&gt;remove ADMIN, restore CUSTOMER •&lt;br&gt;audit_log (one transaction)" style="html=1;endArrow=block;endFill=1;strokeColor=#334155;fontColor=#334155;fontSize=11;labelBackgroundColor=#FFFFFF;verticalAlign=bottom;" edge="1" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="391" y="853" as="sourcePoint" />
+            <mxPoint x="641" y="853" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="seq12_34" value="C. Account status &amp; moderation" style="rounded=0;html=1;fillColor=#0F766E;strokeColor=none;fontColor=#FFFFFF;fontStyle=1;fontSize=13;align=left;spacingLeft=10;" vertex="1" parent="1">
+          <mxGeometry x="30" y="879" width="1222" height="26" as="geometry" />
+        </mxCell>
+        <mxCell id="seq12_35" value="12. PUT /api/admin/users/{userId}/status (ACTIVE / DISABLED)" style="html=1;endArrow=block;endFill=1;strokeColor=#334155;fontColor=#334155;fontSize=11;labelBackgroundColor=#FFFFFF;verticalAlign=bottom;" edge="1" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="891" y="939" as="sourcePoint" />
+            <mxPoint x="391" y="939" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="seq12_36" value="13. Admins cannot disable themselves •&lt;br&gt;update status + audit_log (one&lt;br&gt;transaction)" style="html=1;endArrow=block;endFill=1;strokeColor=#334155;fontColor=#334155;fontSize=11;labelBackgroundColor=#FFFFFF;verticalAlign=bottom;" edge="1" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="391" y="1001" as="sourcePoint" />
+            <mxPoint x="641" y="1001" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="seq12_37" value="14. Suspend / disable / ban a user or kitchen" style="html=1;endArrow=block;endFill=1;strokeColor=#334155;fontColor=#334155;fontSize=11;labelBackgroundColor=#FFFFFF;verticalAlign=bottom;" edge="1" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="891" y="1035" as="sourcePoint" />
+            <mxPoint x="391" y="1035" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="seq12_38" value="15. Insert ModerationAction + BanRecord&lt;br&gt;• audit entry" style="html=1;endArrow=block;endFill=1;strokeColor=#334155;fontColor=#334155;fontSize=11;labelBackgroundColor=#FFFFFF;verticalAlign=bottom;" edge="1" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="391" y="1083" as="sourcePoint" />
+            <mxPoint x="641" y="1083" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="seq12_39" value="Bans stay distinct from account status; both are enforced by the status resolver on the next request" style="shape=note;size=10;whiteSpace=wrap;html=1;fillColor=#FFFBEB;strokeColor=#D97706;fontSize=11;fontColor=#0F172A;" vertex="1" parent="1">
+          <mxGeometry x="290" y="1097" width="452" height="44" as="geometry" />
+        </mxCell>
+        <mxCell id="seq12_40" value="D. Audit history" style="rounded=0;html=1;fillColor=#0F766E;strokeColor=none;fontColor=#FFFFFF;fontStyle=1;fontSize=13;align=left;spacingLeft=10;" vertex="1" parent="1">
+          <mxGeometry x="30" y="1167" width="1222" height="26" as="geometry" />
+        </mxCell>
+        <mxCell id="seq12_41" value="16. GET /api/admin/audit-logs?page" style="html=1;endArrow=block;endFill=1;strokeColor=#334155;fontColor=#334155;fontSize=11;labelBackgroundColor=#FFFFFF;verticalAlign=bottom;" edge="1" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="891" y="1227" as="sourcePoint" />
+            <mxPoint x="391" y="1227" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="seq12_42" value="17. Query audit_log (paginated)" style="html=1;endArrow=block;endFill=1;strokeColor=#334155;fontColor=#334155;fontSize=11;labelBackgroundColor=#FFFFFF;verticalAlign=bottom;" edge="1" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="391" y="1261" as="sourcePoint" />
+            <mxPoint x="641" y="1261" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="seq12_43" value="18. Audit page" style="html=1;endArrow=open;endFill=0;dashed=1;strokeColor=#047857;fontColor=#047857;fontSize=11;labelBackgroundColor=#FFFFFF;verticalAlign=bottom;" edge="1" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="391" y="1295" as="sourcePoint" />
+            <mxPoint x="891" y="1295" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+  <diagram id="seq13" name="13 Seq – Analytics &amp; Reporting">
+    <mxGraphModel dx="1200" dy="700" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1072" pageHeight="804" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="seq13_title" value="&lt;b style=&#39;font-size:18px;color:#0F766E&#39;&gt;TAB5A | SEQUENCE – VENDOR ANALYTICS &amp; ADMIN REPORTING&lt;/b&gt;&lt;br&gt;&lt;span style=&#39;font-size:12px;color:#475569&#39;&gt;Subsystem 06 · Vendor and Administrator. Bearer = Authorization: Bearer &lt;Firebase ID token&gt; over TLS 1.3 · solid arrow = request · dashed arrow = response · endpoint paths follow the design doc; where it gives only a route group they are illustrative&lt;/span&gt;" style="text;html=1;align=left;verticalAlign=top;whiteSpace=wrap;" vertex="1" parent="1">
+          <mxGeometry x="30" y="8" width="972" height="48" as="geometry" />
+        </mxCell>
+        <mxCell id="seq13_Lvc" value="Vendor Dashboard" style="shape=umlLifeline;perimeter=lifelinePerimeter;whiteSpace=wrap;html=1;container=0;dropTarget=0;collapsible=0;recursiveResize=0;outlineConnect=0;portConstraint=eastwest;size=46;fillColor=#CCFBF1;strokeColor=#0F766E;fontStyle=1;fontSize=12;fontColor=#0F172A;" vertex="1" parent="1">
+          <mxGeometry x="40" y="70" width="202" height="674" as="geometry" />
+        </mxCell>
+        <mxCell id="seq13_Lac" value="Admin Console" style="shape=umlLifeline;perimeter=lifelinePerimeter;whiteSpace=wrap;html=1;container=0;dropTarget=0;collapsible=0;recursiveResize=0;outlineConnect=0;portConstraint=eastwest;size=46;fillColor=#FCE7F3;strokeColor=#BE185D;fontStyle=1;fontSize=12;fontColor=#0F172A;" vertex="1" parent="1">
+          <mxGeometry x="290" y="70" width="202" height="674" as="geometry" />
+        </mxCell>
+        <mxCell id="seq13_Lapi" value="Spring Boot REST API" style="shape=umlLifeline;perimeter=lifelinePerimeter;whiteSpace=wrap;html=1;container=0;dropTarget=0;collapsible=0;recursiveResize=0;outlineConnect=0;portConstraint=eastwest;size=46;fillColor=#D1FAE5;strokeColor=#047857;fontStyle=1;fontSize=12;fontColor=#0F172A;" vertex="1" parent="1">
+          <mxGeometry x="540" y="70" width="202" height="674" as="geometry" />
+        </mxCell>
+        <mxCell id="seq13_Ldb" value="PostgreSQL" style="shape=umlLifeline;perimeter=lifelinePerimeter;whiteSpace=wrap;html=1;container=0;dropTarget=0;collapsible=0;recursiveResize=0;outlineConnect=0;portConstraint=eastwest;size=46;fillColor=#EDE9FE;strokeColor=#6D28D9;fontStyle=1;fontSize=12;fontColor=#0F172A;" vertex="1" parent="1">
+          <mxGeometry x="790" y="70" width="202" height="674" as="geometry" />
+        </mxCell>
+        <mxCell id="seq13_11" value="A. Vendor operational &amp; sales analytics" style="rounded=0;html=1;fillColor=#0F766E;strokeColor=none;fontColor=#FFFFFF;fontStyle=1;fontSize=13;align=left;spacingLeft=10;" vertex="1" parent="1">
+          <mxGeometry x="30" y="136" width="972" height="26" as="geometry" />
+        </mxCell>
+        <mxCell id="seq13_12" value="1. GET /api/vendor/analytics?range + Bearer" style="html=1;endArrow=block;endFill=1;strokeColor=#334155;fontColor=#334155;fontSize=11;labelBackgroundColor=#FFFFFF;verticalAlign=bottom;" edge="1" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="141" y="196" as="sourcePoint" />
+            <mxPoint x="641" y="196" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="seq13_13" value="" style="html=1;endArrow=block;endFill=1;strokeColor=#047857;" edge="1" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="641" y="212" as="sourcePoint" />
+            <mxPoint x="641" y="250" as="targetPoint" />
+            <Array as="points">
+              <mxPoint x="686" y="212" />
+              <mxPoint x="686" y="250" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="seq13_14" value="2. RBAC: VENDOR → own kitchen only&lt;br&gt;ReportingService" style="text;html=1;align=left;verticalAlign=middle;fontSize=11;fontColor=#047857;whiteSpace=wrap;" vertex="1" parent="1">
+          <mxGeometry x="693" y="212" width="340" height="38" as="geometry" />
+        </mxCell>
+        <mxCell id="seq13_15" value="3. Aggregate: gross revenue, AOV, peak&lt;br&gt;sales windows, batch sell-out velocity" style="html=1;endArrow=block;endFill=1;strokeColor=#334155;fontColor=#334155;fontSize=11;labelBackgroundColor=#FFFFFF;verticalAlign=bottom;" edge="1" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="641" y="298" as="sourcePoint" />
+            <mxPoint x="891" y="298" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="seq13_16" value="4. Aggregate: prep cycle time,&lt;br&gt;rejection / cancellation ratios" style="html=1;endArrow=block;endFill=1;strokeColor=#334155;fontColor=#334155;fontSize=11;labelBackgroundColor=#FFFFFF;verticalAlign=bottom;" edge="1" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="641" y="346" as="sourcePoint" />
+            <mxPoint x="891" y="346" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="seq13_17" value="5. Aggregate: repeat-order frequency,&lt;br&gt;loyalty balance trends" style="html=1;endArrow=block;endFill=1;strokeColor=#334155;fontColor=#334155;fontSize=11;labelBackgroundColor=#FFFFFF;verticalAlign=bottom;" edge="1" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="641" y="394" as="sourcePoint" />
+            <mxPoint x="891" y="394" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="seq13_18" value="6. Result sets" style="html=1;endArrow=open;endFill=0;dashed=1;strokeColor=#334155;fontColor=#334155;fontSize=11;labelBackgroundColor=#FFFFFF;verticalAlign=bottom;" edge="1" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="891" y="428" as="sourcePoint" />
+            <mxPoint x="641" y="428" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="seq13_19" value="7. KPI payload (charts / tables)" style="html=1;endArrow=open;endFill=0;dashed=1;strokeColor=#047857;fontColor=#047857;fontSize=11;labelBackgroundColor=#FFFFFF;verticalAlign=bottom;" edge="1" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="641" y="462" as="sourcePoint" />
+            <mxPoint x="141" y="462" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="seq13_20" value="B. Admin retention &amp; compliance views" style="rounded=0;html=1;fillColor=#0F766E;strokeColor=none;fontColor=#FFFFFF;fontStyle=1;fontSize=13;align=left;spacingLeft=10;" vertex="1" parent="1">
+          <mxGeometry x="30" y="488" width="972" height="26" as="geometry" />
+        </mxCell>
+        <mxCell id="seq13_21" value="8. GET /api/admin/reports + Bearer" style="html=1;endArrow=block;endFill=1;strokeColor=#334155;fontColor=#334155;fontSize=11;labelBackgroundColor=#FFFFFF;verticalAlign=bottom;" edge="1" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="391" y="548" as="sourcePoint" />
+            <mxPoint x="641" y="548" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="seq13_22" value="" style="html=1;endArrow=block;endFill=1;strokeColor=#047857;" edge="1" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="641" y="564" as="sourcePoint" />
+            <mxPoint x="641" y="598" as="targetPoint" />
+            <Array as="points">
+              <mxPoint x="686" y="564" />
+              <mxPoint x="686" y="598" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="seq13_23" value="9. RBAC: ADMIN only" style="text;html=1;align=left;verticalAlign=middle;fontSize=11;fontColor=#047857;whiteSpace=wrap;" vertex="1" parent="1">
+          <mxGeometry x="693" y="564" width="340" height="34" as="geometry" />
+        </mxCell>
+        <mxCell id="seq13_24" value="10. Customer retention, repeat orders,&lt;br&gt;loyalty liability, moderation /&lt;br&gt;compliance counts" style="html=1;endArrow=block;endFill=1;strokeColor=#334155;fontColor=#334155;fontSize=11;labelBackgroundColor=#FFFFFF;verticalAlign=bottom;" edge="1" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="641" y="660" as="sourcePoint" />
+            <mxPoint x="891" y="660" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="seq13_25" value="11. Report payload" style="html=1;endArrow=open;endFill=0;dashed=1;strokeColor=#047857;fontColor=#047857;fontSize=11;labelBackgroundColor=#FFFFFF;verticalAlign=bottom;" edge="1" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="641" y="694" as="sourcePoint" />
+            <mxPoint x="391" y="694" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

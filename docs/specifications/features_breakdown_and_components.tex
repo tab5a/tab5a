@@ -1,0 +1,410 @@
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[margin=0.85in]{geometry}
+\usepackage[utf8]{inputenc}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{enumitem}
+\usepackage{amsmath}
+\usepackage{xcolor}
+\usepackage{titlesec}
+\usepackage{float}
+\usepackage{hyperref}
+
+\hypersetup{
+    colorlinks=true,
+    linkcolor=blue!70!black,
+    citecolor=blue!70!black,
+    urlcolor=blue!70!black
+}
+
+\begin{document}
+
+\begin{titlepage}
+    \centering
+    \vspace*{0.5cm}
+    
+    {\LARGE \textbf{Alexandria University}}\\[0.25cm]
+    {\Large \textbf{Faculty of Engineering}}\\[0.2cm]
+    {\large Computer and Systems Engineering Department}\\[0.5cm]
+    {\large \textbf{CSE322: Software Engineering --- Fall 2026}}\\[3cm]
+
+    \rule{\linewidth}{1.2pt}\\[0.6cm]
+    {\huge \textbf{Tab5a Platform}}\\[0.4cm]
+    {\LARGE \textbf{Design Phase Delivery}}\\[0.6cm]
+    \rule{\linewidth}{1.2pt}\\[3.5cm]
+
+    {\large \textbf{Project Team Members:}}\\[0.5cm]
+    \begin{tabular}{ll}
+        \textbf{Student Name} & \textbf{Student ID} \\
+        \midrule
+        Abdelrahman Ibrahim Abdelghany & 23010506 \\
+        Ahmed Mohamed Gabr & 23010233 \\
+        Esraa Abdelhay Mohamed & 23010276 \\
+        Jana Mohamed Rashed & 23010359 \\
+        Mohamed Abdallah Ahmed & 23010763 \\
+        Nour Ahmed Mahmoud Khalil & 23010913 \\
+    \end{tabular}
+
+    \vfill
+
+    {\large October 2026}
+\end{titlepage}
+
+\clearpage
+\pagenumbering{arabic}
+\setcounter{page}{1}
+
+\section{System Requirements Specification}
+\label{sec:system_requirements}
+
+System requirements are formally specified into \textbf{Functional Requirements (FR)} and \textbf{Non-Functional Requirements (NFR)} following IEEE 830 / ISO 29148 standards.
+
+\subsection{Functional Requirements (FR)}
+\label{subsec:functional_requirements}
+
+\begin{table}[H]
+\centering
+\footnotesize
+\renewcommand{\arraystretch}{1.08}
+\begin{tabularx}{\textwidth}{p{2.3cm} X p{2.2cm} p{1.8cm}}
+\toprule
+\textbf{Req ID} & \textbf{Requirement Statement (The system shall...)} & \textbf{Primary Actor} & \textbf{Priority} \\
+\midrule
+\multicolumn{4}{l}{\textbf{Domain 1: User \& Access Management}} \\
+\midrule
+\textbf{FR-AUTH-01} & Authenticate users via email/password and Google OAuth 2.0 single sign-on using Firebase Authentication. & All Users & Mandatory \\
+\textbf{FR-AUTH-02} & Enforce Role-Based Access Control restricting system endpoints to \texttt{CUSTOMER}, \texttt{VENDOR}, or \texttt{ADMIN} roles. & System & Mandatory \\
+\textbf{FR-AUTH-03} & Temporarily lock account authentication after 5 consecutive failed sign-in attempts for 15 minutes. & System & Mandatory \\
+\textbf{FR-AUTH-04} & Register multi-device FCM push notification tokens for verified user accounts. & Customer, Vendor & Desirable \\
+\midrule
+\multicolumn{4}{l}{\textbf{Domain 2: Food Hub \& Community Feed}} \\
+\midrule
+\textbf{FR-COMM-01} & Allow users to create, edit, and publish step-by-step recipes with ingredients, preparation times, and dietary tags. & Customer, Vendor & Mandatory \\
+\textbf{FR-COMM-02} & Support dual publishing modes permitting posts to appear under either a Customer profile or a Vendor kitchen profile. & Customer, Vendor & Mandatory \\
+\textbf{FR-COMM-03} & Allow authenticated users to like, comment on, and share community posts and recipes. & Customer, Vendor & Mandatory \\
+\textbf{FR-COMM-04} & Enable customers to bookmark and save recipes into a personal saved cookbook collection. & Customer & Mandatory \\
+\midrule
+\multicolumn{4}{l}{\textbf{Domain 3: Vendor Kitchen \& Menu Management}} \\
+\midrule
+\textbf{FR-KITCH-01} & Enable prospective vendors to submit onboarding applications with health permits, national IDs, and operating hours. & Vendor & Mandatory \\
+\textbf{FR-KITCH-02} & Provide menu item CRUD management with photo uploads, positive price validation, and standardized allergen tagging. & Vendor & Mandatory \\
+\textbf{FR-KITCH-03} & Implement soft-deletion for menu items to preserve historical order references while hiding items from catalog search. & Vendor & Mandatory \\
+\textbf{FR-KITCH-04} & Configure daily preparation batch caps per dish and automatically decrement available stock upon confirmed order placement. & Vendor, System & Mandatory \\
+\textbf{FR-KITCH-05} & Allow vendors to create time-limited flash sales with percentage discounts and publish kitchen announcement banners. & Vendor & Desirable \\
+\bottomrule
+\end{tabularx}
+\caption{System Functional Requirements Specification (Domains 1--3)}
+\label{tab:fr_spec_part1}
+\end{table}
+
+\begin{table}[H]
+\centering
+\footnotesize
+\renewcommand{\arraystretch}{1.08}
+\begin{tabularx}{\textwidth}{p{2.3cm} X p{2.2cm} p{1.8cm}}
+\toprule
+\textbf{Req ID} & \textbf{Requirement Statement (The system shall...)} & \textbf{Primary Actor} & \textbf{Priority} \\
+\midrule
+\multicolumn{4}{l}{\textbf{Domain 4: Cart, Checkout \& Smart Safety}} \\
+\midrule
+\textbf{FR-CART-01} & Maintain a persistent multi-item cart isolated to dishes from a single home kitchen per checkout session. & Customer & Mandatory \\
+\textbf{FR-CART-02} & Validate requested item quantities against the kitchen's remaining daily batch capacity prior to cart addition. & Customer, System & Mandatory \\
+\textbf{FR-CART-03} & Cross-reference menu item allergen tags against the customer's recorded allergen profile and generate safety warning alerts. & Customer, System & Mandatory \\
+\textbf{FR-CART-04} & Allow customers to select between Home Delivery (with address selection) and Kitchen/Meeting-Point Pickup. & Customer & Mandatory \\
+\textbf{FR-CART-05} & Process payments via Cash on Delivery or sandbox payment gateway, supporting loyalty points accrual and checkout redemption. & Customer & Mandatory \\
+\midrule
+\multicolumn{4}{l}{\textbf{Domain 5: Order Handling \& Live Kitchen Queue}} \\
+\midrule
+\textbf{FR-ORD-01} & Display incoming orders in real-time on a live kitchen queue dashboard categorized by operational urgency. & Vendor & Mandatory \\
+\textbf{FR-ORD-02} & Transition order lifecycle statuses through the strictly audited state flow: \texttt{PLACED} $\rightarrow$ \texttt{ACCEPTED} $\rightarrow$ \texttt{PREPARING} $\rightarrow$ \texttt{READY} $\rightarrow$ \texttt{OUT\_FOR\_DELIVERY} $\rightarrow$ \texttt{COMPLETED}. & Vendor, System & Mandatory \\
+\textbf{FR-ORD-03} & Record every status change with an initiator ID, timestamp, and transition note in an immutable order status history log. & System & Mandatory \\
+\textbf{FR-ORD-04} & Enable customers to submit star ratings and verified text reviews for completed food orders. & Customer & Mandatory \\
+\textbf{FR-ORD-05} & Allow customers to submit formal complaint tickets regarding order discrepancies, routing them to administrative arbitration. & Customer, Admin & Mandatory \\
+\midrule
+\multicolumn{4}{l}{\textbf{Domain 6: Vendor Analytics \& Administration Engine}} \\
+\midrule
+\textbf{FR-ADM-01} & Generate operational analytics for vendors tracking revenue trends, batch sell-out velocity, and kitchen preparation speed. & Vendor & Mandatory \\
+\textbf{FR-ADM-02} & Provide an administrative verification queue to inspect and approve or reject submitted kitchen onboarding applications. & Administrator & Mandatory \\
+\textbf{FR-ADM-03} & Enable platform administrators to suspend, disable, or ban fraudulent or non-compliant user and kitchen accounts. & Administrator & Mandatory \\
+\textbf{FR-ADM-04} & Track platform-wide customer retention, loyalty point liabilities, and system-wide operational compliance logs. & Administrator & Desirable \\
+\bottomrule
+\end{tabularx}
+\caption{System Functional Requirements Specification (Domains 4--6)}
+\label{tab:fr_spec_part2}
+\end{table}
+
+\clearpage
+\subsection{Non-Functional Requirements (NFR)}
+\label{subsec:non_functional_requirements}
+
+Non-functional requirements specify the quality attributes, operational constraints, and architectural boundaries governing the Tab5a platform, classified according to standard software quality models.
+
+\begin{table}[H]
+\centering
+\small
+\renewcommand{\arraystretch}{1.15}
+\begin{tabularx}{\textwidth}{p{2.6cm} p{2.2cm} X p{2.2cm}}
+\toprule
+\textbf{Req ID} & \textbf{Quality Pillar} & \textbf{Requirement Specification (Measurable Criteria)} & \textbf{Category} \\
+\midrule
+\textbf{NFR-SEC-01} & Security & All network communications shall be encrypted using TLS 1.3. Backend REST APIs shall validate cryptographically signed JWT Bearer tokens on every authenticated request. & Security \\
+\textbf{NFR-SEC-02} & Security & Raw passwords shall never reside on application servers; user credentials and identity authentication shall be delegated entirely to Firebase Authentication. & Security \\
+\textbf{NFR-SEC-03} & Security & Sensitive infrastructure credentials, API keys, and database passwords shall be injected via environment variables and never committed to source control. & Security \\
+\midrule
+\textbf{NFR-PERF-01} & Performance & Catalog search queries, menu browsing, and cart calculations shall respond with an end-to-end API latency of $\le 1.0\text{ second}$ under normal load conditions. & Performance \\
+\textbf{NFR-PERF-02} & Performance & Live order queue state transitions shall propagate to connected vendor and customer client interfaces within $\le 2.0\text{ seconds}$. & Performance \\
+\midrule
+\textbf{NFR-REL-01} & Reliability & Digital payment webhook callbacks shall be strictly idempotent; processing duplicate transaction notifications shall produce no duplicate ledger entries. & Reliability \\
+\textbf{NFR-REL-02} & Reliability & Unpaid checkout orders shall automatically expire after a 15-minute timeout window, automatically restoring reserved batch quantities to available stock. & Reliability \\
+\textbf{NFR-REL-03} & Reliability & The relational database shall enforce referential integrity across all transactional entities, ensuring zero orphaned records upon soft-deletion. & Reliability \\
+\midrule
+\textbf{NFR-USA-01} & Usability & The system shall display prominent, non-blocking and blocking visual alerts whenever a cart dish contains allergens flagged in the user's medical profile. & Usability \& Safety \\
+\textbf{NFR-USA-02} & Usability & Adding an item from a different kitchen shall prompt an explicit, non-destructive modal warning before clearing the active cart. & Usability \\
+\bottomrule
+\end{tabularx}
+\caption{System Non-Functional Requirements (Quality Attributes Specification)}
+\label{tab:nfr_spec}
+\end{table}
+
+\clearpage
+\section{System Features Breakdown (Functional Decomposition)}
+\label{sec:features_breakdown}
+
+This section provides a consolidated, hierarchical functional breakdown of the \textbf{Tab5a} platform. To ensure complete architectural consistency across the project, all individual module specifications developed by the team have been synchronized with the domain model established in our Entity-Relationship Diagram (ERD) and high-level Class Diagram.
+
+The platform is decomposed into six cohesive functional subsystems, mapped across primary actors: \textbf{Customer}, \textbf{Vendor} (Home Kitchen Operator), and \textbf{Platform Administrator}.
+
+\vspace{0.4cm}
+
+\subsection{Subsystem 1: User \& Access Management}
+\label{subsec:feat_auth}
+
+\noindent\textbf{Primary Actors:} Customer, Vendor, Administrator, Guest \\
+\textbf{Key Domain Entities:} \texttt{User}, \texttt{DeviceToken}
+
+\vspace{0.35cm}
+
+\begin{itemize}[leftmargin=*, itemsep=4pt, topsep=2pt]
+    \item \textbf{Authentication \& Identity Federation:}
+    \begin{itemize}[nosep]
+        \item Email/password registration and Google OAuth 2.0 single sign-on via Firebase Authentication client SDK.
+        \item Automatic account linking across identical verified email addresses.
+        \item Stateless authentication via cryptographically signed JWT Bearer tokens passed to Spring Boot backend services.
+    \end{itemize}
+    \item \textbf{Profile \& Role-Based Access Control (RBAC):}
+    \begin{itemize}[nosep]
+        \item Automatic database synchronization creating a local \texttt{User} record upon initial authentication, keyed by unique \texttt{firebaseUid}.
+        \item Enforcement of three strict roles: \texttt{CUSTOMER} (default), \texttt{VENDOR} (promoted upon kitchen onboarding approval), and \texttt{ADMIN} (pre-seeded platform administrator).
+        \item User profile management, saved delivery addresses, contact numbers, and dietary/allergen preferences.
+    \end{itemize}
+    \item \textbf{Security \& Governance:}
+    \begin{itemize}[nosep]
+        \item Automatic brute-force prevention with progressive account lockouts after repeated failed sign-ins (\texttt{lockUntil}).
+        \item Immediate token invalidation and request blocking for disabled or banned accounts (\texttt{isBanned}).
+        \item Multi-device push notification registry storing active Firebase Cloud Messaging (FCM) tokens (\texttt{DeviceToken}).
+    \end{itemize}
+\end{itemize}
+
+\vspace{0.4cm}
+
+\subsection{Subsystem 2: Food Hub \& Community Feed Engine}
+\label{subsec:feat_community}
+
+\noindent\textbf{Primary Actors:} Customer, Vendor \\
+\textbf{Key Domain Entities:} \texttt{Recipe}, \texttt{RecipeStep}, \texttt{Ingredient}, \texttt{SavedRecipe}, \texttt{Follow}, \texttt{Likes}
+
+\vspace{0.35cm}
+
+\begin{itemize}[leftmargin=*, itemsep=4pt, topsep=2pt]
+    \item \textbf{Community Recipe Authoring \& Discovery:}
+    \begin{itemize}[nosep]
+        \item Step-by-step recipe publication including structured ingredient quantities, preparation times, dietary tags, and ordered execution steps (\texttt{RecipeStep}).
+        \item Paginated culinary discovery feed supporting keyword search, tag filtering, and algorithmic sorting (most recent, most saved, top rated).
+    \end{itemize}
+    \item \textbf{Dual-Mode Social Publishing:}
+    \begin{itemize}[nosep]
+        \item Dual publishing context allowing users to publish posts in either \texttt{CUSTOMER} mode (home-cooking experiences, tips) or \texttt{VENDOR} mode (kitchen updates, behind-the-scenes).
+        \item Dedicated user profiles filtering posts and authored recipes based on active mode.
+    \end{itemize}
+    \item \textbf{Social Engagement \& Bookmarking:}
+    \begin{itemize}[nosep]
+        \item Interactive engagement features including post/recipe liking via toggle junctions, structured comments, and kitchen following (\texttt{Follow}).
+        \item Personal cookbook bookmarking allowing customers to save favorite recipes for quick offline access (\texttt{SavedRecipe}).
+    \end{itemize}
+\end{itemize}
+
+\vspace{0.4cm}
+
+\subsection{Subsystem 3: Vendor Kitchen \& Menu Management}
+\label{subsec:feat_kitchen}
+
+\noindent\textbf{Primary Actors:} Vendor (Kitchen Owner), Administrator \\
+\textbf{Key Domain Entities:} \texttt{Kitchen}, \texttt{KitchenApplication}, \texttt{MenuItem}, \texttt{Allergen}, \texttt{FlashSale}, \texttt{Announcement}
+
+\vspace{0.35cm}
+
+\begin{itemize}[leftmargin=*, itemsep=4pt, topsep=2pt]
+    \item \textbf{Kitchen Onboarding \& Profile Configuration:}
+    \begin{itemize}[nosep]
+        \item Self-service onboarding portal submitting legal business documentation, food handling permits, and operational details (\texttt{KitchenApplication}).
+        \item Kitchen profile management with operating hours, operational bio, location coordinates, delivery zones, and banner images.
+    \end{itemize}
+    \item \textbf{Menu Item \& Catalog Management:}
+    \begin{itemize}[nosep]
+        \item Full CRUD capabilities for menu items with positive price validation, high-resolution photo uploads, and dynamic category assignments (e.g., Main, Sides, Desserts).
+        \item Soft-delete pattern preserving past order history while hiding deactivated items from customer discovery.
+        \item Standardized allergen tagging associating items with common food allergens (\texttt{Allergen}) to feed the safety engine.
+    \end{itemize}
+    \item \textbf{Batch-Limit Inventory \& Daily Stock Control:}
+    \begin{itemize}[nosep]
+        \item Configuration of daily preparation batch caps per dish, enforcing strict capacity constraints for artisanal home kitchens.
+        \item Real-time inventory deduction upon confirmed order placement, with instant automatic and manual ``Sold Out'' toggling.
+    \end{itemize}
+    \item \textbf{Promotions \& Kitchen Broadcasts:}
+    \begin{itemize}[nosep]
+        \item Time-limited discount campaigns (\texttt{FlashSale}) configured with percentage discounts and automatic activation/expiration timestamps.
+        \item Broadcast announcement banner system (\texttt{Announcement}) alerting customers to daily specials, holiday schedules, or kitchen notes.
+    \end{itemize}
+\end{itemize}
+
+\vspace{0.4cm}
+
+\subsection{Subsystem 4: Cart, Checkout \& Smart Safety Engine}
+\label{subsec:feat_cart}
+
+\noindent\textbf{Primary Actors:} Customer \\
+\textbf{Key Domain Entities:} \texttt{Cart}, \texttt{CartItem}, \texttt{LoyaltyAccount}, \texttt{Payment}
+
+\vspace{0.35cm}
+
+\begin{itemize}[leftmargin=*, itemsep=4pt, topsep=2pt]
+    \item \textbf{Single-Vendor Cart Management:}
+    \begin{itemize}[nosep]
+        \item Persistent multi-item cart bound to the authenticated user.
+        \item Strict single-vendor cart isolation policy: attempting to add an item from a different kitchen prompts an explicit confirmation to clear the active cart.
+        \item Dynamic recalculation of order subtotals, packaging charges, fulfillment fees, and applicable discounts.
+    \end{itemize}
+    \item \textbf{Smart Allergy Safety Alerting:}
+    \begin{itemize}[nosep]
+        \item Automated cross-checking between the customer's recorded medical/dietary allergen profile and the allergen tags of dishes added to the cart.
+        \item Prominent non-blocking and blocking warning alerts during cart review and checkout preventing hazardous accidental ordering.
+    \end{itemize}
+    \item \textbf{Fulfillment \& Batch Cap Enforcement:}
+    \begin{itemize}[nosep]
+        \item Pre-checkout inventory verification ensuring requested quantities do not exceed the kitchen's remaining daily batch capacity.
+        \item Fulfillment method selection supporting home delivery (with address selection) and meeting-point / kitchen pickup.
+    \end{itemize}
+    \item \textbf{Payment Processing \& Loyalty Program:}
+    \begin{itemize}[nosep]
+        \item Multi-channel payment handling supporting Cash on Delivery (COD) and simulated sandbox digital payments (card/wallet) via \texttt{Payment}.
+        \item Automated loyalty point accrual upon order completion and seamless point redemption during checkout via \texttt{LoyaltyAccount}.
+    \end{itemize}
+\end{itemize}
+
+\vspace{0.4cm}
+
+\subsection{Subsystem 5: Order Handling \& Live Kitchen Queue}
+\label{subsec:feat_orders}
+
+\noindent\textbf{Primary Actors:} Customer, Vendor, Administrator \\
+\textbf{Key Domain Entities:} \texttt{CustomerOrder}, \texttt{OrderItem}, \texttt{OrderStatusHistory}, \texttt{Review}, \texttt{Complaint}
+
+\vspace{0.35cm}
+
+\begin{itemize}[leftmargin=*, itemsep=4pt, topsep=2pt]
+    \item \textbf{Live Kitchen Order Queue:}
+    \begin{itemize}[nosep]
+        \item Real-time kitchen dashboard displaying incoming orders grouped by operational urgency and scheduled fulfillment times.
+        \item Explicit, auditable state machine governing order progression:
+        \[
+        \text{PLACED} \longrightarrow \text{ACCEPTED} \longrightarrow \text{PREPARING} \longrightarrow \text{READY} \longrightarrow \text{OUT\_FOR\_DELIVERY} \longrightarrow \text{COMPLETED}
+        \]
+        with terminal error branches for \texttt{REJECTED}, \texttt{EXPIRED}, and \texttt{CANCELLED}.
+    \end{itemize}
+    \item \textbf{Status Auditing \& Real-Time Tracking:}
+    \begin{itemize}[nosep]
+        \item Historical audit trail logging every state transition with timestamp and initiator in \texttt{OrderStatusHistory}.
+        \item Live status tracker on the customer mobile/web interface updating order status progression in real-time.
+    \end{itemize}
+    \item \textbf{Feedback, Reviews \& Dispute Resolution:}
+    \begin{itemize}[nosep]
+        \item Verified post-completion review system allowing customers to submit star ratings and text feedback on completed orders (\texttt{Review}).
+        \item Dedicated complaint ticketing mechanism (\texttt{Complaint}) enabling customers to submit issue tickets regarding order quality, missing items, or delays.
+        \item Administrative ticket resolution workflow for refund approvals or operational warnings.
+    \end{itemize}
+\end{itemize}
+
+\vspace{0.4cm}
+
+\subsection{Subsystem 6: Vendor Analytics \& Administration Engine}
+\label{subsec:feat_admin}
+
+\noindent\textbf{Primary Actors:} Administrator, Vendor \\
+\textbf{Key Domain Entities:} \texttt{KitchenApplication}, \texttt{Complaint}, System Audit Records
+
+\vspace{0.35cm}
+
+\begin{itemize}[leftmargin=*, itemsep=4pt, topsep=2pt]
+    \item \textbf{Vendor Operational \& Sales Analytics:}
+    \begin{itemize}[nosep]
+        \item Sales and financial reports detailing gross revenue, average order value (AOV), and peak sales windows across daily, weekly, and monthly periods.
+        \item Kitchen operations metrics monitoring batch sell-out velocity, order preparation cycle times, and kitchen rejection/cancellation ratios.
+        \item Customer retention analysis tracking repeat order frequency and loyalty points balance trends.
+    \end{itemize}
+    \item \textbf{Administrative Verification Queue:}
+    \begin{itemize}[nosep]
+        \item Centralized administrative dashboard reviewing pending kitchen onboardings (\texttt{KitchenApplication}).
+        \item Verification workflow for inspecting national IDs, commercial/health permits, and legal terms agreements, supporting formal approval (triggering \texttt{VENDOR} role promotion) or rejection with reviewer feedback.
+    \end{itemize}
+    \item \textbf{Platform Governance \& Moderation:}
+    \begin{itemize}[nosep]
+        \item System-wide user moderation interface permitting administrators to suspend, disable, or ban fraudulent accounts.
+        \item High-level oversight over vendor complaints, refund disputes, and system-wide activity compliance.
+    \end{itemize}
+\end{itemize}
+
+\clearpage
+\subsection{Features Summary Matrix}
+\label{subsec:feat_matrix}
+
+\vspace{0.2cm}
+
+\begin{table}[H]
+\centering
+\small
+\renewcommand{\arraystretch}{1.25}
+\begin{tabularx}{\textwidth}{p{3.2cm} p{4.2cm} p{2.8cm} X}
+\toprule
+\textbf{Subsystem} & \textbf{Core Capabilities} & \textbf{Primary Actors} & \textbf{Key Domain Entities} \\
+\midrule
+\textbf{User \& Access Management} & Auth, OAuth2, RBAC, Profile, Push Tokens, Account Security & Customer, Vendor, Admin, Guest & \texttt{User}, \texttt{DeviceToken} \\
+\midrule
+\textbf{Food Hub Community} & Recipe Authoring, Multi-Step Cooking, Dual Feeds, Likes, Bookmarks & Customer, Vendor & \texttt{Recipe}, \texttt{RecipeStep}, \texttt{Ingredient}, \texttt{SavedRecipe}, \texttt{Follow} \\
+\midrule
+\textbf{Vendor Kitchen \& Menu} & Onboarding Portal, Menu Catalog, Daily Batch Caps, Flash Sales, Alerts & Vendor, Admin & \texttt{Kitchen}, \texttt{KitchenApplication}, \texttt{MenuItem}, \texttt{Allergen}, \texttt{FlashSale} \\
+\midrule
+\textbf{Cart \& Smart Safety} & Single-Vendor Cart, Allergy Warning Engine, Batch Check, Loyalty & Customer & \texttt{Cart}, \texttt{CartItem}, \texttt{LoyaltyAccount}, \texttt{Payment} \\
+\midrule
+\textbf{Order \& Live Queue} & Real-Time Queue, State Machine, Tracking, Reviews, Complaints & Customer, Vendor, Admin & \texttt{CustomerOrder}, \texttt{OrderItem}, \texttt{OrderStatusHistory}, \texttt{Review}, \texttt{Complaint} \\
+\midrule
+\textbf{Analytics \& Admin} & Sales/Operations Dashboards, Application Review Queue, Governance & Admin, Vendor & \texttt{KitchenApplication}, \texttt{Complaint}, System Logs \\
+\bottomrule
+\end{tabularx}
+\caption{Tab5a Platform Subsystem and Feature Breakdown Traceability Matrix}
+\label{tab:feature_matrix}
+\end{table}
+
+\clearpage
+\section{Components Grouping \& Architectural Partitioning}
+\label{sec:components_grouping}
+
+\vspace{2.5cm}
+
+\begin{center}
+    {\color{gray!70!black} \Large \texttt{/// Placeholder for Component Diagram ///}}
+\end{center}
+
+\vspace{2.5cm}
+
+\end{document}
