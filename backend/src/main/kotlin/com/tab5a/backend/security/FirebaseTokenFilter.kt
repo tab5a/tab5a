@@ -43,8 +43,12 @@ class FirebaseTokenFilter(
         val decodedToken = try {
             firebaseAuth.verifyIdToken(idToken)
         } catch (ex: FirebaseAuthException) {
-            logger.warn("Firebase token verification failed: ${ex.errorCode}")
-            sendErrorJson(response, HttpServletResponse.SC_UNAUTHORIZED, "Invalid or expired authentication token")
+            logger.warn("Firebase token verification failed: ${ex.message}")
+            sendErrorJson(response, HttpServletResponse.SC_UNAUTHORIZED, "Invalid or expired Firebase token")
+            return
+        } catch (ex: IllegalArgumentException) {
+            logger.warn("Malformed Firebase token format: ${ex.message}")
+            sendErrorJson(response, HttpServletResponse.SC_UNAUTHORIZED, "Malformed Firebase token")
             return
         }
 
