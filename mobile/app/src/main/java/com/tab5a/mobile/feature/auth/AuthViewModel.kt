@@ -3,6 +3,7 @@ package com.tab5a.mobile.feature.auth
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.google.firebase.auth.FirebaseAuth
+import com.google.firebase.auth.GoogleAuthProvider
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -101,10 +102,54 @@ class AuthViewModel(
         }
     }
 
-    // auth-03: google sign-in (tdd phase)
+    // auth-03: google sign-in
     fun loginWithGoogle(idToken: String) {
-        // todo: implement in next commit
-        throw NotImplementedError("TODO: implement in next commit")
+        if (idToken.isBlank()) {
+            _uiState.update {
+                it.copy(
+                    isLoggedIn = false,
+                    isLoading = false,
+                    errorMessage = "Invalid Google token"
+                )
+            }
+            return
+        }
+
+        viewModelScope.launch {
+            _uiState.update {
+                it.copy(
+                    isLoading = true,
+                    errorMessage = null
+                )
+            }
+
+            try {
+                val credential = GoogleAuthProvider.getCredential(idToken, null)
+                val result = auth.signInWithCredential(credential).await()
+                val signedInEmail = try {
+                    result.user?.email?.takeIf { it.isNotBlank() }
+                } catch (_: Exception) {
+                    null
+                } ?: ""
+
+                _uiState.update {
+                    it.copy(
+                        isLoggedIn = true,
+                        isLoading = false,
+                        userEmail = signedInEmail,
+                        errorMessage = null
+                    )
+                }
+            } catch (e: Exception) {
+                _uiState.update {
+                    it.copy(
+                        isLoggedIn = false,
+                        isLoading = false,
+                        errorMessage = e.localizedMessage ?: "Google sign in failed"
+                    )
+                }
+            }
+        }
     }
 
     // logout helper
