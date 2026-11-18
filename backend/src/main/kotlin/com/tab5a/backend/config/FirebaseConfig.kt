@@ -28,10 +28,14 @@ class FirebaseConfig(
             return existingApp
         }
 
-        val credentialsFile = File(credentialsPath)
-        require(credentialsFile.exists()) {
-            "Firebase credentials file not found at path: ${credentialsFile.absolutePath}"
-        }
+        val candidates = listOf(
+            File(credentialsPath),
+            File("..", credentialsPath),
+            File("secrets/firebase-key.json"),
+            File("../secrets/firebase-key.json")
+        )
+        val credentialsFile = candidates.firstOrNull { it.exists() }
+            ?: throw IllegalArgumentException("Firebase credentials file not found at path: ${File(credentialsPath).absolutePath}")
 
         val options = FileInputStream(credentialsFile).use { stream ->
             FirebaseOptions.builder()
