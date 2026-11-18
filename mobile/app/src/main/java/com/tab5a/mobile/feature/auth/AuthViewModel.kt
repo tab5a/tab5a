@@ -101,9 +101,10 @@ class AuthViewModel(
         }
     }
 
-    // auth-03: google sign-in (placeholder for tab-40)
+    // auth-03: google sign-in (tdd phase)
     fun loginWithGoogle(idToken: String) {
-        // implemented in tab-40 branch
+        // todo: implement in next commit
+        throw NotImplementedError("TODO: implement in next commit")
     }
 
     // logout helper

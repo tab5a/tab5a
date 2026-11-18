@@ -3,6 +3,7 @@ package com.tab5a.mobile.feature.auth
 import com.google.android.gms.tasks.Task
 import com.google.firebase.auth.AuthResult
 import com.google.firebase.auth.FirebaseAuth
+import com.google.firebase.auth.FirebaseUser
 import io.mockk.*
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -115,5 +116,61 @@ class AuthViewModelTest {
         val state = viewModel.uiState.value
         assertFalse(state.isLoggedIn)
         assertEquals("", state.userEmail)
+    }
+
+    // 5. auth-03: blank google id token should show error message
+    @Test
+    fun `login with blank google id token should show error message`() = runTest {
+        viewModel.loginWithGoogle("")
+        testScheduler.advanceUntilIdle()
+
+        val state = viewModel.uiState.value
+        assertFalse(state.isLoggedIn)
+        assertEquals("Invalid Google token", state.errorMessage)
+    }
+
+    // 6. auth-03: successful google login should update state to logged in
+    @Test
+    fun `successful google login should update isLoggedIn to true`() = runTest {
+        val mockTask = mockk<Task<AuthResult>>(relaxed = true)
+        val mockResult = mockk<AuthResult>(relaxed = true)
+        val mockUser = mockk<FirebaseUser>(relaxed = true)
+
+        every { mockUser.email } returns "google@tab5a.com"
+        every { mockResult.user } returns mockUser
+        every { auth.signInWithCredential(any()) } returns mockTask
+        every { mockTask.isComplete } returns true
+        every { mockTask.isSuccessful } returns true
+        every { mockTask.isCanceled } returns false
+        every { mockTask.result } returns mockResult
+        every { mockTask.exception } returns null
+
+        viewModel.loginWithGoogle("valid-fake-google-token")
+        testScheduler.advanceUntilIdle()
+
+        val state = viewModel.uiState.value
+        assertTrue(state.isLoggedIn)
+        assertEquals("google@tab5a.com", state.userEmail)
+        assertNull(state.errorMessage)
+    }
+
+    // 7. auth-03: failed google login should set error message
+    @Test
+    fun `failed google login should set error message`() = runTest {
+        val mockTask = mockk<Task<AuthResult>>(relaxed = true)
+
+        every { auth.signInWithCredential(any()) } returns mockTask
+        every { mockTask.isComplete } returns true
+        every { mockTask.isSuccessful } returns false
+        every { mockTask.isCanceled } returns false
+        every { mockTask.result } throws RuntimeException("Google sign in failed")
+        every { mockTask.exception } returns RuntimeException("Google sign in failed")
+
+        viewModel.loginWithGoogle("bad-token")
+        testScheduler.advanceUntilIdle()
+
+        val state = viewModel.uiState.value
+        assertFalse(state.isLoggedIn)
+        assertNotNull(state.errorMessage)
     }
 }
