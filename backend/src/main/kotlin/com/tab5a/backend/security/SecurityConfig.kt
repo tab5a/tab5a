@@ -43,11 +43,13 @@ class SecurityConfig(
                     .requestMatchers("/actuator/health", "/actuator/info").permitAll()
                     .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
                     .requestMatchers(HttpMethod.GET, "/api/recipes/**", "/api/kitchens/**").permitAll()
+                    // Unified idempotent auth sync (accessible to both unsynced and synced Firebase users)
+                    .requestMatchers(HttpMethod.POST, "/api/auth/sync").authenticated()
                     // Admin-only routes
                     .requestMatchers("/api/admin/**").hasRole("ADMIN")
-                    // Everything else (including /api/auth/sync, /api/auth/signup, /api/auth/me) requires a valid Firebase token
-                    .anyRequest().authenticated()
-            }
+                    .requestMatchers("/api/vendor/**").hasRole("VENDOR")
+                    // All other domain endpoints (including /api/auth/me) require an active synced role
+                    .anyRequest().hasAnyRole("CUSTOMER", "VENDOR", "ADMIN")            }
             .addFilterBefore(firebaseTokenFilter, UsernamePasswordAuthenticationFilter::class.java)
 
         return http.build()
