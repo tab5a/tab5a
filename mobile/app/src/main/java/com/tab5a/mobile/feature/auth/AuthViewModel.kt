@@ -25,13 +25,17 @@ class AuthViewModel(
     private val _uiState = MutableStateFlow(AuthUiState())
     val uiState: StateFlow<AuthUiState> = _uiState.asStateFlow()
 
+    companion object {
+        // pattern to validate email format without android framework dependencies
+        private val EMAIL_REGEX = Regex("^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}$")
+    }
+
     // auth-02: email and password login
     fun loginWithEmail(email: String, pass: String) {
         val trimmedEmail = email.trim()
-        val trimmedPass = pass.trim()
 
-        // field validation
-        if (trimmedEmail.isEmpty() || trimmedPass.isEmpty()) {
+        // field validation: empty check
+        if (trimmedEmail.isEmpty() || pass.isEmpty()) {
             _uiState.update {
                 it.copy(
                     isLoggedIn = false,
@@ -42,10 +46,35 @@ class AuthViewModel(
             return
         }
 
+        // field validation: email format and internal whitespace check
+        if (trimmedEmail.contains(" ") || !EMAIL_REGEX.matches(trimmedEmail)) {
+            _uiState.update {
+                it.copy(
+                    isLoggedIn = false,
+                    isLoading = false,
+                    errorMessage = "Please enter a valid email address"
+                )
+            }
+            return
+        }
+
+        // field validation: password must not contain spaces anywhere
+        if (pass.contains(" ")) {
+            _uiState.update {
+                it.copy(
+                    isLoggedIn = false,
+                    isLoading = false,
+                    errorMessage = "Password cannot contain spaces"
+                )
+            }
+            return
+        }
+
         viewModelScope.launch {
             _uiState.update { it.copy(isLoading = true, errorMessage = null) }
             try {
-                val result = auth.signInWithEmailAndPassword(trimmedEmail, trimmedPass).await()
+                // keep pass as-is without trimming
+                val result = auth.signInWithEmailAndPassword(trimmedEmail, pass).await()
                 val signedInEmail = try {
                     result.user?.email?.takeIf { it.isNotBlank() }
                 } catch (_: Exception) {

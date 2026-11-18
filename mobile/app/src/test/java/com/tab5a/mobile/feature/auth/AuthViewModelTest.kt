@@ -43,7 +43,29 @@ class AuthViewModelTest {
         assertEquals("Please enter email and password", state.errorMessage)
     }
 
-    // 2. auth-02: successful email login should update state to logged in
+    // 2. validation: email with internal spaces or invalid format should show error
+    @Test
+    fun `login with invalid email should show error message`() = runTest {
+        viewModel.loginWithEmail("test user@tab5a.com", "secret123")
+        testScheduler.advanceUntilIdle()
+
+        val state = viewModel.uiState.value
+        assertFalse(state.isLoggedIn)
+        assertEquals("Please enter a valid email address", state.errorMessage)
+    }
+
+    // 3. validation: password with spaces should show error message
+    @Test
+    fun `login with spaces in password should show error message`() = runTest {
+        viewModel.loginWithEmail("test@tab5a.com", "secret 123")
+        testScheduler.advanceUntilIdle()
+
+        val state = viewModel.uiState.value
+        assertFalse(state.isLoggedIn)
+        assertEquals("Password cannot contain spaces", state.errorMessage)
+    }
+
+    // 4. auth-02: successful email login should update state to logged in
     @Test
     fun `successful email login should update isLoggedIn to true`() = runTest {
         val mockTask = mockk<Task<AuthResult>>(relaxed = true)
