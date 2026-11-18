@@ -5,6 +5,7 @@ import com.tab5a.backend.config.FirebaseConfig
 import com.tab5a.backend.identity.dto.UserResponse
 import com.tab5a.backend.identity.model.Role
 import com.tab5a.backend.identity.service.AdminUserService
+import com.tab5a.backend.security.AuthenticatedUser
 import com.tab5a.backend.security.FirebaseTokenFilter
 import com.tab5a.backend.security.SecurityConfig
 import io.mockk.every
@@ -16,11 +17,16 @@ import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest
 import org.springframework.context.annotation.Import
+import org.springframework.http.HttpStatus
 import org.springframework.http.MediaType
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken
+import org.springframework.security.core.authority.SimpleGrantedAuthority
 import org.springframework.security.test.context.support.WithMockUser
+import org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.authentication
 import org.springframework.test.web.servlet.MockMvc
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.*
+import org.springframework.web.server.ResponseStatusException
 
 // acceptance tests for auth-11 (admin user ban / unban)
 @WebMvcTest(controllers = [AdminUserController::class])
@@ -61,7 +67,7 @@ class AdminUserControllerTest {
             role = Role.CUSTOMER,
             isBanned = true
         )
-        every { adminUserService.setUserBanStatus(1L, true) } returns expectedResponse
+        every { adminUserService.setUserBanStatus(1L, true, any()) } returns expectedResponse
 
         mockMvc.perform(
             patch("/api/admin/users/1/status")
@@ -85,7 +91,7 @@ class AdminUserControllerTest {
             role = Role.CUSTOMER,
             isBanned = false
         )
-        every { adminUserService.setUserBanStatus(1L, false) } returns expectedResponse
+        every { adminUserService.setUserBanStatus(1L, false, any()) } returns expectedResponse
 
         mockMvc.perform(
             patch("/api/admin/users/1/status")
@@ -118,5 +124,34 @@ class AdminUserControllerTest {
                 .content("""{"isBanned": true}""")
         )
         .andExpect(status().isUnauthorized)
+    }
+
+    // 5. admin cannot ban their own account (400 bad request)
+    @Test
+    fun `admin cannot ban their own account - 400 Bad Request`() {
+        val adminUser = AuthenticatedUser(
+            uid = "admin_uid_1",
+            email = "admin@tab5a.com",
+            userId = 1L,
+            role = Role.ADMIN
+        )
+        val auth = UsernamePasswordAuthenticationToken(
+            adminUser,
+            null,
+            listOf(SimpleGrantedAuthority("ROLE_ADMIN"))
+        )
+
+        every { adminUserService.setUserBanStatus(1L, true, 1L) } throws ResponseStatusException(
+            HttpStatus.BAD_REQUEST,
+            "Admins cannot ban their own account"
+        )
+
+        mockMvc.perform(
+            patch("/api/admin/users/1/status")
+                .with(authentication(auth))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""{"isBanned": true}""")
+        )
+        .andExpect(status().isBadRequest)
     }
 }

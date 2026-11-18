@@ -12,7 +12,13 @@ import org.springframework.web.server.ResponseStatusException
 class AdminUserService(private val userRepository: UserRepository) {
 
     @Transactional
-    fun setUserBanStatus(userId: Long, isBanned: Boolean): UserResponse {
+    @JvmOverloads
+    fun setUserBanStatus(userId: Long, isBanned: Boolean, actingAdminId: Long? = null): UserResponse {
+        // prevent admin self-banning (AUTH-11 review feedback)
+        if (isBanned && actingAdminId != null && actingAdminId == userId) {
+            throw ResponseStatusException(HttpStatus.BAD_REQUEST, "Admins cannot ban their own account")
+        }
+
         val user = userRepository.findById(userId)
             .orElseThrow { ResponseStatusException(HttpStatus.NOT_FOUND, "User not found with id: $userId") }
 

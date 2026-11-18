@@ -64,4 +64,31 @@ class AdminUserServiceTest {
         assertEquals(HttpStatus.NOT_FOUND, exception.statusCode)
         verify(exactly = 0) { userRepository.save(any()) }
     }
+
+    // 4. should throw 400 when admin attempts to ban themselves
+    @Test
+    fun `should throw 400 response status exception when admin attempts to ban themselves`() {
+        val exception = assertThrows<ResponseStatusException> {
+            adminUserService.setUserBanStatus(userId = 5L, isBanned = true, actingAdminId = 5L)
+        }
+
+        assertEquals(HttpStatus.BAD_REQUEST, exception.statusCode)
+        assertEquals("Admins cannot ban their own account", exception.reason)
+        verify(exactly = 0) { userRepository.findById(any()) }
+        verify(exactly = 0) { userRepository.save(any()) }
+    }
+
+    // 5. should allow admin to ban another user when actingAdminId is provided
+    @Test
+    fun `should allow admin to ban another user when actingAdminId is different from target userId`() {
+        val user = User(id = 1L, firebaseUid = "uid_1", email = "target@tab5a.com", role = Role.CUSTOMER, isBanned = false)
+        every { userRepository.findById(1L) } returns Optional.of(user)
+        every { userRepository.save(any()) } answers { firstArg() }
+
+        val response = adminUserService.setUserBanStatus(userId = 1L, isBanned = true, actingAdminId = 5L)
+
+        assertTrue(response.isBanned)
+        assertEquals(1L, response.id)
+        verify(exactly = 1) { userRepository.save(match { it.isBanned }) }
+    }
 }
