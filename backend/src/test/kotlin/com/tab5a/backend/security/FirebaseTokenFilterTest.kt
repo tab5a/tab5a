@@ -132,6 +132,8 @@ class FirebaseTokenFilterTest {
         val response = MockHttpServletResponse()
         val decodedToken = mockk<FirebaseToken> {
             every { uid } returns "uid-vendor"
+            every { isEmailVerified } returns true
+            every { name } returns "Chef Vendor"
         }
         val vendorUser = User(
             id = 3L,
@@ -151,6 +153,7 @@ class FirebaseTokenFilterTest {
         assertEquals("uid-vendor", principal.uid)
         assertEquals(3L, principal.userId)
         assertEquals(Role.VENDOR, principal.role)
+        assertTrue(principal.emailVerified)
         assertTrue(auth.authorities.any { it.authority == "ROLE_VENDOR" })
         verify(exactly = 1) { filterChain.doFilter(request, response) }
     }
@@ -164,6 +167,8 @@ class FirebaseTokenFilterTest {
         val decodedToken = mockk<FirebaseToken> {
             every { uid } returns "uid-new"
             every { email } returns "new@tab5a.com"
+            every { isEmailVerified } returns true
+            every { name } returns "New User"
         }
 
         every { firebaseAuth.verifyIdToken("new-user-token") } returns decodedToken
@@ -176,6 +181,8 @@ class FirebaseTokenFilterTest {
         val principal = auth.principal as AuthenticatedUser
         assertEquals("uid-new", principal.uid)
         assertEquals("new@tab5a.com", principal.email)
+        assertTrue(principal.emailVerified)
+        assertEquals("New User", principal.name)
         assertNull(principal.userId)
         assertTrue(auth.authorities.isEmpty())
         verify(exactly = 1) { filterChain.doFilter(request, response) }

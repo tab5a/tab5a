@@ -27,5 +27,8 @@ class User(
     var lockUntil: Instant? = null,
 
     @Column(name = "created_at", nullable = false, updatable = false)
-    val createdAt: Instant = Instant.now()
+    val createdAt: Instant = Instant.now(),
+
+    @Column(nullable = false, length = 100)
+    var name: String = ""
 )

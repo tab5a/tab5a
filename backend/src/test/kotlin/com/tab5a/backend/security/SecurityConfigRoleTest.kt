@@ -2,9 +2,11 @@ package com.tab5a.backend.security
 import java.util.Optional
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.auth.FirebaseToken
+import com.tab5a.backend.identity.controller.AuthController
 import com.tab5a.backend.identity.model.Role
 import com.tab5a.backend.identity.model.User
 import com.tab5a.backend.identity.repository.UserRepository
+import com.tab5a.backend.identity.service.UserSyncService
 import io.mockk.every
 import io.mockk.mockk
 import org.junit.jupiter.api.BeforeEach
@@ -23,10 +25,9 @@ import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.status
 import org.springframework.web.bind.annotation.GetMapping
-import org.springframework.web.bind.annotation.PostMapping
 import org.springframework.web.bind.annotation.RestController
 
-@WebMvcTest(controllers = [SecurityConfigRoleTest.DummyRoleTestController::class])
+@WebMvcTest(controllers = [SecurityConfigRoleTest.DummyRoleTestController::class, AuthController::class])
 @Import(SecurityConfig::class, FirebaseTokenFilter::class, SecurityConfigRoleTest.TestBeansConfig::class)
 class SecurityConfigRoleTest {
 
@@ -39,6 +40,9 @@ class SecurityConfigRoleTest {
     @Autowired
     private lateinit var userRepository: UserRepository
 
+    @Autowired
+    private lateinit var userSyncService: UserSyncService
+
     @TestConfiguration
     class TestBeansConfig {
         @Bean
@@ -46,15 +50,15 @@ class SecurityConfigRoleTest {
 
         @Bean
         fun userRepository(): UserRepository = mockk()
+
+        @Bean
+        fun userSyncService(): UserSyncService = mockk()
     }
 
     @RestController
     class DummyRoleTestController {
         @GetMapping("/api/recipes/public-feed")
         fun publicRecipes(): ResponseEntity<String> = ResponseEntity.ok("public")
-
-        @PostMapping("/api/auth/sync")
-        fun syncUser(): ResponseEntity<String> = ResponseEntity.ok("synced")
 
         @GetMapping("/api/orders/my")
         fun customerOrders(): ResponseEntity<String> = ResponseEntity.ok("orders")
@@ -82,6 +86,8 @@ class SecurityConfigRoleTest {
         val firebaseToken = mockk<FirebaseToken>()
         every { firebaseToken.uid } returns uid
         every { firebaseToken.email } returns email
+        every { firebaseToken.isEmailVerified } returns true
+        every { firebaseToken.name } returns null
         every { firebaseAuth.verifyIdToken(tokenString) } returns firebaseToken
 
         if (role == null) {
@@ -117,6 +123,11 @@ class SecurityConfigRoleTest {
 
         @Test
         fun `unsynced Firebase user without MySQL role can call auth sync`() {
+            // the real AuthController is used here, so /api/auth/sync is the actual endpoint (auth-06)
+            val existing = User(id = 9L, firebaseUid = "uid-unsynced", email = "new@tab5a.com", name = "New User")
+            every { userSyncService.sync(any(), any()) } returns
+                UserSyncService.SyncResult(existing, created = false, emailVerified = true)
+
             mockMvc.perform(
                 post("/api/auth/sync")
                     .header("Authorization", "Bearer unsynced-token")

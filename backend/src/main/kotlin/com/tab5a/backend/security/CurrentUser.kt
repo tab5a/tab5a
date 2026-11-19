@@ -9,7 +9,9 @@ data class AuthenticatedUser(
     val email: String?,
     val userId: Long? = null,
     val role: Role? = null,
-    val user: User? = null
+    val user: User? = null,
+    val emailVerified: Boolean = false,
+    val name: String? = null
 )
 
 @Target(AnnotationTarget.VALUE_PARAMETER)
