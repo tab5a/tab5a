@@ -32,11 +32,12 @@ import com.tab5a.mobile.feature.auth.AuthUiState
 import com.tab5a.mobile.feature.auth.AuthViewModel
 import com.tab5a.mobile.ui.theme.*
 
-// stateful container for auth-02 email login
+// stateful container for auth-02 email login and auth-03 google sign-in
 @Composable
 fun LoginScreen(
     viewModel: AuthViewModel,
-    onLoginSuccess: () -> Unit
+    onLoginSuccess: () -> Unit,
+    onGoogleSignInClick: () -> Unit = {}
 ) {
     val uiState by viewModel.uiState.collectAsState()
 
@@ -52,7 +53,8 @@ fun LoginScreen(
             uiState = uiState,
             onLogin = { email, password ->
                 viewModel.loginWithEmail(email, password)
-            }
+            },
+            onGoogleSignIn = onGoogleSignInClick
         )
     }
 }
@@ -61,7 +63,8 @@ fun LoginScreen(
 @Composable
 fun LoginContent(
     uiState: AuthUiState,
-    onLogin: (email: String, pass: String) -> Unit
+    onLogin: (email: String, pass: String) -> Unit,
+    onGoogleSignIn: () -> Unit = {}
 ) {
     val focusManager = LocalFocusManager.current
     val scrollState = rememberScrollState()
@@ -250,6 +253,69 @@ fun LoginContent(
                         color = HarissaRed,
                         fontSize = 16.sp,
                         fontWeight = FontWeight.Black
+                    )
+                }
+            }
+
+            Spacer(modifier = Modifier.height(20.dp))
+
+            // or divider
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                HorizontalDivider(
+                    modifier = Modifier.weight(1f),
+                    color = Color.White.copy(alpha = 0.4f),
+                    thickness = 1.dp
+                )
+                Text(
+                    text = "OR",
+                    color = Color.White.copy(alpha = 0.85f),
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.padding(horizontal = 12.dp)
+                )
+                HorizontalDivider(
+                    modifier = Modifier.weight(1f),
+                    color = Color.White.copy(alpha = 0.4f),
+                    thickness = 1.dp
+                )
+            }
+
+            Spacer(modifier = Modifier.height(20.dp))
+
+            // google sign-in button (auth-03)
+            OutlinedButton(
+                onClick = onGoogleSignIn,
+                enabled = !uiState.isLoading,
+                colors = ButtonDefaults.outlinedButtonColors(
+                    containerColor = Color.White,
+                    contentColor = PotBrown
+                ),
+                border = null,
+                shape = RoundedCornerShape(16.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(54.dp)
+                    .shadow(4.dp, RoundedCornerShape(16.dp))
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.Center
+                ) {
+                    Icon(
+                        painter = painterResource(id = R.drawable.ic_google_logo),
+                        contentDescription = "Google",
+                        tint = Color.Unspecified,
+                        modifier = Modifier.size(20.dp)
+                    )
+                    Spacer(modifier = Modifier.width(12.dp))
+                    Text(
+                        text = "Continue with Google",
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = PotBrown
                     )
                 }
             }

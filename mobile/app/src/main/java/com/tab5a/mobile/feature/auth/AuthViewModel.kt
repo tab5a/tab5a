@@ -1,8 +1,12 @@
+@file:Suppress("DEPRECATION")
+
 package com.tab5a.mobile.feature.auth
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.google.android.gms.auth.api.signin.GoogleSignInClient
 import com.google.firebase.auth.FirebaseAuth
+import com.google.firebase.auth.GoogleAuthProvider
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -20,7 +24,8 @@ data class AuthUiState(
 
 // viewmodel for authentication flows (auth-02: email login)
 class AuthViewModel(
-    private val auth: FirebaseAuth = FirebaseAuth.getInstance()
+    private val auth: FirebaseAuth = FirebaseAuth.getInstance(),
+    private val googleSignInClient: GoogleSignInClient? = null
 ) : ViewModel() {
     private val _uiState = MutableStateFlow(AuthUiState())
     val uiState: StateFlow<AuthUiState> = _uiState.asStateFlow()
@@ -28,6 +33,19 @@ class AuthViewModel(
     companion object {
         // pattern to validate email format without android framework dependencies
         private val EMAIL_REGEX = Regex("^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}$")
+    }
+
+    init {
+        // session persistence: restore active session on app startup
+        val currentUser = auth.currentUser
+        if (currentUser != null) {
+            _uiState.update {
+                it.copy(
+                    isLoggedIn = true,
+                    userEmail = currentUser.email ?: ""
+                )
+            }
+        }
     }
 
     // auth-02: email and password login
@@ -46,8 +64,8 @@ class AuthViewModel(
             return
         }
 
-        // field validation: email format and internal whitespace check
-        if (trimmedEmail.contains(" ") || !EMAIL_REGEX.matches(trimmedEmail)) {
+        // field validation: email format check
+        if (!EMAIL_REGEX.matches(trimmedEmail)) {
             _uiState.update {
                 it.copy(
                     isLoggedIn = false,
@@ -101,15 +119,61 @@ class AuthViewModel(
         }
     }
 
-    // auth-03: google sign-in (placeholder for tab-40)
+    // auth-03: google sign-in
     fun loginWithGoogle(idToken: String) {
-        // implemented in tab-40 branch
+        if (idToken.isBlank()) {
+            _uiState.update {
+                it.copy(
+                    isLoggedIn = false,
+                    isLoading = false,
+                    errorMessage = "Invalid Google token"
+                )
+            }
+            return
+        }
+
+        viewModelScope.launch {
+            _uiState.update {
+                it.copy(
+                    isLoading = true,
+                    errorMessage = null
+                )
+            }
+
+            try {
+                val credential = GoogleAuthProvider.getCredential(idToken, null)
+                val result = auth.signInWithCredential(credential).await()
+                val signedInEmail = try {
+                    result.user?.email?.takeIf { it.isNotBlank() }
+                } catch (_: Exception) {
+                    null
+                } ?: ""
+
+                _uiState.update {
+                    it.copy(
+                        isLoggedIn = true,
+                        isLoading = false,
+                        userEmail = signedInEmail,
+                        errorMessage = null
+                    )
+                }
+            } catch (e: Exception) {
+                _uiState.update {
+                    it.copy(
+                        isLoggedIn = false,
+                        isLoading = false,
+                        errorMessage = e.localizedMessage ?: "Google sign in failed"
+                    )
+                }
+            }
+        }
     }
 
-    // logout helper
-    fun logout() {
+    // logout helper: clears firebase auth and google client cache
+    fun logout(client: GoogleSignInClient? = googleSignInClient) {
         try {
             auth.signOut()
+            client?.signOut()
         } catch (_: Exception) {
             // ignore sign out failures
         }
