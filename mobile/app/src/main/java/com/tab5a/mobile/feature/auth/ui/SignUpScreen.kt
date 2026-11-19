@@ -9,6 +9,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.shadow
@@ -58,10 +59,11 @@ fun SignUpContent(
     val focusManager = LocalFocusManager.current
     val scrollState = rememberScrollState()
 
-    var name by remember { mutableStateOf("") }
-    var email by remember { mutableStateOf("") }
+    var name by rememberSaveable { mutableStateOf("") }
+    var email by rememberSaveable { mutableStateOf("") }
+    // the password is deliberately not saved: rememberSaveable would write it to the saved-state Bundle
     var password by remember { mutableStateOf("") }
-    var passwordVisible by remember { mutableStateOf(false) }
+    var passwordVisible by rememberSaveable { mutableStateOf(false) }
 
     val fieldColors = OutlinedTextFieldDefaults.colors(
         focusedTextColor = Color(0xFF1F2937),
@@ -192,6 +194,27 @@ fun SignUpContent(
                     Text(
                         text = uiState.errorMessage ?: "",
                         color = HarissaRed,
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp)
+                    )
+                }
+            }
+
+            // warning banner (e.g. the verification email could not be sent): cream card so it
+            // reads differently from the white error card
+            if (uiState.warningMessage != null) {
+                Card(
+                    colors = CardDefaults.cardColors(containerColor = SteamCream),
+                    shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(bottom = 16.dp)
+                        .shadow(4.dp, RoundedCornerShape(12.dp))
+                ) {
+                    Text(
+                        text = uiState.warningMessage ?: "",
+                        color = PotBrown,
                         fontSize = 13.sp,
                         fontWeight = FontWeight.Bold,
                         modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp)

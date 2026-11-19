@@ -185,6 +185,8 @@ class AuthViewModelTest {
     fun `init should restore logged in session when auth currentUser exists`() = runTest {
         val mockUser = mockk<FirebaseUser>(relaxed = true)
         every { mockUser.email } returns "session@tab5a.com"
+        every { mockUser.displayName } returns "Session User"
+        every { mockUser.isEmailVerified } returns true
 
         val activeAuth = mockk<FirebaseAuth>(relaxed = true)
         every { activeAuth.currentUser } returns mockUser
@@ -194,6 +196,8 @@ class AuthViewModelTest {
         val state = activeViewModel.uiState.value
         assertTrue(state.isLoggedIn)
         assertEquals("session@tab5a.com", state.userEmail)
+        assertEquals("Session User", state.userName)
+        assertTrue(state.isEmailVerified)
     }
 
     // 9. logout with google client should call signOut on google client

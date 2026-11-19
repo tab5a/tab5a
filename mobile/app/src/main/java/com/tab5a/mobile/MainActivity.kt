@@ -5,6 +5,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.viewModels
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import com.tab5a.mobile.feature.auth.AuthViewModel
 import com.tab5a.mobile.feature.auth.ui.LoginScreen
 import com.tab5a.mobile.feature.auth.ui.RoleHomeScreen
@@ -17,7 +18,13 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         setContent {
             val state by authViewModel.uiState.collectAsState()
-            var showSignUp by remember { mutableStateOf(false) }
+            var showSignUp by rememberSaveable { mutableStateOf(false) }
+
+            LaunchedEffect(state.isLoggedIn) {
+                if (state.isLoggedIn) {
+                    showSignUp = false
+                }
+            }
 
             if (state.isLoggedIn) {
                 RoleHomeScreen(

@@ -47,7 +47,9 @@ class AuthViewModel(
             _uiState.update {
                 it.copy(
                     isLoggedIn = true,
-                    userEmail = currentUser.email ?: ""
+                    userEmail = currentUser.email ?: "",
+                    userName = currentUser.displayName ?: "",
+                    isEmailVerified = currentUser.isEmailVerified
                 )
             }
         }
