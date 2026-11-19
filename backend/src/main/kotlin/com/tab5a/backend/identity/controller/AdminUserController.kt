@@ -25,4 +25,15 @@ class AdminUserController(private val adminUserService: AdminUserService) {
         val response = adminUserService.setUserBanStatus(id, request.isBanned, currentUser?.userId)
         return ResponseEntity.ok(response)
     }
+
+    // auth-10: demote an admin to customer (admin only)
+    @PatchMapping("/{id}/demote")
+    @PreAuthorize("hasRole('ADMIN')")
+    fun demoteAdmin(
+        @PathVariable id: Long,
+        @CurrentUser currentUser: AuthenticatedUser? = null
+    ): ResponseEntity<UserResponse> {
+        val response = adminUserService.demoteAdmin(id, currentUser?.userId)
+        return ResponseEntity.ok(response)
+    }
 }
