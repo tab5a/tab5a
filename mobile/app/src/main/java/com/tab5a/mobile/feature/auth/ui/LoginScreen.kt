@@ -37,7 +37,8 @@ import com.tab5a.mobile.ui.theme.*
 fun LoginScreen(
     viewModel: AuthViewModel,
     onLoginSuccess: () -> Unit,
-    onGoogleSignInClick: () -> Unit = {}
+    onGoogleSignInClick: () -> Unit = {},
+    onSignUpClick: () -> Unit = {}
 ) {
     val uiState by viewModel.uiState.collectAsState()
 
@@ -54,7 +55,8 @@ fun LoginScreen(
             onLogin = { email, password ->
                 viewModel.loginWithEmail(email, password)
             },
-            onGoogleSignIn = onGoogleSignInClick
+            onGoogleSignIn = onGoogleSignInClick,
+            onSignUpClick = onSignUpClick
         )
     }
 }
@@ -64,7 +66,8 @@ fun LoginScreen(
 fun LoginContent(
     uiState: AuthUiState,
     onLogin: (email: String, pass: String) -> Unit,
-    onGoogleSignIn: () -> Unit = {}
+    onGoogleSignIn: () -> Unit = {},
+    onSignUpClick: () -> Unit = {}
 ) {
     val focusManager = LocalFocusManager.current
     val scrollState = rememberScrollState()
@@ -332,7 +335,7 @@ fun LoginContent(
                     fontSize = 14.sp
                 )
                 TextButton(
-                    onClick = { /* auth-01: sign up */ },
+                    onClick = onSignUpClick,
                     contentPadding = PaddingValues(0.dp)
                 ) {
                     Text(
