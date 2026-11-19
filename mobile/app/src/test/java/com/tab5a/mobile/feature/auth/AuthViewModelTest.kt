@@ -1,5 +1,8 @@
+@file:Suppress("DEPRECATION")
+
 package com.tab5a.mobile.feature.auth
 
+import com.google.android.gms.auth.api.signin.GoogleSignInClient
 import com.google.android.gms.tasks.Task
 import com.google.firebase.auth.AuthResult
 import com.google.firebase.auth.FirebaseAuth
@@ -25,6 +28,7 @@ class AuthViewModelTest {
     fun setUp() {
         Dispatchers.setMain(testDispatcher)
         auth = mockk(relaxed = true)
+        every { auth.currentUser } returns null
         viewModel = AuthViewModel(auth)
     }
 
@@ -172,5 +176,36 @@ class AuthViewModelTest {
         val state = viewModel.uiState.value
         assertFalse(state.isLoggedIn)
         assertNotNull(state.errorMessage)
+    }
+
+    // 8. session persistence: restore active session on init
+    @Test
+    fun `init should restore logged in session when auth currentUser exists`() = runTest {
+        val mockUser = mockk<FirebaseUser>(relaxed = true)
+        every { mockUser.email } returns "session@tab5a.com"
+
+        val activeAuth = mockk<FirebaseAuth>(relaxed = true)
+        every { activeAuth.currentUser } returns mockUser
+
+        val activeViewModel = AuthViewModel(activeAuth)
+
+        val state = activeViewModel.uiState.value
+        assertTrue(state.isLoggedIn)
+        assertEquals("session@tab5a.com", state.userEmail)
+    }
+
+    // 9. logout with google client should call signOut on google client
+    @Test
+    fun `logout with GoogleSignInClient should sign out from google client`() = runTest {
+        val mockGoogleClient = mockk<GoogleSignInClient>(relaxed = true)
+
+        viewModel.logout(mockGoogleClient)
+
+        verify { auth.signOut() }
+        verify { mockGoogleClient.signOut() }
+
+        val state = viewModel.uiState.value
+        assertFalse(state.isLoggedIn)
+        assertEquals("", state.userEmail)
     }
 }
