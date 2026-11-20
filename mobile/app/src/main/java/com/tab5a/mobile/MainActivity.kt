@@ -4,6 +4,7 @@ package com.tab5a.mobile
 
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
@@ -15,6 +16,7 @@ import com.google.android.gms.auth.api.signin.GoogleSignInOptions
 import com.google.android.gms.auth.api.signin.GoogleSignInStatusCodes
 import com.google.android.gms.common.api.ApiException
 import com.tab5a.mobile.feature.auth.AuthViewModel
+import com.tab5a.mobile.feature.auth.ui.ForgotPasswordScreen
 import com.tab5a.mobile.feature.auth.ui.LoginScreen
 import com.tab5a.mobile.feature.auth.ui.RoleHomeScreen
 import com.tab5a.mobile.feature.auth.ui.SignUpScreen
@@ -52,10 +54,12 @@ class MainActivity : ComponentActivity() {
         setContent {
             val state by authViewModel.uiState.collectAsState()
             var showSignUp by rememberSaveable { mutableStateOf(false) }
+            var showForgotPassword by rememberSaveable { mutableStateOf(false) }
 
             LaunchedEffect(state.isLoggedIn) {
                 if (state.isLoggedIn) {
                     showSignUp = false
+                    showForgotPassword = false
                 }
             }
 
@@ -64,17 +68,39 @@ class MainActivity : ComponentActivity() {
                     viewModel = authViewModel,
                     onLogout = { /* stays on login */ }
                 )
+            } else if (showForgotPassword) {
+                val leaveForgotPassword = {
+                    authViewModel.cancelPasswordReset()
+                    authViewModel.clearMessages()
+                    showForgotPassword = false
+                }
+                // system Back goes to login instead of closing the app
+                BackHandler(onBack = leaveForgotPassword)
+                ForgotPasswordScreen(
+                    viewModel = authViewModel,
+                    onBackToLogin = leaveForgotPassword
+                )
             } else if (showSignUp) {
                 SignUpScreen(
                     viewModel = authViewModel,
-                    onBackToLogin = { showSignUp = false }
+                    onBackToLogin = {
+                        authViewModel.clearMessages()
+                        showSignUp = false
+                    }
                 )
             } else {
                 LoginScreen(
                     viewModel = authViewModel,
                     onLoginSuccess = { /* switches to RoleHomeScreen */ },
                     onGoogleSignInClick = { googleSignInLauncher.launch(googleSignInClient.signInIntent) },
-                    onSignUpClick = { showSignUp = true }
+                    onSignUpClick = {
+                        authViewModel.clearMessages()
+                        showSignUp = true
+                    },
+                    onForgotPasswordClick = {
+                        authViewModel.clearMessages()
+                        showForgotPassword = true
+                    }
                 )
             }
         }

@@ -5,7 +5,10 @@ package com.tab5a.mobile.feature.auth
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.google.android.gms.auth.api.signin.GoogleSignInClient
+import com.google.firebase.FirebaseNetworkException
+import com.google.firebase.FirebaseTooManyRequestsException
 import com.google.firebase.auth.FirebaseAuth
+import com.google.firebase.auth.FirebaseAuthInvalidUserException
 import com.google.firebase.auth.FirebaseUser
 import com.google.firebase.auth.GoogleAuthProvider
 import com.google.firebase.auth.UserProfileChangeRequest
@@ -16,6 +19,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.tasks.await
 
@@ -27,7 +31,8 @@ data class AuthUiState(
     val userRole: String = "",
     val errorMessage: String? = null,
     val isEmailVerified: Boolean = false,
-    val warningMessage: String? = null
+    val warningMessage: String? = null,
+    val infoMessage: String? = null
 )
 
 // viewmodel for authentication flows (auth-02: email login)
@@ -42,6 +47,10 @@ class AuthViewModel(
     companion object {
         // pattern to validate email format without android framework dependencies
         private val EMAIL_REGEX = Regex("^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}$")
+
+        // same text whether or not the account exists, so the form cannot be used to find out who has an account
+        private const val RESET_EMAIL_SENT_MESSAGE =
+            "If an account exists for this email, we sent a link to reset your password."
 
         private const val SYNC_FAILED_MESSAGE =
             "We could not finish setting up your account. We will try again next time you open the app."
@@ -226,6 +235,87 @@ class AuthViewModel(
     fun onGoogleSignInFailed(message: String) {
         _uiState.update {
             it.copy(isLoggedIn = false, isLoading = false, errorMessage = message)
+        }
+    }
+
+    // the running reset request, kept so leaving the reset screen can cancel it
+    private var passwordResetJob: Job? = null
+
+    // auth-04: send the password reset email (firebase sends the email and hosts the reset page)
+    fun sendPasswordReset(email: String) {
+        // a request is already running: ignore double taps / keyboard "Done" so only one email is sent
+        if (_uiState.value.isLoading) return
+
+        val trimmedEmail = email.trim()
+
+        val validationError = when {
+            trimmedEmail.isEmpty() -> "Please enter your email address"
+            !EMAIL_REGEX.matches(trimmedEmail) -> "Please enter a valid email address"
+            else -> null
+        }
+        if (validationError != null) {
+            _uiState.update {
+                it.copy(isLoading = false, errorMessage = validationError, infoMessage = null)
+            }
+            return
+        }
+
+        passwordResetJob = viewModelScope.launch {
+            _uiState.update {
+                it.copy(isLoading = true, errorMessage = null, infoMessage = null)
+            }
+            try {
+                auth.sendPasswordResetEmail(trimmedEmail).await()
+                _uiState.update {
+                    it.copy(isLoading = false, infoMessage = RESET_EMAIL_SENT_MESSAGE)
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: FirebaseAuthInvalidUserException) {
+                // no account for this email: answer exactly like a success
+                _uiState.update {
+                    it.copy(isLoading = false, infoMessage = RESET_EMAIL_SENT_MESSAGE)
+                }
+            } catch (_: FirebaseTooManyRequestsException) {
+                _uiState.update {
+                    it.copy(
+                        isLoading = false,
+                        errorMessage = "Too many reset requests. Please wait a few minutes and try again."
+                    )
+                }
+            } catch (_: FirebaseNetworkException) {
+                _uiState.update {
+                    it.copy(
+                        isLoading = false,
+                        errorMessage = "Network error. Please check your internet connection and try again."
+                    )
+                }
+            } catch (_: Exception) {
+                // fixed text instead of the raw firebase message
+                _uiState.update {
+                    it.copy(
+                        isLoading = false,
+                        errorMessage = "Could not send the reset email. Please try again."
+                    )
+                }
+            }
+        }
+    }
+
+    // called when the user leaves the reset screen: stop the request and release the loading flag
+    // so the login screen never shows a spinner or an error that belongs to the reset screen
+    fun cancelPasswordReset() {
+        if (passwordResetJob?.isActive == true) {
+            passwordResetJob?.cancel()
+            _uiState.update { it.copy(isLoading = false) }
+        }
+        passwordResetJob = null
+    }
+
+    // clears the banners when the user moves between the login, sign up and reset screens
+    fun clearMessages() {
+        _uiState.update {
+            it.copy(errorMessage = null, warningMessage = null, infoMessage = null)
         }
     }
 
