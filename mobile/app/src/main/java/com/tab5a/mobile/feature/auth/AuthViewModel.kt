@@ -6,7 +6,12 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.google.android.gms.auth.api.signin.GoogleSignInClient
 import com.google.firebase.auth.FirebaseAuth
+import com.google.firebase.auth.FirebaseUser
 import com.google.firebase.auth.GoogleAuthProvider
+import com.google.firebase.auth.UserProfileChangeRequest
+import com.tab5a.mobile.core.network.ApiClient
+import com.tab5a.mobile.data.repository.AuthRepository
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -18,14 +23,18 @@ data class AuthUiState(
     val isLoggedIn: Boolean = false,
     val isLoading: Boolean = false,
     val userEmail: String = "",
+    val userName: String = "",
     val userRole: String = "",
-    val errorMessage: String? = null
+    val errorMessage: String? = null,
+    val isEmailVerified: Boolean = false,
+    val warningMessage: String? = null
 )
 
 // viewmodel for authentication flows (auth-02: email login)
 class AuthViewModel(
     private val auth: FirebaseAuth = FirebaseAuth.getInstance(),
-    private val googleSignInClient: GoogleSignInClient? = null
+    private val googleSignInClient: GoogleSignInClient? = null,
+    private val authRepository: AuthRepository = AuthRepository(ApiClient.authApi)
 ) : ViewModel() {
     private val _uiState = MutableStateFlow(AuthUiState())
     val uiState: StateFlow<AuthUiState> = _uiState.asStateFlow()
@@ -33,6 +42,9 @@ class AuthViewModel(
     companion object {
         // pattern to validate email format without android framework dependencies
         private val EMAIL_REGEX = Regex("^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}$")
+
+        private const val SYNC_FAILED_MESSAGE =
+            "We could not finish setting up your account. We will try again next time you open the app."
     }
 
     init {
@@ -42,8 +54,43 @@ class AuthViewModel(
             _uiState.update {
                 it.copy(
                     isLoggedIn = true,
-                    userEmail = currentUser.email ?: ""
+                    userEmail = currentUser.email ?: "",
+                    userName = currentUser.displayName ?: "",
+                    isEmailVerified = currentUser.isEmailVerified
                 )
+            }
+            // auth-06: retry the backend sync in case an earlier one failed (silent when offline)
+            viewModelScope.launch { syncWithBackend(currentUser, showFailure = false) }
+        }
+    }
+
+    // auth-06: make sure the backend has a user record for this Firebase user.
+    // never throws: a failed sync must not undo a successful login.
+    private suspend fun syncWithBackend(
+        user: FirebaseUser,
+        name: String? = null,
+        showFailure: Boolean = true
+    ) {
+        try {
+            val token = user.getIdToken(false).await().token
+                ?: throw IllegalStateException("Missing Firebase ID token")
+            val response = authRepository.syncUser(token, name ?: user.displayName)
+            _uiState.update {
+                it.copy(
+                    userRole = response.role,
+                    userName = response.name.ifBlank { it.userName }
+                )
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            if (showFailure) {
+                _uiState.update {
+                    it.copy(
+                        warningMessage = listOfNotNull(it.warningMessage, SYNC_FAILED_MESSAGE)
+                            .joinToString(" ")
+                    )
+                }
             }
         }
     }
@@ -107,6 +154,9 @@ class AuthViewModel(
                         errorMessage = null
                     )
                 }
+
+                // auth-06: create/fetch the backend user record
+                result.user?.let { syncWithBackend(it) }
             } catch (e: Exception) {
                 _uiState.update {
                     it.copy(
@@ -157,6 +207,9 @@ class AuthViewModel(
                         errorMessage = null
                     )
                 }
+
+                // auth-06: create/fetch the backend user record (no name: the backend uses the Google profile name)
+                result.user?.let { syncWithBackend(it) }
             } catch (e: Exception) {
                 _uiState.update {
                     it.copy(
@@ -169,6 +222,13 @@ class AuthViewModel(
         }
     }
 
+    // auth-03: the google account picker failed (not cancelled), show the reason on the login screen
+    fun onGoogleSignInFailed(message: String) {
+        _uiState.update {
+            it.copy(isLoggedIn = false, isLoading = false, errorMessage = message)
+        }
+    }
+
     // logout helper: clears firebase auth and google client cache
     fun logout(client: GoogleSignInClient? = googleSignInClient) {
         try {
@@ -178,5 +238,123 @@ class AuthViewModel(
             // ignore sign out failures
         }
         _uiState.value = AuthUiState()
+    }
+
+    // EMAIL SIGNUP (AUTH-01)
+    fun signUpWithEmail(email: String, pass: String, name: String) {
+        val trimmedEmail = email.trim()
+        val trimmedName = name.trim()
+
+        val validationError = when {
+            trimmedEmail.isEmpty() || pass.isEmpty() || trimmedName.isEmpty() ->
+                "Please enter all required fields"
+            !EMAIL_REGEX.matches(trimmedEmail) -> "Please enter a valid email address"
+            pass.contains(" ") -> "Password cannot contain spaces"
+            pass.length < 6 -> "Password must be at least 6 characters"
+            else -> null
+        }
+        if (validationError != null) {
+            _uiState.update { it.copy(isLoading = false, errorMessage = validationError) }
+            return
+        }
+
+        viewModelScope.launch {
+            _uiState.update {
+                it.copy(isLoading = true, errorMessage = null, warningMessage = null)
+            }
+
+            try {
+                val result = auth.createUserWithEmailAndPassword(trimmedEmail, pass).await()
+                val user = result.user ?: throw Exception("Failed to create account")
+
+                _uiState.update {
+                    it.copy(
+                        isLoggedIn = true,
+                        userEmail = user.email ?: trimmedEmail,
+                        userName = trimmedName,
+                        isEmailVerified = user.isEmailVerified
+                    )
+                }
+
+                // Keep the name on the Firebase profile so it is available later (AUTH-06).
+                // Not fatal: the account already exists.
+                try {
+                    val profile = UserProfileChangeRequest.Builder()
+                        .setDisplayName(trimmedName)
+                        .build()
+                    user.updateProfile(profile).await()
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (_: Exception) {
+                    // ignore, name can be set again later
+                }
+
+                val verificationSent = try {
+                    user.sendEmailVerification().await()
+                    true
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (_: Exception) {
+                    false
+                }
+
+                if (!verificationSent) {
+                    _uiState.update {
+                        it.copy(
+                            warningMessage =
+                                "Verification email could not be sent. You can try again later."
+                        )
+                    }
+                }
+
+                // the account exists now, so stop the spinner before the (slower) backend sync
+                _uiState.update { it.copy(isLoading = false) }
+
+                // auth-06: create the backend user record with the name from the form
+                syncWithBackend(user, trimmedName)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _uiState.update {
+                    it.copy(
+                        isLoggedIn = false,
+                        errorMessage = e.localizedMessage ?: "Signup failed"
+                    )
+                }
+            } finally {
+                _uiState.update { it.copy(isLoading = false) }
+            }
+        }
+    }
+
+    // Re-check whether the user has verified their email
+    fun refreshEmailVerification() {
+        viewModelScope.launch {
+            val user = auth.currentUser ?: return@launch
+
+            _uiState.update { it.copy(isLoading = true, warningMessage = null) }
+            try {
+                user.reload().await()
+                val verified = user.isEmailVerified
+                _uiState.update {
+                    it.copy(
+                        isEmailVerified = verified,
+                        warningMessage =
+                            if (verified) null else "Your email has not been verified yet."
+                    )
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _uiState.update {
+                    it.copy(
+                        warningMessage =
+                            e.localizedMessage ?: "Could not refresh verification status."
+                    )
+                }
+            } finally {
+                _uiState.update { it.copy(isLoading = false) }
+            }
+        }
     }
 }

@@ -1,31 +1,80 @@
+@file:Suppress("DEPRECATION")
+
 package com.tab5a.mobile
 
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import com.google.android.gms.auth.api.signin.GoogleSignIn
+import com.google.android.gms.auth.api.signin.GoogleSignInClient
+import com.google.android.gms.auth.api.signin.GoogleSignInOptions
+import com.google.android.gms.auth.api.signin.GoogleSignInStatusCodes
+import com.google.android.gms.common.api.ApiException
 import com.tab5a.mobile.feature.auth.AuthViewModel
 import com.tab5a.mobile.feature.auth.ui.LoginScreen
 import com.tab5a.mobile.feature.auth.ui.RoleHomeScreen
+import com.tab5a.mobile.feature.auth.ui.SignUpScreen
 
 class MainActivity : ComponentActivity() {
     private val authViewModel: AuthViewModel by viewModels()
+
+    // auth-03: google account picker. the web client id is generated from google-services.json
+    private val googleSignInClient: GoogleSignInClient by lazy {
+        val options = GoogleSignInOptions.Builder(GoogleSignInOptions.DEFAULT_SIGN_IN)
+            .requestIdToken(getString(R.string.default_web_client_id))
+            .requestEmail()
+            .build()
+        GoogleSignIn.getClient(this, options)
+    }
+
+    // receives the result of the google account picker and hands the id token to the view model
+    private val googleSignInLauncher = registerForActivityResult(
+        ActivityResultContracts.StartActivityForResult()
+    ) { result ->
+        try {
+            val account = GoogleSignIn.getSignedInAccountFromIntent(result.data)
+                .getResult(ApiException::class.java)
+            authViewModel.loginWithGoogle(account.idToken.orEmpty())
+        } catch (e: ApiException) {
+            // the user closing the picker is not an error
+            if (e.statusCode != GoogleSignInStatusCodes.SIGN_IN_CANCELLED) {
+                authViewModel.onGoogleSignInFailed("Google sign in failed (code ${e.statusCode})")
+            }
+        }
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContent {
             val state by authViewModel.uiState.collectAsState()
+            var showSignUp by rememberSaveable { mutableStateOf(false) }
+
+            LaunchedEffect(state.isLoggedIn) {
+                if (state.isLoggedIn) {
+                    showSignUp = false
+                }
+            }
 
             if (state.isLoggedIn) {
                 RoleHomeScreen(
                     viewModel = authViewModel,
                     onLogout = { /* stays on login */ }
                 )
+            } else if (showSignUp) {
+                SignUpScreen(
+                    viewModel = authViewModel,
+                    onBackToLogin = { showSignUp = false }
+                )
             } else {
                 LoginScreen(
                     viewModel = authViewModel,
-                    onLoginSuccess = { /* switches to RoleHomeScreen */ }
+                    onLoginSuccess = { /* switches to RoleHomeScreen */ },
+                    onGoogleSignInClick = { googleSignInLauncher.launch(googleSignInClient.signInIntent) },
+                    onSignUpClick = { showSignUp = true }
                 )
             }
         }

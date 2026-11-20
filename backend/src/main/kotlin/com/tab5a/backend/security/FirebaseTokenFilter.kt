@@ -77,7 +77,9 @@ class FirebaseTokenFilter(
                 email = existingUser.email,
                 userId = existingUser.id,
                 role = existingUser.role,
-                user = existingUser
+                user = existingUser,
+                emailVerified = decodedToken.isEmailVerified,
+                name = decodedToken.name
             )
             val authorities = listOf(SimpleGrantedAuthority("ROLE_${existingUser.role.name}"))
             val authentication = UsernamePasswordAuthenticationToken(principal, null, authorities).apply {
@@ -88,7 +90,9 @@ class FirebaseTokenFilter(
             // First-time authenticated Firebase user not yet synced to MySQL
             val principal = AuthenticatedUser(
                 uid = decodedToken.uid,
-                email = decodedToken.email
+                email = decodedToken.email,
+                emailVerified = decodedToken.isEmailVerified,
+                name = decodedToken.name
             )
             val authentication = UsernamePasswordAuthenticationToken(principal, null, emptyList()).apply {
                 details = WebAuthenticationDetailsSource().buildDetails(request)
