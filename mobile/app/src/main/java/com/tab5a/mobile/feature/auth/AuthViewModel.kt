@@ -222,6 +222,13 @@ class AuthViewModel(
         }
     }
 
+    // auth-03: the google account picker failed (not cancelled), show the reason on the login screen
+    fun onGoogleSignInFailed(message: String) {
+        _uiState.update {
+            it.copy(isLoggedIn = false, isLoading = false, errorMessage = message)
+        }
+    }
+
     // logout helper: clears firebase auth and google client cache
     fun logout(client: GoogleSignInClient? = googleSignInClient) {
         try {

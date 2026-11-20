@@ -576,4 +576,16 @@ class AuthViewModelTest {
         assertNull(state.warningMessage)
         coVerify(exactly = 1) { authRepository.syncUser("id-token", "Session User") }
     }
+
+
+    // auth-03: a failed google account picker shows an error and keeps the user logged out
+    @Test
+    fun `google picker failure should show the error message`() = runTest {
+        viewModel.onGoogleSignInFailed("Google sign in failed (code 10)")
+
+        val state = viewModel.uiState.value
+        assertFalse(state.isLoggedIn)
+        assertFalse(state.isLoading)
+        assertEquals("Google sign in failed (code 10)", state.errorMessage)
+    }
 }
