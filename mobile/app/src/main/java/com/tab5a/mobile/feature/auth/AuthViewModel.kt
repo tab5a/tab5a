@@ -300,6 +300,9 @@ class AuthViewModel(
                     }
                 }
 
+                // the account exists now, so stop the spinner before the (slower) backend sync
+                _uiState.update { it.copy(isLoading = false) }
+
                 // auth-06: create the backend user record with the name from the form
                 syncWithBackend(user, trimmedName)
             } catch (e: CancellationException) {

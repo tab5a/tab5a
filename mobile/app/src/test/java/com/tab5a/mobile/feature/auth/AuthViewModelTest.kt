@@ -311,6 +311,7 @@ class AuthViewModelTest {
         every {
             mockUser.sendEmailVerification()
         } returns Tasks.forResult<Void>(null)
+        tokenFor(mockUser)
 
         viewModel.signUpWithEmail(
             "newuser@tab5a.com",
@@ -387,6 +388,7 @@ class AuthViewModelTest {
         every {
             mockUser.sendEmailVerification()
         } returns Tasks.forException(RuntimeException("mail failed"))
+        tokenFor(mockUser)
 
         viewModel.signUpWithEmail("newuser@tab5a.com", "Secret123", "New User")
         testScheduler.advanceUntilIdle()
