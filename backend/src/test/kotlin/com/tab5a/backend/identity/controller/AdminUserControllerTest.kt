@@ -159,8 +159,19 @@ class AdminUserControllerTest {
 
     // 6. admin can demote another admin (200 ok)
     @Test
-    @WithMockUser(roles = ["ADMIN"])
     fun `admin can demote another admin successfully - 200 OK`() {
+        val adminUser = AuthenticatedUser(
+            uid = "admin_uid_1",
+            email = "admin@tab5a.com",
+            userId = 1L,
+            role = Role.ADMIN
+        )
+        val auth = UsernamePasswordAuthenticationToken(
+            adminUser,
+            null,
+            listOf(SimpleGrantedAuthority("ROLE_ADMIN"))
+        )
+
         val expectedResponse = UserResponse(
             id = 2L,
             firebaseUid = "uid_2",
@@ -168,9 +179,12 @@ class AdminUserControllerTest {
             role = Role.CUSTOMER,
             isBanned = false
         )
-        every { adminUserService.demoteAdmin(2L, any()) } returns expectedResponse
+        every { adminUserService.demoteAdmin(2L, 1L) } returns expectedResponse
 
-        mockMvc.perform(patch("/api/admin/users/2/demote"))
+        mockMvc.perform(
+            patch("/api/admin/users/2/demote")
+                .with(authentication(auth))
+        )
             .andExpect(status().isOk)
             .andExpect(jsonPath("$.id").value(2))
             .andExpect(jsonPath("$.email").value("admin2@tab5a.com"))
@@ -229,14 +243,28 @@ class AdminUserControllerTest {
 
     // 11. demoting non-existent user returns 404
     @Test
-    @WithMockUser(roles = ["ADMIN"])
     fun `demoting non-existent user returns 404 Not Found`() {
-        every { adminUserService.demoteAdmin(999L, any()) } throws ResponseStatusException(
+        val adminUser = AuthenticatedUser(
+            uid = "admin_uid_1",
+            email = "admin@tab5a.com",
+            userId = 1L,
+            role = Role.ADMIN
+        )
+        val auth = UsernamePasswordAuthenticationToken(
+            adminUser,
+            null,
+            listOf(SimpleGrantedAuthority("ROLE_ADMIN"))
+        )
+
+        every { adminUserService.demoteAdmin(999L, 1L) } throws ResponseStatusException(
             HttpStatus.NOT_FOUND,
             "User not found with id: 999"
         )
 
-        mockMvc.perform(patch("/api/admin/users/999/demote"))
+        mockMvc.perform(
+            patch("/api/admin/users/999/demote")
+                .with(authentication(auth))
+        )
             .andExpect(status().isNotFound)
     }
 }

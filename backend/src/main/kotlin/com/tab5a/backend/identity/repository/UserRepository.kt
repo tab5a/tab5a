@@ -10,5 +10,5 @@ import java.util.Optional
 interface UserRepository : JpaRepository<User, Long> {
     fun findByFirebaseUid(firebaseUid: String): Optional<User>
     fun existsByEmail(email: String): Boolean
-    fun countByRole(role: Role): Long
+    fun countByRoleAndIsBannedFalse(role: Role): Long
 }

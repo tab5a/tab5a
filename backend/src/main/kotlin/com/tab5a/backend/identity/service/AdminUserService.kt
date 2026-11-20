@@ -31,7 +31,7 @@ class AdminUserService(private val userRepository: UserRepository) {
     // auth-10: demote an admin back to customer
     @Transactional
     @JvmOverloads
-    fun demoteAdmin(userId: Long, actingAdminId: Long? = null): UserResponse {
+    fun demoteAdmin(userId: Long, actingAdminId: Long): UserResponse {
         if (actingAdminId != null && actingAdminId == userId) {
             throw ResponseStatusException(HttpStatus.BAD_REQUEST, "Admins cannot demote their own account")
         }
@@ -43,7 +43,7 @@ class AdminUserService(private val userRepository: UserRepository) {
             throw ResponseStatusException(HttpStatus.BAD_REQUEST, "User is not an admin")
         }
 
-        if (userRepository.countByRole(Role.ADMIN) <= 1) {
+        if (userRepository.countByRoleAndIsBannedFalse(Role.ADMIN) <= 1) {
             throw ResponseStatusException(HttpStatus.BAD_REQUEST, "Cannot demote the last remaining admin")
         }
 
