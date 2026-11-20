@@ -11,7 +11,7 @@ class User(
     val id: Long = 0,
 
     @Column(name = "firebase_uid", nullable = false, unique = true, length = 128)
-    val firebaseUid: String,
+    var firebaseUid: String,
 
     @Column(nullable = false, unique = true, length = 255)
     var email: String,

@@ -15,10 +15,8 @@ import org.springframework.stereotype.Component
  * AUTH-08: Seeds the first admin user on startup.
  *
  * Reads INITIAL_ADMIN_EMAIL from the environment. If the email is set and
- * no admin exists in MySQL yet, it looks up the Firebase account for that
- * email and inserts a row with role=ADMIN.
- *
- * Safe to run on every restart: skips when an admin already exists.
+ * no active, non-deleted admin exists in MySQL, it looks up the Firebase
+ * account for that email and promotes or creates a row with role=ADMIN.
  */
 @Component
 class AdminSeedRunner(
@@ -30,19 +28,17 @@ class AdminSeedRunner(
     private val log = LoggerFactory.getLogger(AdminSeedRunner::class.java)
 
     override fun run(args: ApplicationArguments) {
-        // Skip if no email was configured
         if (seedEmail.isBlank()) {
             log.info("AdminSeedRunner: INITIAL_ADMIN_EMAIL not set — skipping")
             return
         }
 
-        // Skip if an admin already exists (safe to restart)
-        if (userRepository.existsByRole(Role.ADMIN)) {
-            log.info("AdminSeedRunner: admin already exists — skipping")
+        val activeAdminCount = userRepository.countByRoleAndIsBannedFalseAndDeletedAtIsNull(Role.ADMIN)
+        if (activeAdminCount > 0) {
+            log.info("AdminSeedRunner: active admin already exists — skipping")
             return
         }
 
-        // Look up the Firebase account for this email
         val firebaseUser = try {
             firebaseAuth.getUserByEmail(seedEmail)
         } catch (ex: FirebaseAuthException) {
@@ -50,7 +46,22 @@ class AdminSeedRunner(
             return
         }
 
-        // Insert the admin row in MySQL
+        val existingUser = userRepository.findByFirebaseUid(firebaseUser.uid)
+            .orElseGet {
+                userRepository.findByEmail(seedEmail).orElse(null)
+            }
+
+        if (existingUser != null) {
+            existingUser.role = Role.ADMIN
+            existingUser.firebaseUid = firebaseUser.uid
+            existingUser.isBanned = false
+            existingUser.deletedAt = null
+            existingUser.lockUntil = null
+            userRepository.save(existingUser)
+            log.info("AdminSeedRunner: promoted existing user '{}' to admin (uid={})", seedEmail, firebaseUser.uid)
+            return
+        }
+
         val admin = User(
             firebaseUid = firebaseUser.uid,
             email = seedEmail,
