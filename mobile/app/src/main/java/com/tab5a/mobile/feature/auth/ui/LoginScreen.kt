@@ -38,7 +38,8 @@ fun LoginScreen(
     viewModel: AuthViewModel,
     onLoginSuccess: () -> Unit,
     onGoogleSignInClick: () -> Unit = {},
-    onSignUpClick: () -> Unit = {}
+    onSignUpClick: () -> Unit = {},
+    onForgotPasswordClick: () -> Unit = {}
 ) {
     val uiState by viewModel.uiState.collectAsState()
 
@@ -56,7 +57,8 @@ fun LoginScreen(
                 viewModel.loginWithEmail(email, password)
             },
             onGoogleSignIn = onGoogleSignInClick,
-            onSignUpClick = onSignUpClick
+            onSignUpClick = onSignUpClick,
+            onForgotPasswordClick = onForgotPasswordClick
         )
     }
 }
@@ -67,7 +69,8 @@ fun LoginContent(
     uiState: AuthUiState,
     onLogin: (email: String, pass: String) -> Unit,
     onGoogleSignIn: () -> Unit = {},
-    onSignUpClick: () -> Unit = {}
+    onSignUpClick: () -> Unit = {},
+    onForgotPasswordClick: () -> Unit = {}
 ) {
     val focusManager = LocalFocusManager.current
     val scrollState = rememberScrollState()
@@ -193,7 +196,7 @@ fun LoginContent(
                 horizontalArrangement = Arrangement.End
             ) {
                 TextButton(
-                    onClick = { /* auth-04: reset password */ },
+                    onClick = onForgotPasswordClick,
                     contentPadding = PaddingValues(0.dp)
                 ) {
                     Text(

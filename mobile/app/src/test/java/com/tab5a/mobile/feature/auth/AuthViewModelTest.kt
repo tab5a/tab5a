@@ -7,6 +7,7 @@ import com.google.android.gms.tasks.Task
 import com.google.android.gms.tasks.Tasks
 import com.google.firebase.auth.AuthResult
 import com.google.firebase.auth.FirebaseAuth
+import com.google.firebase.auth.FirebaseAuthInvalidUserException
 import com.google.firebase.auth.FirebaseAuthUserCollisionException
 import com.google.firebase.auth.FirebaseUser
 import com.google.firebase.auth.GetTokenResult
@@ -587,5 +588,91 @@ class AuthViewModelTest {
         assertFalse(state.isLoggedIn)
         assertFalse(state.isLoading)
         assertEquals("Google sign in failed (code 10)", state.errorMessage)
+    }
+
+
+    // ---- auth-04: reset password
+
+    // 1. empty email
+    @Test
+    fun `reset password with empty email should show error without calling Firebase`() = runTest {
+        viewModel.sendPasswordReset("   ")
+        testScheduler.advanceUntilIdle()
+
+        val state = viewModel.uiState.value
+        assertEquals("Please enter your email address", state.errorMessage)
+        assertNull(state.infoMessage)
+        verify(exactly = 0) { auth.sendPasswordResetEmail(any()) }
+    }
+
+    // 2. invalid email format
+    @Test
+    fun `reset password with invalid email should show error without calling Firebase`() = runTest {
+        viewModel.sendPasswordReset("not-an-email")
+        testScheduler.advanceUntilIdle()
+
+        assertEquals("Please enter a valid email address", viewModel.uiState.value.errorMessage)
+        verify(exactly = 0) { auth.sendPasswordResetEmail(any()) }
+    }
+
+    // 3. success: the email is trimmed and a confirmation is shown
+    @Test
+    fun `reset password should send the email and show a confirmation`() = runTest {
+        every { auth.sendPasswordResetEmail("test@tab5a.com") } returns Tasks.forResult<Void>(null)
+
+        viewModel.sendPasswordReset("  test@tab5a.com ")
+        testScheduler.advanceUntilIdle()
+
+        val state = viewModel.uiState.value
+        assertNotNull(state.infoMessage)
+        assertNull(state.errorMessage)
+        assertFalse(state.isLoading)
+        verify(exactly = 1) { auth.sendPasswordResetEmail("test@tab5a.com") }
+    }
+
+    // 4. unknown account looks exactly like success (no account enumeration)
+    @Test
+    fun `reset password for an unknown account should look like a success`() = runTest {
+        val exception = mockk<FirebaseAuthInvalidUserException>(relaxed = true)
+        every { auth.sendPasswordResetEmail("nobody@tab5a.com") } returns Tasks.forException(exception)
+
+        viewModel.sendPasswordReset("nobody@tab5a.com")
+        testScheduler.advanceUntilIdle()
+
+        val state = viewModel.uiState.value
+        assertNotNull(state.infoMessage)
+        assertNull(state.errorMessage)
+        assertFalse(state.isLoading)
+    }
+
+    // 5. real failures (network, too many requests) show an error and no confirmation
+    @Test
+    fun `reset password failure should show the error message`() = runTest {
+        every { auth.sendPasswordResetEmail("test@tab5a.com") } returns
+            Tasks.forException(RuntimeException("A network error occurred"))
+
+        viewModel.sendPasswordReset("test@tab5a.com")
+        testScheduler.advanceUntilIdle()
+
+        val state = viewModel.uiState.value
+        assertEquals("A network error occurred", state.errorMessage)
+        assertNull(state.infoMessage)
+        assertFalse(state.isLoading)
+    }
+
+    // 6. banners are cleared when the user moves between screens
+    @Test
+    fun `clearMessages should remove error, warning and info banners`() = runTest {
+        every { auth.sendPasswordResetEmail("test@tab5a.com") } returns Tasks.forResult<Void>(null)
+        viewModel.sendPasswordReset("test@tab5a.com")
+        testScheduler.advanceUntilIdle()
+        assertNotNull(viewModel.uiState.value.infoMessage)
+
+        viewModel.clearMessages()
+
+        val state = viewModel.uiState.value
+        assertNull(state.infoMessage)
+        assertNull(state.errorMessage)
+        assertNull(state.warningMessage)
     }
 }

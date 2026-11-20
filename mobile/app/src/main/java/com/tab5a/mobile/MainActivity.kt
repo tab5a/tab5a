@@ -15,6 +15,7 @@ import com.google.android.gms.auth.api.signin.GoogleSignInOptions
 import com.google.android.gms.auth.api.signin.GoogleSignInStatusCodes
 import com.google.android.gms.common.api.ApiException
 import com.tab5a.mobile.feature.auth.AuthViewModel
+import com.tab5a.mobile.feature.auth.ui.ForgotPasswordScreen
 import com.tab5a.mobile.feature.auth.ui.LoginScreen
 import com.tab5a.mobile.feature.auth.ui.RoleHomeScreen
 import com.tab5a.mobile.feature.auth.ui.SignUpScreen
@@ -52,10 +53,12 @@ class MainActivity : ComponentActivity() {
         setContent {
             val state by authViewModel.uiState.collectAsState()
             var showSignUp by rememberSaveable { mutableStateOf(false) }
+            var showForgotPassword by rememberSaveable { mutableStateOf(false) }
 
             LaunchedEffect(state.isLoggedIn) {
                 if (state.isLoggedIn) {
                     showSignUp = false
+                    showForgotPassword = false
                 }
             }
 
@@ -63,6 +66,14 @@ class MainActivity : ComponentActivity() {
                 RoleHomeScreen(
                     viewModel = authViewModel,
                     onLogout = { /* stays on login */ }
+                )
+            } else if (showForgotPassword) {
+                ForgotPasswordScreen(
+                    viewModel = authViewModel,
+                    onBackToLogin = {
+                        authViewModel.clearMessages()
+                        showForgotPassword = false
+                    }
                 )
             } else if (showSignUp) {
                 SignUpScreen(
@@ -74,7 +85,11 @@ class MainActivity : ComponentActivity() {
                     viewModel = authViewModel,
                     onLoginSuccess = { /* switches to RoleHomeScreen */ },
                     onGoogleSignInClick = { googleSignInLauncher.launch(googleSignInClient.signInIntent) },
-                    onSignUpClick = { showSignUp = true }
+                    onSignUpClick = { showSignUp = true },
+                    onForgotPasswordClick = {
+                        authViewModel.clearMessages()
+                        showForgotPassword = true
+                    }
                 )
             }
         }
