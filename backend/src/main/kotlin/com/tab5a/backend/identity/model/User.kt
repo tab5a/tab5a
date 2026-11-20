@@ -26,6 +26,13 @@ class User(
     @Column(name = "lock_until")
     var lockUntil: Instant? = null,
 
+    @Column(name = "deleted_at")
+    var deletedAt: Instant? = null,
+
     @Column(name = "created_at", nullable = false, updatable = false)
     val createdAt: Instant = Instant.now()
 )
+{
+    val isDeleted: Boolean
+        get() = deletedAt != null
+}

@@ -60,6 +60,11 @@ class FirebaseTokenFilter(
                 return
             }
 
+            if (existingUser.isDeleted) {
+                sendErrorJson(response, HttpServletResponse.SC_FORBIDDEN, "Account has been deleted")
+                return
+            }
+
             val lockUntil = existingUser.lockUntil
             if (lockUntil != null && lockUntil.isAfter(Instant.now())) {
                 sendErrorJson(response, HttpServletResponse.SC_FORBIDDEN, "Account is temporarily locked until $lockUntil")

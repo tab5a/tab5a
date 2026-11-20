@@ -1,7 +1,10 @@
 package com.tab5a.backend
 
+import com.google.firebase.FirebaseApp
+import com.google.firebase.auth.FirebaseAuth
 import org.junit.jupiter.api.Test
 import org.springframework.boot.test.context.SpringBootTest
+import org.springframework.boot.test.mock.mockito.MockBean
 import org.springframework.test.context.TestPropertySource
 
 @SpringBootTest
@@ -14,6 +17,12 @@ import org.springframework.test.context.TestPropertySource
     "spring.jpa.hibernate.ddl-auto=create-drop"
 ])
 class Tab5aApplicationTests {
+
+    @MockBean
+    private lateinit var firebaseApp: FirebaseApp
+
+    @MockBean
+    private lateinit var firebaseAuth: FirebaseAuth
 
     @Test
     fun contextLoads() {
