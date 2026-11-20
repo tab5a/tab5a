@@ -21,6 +21,10 @@ spring:
 firebase:
   credentials-path: ${FIREBASE_CREDENTIALS_PATH:./secrets/firebase-key.json}
 
+app:
+  admin:
+    seed-email: ${INITIAL_ADMIN_EMAIL:}
+
 server:
   port: ${SERVER_PORT:8080}
 
