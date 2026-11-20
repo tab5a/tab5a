@@ -21,7 +21,7 @@ import org.springframework.web.cors.UrlBasedCorsConfigurationSource
 @EnableMethodSecurity
 class SecurityConfig(
     private val firebaseTokenFilter: FirebaseTokenFilter,
-    @Value("\${CORS_ALLOWED_ORIGINS:http://localhost:5173}") private val allowedOriginsValue: String
+    @Value("\${cors.allowed-origins:http://localhost:5173}") private val allowedOriginsValue: String
 ) {
 
     @Bean

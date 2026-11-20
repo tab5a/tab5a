@@ -72,9 +72,7 @@ class AuthViewModel(
         showFailure: Boolean = true
     ) {
         try {
-            val token = user.getIdToken(false).await().token
-                ?: throw IllegalStateException("Missing Firebase ID token")
-            val response = authRepository.syncUser(token, name ?: user.displayName)
+            val response = authRepository.syncUser(name ?: user.displayName)
             _uiState.update {
                 it.copy(
                     userRole = response.role,
