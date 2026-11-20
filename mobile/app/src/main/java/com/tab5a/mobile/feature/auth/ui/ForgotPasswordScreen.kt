@@ -94,14 +94,18 @@ fun ForgotPasswordContent(
                 onValueChange = { email = it },
                 label = { Text("Email address") },
                 singleLine = true,
+                enabled = !uiState.isLoading,
                 keyboardOptions = KeyboardOptions(
                     keyboardType = KeyboardType.Email,
                     imeAction = ImeAction.Done
                 ),
                 keyboardActions = KeyboardActions(
                     onDone = {
-                        focusManager.clearFocus()
-                        onSendLink(email)
+                        // the keyboard Done key must respect the same guard as the button
+                        if (!uiState.isLoading) {
+                            focusManager.clearFocus()
+                            onSendLink(email)
+                        }
                     }
                 ),
                 colors = OutlinedTextFieldDefaults.colors(

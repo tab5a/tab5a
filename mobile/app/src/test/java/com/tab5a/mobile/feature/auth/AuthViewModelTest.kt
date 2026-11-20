@@ -7,6 +7,8 @@ import com.google.android.gms.tasks.Task
 import com.google.android.gms.tasks.Tasks
 import com.google.firebase.auth.AuthResult
 import com.google.firebase.auth.FirebaseAuth
+import com.google.firebase.FirebaseNetworkException
+import com.google.firebase.FirebaseTooManyRequestsException
 import com.google.firebase.auth.FirebaseAuthInvalidUserException
 import com.google.firebase.auth.FirebaseAuthUserCollisionException
 import com.google.firebase.auth.FirebaseUser
@@ -655,7 +657,7 @@ class AuthViewModelTest {
         testScheduler.advanceUntilIdle()
 
         val state = viewModel.uiState.value
-        assertEquals("A network error occurred", state.errorMessage)
+        assertEquals("Could not send the reset email. Please try again.", state.errorMessage)
         assertNull(state.infoMessage)
         assertFalse(state.isLoading)
     }
@@ -674,5 +676,75 @@ class AuthViewModelTest {
         assertNull(state.infoMessage)
         assertNull(state.errorMessage)
         assertNull(state.warningMessage)
+    }
+
+    // 7. rate limited
+    @Test
+    fun `reset password rate limited should show a friendly message`() = runTest {
+        val exception = mockk<FirebaseTooManyRequestsException>(relaxed = true)
+        every { auth.sendPasswordResetEmail("test@tab5a.com") } returns Tasks.forException(exception)
+
+        viewModel.sendPasswordReset("test@tab5a.com")
+        testScheduler.advanceUntilIdle()
+
+        val state = viewModel.uiState.value
+        assertEquals(
+            "Too many reset requests. Please wait a few minutes and try again.",
+            state.errorMessage
+        )
+        assertNull(state.infoMessage)
+        assertFalse(state.isLoading)
+    }
+
+    // 8. offline
+    @Test
+    fun `reset password network failure should show a friendly message`() = runTest {
+        val exception = mockk<FirebaseNetworkException>(relaxed = true)
+        every { auth.sendPasswordResetEmail("test@tab5a.com") } returns Tasks.forException(exception)
+
+        viewModel.sendPasswordReset("test@tab5a.com")
+        testScheduler.advanceUntilIdle()
+
+        val state = viewModel.uiState.value
+        assertEquals(
+            "Network error. Please check your internet connection and try again.",
+            state.errorMessage
+        )
+        assertNull(state.infoMessage)
+        assertFalse(state.isLoading)
+    }
+
+    // 9. a second call while the first is still running is ignored
+    @Test
+    fun `reset password called twice while in flight should only send one email`() = runTest {
+        // a relaxed Task never completes, so the first request stays in flight
+        every { auth.sendPasswordResetEmail("test@tab5a.com") } returns mockk<Task<Void>>(relaxed = true)
+
+        viewModel.sendPasswordReset("test@tab5a.com")
+        testScheduler.advanceUntilIdle()
+        assertTrue(viewModel.uiState.value.isLoading)
+
+        viewModel.sendPasswordReset("test@tab5a.com")
+        testScheduler.advanceUntilIdle()
+
+        verify(exactly = 1) { auth.sendPasswordResetEmail("test@tab5a.com") }
+    }
+
+    // 10. leaving the reset screen releases the loading flag
+    @Test
+    fun `cancelPasswordReset should stop the request and reset loading`() = runTest {
+        every { auth.sendPasswordResetEmail("test@tab5a.com") } returns mockk<Task<Void>>(relaxed = true)
+
+        viewModel.sendPasswordReset("test@tab5a.com")
+        testScheduler.advanceUntilIdle()
+        assertTrue(viewModel.uiState.value.isLoading)
+
+        viewModel.cancelPasswordReset()
+        testScheduler.advanceUntilIdle()
+
+        val state = viewModel.uiState.value
+        assertFalse(state.isLoading)
+        assertNull(state.errorMessage)
+        assertNull(state.infoMessage)
     }
 }
