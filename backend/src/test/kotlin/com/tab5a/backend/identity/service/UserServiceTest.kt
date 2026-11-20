@@ -1,7 +1,6 @@
 package com.tab5a.backend.identity.service
 
 import com.google.firebase.auth.FirebaseAuth
-import com.google.firebase.auth.UserRecord
 import com.tab5a.backend.identity.model.Role
 import com.tab5a.backend.identity.model.User
 import com.tab5a.backend.identity.repository.UserRepository
@@ -36,7 +35,7 @@ class UserServiceTest {
     }
 
     @Test
-    fun `deleteMyAccount should soft delete customer and disable firebase account`() {
+    fun `deleteMyAccount should soft delete customer and revoke refresh tokens`() {
         val user = User(id = 1L, firebaseUid = "uid-1", email = "user@test.com", role = Role.CUSTOMER)
         `when`(userRepository.findById(1L)).thenReturn(Optional.of(user))
         `when`(userRepository.save(any(User::class.java))).thenAnswer { it.arguments[0] }
@@ -48,8 +47,8 @@ class UserServiceTest {
         assertEquals(user.deletedAt, response.deletedAt)
         assertEquals(user.deletedAt!!.plus(30, ChronoUnit.DAYS), response.restoreUntil)
         verify(userRepository).save(user)
-        verify(firebaseAuth).updateUser(any(UserRecord.UpdateRequest::class.java))
         verify(firebaseAuth).revokeRefreshTokens("uid-1")
+        verifyNoMoreInteractions(firebaseAuth)
     }
 
     @Test
@@ -109,7 +108,7 @@ class UserServiceTest {
 
         assertNotNull(admin.deletedAt)
         assertEquals(admin.deletedAt, response.deletedAt)
-        verify(firebaseAuth).updateUser(any(UserRecord.UpdateRequest::class.java))
         verify(firebaseAuth).revokeRefreshTokens("uid-admin")
+        verifyNoMoreInteractions(firebaseAuth)
     }
 }

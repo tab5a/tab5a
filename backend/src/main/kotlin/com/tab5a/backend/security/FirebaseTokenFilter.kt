@@ -60,7 +60,8 @@ class FirebaseTokenFilter(
                 return
             }
 
-            if (existingUser.isDeleted) {
+            val isRestoreEndpoint = request.requestURI == "/api/users/me/restore" && request.method == "POST"
+            if (existingUser.isDeleted && !isRestoreEndpoint) {
                 sendErrorJson(response, HttpServletResponse.SC_FORBIDDEN, "Account has been deleted")
                 return
             }

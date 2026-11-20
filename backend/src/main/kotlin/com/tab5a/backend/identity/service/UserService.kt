@@ -1,7 +1,6 @@
 package com.tab5a.backend.identity.service
 
 import com.google.firebase.auth.FirebaseAuth
-import com.google.firebase.auth.UserRecord
 import com.tab5a.backend.identity.dto.DeleteAccountResponse
 import com.tab5a.backend.identity.model.Role
 import com.tab5a.backend.identity.repository.UserRepository
@@ -22,7 +21,7 @@ class UserService(
         const val RESTORE_WINDOW_DAYS = 30L
     }
 
-    @Transactional
+    @Transactional(rollbackFor = [Exception::class])
     fun deleteMyAccount(userId: Long): DeleteAccountResponse {
         val user = userRepository.findById(userId).orElseThrow {
             ResponseStatusException(HttpStatus.NOT_FOUND, "User not found")
@@ -40,9 +39,6 @@ class UserService(
         user.deletedAt = now
         userRepository.save(user)
 
-
-        val updateRequest = UserRecord.UpdateRequest(user.firebaseUid).setDisabled(true)
-        firebaseAuth.updateUser(updateRequest)
         firebaseAuth.revokeRefreshTokens(user.firebaseUid)
 
         return DeleteAccountResponse(
