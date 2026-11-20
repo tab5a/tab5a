@@ -28,7 +28,7 @@ import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.*
 import org.springframework.web.server.ResponseStatusException
 
-// acceptance tests for auth-11 (admin user ban / unban)
+// acceptance tests for auth-10 & auth-11 (admin user management)
 @WebMvcTest(controllers = [AdminUserController::class])
 @Import(SecurityConfig::class)
 class AdminUserControllerTest {
@@ -74,10 +74,10 @@ class AdminUserControllerTest {
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("""{"isBanned": true}""")
         )
-        .andExpect(status().isOk)
-        .andExpect(jsonPath("$.id").value(1))
-        .andExpect(jsonPath("$.email").value("target@tab5a.com"))
-        .andExpect(jsonPath("$.isBanned").value(true))
+            .andExpect(status().isOk)
+            .andExpect(jsonPath("$.id").value(1))
+            .andExpect(jsonPath("$.email").value("target@tab5a.com"))
+            .andExpect(jsonPath("$.isBanned").value(true))
     }
 
     // 2. admin can unban a user (200 ok)
@@ -98,9 +98,9 @@ class AdminUserControllerTest {
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("""{"isBanned": false}""")
         )
-        .andExpect(status().isOk)
-        .andExpect(jsonPath("$.id").value(1))
-        .andExpect(jsonPath("$.isBanned").value(false))
+            .andExpect(status().isOk)
+            .andExpect(jsonPath("$.id").value(1))
+            .andExpect(jsonPath("$.isBanned").value(false))
     }
 
     // 3. customer is forbidden (403 forbidden)
@@ -112,7 +112,7 @@ class AdminUserControllerTest {
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("""{"isBanned": true}""")
         )
-        .andExpect(status().isForbidden)
+            .andExpect(status().isForbidden)
     }
 
     // 4. unauthenticated caller is blocked (401 unauthorized)
@@ -123,7 +123,7 @@ class AdminUserControllerTest {
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("""{"isBanned": true}""")
         )
-        .andExpect(status().isUnauthorized)
+            .andExpect(status().isUnauthorized)
     }
 
     // 5. admin cannot ban their own account (400 bad request)
@@ -152,6 +152,119 @@ class AdminUserControllerTest {
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("""{"isBanned": true}""")
         )
-        .andExpect(status().isBadRequest)
+            .andExpect(status().isBadRequest)
+    }
+
+    // --- AUTH-10: Demote Admin Controller Tests ---
+
+    // 6. admin can demote another admin (200 ok)
+    @Test
+    fun `admin can demote another admin successfully - 200 OK`() {
+        val adminUser = AuthenticatedUser(
+            uid = "admin_uid_1",
+            email = "admin@tab5a.com",
+            userId = 1L,
+            role = Role.ADMIN
+        )
+        val auth = UsernamePasswordAuthenticationToken(
+            adminUser,
+            null,
+            listOf(SimpleGrantedAuthority("ROLE_ADMIN"))
+        )
+
+        val expectedResponse = UserResponse(
+            id = 2L,
+            firebaseUid = "uid_2",
+            email = "admin2@tab5a.com",
+            role = Role.CUSTOMER,
+            isBanned = false
+        )
+        every { adminUserService.demoteAdmin(2L, 1L) } returns expectedResponse
+
+        mockMvc.perform(
+            patch("/api/admin/users/2/demote")
+                .with(authentication(auth))
+        )
+            .andExpect(status().isOk)
+            .andExpect(jsonPath("$.id").value(2))
+            .andExpect(jsonPath("$.email").value("admin2@tab5a.com"))
+            .andExpect(jsonPath("$.role").value("CUSTOMER"))
+    }
+
+    // 7. customer is forbidden (403 forbidden)
+    @Test
+    @WithMockUser(roles = ["CUSTOMER"])
+    fun `regular customer cannot demote an admin - 403 Forbidden`() {
+        mockMvc.perform(patch("/api/admin/users/2/demote"))
+            .andExpect(status().isForbidden)
+    }
+
+    // 8. vendor is forbidden (403 forbidden)
+    @Test
+    @WithMockUser(roles = ["VENDOR"])
+    fun `vendor cannot demote an admin - 403 Forbidden`() {
+        mockMvc.perform(patch("/api/admin/users/2/demote"))
+            .andExpect(status().isForbidden)
+    }
+
+    // 9. unauthenticated caller is blocked (401 unauthorized)
+    @Test
+    fun `unauthenticated caller cannot demote an admin - 401 Unauthorized`() {
+        mockMvc.perform(patch("/api/admin/users/2/demote"))
+            .andExpect(status().isUnauthorized)
+    }
+
+    // 10. admin cannot demote their own account (400 bad request)
+    @Test
+    fun `admin cannot demote their own account - 400 Bad Request`() {
+        val adminUser = AuthenticatedUser(
+            uid = "admin_uid_1",
+            email = "admin@tab5a.com",
+            userId = 1L,
+            role = Role.ADMIN
+        )
+        val auth = UsernamePasswordAuthenticationToken(
+            adminUser,
+            null,
+            listOf(SimpleGrantedAuthority("ROLE_ADMIN"))
+        )
+
+        every { adminUserService.demoteAdmin(1L, 1L) } throws ResponseStatusException(
+            HttpStatus.BAD_REQUEST,
+            "Admins cannot demote their own account"
+        )
+
+        mockMvc.perform(
+            patch("/api/admin/users/1/demote")
+                .with(authentication(auth))
+        )
+            .andExpect(status().isBadRequest)
+    }
+
+    // 11. demoting non-existent user returns 404
+    @Test
+    fun `demoting non-existent user returns 404 Not Found`() {
+        val adminUser = AuthenticatedUser(
+            uid = "admin_uid_1",
+            email = "admin@tab5a.com",
+            userId = 1L,
+            role = Role.ADMIN
+        )
+        val auth = UsernamePasswordAuthenticationToken(
+            adminUser,
+            null,
+            listOf(SimpleGrantedAuthority("ROLE_ADMIN"))
+        )
+
+        every { adminUserService.demoteAdmin(999L, 1L) } throws ResponseStatusException(
+            HttpStatus.NOT_FOUND,
+            "User not found with id: 999"
+        )
+
+        mockMvc.perform(
+            patch("/api/admin/users/999/demote")
+                .with(authentication(auth))
+        )
+            .andExpect(status().isNotFound)
     }
 }
