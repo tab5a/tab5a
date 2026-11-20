@@ -99,7 +99,7 @@ class AdminUserServiceTest {
     fun `should demote admin to customer when multiple admins exist`() {
         val admin = User(id = 10L, firebaseUid = "uid_10", email = "admin2@tab5a.com", role = Role.ADMIN, isBanned = false)
         every { userRepository.findById(10L) } returns Optional.of(admin)
-        every { userRepository.countByRoleAndIsBannedFalse(Role.ADMIN) } returns 2L
+        every { userRepository.countByRoleAndIsBannedFalseAndDeletedAtIsNull(Role.ADMIN) } returns 2L
         every { userRepository.save(any()) } answers { firstArg() }
 
         val response = adminUserService.demoteAdmin(userId = 10L, actingAdminId = 1L)
@@ -155,7 +155,7 @@ class AdminUserServiceTest {
     fun `should throw 400 when attempting to demote the last remaining admin`() {
         val lastAdmin = User(id = 2L, firebaseUid = "uid_2", email = "last@tab5a.com", role = Role.ADMIN, isBanned = false)
         every { userRepository.findById(2L) } returns Optional.of(lastAdmin)
-        every { userRepository.countByRoleAndIsBannedFalse(Role.ADMIN) } returns 1L
+        every { userRepository.countByRoleAndIsBannedFalseAndDeletedAtIsNull(Role.ADMIN) } returns 1L
 
         val exception = assertThrows<ResponseStatusException> {
             adminUserService.demoteAdmin(userId = 2L, actingAdminId = 1L)

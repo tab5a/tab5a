@@ -60,6 +60,12 @@ class FirebaseTokenFilter(
                 return
             }
 
+            val isRestoreEndpoint = request.requestURI == "/api/users/me/restore" && request.method == "POST"
+            if (existingUser.isDeleted && !isRestoreEndpoint) {
+                sendErrorJson(response, HttpServletResponse.SC_FORBIDDEN, "Account has been deleted")
+                return
+            }
+
             val lockUntil = existingUser.lockUntil
             if (lockUntil != null && lockUntil.isAfter(Instant.now())) {
                 sendErrorJson(response, HttpServletResponse.SC_FORBIDDEN, "Account is temporarily locked until $lockUntil")

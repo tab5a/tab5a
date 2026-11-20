@@ -43,7 +43,7 @@ class AdminUserService(private val userRepository: UserRepository) {
             throw ResponseStatusException(HttpStatus.BAD_REQUEST, "User is not an admin")
         }
 
-        if (userRepository.countByRoleAndIsBannedFalse(Role.ADMIN) <= 1) {
+        if (userRepository.countByRoleAndIsBannedFalseAndDeletedAtIsNull(Role.ADMIN) <= 1) {
             throw ResponseStatusException(HttpStatus.BAD_REQUEST, "Cannot demote the last remaining admin")
         }
 
