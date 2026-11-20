@@ -11,4 +11,5 @@ interface UserRepository : JpaRepository<User, Long> {
     fun findByFirebaseUid(firebaseUid: String): Optional<User>
     fun existsByEmail(email: String): Boolean
     fun countByRoleAndIsBannedFalseAndDeletedAtIsNull(role: Role): Long
+    fun existsByRole(role: Role): Boolean  // AUTH-08: check if any admin already exists
 }
