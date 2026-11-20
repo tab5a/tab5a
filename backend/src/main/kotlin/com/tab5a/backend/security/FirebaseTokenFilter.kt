@@ -29,8 +29,13 @@ class FirebaseTokenFilter(
     ) {
         val authHeader = request.getHeader(HttpHeaders.AUTHORIZATION)
 
-        if (authHeader.isNullOrBlank() || !authHeader.startsWith("Bearer ")) {
+        if (authHeader.isNullOrBlank()) {
             filterChain.doFilter(request, response)
+            return
+        }
+
+        if (!authHeader.startsWith("Bearer ", ignoreCase = false)) {
+            sendErrorJson(response, HttpServletResponse.SC_UNAUTHORIZED, "Malformed Authorization header")
             return
         }
 
