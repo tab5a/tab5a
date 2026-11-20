@@ -87,7 +87,7 @@ class UserServiceTest {
     fun `deleteMyAccount should throw 400 when deleting last remaining admin`() {
         val admin = User(id = 2L, firebaseUid = "uid-admin", email = "admin@test.com", role = Role.ADMIN)
         `when`(userRepository.findById(2L)).thenReturn(Optional.of(admin))
-        `when`(userRepository.countByRoleAndDeletedAtIsNull(Role.ADMIN)).thenReturn(1L)
+        `when`(userRepository.countByRoleAndIsBannedFalseAndDeletedAtIsNull(Role.ADMIN)).thenReturn(1L)
 
         val ex = assertThrows(ResponseStatusException::class.java) {
             userService.deleteMyAccount(2L)
@@ -102,7 +102,7 @@ class UserServiceTest {
     fun `deleteMyAccount should allow admin deletion when other active admins exist`() {
         val admin = User(id = 2L, firebaseUid = "uid-admin", email = "admin@test.com", role = Role.ADMIN)
         `when`(userRepository.findById(2L)).thenReturn(Optional.of(admin))
-        `when`(userRepository.countByRoleAndDeletedAtIsNull(Role.ADMIN)).thenReturn(2L)
+        `when`(userRepository.countByRoleAndIsBannedFalseAndDeletedAtIsNull(Role.ADMIN)).thenReturn(2L)
         `when`(userRepository.save(any(User::class.java))).thenAnswer { it.arguments[0] }
 
         val response = userService.deleteMyAccount(2L)

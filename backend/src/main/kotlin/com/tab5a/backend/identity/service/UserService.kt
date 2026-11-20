@@ -32,7 +32,7 @@ class UserService(
             throw ResponseStatusException(HttpStatus.BAD_REQUEST, "Account is already deleted")
         }
 
-        if (user.role == Role.ADMIN && userRepository.countByRoleAndDeletedAtIsNull(Role.ADMIN) <= 1) {
+        if (user.role == Role.ADMIN && userRepository.countByRoleAndIsBannedFalseAndDeletedAtIsNull(Role.ADMIN) <= 1) {
             throw ResponseStatusException(HttpStatus.BAD_REQUEST, "Cannot delete the last remaining admin")
         }
 
