@@ -91,4 +91,78 @@ class AdminUserServiceTest {
         assertEquals(1L, response.id)
         verify(exactly = 1) { userRepository.save(match { it.isBanned }) }
     }
+
+    // --- AUTH-10: Demote Admin Tests ---
+
+    // 6. should demote admin to customer successfully
+    @Test
+    fun `should demote admin to customer when multiple admins exist`() {
+        val admin = User(id = 10L, firebaseUid = "uid_10", email = "admin2@tab5a.com", role = Role.ADMIN, isBanned = false)
+        every { userRepository.findById(10L) } returns Optional.of(admin)
+        every { userRepository.countByRoleAndIsBannedFalse(Role.ADMIN) } returns 2L
+        every { userRepository.save(any()) } answers { firstArg() }
+
+        val response = adminUserService.demoteAdmin(userId = 10L, actingAdminId = 1L)
+
+        assertEquals(Role.CUSTOMER, response.role)
+        assertEquals(10L, response.id)
+        verify(exactly = 1) { userRepository.save(match { it.role == Role.CUSTOMER }) }
+    }
+
+    // 7. should throw 400 when admin attempts to demote themselves
+    @Test
+    fun `should throw 400 when admin attempts to demote themselves`() {
+        val exception = assertThrows<ResponseStatusException> {
+            adminUserService.demoteAdmin(userId = 5L, actingAdminId = 5L)
+        }
+
+        assertEquals(HttpStatus.BAD_REQUEST, exception.statusCode)
+        assertEquals("Admins cannot demote their own account", exception.reason)
+        verify(exactly = 0) { userRepository.findById(any()) }
+        verify(exactly = 0) { userRepository.save(any()) }
+    }
+
+    // 8. should throw 404 when target user does not exist
+    @Test
+    fun `should throw 404 when demoting a non-existent user`() {
+        every { userRepository.findById(999L) } returns Optional.empty()
+
+        val exception = assertThrows<ResponseStatusException> {
+            adminUserService.demoteAdmin(userId = 999L, actingAdminId = 1L)
+        }
+
+        assertEquals(HttpStatus.NOT_FOUND, exception.statusCode)
+        verify(exactly = 0) { userRepository.save(any()) }
+    }
+
+    // 9. should throw 400 when target user is not an admin
+    @Test
+    fun `should throw 400 when target user is not an admin`() {
+        val customer = User(id = 3L, firebaseUid = "uid_3", email = "cust@tab5a.com", role = Role.CUSTOMER, isBanned = false)
+        every { userRepository.findById(3L) } returns Optional.of(customer)
+
+        val exception = assertThrows<ResponseStatusException> {
+            adminUserService.demoteAdmin(userId = 3L, actingAdminId = 1L)
+        }
+
+        assertEquals(HttpStatus.BAD_REQUEST, exception.statusCode)
+        assertEquals("User is not an admin", exception.reason)
+        verify(exactly = 0) { userRepository.save(any()) }
+    }
+
+    // 10. should throw 400 when attempting to demote the last remaining admin
+    @Test
+    fun `should throw 400 when attempting to demote the last remaining admin`() {
+        val lastAdmin = User(id = 2L, firebaseUid = "uid_2", email = "last@tab5a.com", role = Role.ADMIN, isBanned = false)
+        every { userRepository.findById(2L) } returns Optional.of(lastAdmin)
+        every { userRepository.countByRoleAndIsBannedFalse(Role.ADMIN) } returns 1L
+
+        val exception = assertThrows<ResponseStatusException> {
+            adminUserService.demoteAdmin(userId = 2L, actingAdminId = 1L)
+        }
+
+        assertEquals(HttpStatus.BAD_REQUEST, exception.statusCode)
+        assertEquals("Cannot demote the last remaining admin", exception.reason)
+        verify(exactly = 0) { userRepository.save(any()) }
+    }
 }

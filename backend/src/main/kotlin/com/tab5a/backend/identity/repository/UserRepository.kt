@@ -1,5 +1,6 @@
 package com.tab5a.backend.identity.repository
 
+import com.tab5a.backend.identity.model.Role
 import com.tab5a.backend.identity.model.User
 import org.springframework.data.jpa.repository.JpaRepository
 import org.springframework.stereotype.Repository
@@ -9,4 +10,5 @@ import java.util.Optional
 interface UserRepository : JpaRepository<User, Long> {
     fun findByFirebaseUid(firebaseUid: String): Optional<User>
     fun existsByEmail(email: String): Boolean
+    fun countByRoleAndIsBannedFalse(role: Role): Long
 }
