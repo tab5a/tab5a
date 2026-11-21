@@ -267,4 +267,118 @@ class AdminUserControllerTest {
         )
             .andExpect(status().isNotFound)
     }
+
+    // --- AUTH-09: Promote User to Admin Controller Tests ---
+
+    // 12. admin can promote a customer to admin (200 ok)
+    @Test
+    fun `admin can promote a customer to admin successfully - 200 OK`() {
+        val adminUser = AuthenticatedUser(
+            uid = "admin_uid_1",
+            email = "admin@tab5a.com",
+            userId = 1L,
+            role = Role.ADMIN
+        )
+        val auth = UsernamePasswordAuthenticationToken(
+            adminUser,
+            null,
+            listOf(SimpleGrantedAuthority("ROLE_ADMIN"))
+        )
+
+        val expectedResponse = UserResponse(
+            id = 2L,
+            firebaseUid = "uid_2",
+            email = "customer@tab5a.com",
+            role = Role.ADMIN,
+            isBanned = false
+        )
+        every { adminUserService.promoteToAdmin(2L, 1L) } returns expectedResponse
+
+        mockMvc.perform(
+            patch("/api/admin/users/2/promote")
+                .with(authentication(auth))
+        )
+            .andExpect(status().isOk)
+            .andExpect(jsonPath("$.id").value(2))
+            .andExpect(jsonPath("$.email").value("customer@tab5a.com"))
+            .andExpect(jsonPath("$.role").value("ADMIN"))
+            .andExpect(jsonPath("$.isBanned").value(false))
+    }
+
+    // 13. customer is forbidden (403 forbidden)
+    @Test
+    @WithMockUser(roles = ["CUSTOMER"])
+    fun `regular customer cannot promote a user - 403 Forbidden`() {
+        mockMvc.perform(patch("/api/admin/users/2/promote"))
+            .andExpect(status().isForbidden)
+    }
+
+    // 14. vendor is forbidden (403 forbidden)
+    @Test
+    @WithMockUser(roles = ["VENDOR"])
+    fun `vendor cannot promote a user - 403 Forbidden`() {
+        mockMvc.perform(patch("/api/admin/users/2/promote"))
+            .andExpect(status().isForbidden)
+    }
+
+    // 15. unauthenticated caller is blocked (401 unauthorized)
+    @Test
+    fun `unauthenticated caller cannot promote a user - 401 Unauthorized`() {
+        mockMvc.perform(patch("/api/admin/users/2/promote"))
+            .andExpect(status().isUnauthorized)
+    }
+
+    // 16. admin cannot promote their own account / invalid target role or state (400 bad request)
+    @Test
+    fun `promoting invalid target user returns 400 Bad Request`() {
+        val adminUser = AuthenticatedUser(
+            uid = "admin_uid_1",
+            email = "admin@tab5a.com",
+            userId = 1L,
+            role = Role.ADMIN
+        )
+        val auth = UsernamePasswordAuthenticationToken(
+            adminUser,
+            null,
+            listOf(SimpleGrantedAuthority("ROLE_ADMIN"))
+        )
+
+        every { adminUserService.promoteToAdmin(1L, 1L) } throws ResponseStatusException(
+            HttpStatus.BAD_REQUEST,
+            "Admins cannot promote their own account"
+        )
+
+        mockMvc.perform(
+            patch("/api/admin/users/1/promote")
+                .with(authentication(auth))
+        )
+            .andExpect(status().isBadRequest)
+    }
+
+    // 17. promoting non-existent user returns 404
+    @Test
+    fun `promoting non-existent user returns 404 Not Found`() {
+        val adminUser = AuthenticatedUser(
+            uid = "admin_uid_1",
+            email = "admin@tab5a.com",
+            userId = 1L,
+            role = Role.ADMIN
+        )
+        val auth = UsernamePasswordAuthenticationToken(
+            adminUser,
+            null,
+            listOf(SimpleGrantedAuthority("ROLE_ADMIN"))
+        )
+
+        every { adminUserService.promoteToAdmin(999L, 1L) } throws ResponseStatusException(
+            HttpStatus.NOT_FOUND,
+            "User not found with id: 999"
+        )
+
+        mockMvc.perform(
+            patch("/api/admin/users/999/promote")
+                .with(authentication(auth))
+        )
+            .andExpect(status().isNotFound)
+    }
 }

@@ -165,4 +165,112 @@ class AdminUserServiceTest {
         assertEquals("Cannot demote the last remaining admin", exception.reason)
         verify(exactly = 0) { userRepository.save(any()) }
     }
+    // --- AUTH-09: Promote User to Admin Tests ---
+
+    // 11. should promote active customer to admin successfully
+    @Test
+    fun `should promote active customer to admin successfully`() {
+        val customer = User(id = 10L, firebaseUid = "uid_10", email = "cust@tab5a.com", role = Role.CUSTOMER, isBanned = false)
+        every { userRepository.findById(10L) } returns Optional.of(customer)
+        every { userRepository.save(any()) } answers { firstArg() }
+
+        val response = adminUserService.promoteToAdmin(userId = 10L, actingAdminId = 1L)
+
+        assertEquals(Role.ADMIN, response.role)
+        assertEquals(10L, response.id)
+        verify(exactly = 1) { userRepository.save(match { it.role == Role.ADMIN }) }
+    }
+
+    // 12. should throw 400 when admin attempts to promote themselves
+    @Test
+    fun `should throw 400 when admin attempts to promote themselves`() {
+        val exception = assertThrows<ResponseStatusException> {
+            adminUserService.promoteToAdmin(userId = 5L, actingAdminId = 5L)
+        }
+
+        assertEquals(HttpStatus.BAD_REQUEST, exception.statusCode)
+        assertEquals("Admins cannot promote their own account", exception.reason)
+        verify(exactly = 0) { userRepository.findById(any()) }
+        verify(exactly = 0) { userRepository.save(any()) }
+    }
+
+    // 13. should throw 404 when target user does not exist
+    @Test
+    fun `should throw 404 when promoting a non-existent user`() {
+        every { userRepository.findById(999L) } returns Optional.empty()
+
+        val exception = assertThrows<ResponseStatusException> {
+            adminUserService.promoteToAdmin(userId = 999L, actingAdminId = 1L)
+        }
+
+        assertEquals(HttpStatus.NOT_FOUND, exception.statusCode)
+        verify(exactly = 0) { userRepository.save(any()) }
+    }
+
+    // 14. should throw 400 when target user is already an admin
+    @Test
+    fun `should throw 400 when target user is already an admin`() {
+        val existingAdmin = User(id = 3L, firebaseUid = "uid_3", email = "admin2@tab5a.com", role = Role.ADMIN, isBanned = false)
+        every { userRepository.findById(3L) } returns Optional.of(existingAdmin)
+
+        val exception = assertThrows<ResponseStatusException> {
+            adminUserService.promoteToAdmin(userId = 3L, actingAdminId = 1L)
+        }
+
+        assertEquals(HttpStatus.BAD_REQUEST, exception.statusCode)
+        assertEquals("Only customers can be promoted to admin", exception.reason)
+        verify(exactly = 0) { userRepository.save(any()) }
+    }
+
+    // 15. should throw 400 when target user is a vendor
+    @Test
+    fun `should throw 400 when target user is a vendor`() {
+        val vendor = User(id = 4L, firebaseUid = "uid_4", email = "vendor@tab5a.com", role = Role.VENDOR, isBanned = false)
+        every { userRepository.findById(4L) } returns Optional.of(vendor)
+
+        val exception = assertThrows<ResponseStatusException> {
+            adminUserService.promoteToAdmin(userId = 4L, actingAdminId = 1L)
+        }
+
+        assertEquals(HttpStatus.BAD_REQUEST, exception.statusCode)
+        assertEquals("Only customers can be promoted to admin", exception.reason)
+        verify(exactly = 0) { userRepository.save(any()) }
+    }
+
+    // 16. should throw 400 when target user is banned
+    @Test
+    fun `should throw 400 when target user is banned`() {
+        val bannedCustomer = User(id = 6L, firebaseUid = "uid_6", email = "banned@tab5a.com", role = Role.CUSTOMER, isBanned = true)
+        every { userRepository.findById(6L) } returns Optional.of(bannedCustomer)
+
+        val exception = assertThrows<ResponseStatusException> {
+            adminUserService.promoteToAdmin(userId = 6L, actingAdminId = 1L)
+        }
+
+        assertEquals(HttpStatus.BAD_REQUEST, exception.statusCode)
+        assertEquals("Cannot promote a banned or deleted user", exception.reason)
+        verify(exactly = 0) { userRepository.save(any()) }
+    }
+
+    // 17. should throw 400 when target user is soft-deleted
+    @Test
+    fun `should throw 400 when target user is soft-deleted`() {
+        val deletedCustomer = User(
+            id = 7L,
+            firebaseUid = "uid_7",
+            email = "deleted@tab5a.com",
+            role = Role.CUSTOMER,
+            isBanned = false,
+            deletedAt = java.time.Instant.now() // match your User.deletedAt type (e.g., Instant or LocalDateTime)
+        )
+        every { userRepository.findById(7L) } returns Optional.of(deletedCustomer)
+
+        val exception = assertThrows<ResponseStatusException> {
+            adminUserService.promoteToAdmin(userId = 7L, actingAdminId = 1L)
+        }
+
+        assertEquals(HttpStatus.BAD_REQUEST, exception.statusCode)
+        assertEquals("Cannot promote a banned or deleted user", exception.reason)
+        verify(exactly = 0) { userRepository.save(any()) }
+    }
 }
