@@ -41,4 +41,19 @@ class AdminUserController(private val adminUserService: AdminUserService) {
         val response = adminUserService.demoteAdmin(id, actingAdminId)
         return ResponseEntity.ok(response)
     }
+
+    // auth-9: promote an customer to admin(admin only)
+    @PatchMapping("/{id}/promote")
+    @PreAuthorize("hasRole('ADMIN')")
+    open fun promoteToAdmin(
+        @PathVariable id: Long,
+        @CurrentUser currentUser: AuthenticatedUser? = null
+    ): ResponseEntity<UserResponse>{
+        val actingAdminId = currentUser?.userId
+            ?: throw ResponseStatusException(HttpStatus.UNAUTHORIZED, "User not authenticated")
+
+        val response = adminUserService.promoteToAdmin(id, actingAdminId)
+        return ResponseEntity.ok(response)
+    }
+
 }

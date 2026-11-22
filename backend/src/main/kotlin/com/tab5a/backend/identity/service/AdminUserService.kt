@@ -51,4 +51,27 @@ class AdminUserService(private val userRepository: UserRepository) {
         val updatedUser = userRepository.save(user)
         return UserResponse.from(updatedUser)
     }
+
+    // auth-10: demote an admin back to customer
+    @Transactional
+    @JvmOverloads
+    fun promoteToAdmin(userId: Long, actingAdminId: Long): UserResponse {
+        if (actingAdminId == userId) {
+            throw ResponseStatusException(HttpStatus.BAD_REQUEST, "Admins cannot promote their own account")
+        }
+
+        val user = userRepository.findById(userId)
+            .orElseThrow { ResponseStatusException(HttpStatus.NOT_FOUND, "User not found with id: $userId") }
+
+        if (user.isBanned || user.deletedAt != null) {
+            throw ResponseStatusException(HttpStatus.BAD_REQUEST, "Cannot promote a banned or deleted user")
+        }
+        if (user.role != Role.CUSTOMER) {
+            throw ResponseStatusException(HttpStatus.BAD_REQUEST, "Only customers can be promoted to admin")
+        }
+
+        user.role = Role.ADMIN
+        val updatedUser = userRepository.save(user)
+        return UserResponse.from(updatedUser)
+    }
 }
