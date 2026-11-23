@@ -24,7 +24,10 @@ class AdminUserController(private val adminUserService: AdminUserService) {
         @RequestBody request: UpdateUserStatusRequest,
         @CurrentUser currentUser: AuthenticatedUser? = null
     ): ResponseEntity<UserResponse> {
-        val response = adminUserService.setUserBanStatus(id, request.isBanned, currentUser?.userId)
+        val actingAdminId = currentUser?.userId
+            ?: throw ResponseStatusException(HttpStatus.UNAUTHORIZED, "User not authenticated")
+
+        val response = adminUserService.setUserBanStatus(id, request.isBanned, actingAdminId)
         return ResponseEntity.ok(response)
     }
 

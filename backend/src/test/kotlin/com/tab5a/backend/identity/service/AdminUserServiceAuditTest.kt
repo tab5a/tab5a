@@ -1,0 +1,104 @@
+package com.tab5a.backend.identity.service
+
+import com.tab5a.backend.identity.model.AuditAction
+import com.tab5a.backend.identity.model.Role
+import com.tab5a.backend.identity.model.User
+import com.tab5a.backend.identity.repository.UserRepository
+import org.junit.jupiter.api.Assertions.assertThrows
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.extension.ExtendWith
+import org.mockito.InjectMocks
+import org.mockito.Mock
+import org.mockito.Mockito.*
+import org.mockito.junit.jupiter.MockitoExtension
+import org.springframework.web.server.ResponseStatusException
+import java.util.*
+
+@ExtendWith(MockitoExtension::class)
+class AdminUserServiceAuditTest {
+
+    @Mock
+    lateinit var userRepository: UserRepository
+
+    @Mock
+    lateinit var auditLogService: AuditLogService
+
+    @InjectMocks
+    lateinit var adminUserService: AdminUserService
+
+    @Test
+    fun `promoteToAdmin records USER_PROMOTED audit log`() {
+        val user = User(
+            id = 2L,
+            firebaseUid = "uid-2",
+            email = "user@test.com",
+            role = Role.CUSTOMER
+        )
+        `when`(userRepository.findById(2L)).thenReturn(Optional.of(user))
+        `when`(userRepository.save(user)).thenReturn(user)
+
+        adminUserService.promoteToAdmin(userId = 2L, actingAdminId = 1L)
+
+        verify(auditLogService).record(1L, AuditAction.USER_PROMOTED, 2L)
+    }
+
+    @Test
+    fun `demoteAdmin records USER_DEMOTED audit log`() {
+        val user = User(
+            id = 2L,
+            firebaseUid = "uid-2",
+            email = "admin2@test.com",
+            role = Role.ADMIN
+        )
+        `when`(userRepository.findById(2L)).thenReturn(Optional.of(user))
+        `when`(userRepository.countByRoleAndIsBannedFalseAndDeletedAtIsNull(Role.ADMIN)).thenReturn(2L)
+        `when`(userRepository.save(user)).thenReturn(user)
+
+        adminUserService.demoteAdmin(userId = 2L, actingAdminId = 1L)
+
+        verify(auditLogService).record(1L, AuditAction.USER_DEMOTED, 2L)
+    }
+
+    @Test
+    fun `setUserBanStatus records USER_DISABLED when banning`() {
+        val user = User(
+            id = 2L,
+            firebaseUid = "uid-2",
+            email = "user@test.com",
+            role = Role.CUSTOMER,
+            isBanned = false
+        )
+        `when`(userRepository.findById(2L)).thenReturn(Optional.of(user))
+        `when`(userRepository.save(user)).thenReturn(user)
+
+        adminUserService.setUserBanStatus(userId = 2L, isBanned = true, actingAdminId = 1L)
+
+        verify(auditLogService).record(1L, AuditAction.USER_DISABLED, 2L)
+    }
+
+    @Test
+    fun `setUserBanStatus records USER_ENABLED when unbanning`() {
+        val user = User(
+            id = 2L,
+            firebaseUid = "uid-2",
+            email = "user@test.com",
+            role = Role.CUSTOMER,
+            isBanned = true
+        )
+        `when`(userRepository.findById(2L)).thenReturn(Optional.of(user))
+        `when`(userRepository.save(user)).thenReturn(user)
+
+        adminUserService.setUserBanStatus(userId = 2L, isBanned = false, actingAdminId = 1L)
+
+        verify(auditLogService).record(1L, AuditAction.USER_ENABLED, 2L)
+    }
+
+    @Test
+    fun `failed self-ban does not record audit log`() {
+        assertThrows(ResponseStatusException::class.java) {
+            adminUserService.setUserBanStatus(userId = 1L, isBanned = true, actingAdminId = 1L)
+        }
+
+        verifyNoInteractions(auditLogService)
+    }
+}

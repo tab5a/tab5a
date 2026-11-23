@@ -1,6 +1,7 @@
 package com.tab5a.backend.identity.service
 
 import com.tab5a.backend.identity.dto.UserResponse
+import com.tab5a.backend.identity.model.AuditAction
 import com.tab5a.backend.identity.model.Role
 import com.tab5a.backend.identity.repository.UserRepository
 import org.springframework.http.HttpStatus
@@ -10,11 +11,11 @@ import org.springframework.web.server.ResponseStatusException
 
 // service implementation for admin user management (auth-10 & auth-11)
 @Service
-class AdminUserService(private val userRepository: UserRepository) {
+class AdminUserService(private val userRepository: UserRepository, private val auditLogService: AuditLogService) {
 
     @Transactional
     @JvmOverloads
-    fun setUserBanStatus(userId: Long, isBanned: Boolean, actingAdminId: Long? = null): UserResponse {
+    fun setUserBanStatus(userId: Long, isBanned: Boolean, actingAdminId: Long): UserResponse {
         // prevent admin self-banning (AUTH-11 review feedback)
         if (isBanned && actingAdminId != null && actingAdminId == userId) {
             throw ResponseStatusException(HttpStatus.BAD_REQUEST, "Admins cannot ban their own account")
@@ -25,6 +26,12 @@ class AdminUserService(private val userRepository: UserRepository) {
 
         user.isBanned = isBanned
         val updatedUser = userRepository.save(user)
+        val action = if (isBanned) AuditAction.USER_DISABLED else AuditAction.USER_ENABLED
+        auditLogService.record(
+            actorId = actingAdminId,
+            action = action,
+            targetUserId = userId
+        )
         return UserResponse.from(updatedUser)
     }
 
@@ -49,6 +56,11 @@ class AdminUserService(private val userRepository: UserRepository) {
 
         user.role = Role.CUSTOMER
         val updatedUser = userRepository.save(user)
+        auditLogService.record(
+            actorId = actingAdminId,
+            action = AuditAction.USER_DEMOTED,
+            targetUserId = userId
+        )
         return UserResponse.from(updatedUser)
     }
 
@@ -72,6 +84,11 @@ class AdminUserService(private val userRepository: UserRepository) {
 
         user.role = Role.ADMIN
         val updatedUser = userRepository.save(user)
+        auditLogService.record(
+            actorId = actingAdminId,
+            action = AuditAction.USER_PROMOTED,
+            targetUserId = userId
+        )
         return UserResponse.from(updatedUser)
     }
 }
