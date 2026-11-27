@@ -16,12 +16,18 @@ build/
 
 # Gradle (Android)
 .gradle/
+.kotlin/
+mobile/.gradle/
+mobile/.kotlin/
 mobile/build/
 mobile/app/build/
+mobile/gradle/gradle-daemon-jvm.properties
 local.properties
 Captures/
 *.apk
 *.aab
+hs_err_pid*.log
+replay_pid*.log
 
 # IDE & Editor Specifics
 .idea/

@@ -187,4 +187,84 @@ class FirebaseTokenFilterTest {
         assertTrue(auth.authorities.isEmpty())
         verify(exactly = 1) { filterChain.doFilter(request, response) }
     }
+
+    @Test
+    fun `should return 401 when Authorization header is malformed`() {
+        val request = MockHttpServletRequest().apply {
+            addHeader(HttpHeaders.AUTHORIZATION, "Basic invalid-format")
+        }
+        val response = MockHttpServletResponse()
+
+        filter.doFilter(request, response, filterChain)
+
+        assertEquals(401, response.status)
+        assertTrue(response.contentAsString.contains("Malformed Authorization header"))
+        verify(exactly = 0) { filterChain.doFilter(request, response) }
+        verify { firebaseAuth wasNot Called }
+    }
+
+    @Test
+    fun `should return 403 when deleted account attempts normal endpoint`() {
+        val request = MockHttpServletRequest("GET", "/api/users/me").apply {
+            addHeader(HttpHeaders.AUTHORIZATION, "Bearer valid-token")
+        }
+        val response = MockHttpServletResponse()
+        val decodedToken = mockk<FirebaseToken> {
+            every { uid } returns "uid-deleted"
+        }
+        val deletedUser = User(
+            id = 4L,
+            firebaseUid = "uid-deleted",
+            email = "deleted@tab5a.com",
+            role = Role.CUSTOMER,
+            deletedAt = Instant.now()
+        )
+
+        every { firebaseAuth.verifyIdToken("valid-token") } returns decodedToken
+        every { userRepository.findByFirebaseUid("uid-deleted") } returns Optional.of(deletedUser)
+
+        filter.doFilter(request, response, filterChain)
+
+        assertEquals(403, response.status)
+        assertTrue(response.contentAsString.contains("Account has been deleted"))
+        verify(exactly = 0) { filterChain.doFilter(request, response) }
+    }
+
+    @Test
+    fun `should accept lowercase bearer prefix`() {
+        val request = MockHttpServletRequest().apply {
+            addHeader(HttpHeaders.AUTHORIZATION, "bearer valid-token")
+        }
+        val response = MockHttpServletResponse()
+        val decodedToken = mockk<FirebaseToken> {
+            every { uid } returns "uid-vendor"
+            every { isEmailVerified } returns true
+            every { name } returns "Chef Vendor"
+        }
+        val vendorUser = User(id = 3L, firebaseUid = "uid-vendor", email = "chef@tab5a.com", role = Role.VENDOR)
+
+        every { firebaseAuth.verifyIdToken("valid-token") } returns decodedToken
+        every { userRepository.findByFirebaseUid("uid-vendor") } returns Optional.of(vendorUser)
+
+        filter.doFilter(request, response, filterChain)
+
+        assertEquals(200, response.status)
+        assertNotNull(SecurityContextHolder.getContext().authentication)
+        verify(exactly = 1) { filterChain.doFilter(request, response) }
+    }
+
+    @Test
+    fun `should return 401 when bearer token is blank`() {
+        val request = MockHttpServletRequest().apply {
+            addHeader(HttpHeaders.AUTHORIZATION, "Bearer   ")
+        }
+        val response = MockHttpServletResponse()
+
+        filter.doFilter(request, response, filterChain)
+
+        assertEquals(401, response.status)
+        assertTrue(response.contentAsString.contains("Missing Firebase ID token"))
+        verify(exactly = 0) { filterChain.doFilter(request, response) }
+        verify { firebaseAuth wasNot Called }
+    }
 }

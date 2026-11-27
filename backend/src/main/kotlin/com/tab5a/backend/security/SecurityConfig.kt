@@ -1,6 +1,7 @@
 package com.tab5a.backend.security
 
 import jakarta.servlet.http.HttpServletResponse
+import org.springframework.beans.factory.annotation.Value
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
 import org.springframework.http.HttpMethod
@@ -11,19 +12,42 @@ import org.springframework.security.config.annotation.web.configuration.EnableWe
 import org.springframework.security.config.http.SessionCreationPolicy
 import org.springframework.security.web.SecurityFilterChain
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter
+import org.springframework.web.cors.CorsConfiguration
+import org.springframework.web.cors.CorsConfigurationSource
+import org.springframework.web.cors.UrlBasedCorsConfigurationSource
 
 @Configuration
 @EnableWebSecurity
 @EnableMethodSecurity
 class SecurityConfig(
-    private val firebaseTokenFilter: FirebaseTokenFilter
+    private val firebaseTokenFilter: FirebaseTokenFilter,
+    @Value("\${cors.allowed-origins:http://localhost:5173}") private val allowedOriginsValue: String
 ) {
+
+    @Bean
+    fun corsConfigurationSource(): CorsConfigurationSource {
+        val configuration = CorsConfiguration().apply {
+            allowedOrigins = allowedOriginsValue
+                .split(',')
+                .map { it.trim() }
+                .filter { it.isNotEmpty() }
+
+            allowedMethods = listOf("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS")
+            allowedHeaders = listOf("Authorization", "Content-Type", "Accept")
+            allowCredentials = false
+            maxAge = 3600
+        }
+
+        return UrlBasedCorsConfigurationSource().apply {
+            registerCorsConfiguration("/**", configuration)
+        }
+    }
 
     @Bean
     fun securityFilterChain(http: HttpSecurity): SecurityFilterChain {
         http
             .csrf { it.disable() }
-            .cors { }
+            .cors { it.configurationSource(corsConfigurationSource()) }
             .sessionManagement { it.sessionCreationPolicy(SessionCreationPolicy.STATELESS) }
             .exceptionHandling { exceptions ->
                 exceptions.authenticationEntryPoint { _, response, _ ->
@@ -48,8 +72,9 @@ class SecurityConfig(
                     // Admin-only routes
                     .requestMatchers("/api/admin/**").hasRole("ADMIN")
                     .requestMatchers("/api/vendor/**").hasRole("VENDOR")
-                    // All other domain endpoints (including /api/auth/me) require an active synced role
-                    .anyRequest().hasAnyRole("CUSTOMER", "VENDOR", "ADMIN")            }
+                    // All other domain endpoints require an active synced role
+                    .anyRequest().hasAnyRole("CUSTOMER", "VENDOR", "ADMIN")
+            }
             .addFilterBefore(firebaseTokenFilter, UsernamePasswordAuthenticationFilter::class.java)
 
         return http.build()

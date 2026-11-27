@@ -29,12 +29,29 @@ class FirebaseTokenFilter(
     ) {
         val authHeader = request.getHeader(HttpHeaders.AUTHORIZATION)
 
-        if (authHeader.isNullOrBlank() || !authHeader.startsWith("Bearer ")) {
+        if (authHeader.isNullOrBlank()) {
             filterChain.doFilter(request, response)
             return
         }
 
-        val idToken = authHeader.removePrefix("Bearer ").trim()
+        val trimmedHeader = authHeader.trim()
+
+        if (!trimmedHeader.regionMatches(0, "Bearer", 0, 6, ignoreCase = true)) {
+            sendErrorJson(response, HttpServletResponse.SC_UNAUTHORIZED, "Malformed Authorization header")
+            return
+        }
+
+        if (trimmedHeader.length == 6) {
+            sendErrorJson(response, HttpServletResponse.SC_UNAUTHORIZED, "Missing Firebase ID token")
+            return
+        }
+
+        if (!trimmedHeader[6].isWhitespace()) {
+            sendErrorJson(response, HttpServletResponse.SC_UNAUTHORIZED, "Malformed Authorization header")
+            return
+        }
+
+        val idToken = trimmedHeader.substring(6).trim()
         if (idToken.isEmpty()) {
             sendErrorJson(response, HttpServletResponse.SC_UNAUTHORIZED, "Missing Firebase ID token")
             return

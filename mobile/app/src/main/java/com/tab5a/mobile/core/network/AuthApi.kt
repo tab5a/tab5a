@@ -3,7 +3,6 @@ package com.tab5a.mobile.core.network
 import retrofit2.Response
 import retrofit2.http.Body
 import retrofit2.http.GET
-import retrofit2.http.Header
 import retrofit2.http.POST
 
 // auth-06: body of POST /api/auth/sync (name is optional, google users have none)
@@ -30,7 +29,6 @@ interface AuthApi {
     // 201 when the user record was created, 200 when it already existed
     @POST("/api/auth/sync")
     suspend fun syncUser(
-        @Header("Authorization") authorization: String,
         @Body request: AuthSyncRequest
     ): AuthSyncResponse
 

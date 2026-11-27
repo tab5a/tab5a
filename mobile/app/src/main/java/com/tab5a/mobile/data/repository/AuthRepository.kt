@@ -9,9 +9,8 @@ class AuthRepository(
     private val authApi: AuthApi
 ) {
     // creates the user record on first login, returns the existing one afterwards
-    suspend fun syncUser(idToken: String, name: String?): AuthSyncResponse {
+    suspend fun syncUser(name: String?): AuthSyncResponse {
         return authApi.syncUser(
-            authorization = "Bearer $idToken",
             request = AuthSyncRequest(name = name?.trim()?.takeIf { it.isNotEmpty() })
         )
     }
