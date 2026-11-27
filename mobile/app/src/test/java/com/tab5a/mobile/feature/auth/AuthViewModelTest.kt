@@ -9,7 +9,6 @@ import com.google.firebase.auth.AuthResult
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.auth.FirebaseAuthUserCollisionException
 import com.google.firebase.auth.FirebaseUser
-import com.google.firebase.auth.GetTokenResult
 import com.tab5a.mobile.core.network.AuthSyncResponse
 import com.tab5a.mobile.data.repository.AuthRepository
 import io.mockk.*
@@ -311,7 +310,6 @@ class AuthViewModelTest {
         every {
             mockUser.sendEmailVerification()
         } returns Tasks.forResult<Void>(null)
-        tokenFor(mockUser)
 
         viewModel.signUpWithEmail(
             "newuser@tab5a.com",
@@ -388,7 +386,6 @@ class AuthViewModelTest {
         every {
             mockUser.sendEmailVerification()
         } returns Tasks.forException(RuntimeException("mail failed"))
-        tokenFor(mockUser)
 
         viewModel.signUpWithEmail("newuser@tab5a.com", "Secret123", "New User")
         testScheduler.advanceUntilIdle()
@@ -402,12 +399,6 @@ class AuthViewModelTest {
 
 
     // ---- auth-06: user record is created in the backend on first login
-
-    private fun tokenFor(user: FirebaseUser, token: String = "id-token") {
-        val tokenResult = mockk<GetTokenResult>()
-        every { tokenResult.token } returns token
-        every { user.getIdToken(false) } returns Tasks.forResult(tokenResult)
-    }
 
     private fun syncResponse(name: String, role: String = "CUSTOMER") = AuthSyncResponse(
         userId = 5L,
@@ -430,8 +421,7 @@ class AuthViewModelTest {
         } returns Tasks.forResult(mockResult)
         every { mockUser.updateProfile(any()) } returns Tasks.forResult<Void>(null)
         every { mockUser.sendEmailVerification() } returns Tasks.forResult<Void>(null)
-        tokenFor(mockUser)
-        coEvery { authRepository.syncUser("id-token", "New User") } returns syncResponse("New User")
+        coEvery { authRepository.syncUser("New User") } returns syncResponse("New User")
 
         viewModel.signUpWithEmail("newuser@tab5a.com", "Secret123", "New User")
         testScheduler.advanceUntilIdle()
@@ -441,7 +431,7 @@ class AuthViewModelTest {
         assertEquals("CUSTOMER", state.userRole)
         assertEquals("New User", state.userName)
         assertNull(state.warningMessage)
-        coVerify(exactly = 1) { authRepository.syncUser("id-token", "New User") }
+        coVerify(exactly = 1) { authRepository.syncUser("New User") }
     }
 
     // 2. a failed sync must not undo the sign up, the user just gets a warning
@@ -456,8 +446,7 @@ class AuthViewModelTest {
         } returns Tasks.forResult(mockResult)
         every { mockUser.updateProfile(any()) } returns Tasks.forResult<Void>(null)
         every { mockUser.sendEmailVerification() } returns Tasks.forResult<Void>(null)
-        tokenFor(mockUser)
-        coEvery { authRepository.syncUser(any(), any()) } throws RuntimeException("offline")
+        coEvery { authRepository.syncUser(any()) } throws RuntimeException("offline")
 
         viewModel.signUpWithEmail("newuser@tab5a.com", "Secret123", "New User")
         testScheduler.advanceUntilIdle()
@@ -481,8 +470,7 @@ class AuthViewModelTest {
         } returns Tasks.forResult(mockResult)
         every { mockUser.updateProfile(any()) } returns Tasks.forResult<Void>(null)
         every { mockUser.sendEmailVerification() } returns Tasks.forException(RuntimeException("mail failed"))
-        tokenFor(mockUser)
-        coEvery { authRepository.syncUser(any(), any()) } throws RuntimeException("offline")
+        coEvery { authRepository.syncUser(any()) } throws RuntimeException("offline")
 
         viewModel.signUpWithEmail("newuser@tab5a.com", "Secret123", "New User")
         testScheduler.advanceUntilIdle()
@@ -502,8 +490,7 @@ class AuthViewModelTest {
         every { mockUser.email } returns "test@tab5a.com"
         every { mockUser.displayName } returns "Test User"
         every { auth.signInWithEmailAndPassword("test@tab5a.com", "secret123") } returns Tasks.forResult(mockResult)
-        tokenFor(mockUser)
-        coEvery { authRepository.syncUser("id-token", "Test User") } returns
+        coEvery { authRepository.syncUser("Test User") } returns
             syncResponse("Test User", role = "VENDOR")
 
         viewModel.loginWithEmail("test@tab5a.com", "secret123")
@@ -513,7 +500,7 @@ class AuthViewModelTest {
         assertTrue(state.isLoggedIn)
         assertEquals("VENDOR", state.userRole)
         assertNull(state.warningMessage)
-        coVerify(exactly = 1) { authRepository.syncUser("id-token", "Test User") }
+        coVerify(exactly = 1) { authRepository.syncUser("Test User") }
     }
 
     // 5. a failed sync after login keeps the user logged in
@@ -524,8 +511,7 @@ class AuthViewModelTest {
         every { mockResult.user } returns mockUser
         every { mockUser.email } returns "test@tab5a.com"
         every { auth.signInWithEmailAndPassword("test@tab5a.com", "secret123") } returns Tasks.forResult(mockResult)
-        tokenFor(mockUser)
-        coEvery { authRepository.syncUser(any(), any()) } throws RuntimeException("offline")
+        coEvery { authRepository.syncUser(any()) } throws RuntimeException("offline")
 
         viewModel.loginWithEmail("test@tab5a.com", "secret123")
         testScheduler.advanceUntilIdle()
@@ -545,8 +531,7 @@ class AuthViewModelTest {
         every { mockUser.email } returns "google@tab5a.com"
         every { mockUser.displayName } returns "Google User"
         every { auth.signInWithCredential(any()) } returns Tasks.forResult(mockResult)
-        tokenFor(mockUser)
-        coEvery { authRepository.syncUser("id-token", "Google User") } returns syncResponse("Google User")
+        coEvery { authRepository.syncUser("Google User") } returns syncResponse("Google User")
 
         viewModel.loginWithGoogle("valid-fake-google-token")
         testScheduler.advanceUntilIdle()
@@ -554,7 +539,7 @@ class AuthViewModelTest {
         val state = viewModel.uiState.value
         assertTrue(state.isLoggedIn)
         assertEquals("CUSTOMER", state.userRole)
-        coVerify(exactly = 1) { authRepository.syncUser("id-token", "Google User") }
+        coVerify(exactly = 1) { authRepository.syncUser("Google User") }
     }
 
     // 7. a restored session retries the sync, and stays quiet if it fails
@@ -563,8 +548,7 @@ class AuthViewModelTest {
         val mockUser = mockk<FirebaseUser>(relaxed = true)
         every { mockUser.email } returns "session@tab5a.com"
         every { mockUser.displayName } returns "Session User"
-        tokenFor(mockUser)
-        coEvery { authRepository.syncUser(any(), any()) } throws RuntimeException("offline")
+        coEvery { authRepository.syncUser(any()) } throws RuntimeException("offline")
         val activeAuth = mockk<FirebaseAuth>(relaxed = true)
         every { activeAuth.currentUser } returns mockUser
 
@@ -574,7 +558,7 @@ class AuthViewModelTest {
         val state = activeViewModel.uiState.value
         assertTrue(state.isLoggedIn)
         assertNull(state.warningMessage)
-        coVerify(exactly = 1) { authRepository.syncUser("id-token", "Session User") }
+        coVerify(exactly = 1) { authRepository.syncUser("Session User") }
     }
 
 
