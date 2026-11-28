@@ -58,8 +58,19 @@ class AdminUserControllerTest {
 
     // 1. admin can ban a user (200 ok)
     @Test
-    @WithMockUser(roles = ["ADMIN"])
     fun `admin can ban a user successfully - 200 OK`() {
+        val adminUser = AuthenticatedUser(
+            uid = "admin_uid_99",
+            email = "admin@tab5a.com",
+            userId = 99L,
+            role = Role.ADMIN
+        )
+        val auth = UsernamePasswordAuthenticationToken(
+            adminUser,
+            null,
+            listOf(SimpleGrantedAuthority("ROLE_ADMIN"))
+        )
+
         val expectedResponse = UserResponse(
             id = 1L,
             firebaseUid = "uid_123",
@@ -67,10 +78,11 @@ class AdminUserControllerTest {
             role = Role.CUSTOMER,
             isBanned = true
         )
-        every { adminUserService.setUserBanStatus(1L, true, any()) } returns expectedResponse
+        every { adminUserService.setUserBanStatus(1L, true, 99L) } returns expectedResponse
 
         mockMvc.perform(
             patch("/api/admin/users/1/status")
+                .with(authentication(auth))
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("""{"isBanned": true}""")
         )
@@ -82,8 +94,19 @@ class AdminUserControllerTest {
 
     // 2. admin can unban a user (200 ok)
     @Test
-    @WithMockUser(roles = ["ADMIN"])
     fun `admin can unban a user successfully - 200 OK`() {
+        val adminUser = AuthenticatedUser(
+            uid = "admin_uid_99",
+            email = "admin@tab5a.com",
+            userId = 99L,
+            role = Role.ADMIN
+        )
+        val auth = UsernamePasswordAuthenticationToken(
+            adminUser,
+            null,
+            listOf(SimpleGrantedAuthority("ROLE_ADMIN"))
+        )
+
         val expectedResponse = UserResponse(
             id = 1L,
             firebaseUid = "uid_123",
@@ -91,10 +114,11 @@ class AdminUserControllerTest {
             role = Role.CUSTOMER,
             isBanned = false
         )
-        every { adminUserService.setUserBanStatus(1L, false, any()) } returns expectedResponse
+        every { adminUserService.setUserBanStatus(1L, false, 99L) } returns expectedResponse
 
         mockMvc.perform(
             patch("/api/admin/users/1/status")
+                .with(authentication(auth))
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("""{"isBanned": false}""")
         )

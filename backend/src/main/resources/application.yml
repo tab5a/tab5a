@@ -17,7 +17,11 @@ spring:
   flyway:
     enabled: true
     baseline-on-migrate: true
-
+  data:
+    web:
+      pageable:
+        max-page-size: 100
+      page-serialization-mode: via-dto
 firebase:
   credentials-path: ${FIREBASE_CREDENTIALS_PATH:./secrets/firebase-key.json}
 

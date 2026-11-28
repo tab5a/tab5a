@@ -16,12 +16,14 @@ import java.util.Optional
 class AdminUserServiceTest {
 
     private lateinit var userRepository: UserRepository
+    private lateinit var auditLogService: AuditLogService
     private lateinit var adminUserService: AdminUserService
 
     @BeforeEach
     fun setUp() {
         userRepository = mockk()
-        adminUserService = AdminUserService(userRepository)
+        auditLogService = mockk(relaxed = true)
+        adminUserService = AdminUserService(userRepository, auditLogService)
     }
 
     // 1. should ban user successfully
@@ -31,7 +33,7 @@ class AdminUserServiceTest {
         every { userRepository.findById(1L) } returns Optional.of(user)
         every { userRepository.save(any()) } answers { firstArg() }
 
-        val response = adminUserService.setUserBanStatus(1L, true)
+        val response = adminUserService.setUserBanStatus(1L, true, 99L)
 
         assertTrue(response.isBanned)
         assertEquals(1L, response.id)
@@ -45,7 +47,7 @@ class AdminUserServiceTest {
         every { userRepository.findById(2L) } returns Optional.of(user)
         every { userRepository.save(any()) } answers { firstArg() }
 
-        val response = adminUserService.setUserBanStatus(2L, false)
+        val response = adminUserService.setUserBanStatus(2L, false, 99L)
 
         assertFalse(response.isBanned)
         assertEquals(2L, response.id)
@@ -58,7 +60,7 @@ class AdminUserServiceTest {
         every { userRepository.findById(999L) } returns Optional.empty()
 
         val exception = assertThrows<ResponseStatusException> {
-            adminUserService.setUserBanStatus(999L, true)
+            adminUserService.setUserBanStatus(999L, true, 99L)
         }
 
         assertEquals(HttpStatus.NOT_FOUND, exception.statusCode)
