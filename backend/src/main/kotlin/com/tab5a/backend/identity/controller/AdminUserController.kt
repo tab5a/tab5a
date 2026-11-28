@@ -45,10 +45,10 @@ class AdminUserController(private val adminUserService: AdminUserService) {
         return ResponseEntity.ok(response)
     }
 
-    // auth-9: promote an customer to admin(admin only)
+    // auth-9: promote a customer to admin(admin only)
     @PatchMapping("/{id}/promote")
     @PreAuthorize("hasRole('ADMIN')")
-    open fun promoteToAdmin(
+    fun promoteToAdmin(
         @PathVariable id: Long,
         @CurrentUser currentUser: AuthenticatedUser? = null
     ): ResponseEntity<UserResponse>{

@@ -14,10 +14,9 @@ import org.springframework.web.server.ResponseStatusException
 class AdminUserService(private val userRepository: UserRepository, private val auditLogService: AuditLogService) {
 
     @Transactional
-    @JvmOverloads
     fun setUserBanStatus(userId: Long, isBanned: Boolean, actingAdminId: Long): UserResponse {
         // prevent admin self-banning (AUTH-11 review feedback)
-        if (isBanned && actingAdminId != null && actingAdminId == userId) {
+        if (isBanned  && actingAdminId == userId) {
             throw ResponseStatusException(HttpStatus.BAD_REQUEST, "Admins cannot ban their own account")
         }
 
@@ -37,9 +36,8 @@ class AdminUserService(private val userRepository: UserRepository, private val a
 
     // auth-10: demote an admin back to customer
     @Transactional
-    @JvmOverloads
     fun demoteAdmin(userId: Long, actingAdminId: Long): UserResponse {
-        if (actingAdminId != null && actingAdminId == userId) {
+        if (actingAdminId == userId) {
             throw ResponseStatusException(HttpStatus.BAD_REQUEST, "Admins cannot demote their own account")
         }
 
@@ -64,9 +62,8 @@ class AdminUserService(private val userRepository: UserRepository, private val a
         return UserResponse.from(updatedUser)
     }
 
-    // auth-10: demote an admin back to customer
+    // auth-9: Promote an admin back to customer
     @Transactional
-    @JvmOverloads
     fun promoteToAdmin(userId: Long, actingAdminId: Long): UserResponse {
         if (actingAdminId == userId) {
             throw ResponseStatusException(HttpStatus.BAD_REQUEST, "Admins cannot promote their own account")
@@ -75,7 +72,7 @@ class AdminUserService(private val userRepository: UserRepository, private val a
         val user = userRepository.findById(userId)
             .orElseThrow { ResponseStatusException(HttpStatus.NOT_FOUND, "User not found with id: $userId") }
 
-        if (user.isBanned || user.deletedAt != null) {
+        if (user.isBanned || user.isDeleted) {
             throw ResponseStatusException(HttpStatus.BAD_REQUEST, "Cannot promote a banned or deleted user")
         }
         if (user.role != Role.CUSTOMER) {

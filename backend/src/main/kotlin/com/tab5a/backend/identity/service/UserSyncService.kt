@@ -57,9 +57,7 @@ class UserSyncService(private val userRepository: UserRepository) {
 
     // name from the sign-up form first, then the Google profile, then a neutral default
     private fun resolveName(requested: String?, tokenName: String?): String =
-        listOf(requested, tokenName)
-            .mapNotNull { it?.trim()?.takeIf { n -> n.isNotEmpty() } }
-            .firstOrNull()
+        listOf(requested, tokenName).firstNotNullOfOrNull { it?.trim()?.takeIf { n -> n.isNotEmpty() } }
             ?.take(MAX_NAME_LENGTH)
             ?: DEFAULT_NAME
 }
