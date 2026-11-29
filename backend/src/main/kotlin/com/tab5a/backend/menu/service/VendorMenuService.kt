@@ -77,4 +77,19 @@ class VendorMenuService(
 
         return MenuItemResponse.from(menuItemRepository.save(item))
     }
+
+    @Transactional
+    fun deleteMenuItem(vendorId: Long, itemId: Long) {
+        val item = menuItemRepository.findByIdAndDeletedAtIsNull(itemId)
+            .orElseThrow { ResponseStatusException(HttpStatus.NOT_FOUND, "Menu item not found") }
+
+        if (item.vendorId != vendorId) {
+            throw ResponseStatusException(HttpStatus.FORBIDDEN, "You do not own this menu item")
+        }
+
+        val now = Instant.now()
+        item.deletedAt = now
+        item.updatedAt = now
+        menuItemRepository.save(item)
+    }
 }

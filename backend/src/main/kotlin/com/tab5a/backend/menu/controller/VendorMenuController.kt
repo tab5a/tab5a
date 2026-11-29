@@ -10,6 +10,7 @@ import jakarta.validation.Valid
 import org.springframework.http.HttpStatus
 import org.springframework.http.ResponseEntity
 import org.springframework.security.access.prepost.PreAuthorize
+import org.springframework.web.bind.annotation.DeleteMapping
 import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.PathVariable
 import org.springframework.web.bind.annotation.PostMapping
@@ -60,5 +61,18 @@ class VendorMenuController(
             ?: throw ResponseStatusException(HttpStatus.UNAUTHORIZED, "User not authenticated")
 
         return ResponseEntity.ok(vendorMenuService.updateMenuItem(vendorId, id, request))
+    }
+
+    @DeleteMapping("/{id}")
+    @PreAuthorize("hasRole('VENDOR')")
+    fun deleteMenuItem(
+        @PathVariable id: Long,
+        @CurrentUser currentUser: AuthenticatedUser? = null
+    ): ResponseEntity<Void> {
+        val vendorId = currentUser?.userId
+            ?: throw ResponseStatusException(HttpStatus.UNAUTHORIZED, "User not authenticated")
+
+        vendorMenuService.deleteMenuItem(vendorId, id)
+        return ResponseEntity.noContent().build()
     }
 }
