@@ -4,6 +4,7 @@ import retrofit2.Response
 import retrofit2.http.Body
 import retrofit2.http.DELETE
 import retrofit2.http.GET
+import retrofit2.http.PATCH
 import retrofit2.http.POST
 import retrofit2.http.PUT
 import retrofit2.http.Path
@@ -28,6 +29,11 @@ data class UpdateMenuItemRequestDto(
     val imageKey: String? = null,
     val maxQuantityPerOrder: Int? = null,
     val isAvailable: Boolean = true
+)
+
+// menu-04: request payload for PATCH /api/vendor/menu-items/{id}/availability
+data class UpdateAvailabilityRequestDto(
+    val isAvailable: Boolean
 )
 
 // menu-10: item returned by GET /api/vendor/menu-items
@@ -62,4 +68,10 @@ interface VendorMenuApi {
 
     @DELETE("/api/vendor/menu-items/{id}")
     suspend fun deleteMenuItem(@Path("id") id: Long): Response<Unit>
+
+    @PATCH("/api/vendor/menu-items/{id}/availability")
+    suspend fun updateAvailability(
+        @Path("id") id: Long,
+        @Body request: UpdateAvailabilityRequestDto
+    ): MenuItemDto
 }

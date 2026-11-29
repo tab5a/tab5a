@@ -223,4 +223,31 @@ class VendorMenuViewModel(
             }
         }
     }
+
+    // menu-04: toggle item availability / sold out and reload menu list
+    fun toggleAvailability(itemId: Long, isAvailable: Boolean) {
+        viewModelScope.launch {
+            _uiState.update { it.copy(isRefreshing = true, errorMessage = null) }
+            try {
+                repository.updateAvailability(itemId, isAvailable)
+                val updatedItems = repository.getMenuItems()
+                _uiState.update {
+                    it.copy(
+                        items = updatedItems,
+                        isRefreshing = false,
+                        errorMessage = null
+                    )
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _uiState.update {
+                    it.copy(
+                        isRefreshing = false,
+                        errorMessage = e.message ?: "Failed to update availability"
+                    )
+                }
+            }
+        }
+    }
 }

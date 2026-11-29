@@ -27,6 +27,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
@@ -68,7 +69,8 @@ fun VendorMenuScreen(
         onSelectCategory = viewModel::selectCategory,
         onAddDishClick = onAddDishClick,
         onEditDishClick = onEditDishClick,
-        onDeleteDishConfirm = { item -> viewModel.deleteMenuItem(item.id) }
+        onDeleteDishConfirm = { item -> viewModel.deleteMenuItem(item.id) },
+        onToggleAvailability = { item, isAvailable -> viewModel.toggleAvailability(item.id, isAvailable) }
     )
 }
 
@@ -82,7 +84,8 @@ private fun VendorMenuContent(
     onSelectCategory: (String) -> Unit,
     onAddDishClick: () -> Unit = {},
     onEditDishClick: (MenuItemDto) -> Unit = {},
-    onDeleteDishConfirm: (MenuItemDto) -> Unit = {}
+    onDeleteDishConfirm: (MenuItemDto) -> Unit = {},
+    onToggleAvailability: (MenuItemDto, Boolean) -> Unit = { _, _ -> }
 ) {
     var itemToDelete by remember { mutableStateOf<MenuItemDto?>(null) }
     val categories = buildList {
@@ -167,7 +170,8 @@ private fun VendorMenuContent(
                         MenuItemCard(
                             item = item,
                             onEditClick = { onEditDishClick(item) },
-                            onDeleteClick = { itemToDelete = item }
+                            onDeleteClick = { itemToDelete = item },
+                            onToggleAvailability = { checked -> onToggleAvailability(item, checked) }
                         )
                     }
                 }
@@ -409,7 +413,8 @@ private fun CategoryFilterRow(
 private fun MenuItemCard(
     item: MenuItemDto,
     onEditClick: () -> Unit = {},
-    onDeleteClick: () -> Unit = {}
+    onDeleteClick: () -> Unit = {},
+    onToggleAvailability: (Boolean) -> Unit = {}
 ) {
     val isUnavailable = item.isSoldOut || !item.isAvailable
 
@@ -533,12 +538,27 @@ private fun MenuItemCard(
                             modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
                         )
                     }
-                    Text(
-                        text = if (!isUnavailable) "In Stock" else "Unavailable",
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = if (!isUnavailable) KitchenGreen else SoldOutRed
-                    )
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            text = if (!isUnavailable) "In Stock" else "Unavailable",
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = if (!isUnavailable) KitchenGreen else SoldOutRed
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Switch(
+                            checked = !isUnavailable,
+                            onCheckedChange = onToggleAvailability,
+                            colors = SwitchDefaults.colors(
+                                checkedThumbColor = Color.White,
+                                checkedTrackColor = KitchenGreen,
+                                uncheckedThumbColor = Color.White,
+                                uncheckedTrackColor = Color(0xFFD1D5DB),
+                                uncheckedBorderColor = Color.Transparent
+                            ),
+                            modifier = Modifier.scale(0.75f)
+                        )
+                    }
                 }
             }
         }
