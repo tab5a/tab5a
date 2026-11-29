@@ -459,4 +459,112 @@ class VendorMenuViewModelTest {
 
         assertEquals("Toggle failed", viewModel.uiState.value.errorMessage)
     }
+
+    // menu-06 (TAB-145): tests for allergen tags on create and update
+    @Test
+    fun `createMenuItem sends selected allergens and reloads them`() = runTest {
+        val allergens = listOf("DAIRY", "NUTS")
+        val created = MenuItemDto(
+            id = 12L,
+            name = "Om Ali",
+            description = "Warm dessert",
+            price = 75.0,
+            category = "Desserts",
+            imageKey = null,
+            maxQuantityPerOrder = null,
+            isSoldOut = false,
+            isAvailable = true,
+            allergens = allergens,
+            version = 0L,
+            createdAt = "2026-11-29T12:00:00Z",
+            updatedAt = "2026-11-29T12:00:00Z"
+        )
+        coEvery { repository.getMenuItems() } returnsMany listOf(emptyList(), listOf(created))
+        coEvery { repository.createMenuItem(any()) } returns created
+
+        val viewModel = VendorMenuViewModel(repository)
+        advanceUntilIdle()
+
+        var succeeded = false
+        viewModel.createMenuItem(
+            name = "Om Ali",
+            description = "Warm dessert",
+            priceText = "75",
+            category = "Desserts",
+            isAvailable = true,
+            allergens = allergens,
+            onSuccess = { succeeded = true }
+        )
+        advanceUntilIdle()
+
+        assertTrue(succeeded)
+        assertEquals(allergens, viewModel.uiState.value.items[0].allergens)
+        coVerify(exactly = 1) {
+            repository.createMenuItem(
+                CreateMenuItemRequestDto(
+                    name = "Om Ali",
+                    description = "Warm dessert",
+                    price = 75.0,
+                    category = "Desserts",
+                    isAvailable = true,
+                    allergens = allergens
+                )
+            )
+        }
+    }
+
+    @Test
+    fun `updateMenuItem sends updated allergens and reloads them`() = runTest {
+        val original = MenuItemDto(
+            id = 12L,
+            name = "Om Ali",
+            description = "Warm dessert",
+            price = 75.0,
+            category = "Desserts",
+            imageKey = null,
+            maxQuantityPerOrder = null,
+            isSoldOut = false,
+            isAvailable = true,
+            allergens = listOf("DAIRY"),
+            version = 0L,
+            createdAt = "2026-11-29T12:00:00Z",
+            updatedAt = "2026-11-29T12:00:00Z"
+        )
+        val updatedAllergens = listOf("DAIRY", "SESAME")
+        val updated = original.copy(allergens = updatedAllergens, version = 1L)
+        coEvery { repository.getMenuItems() } returnsMany listOf(listOf(original), listOf(updated))
+        coEvery { repository.updateMenuItem(12L, any()) } returns updated
+
+        val viewModel = VendorMenuViewModel(repository)
+        advanceUntilIdle()
+
+        var succeeded = false
+        viewModel.updateMenuItem(
+            itemId = 12L,
+            name = "Om Ali",
+            description = "Warm dessert",
+            priceText = "75",
+            category = "Desserts",
+            isAvailable = true,
+            allergens = updatedAllergens,
+            onSuccess = { succeeded = true }
+        )
+        advanceUntilIdle()
+
+        assertTrue(succeeded)
+        assertEquals(updatedAllergens, viewModel.uiState.value.items[0].allergens)
+        coVerify(exactly = 1) {
+            repository.updateMenuItem(
+                12L,
+                UpdateMenuItemRequestDto(
+                    name = "Om Ali",
+                    description = "Warm dessert",
+                    price = 75.0,
+                    category = "Desserts",
+                    isAvailable = true,
+                    allergens = updatedAllergens
+                )
+            )
+        }
+    }
 }
