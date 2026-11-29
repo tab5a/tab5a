@@ -9,8 +9,6 @@ import com.tab5a.backend.menu.service.VendorMenuService
 import com.tab5a.backend.security.AuthenticatedUser
 import com.tab5a.backend.security.SecurityConfig
 import org.junit.jupiter.api.Test
-import org.mockito.ArgumentMatchers.any
-import org.mockito.ArgumentMatchers.eq
 import org.mockito.Mockito.`when`
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest
@@ -120,7 +118,15 @@ class VendorMenuControllerTest {
             createdAt = now,
             updatedAt = now
         )
-        `when`(vendorMenuService.createMenuItem(eq(7L), any(CreateMenuItemRequest::class.java)))
+        val expectedRequest = CreateMenuItemRequest(
+            name = "Authentic Egyptian Meat Tagine",
+            description = "Slow-cooked Baladi beef",
+            price = BigDecimal("190.00"),
+            prepTimeMinutes = 45,
+            category = "Trays & Feasts",
+            isAvailable = true
+        )
+        `when`(vendorMenuService.createMenuItem(7L, expectedRequest))
             .thenReturn(created)
 
         val principal = AuthenticatedUser(uid = "uid-vendor", email = "vendor@test.com", userId = 7L, role = Role.VENDOR)
