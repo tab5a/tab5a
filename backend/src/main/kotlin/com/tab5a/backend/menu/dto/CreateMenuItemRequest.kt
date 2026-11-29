@@ -18,9 +18,6 @@ data class CreateMenuItemRequest(
     @field:DecimalMin(value = "0.01", message = "Price must be greater than zero")
     val price: BigDecimal,
 
-    @field:Min(value = 1, message = "Prep time must be at least 1 minute")
-    val prepTimeMinutes: Int = 30,
-
     @field:NotBlank(message = "Category is required")
     @field:Size(max = 60, message = "Category must be at most 60 characters")
     val category: String = "Single Portions",

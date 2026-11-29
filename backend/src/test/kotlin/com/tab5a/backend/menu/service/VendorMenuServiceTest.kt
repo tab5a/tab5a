@@ -27,7 +27,6 @@ class VendorMenuServiceTest {
             name = "Authentic Egyptian Meat Tagine",
             description = "Slow-cooked Baladi beef",
             price = BigDecimal("190.00"),
-            prepTimeMinutes = 45,
             category = "Trays & Feasts",
             isAvailable = true
         )
@@ -62,7 +61,6 @@ class VendorMenuServiceTest {
             name = "Stuffed Vine Leaves",
             description = "Herbed Egyptian spiced rice",
             price = BigDecimal("130.00"),
-            prepTimeMinutes = 30,
             category = "Single Portions",
             imageKey = "dishes/vine-leaves.jpg",
             maxQuantityPerOrder = 5,
@@ -76,7 +74,6 @@ class VendorMenuServiceTest {
                 name = saved.name,
                 description = saved.description,
                 price = saved.price,
-                prepTimeMinutes = saved.prepTimeMinutes,
                 category = saved.category,
                 imageKey = saved.imageKey,
                 maxQuantityPerOrder = saved.maxQuantityPerOrder,
@@ -90,7 +87,6 @@ class VendorMenuServiceTest {
         assertEquals(42L, result.id)
         assertEquals("Stuffed Vine Leaves", result.name)
         assertEquals(BigDecimal("130.00"), result.price)
-        assertEquals(30, result.prepTimeMinutes)
         assertEquals("Single Portions", result.category)
         assertEquals("dishes/vine-leaves.jpg", result.imageKey)
         assertEquals(5, result.maxQuantityPerOrder)
@@ -104,7 +100,6 @@ class VendorMenuServiceTest {
             name = "   ",
             description = "Desc",
             price = BigDecimal("50.00"),
-            prepTimeMinutes = 20,
             category = "Single Portions"
         )
 
@@ -119,22 +114,6 @@ class VendorMenuServiceTest {
             name = "Koshary",
             description = "Classic bowl",
             price = BigDecimal.ZERO,
-            prepTimeMinutes = 15,
-            category = "Single Portions"
-        )
-
-        assertThrows(ResponseStatusException::class.java) {
-            vendorMenuService.createMenuItem(5L, request)
-        }
-    }
-
-    @Test
-    fun `createMenuItem rejects non-positive prep time`() {
-        val request = CreateMenuItemRequest(
-            name = "Koshary",
-            description = "Classic bowl",
-            price = BigDecimal("80.00"),
-            prepTimeMinutes = 0,
             category = "Single Portions"
         )
 

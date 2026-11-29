@@ -51,7 +51,6 @@ class VendorMenuControllerTest {
                 name = "Stuffed Vine Leaves",
                 description = "Herbed Egyptian spiced rice",
                 price = BigDecimal("130.00"),
-                prepTimeMinutes = 30,
                 category = "Single Portions",
                 imageKey = null,
                 maxQuantityPerOrder = null,
@@ -108,7 +107,6 @@ class VendorMenuControllerTest {
             name = "Authentic Egyptian Meat Tagine",
             description = "Slow-cooked Baladi beef",
             price = BigDecimal("190.00"),
-            prepTimeMinutes = 45,
             category = "Trays & Feasts",
             imageKey = null,
             maxQuantityPerOrder = null,
@@ -122,7 +120,6 @@ class VendorMenuControllerTest {
             name = "Authentic Egyptian Meat Tagine",
             description = "Slow-cooked Baladi beef",
             price = BigDecimal("190.00"),
-            prepTimeMinutes = 45,
             category = "Trays & Feasts",
             isAvailable = true
         )
@@ -146,7 +143,6 @@ class VendorMenuControllerTest {
                       "name": "Authentic Egyptian Meat Tagine",
                       "description": "Slow-cooked Baladi beef",
                       "price": 190.00,
-                      "prepTimeMinutes": 45,
                       "category": "Trays & Feasts",
                       "isAvailable": true
                     }
@@ -178,7 +174,6 @@ class VendorMenuControllerTest {
                       "name": "",
                       "description": "Missing name and invalid price",
                       "price": 0,
-                      "prepTimeMinutes": 15,
                       "category": "Single Portions"
                     }
                     """.trimIndent()
@@ -200,7 +195,7 @@ class VendorMenuControllerTest {
             post("/api/vendor/menu-items")
                 .with(authentication(auth))
                 .contentType(MediaType.APPLICATION_JSON)
-                .content("""{"name":"Koshary","price":80.00,"prepTimeMinutes":15,"category":"Single Portions"}""")
+                .content("""{"name":"Koshary","price":80.00,"category":"Single Portions"}""")
         )
             .andExpect(status().isForbidden)
     }
@@ -210,7 +205,7 @@ class VendorMenuControllerTest {
         mockMvc.perform(
             post("/api/vendor/menu-items")
                 .contentType(MediaType.APPLICATION_JSON)
-                .content("""{"name":"Koshary","price":80.00,"prepTimeMinutes":15,"category":"Single Portions"}""")
+                .content("""{"name":"Koshary","price":80.00,"category":"Single Portions"}""")
         )
             .andExpect(status().isUnauthorized)
     }

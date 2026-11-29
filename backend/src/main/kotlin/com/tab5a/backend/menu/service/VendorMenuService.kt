@@ -30,16 +30,12 @@ class VendorMenuService(
         if (request.price <= BigDecimal.ZERO) {
             throw ResponseStatusException(HttpStatus.BAD_REQUEST, "Price must be greater than zero")
         }
-        if (request.prepTimeMinutes <= 0) {
-            throw ResponseStatusException(HttpStatus.BAD_REQUEST, "Prep time must be at least 1 minute")
-        }
 
         val item = MenuItem(
             vendorId = vendorId,
             name = trimmedName,
             description = request.description.trim(),
             price = request.price,
-            prepTimeMinutes = request.prepTimeMinutes,
             category = request.category.trim().ifEmpty { "Single Portions" },
             imageKey = request.imageKey?.trim()?.ifEmpty { null },
             maxQuantityPerOrder = request.maxQuantityPerOrder,

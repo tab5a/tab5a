@@ -47,7 +47,6 @@ class VendorMenuViewModelTest {
                 name = "Molokhia with Roasted Chicken",
                 description = "With garlic ta'leya",
                 price = 175.0,
-                prepTimeMinutes = 40,
                 category = "Single Portions",
                 imageKey = null,
                 maxQuantityPerOrder = null,
@@ -79,7 +78,6 @@ class VendorMenuViewModelTest {
                 name = "Family Weekend Feast",
                 description = "Serves 5-6",
                 price = 480.0,
-                prepTimeMinutes = 50,
                 category = "Trays & Feasts",
                 imageKey = null,
                 maxQuantityPerOrder = 2,
@@ -130,7 +128,6 @@ class VendorMenuViewModelTest {
             name = "   ",
             description = "Desc",
             priceText = "120",
-            prepTimeText = "30",
             category = "Single Portions",
             isAvailable = true,
             onSuccess = { succeeded = true }
@@ -153,7 +150,6 @@ class VendorMenuViewModelTest {
             name = "Koshary",
             description = "Classic",
             priceText = "0",
-            prepTimeText = "20",
             category = "Single Portions",
             isAvailable = true,
             onSuccess = { succeeded = true }
@@ -172,7 +168,6 @@ class VendorMenuViewModelTest {
             name = "Stuffed Vine Leaves",
             description = "Herbed rice",
             price = 130.0,
-            prepTimeMinutes = 30,
             category = "Single Portions",
             imageKey = null,
             maxQuantityPerOrder = null,
@@ -193,7 +188,6 @@ class VendorMenuViewModelTest {
             name = "Stuffed Vine Leaves",
             description = "Herbed rice",
             priceText = "130",
-            prepTimeText = "30",
             category = "Single Portions",
             isAvailable = true,
             onSuccess = { succeeded = true }
@@ -209,7 +203,6 @@ class VendorMenuViewModelTest {
                     name = "Stuffed Vine Leaves",
                     description = "Herbed rice",
                     price = 130.0,
-                    prepTimeMinutes = 30,
                     category = "Single Portions",
                     isAvailable = true
                 )
@@ -231,7 +224,6 @@ class VendorMenuViewModelTest {
             name = "Tagine",
             description = "",
             priceText = "190",
-            prepTimeText = "45",
             category = "Trays & Feasts",
             isAvailable = true,
             onSuccess = { succeeded = true }
