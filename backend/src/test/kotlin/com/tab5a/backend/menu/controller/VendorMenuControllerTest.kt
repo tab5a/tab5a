@@ -3,21 +3,26 @@ package com.tab5a.backend.menu.controller
 import com.google.firebase.auth.FirebaseAuth
 import com.tab5a.backend.identity.model.Role
 import com.tab5a.backend.identity.repository.UserRepository
+import com.tab5a.backend.menu.dto.CreateMenuItemRequest
 import com.tab5a.backend.menu.dto.MenuItemResponse
 import com.tab5a.backend.menu.service.VendorMenuService
 import com.tab5a.backend.security.AuthenticatedUser
 import com.tab5a.backend.security.SecurityConfig
 import org.junit.jupiter.api.Test
+import org.mockito.ArgumentMatchers.any
+import org.mockito.ArgumentMatchers.eq
 import org.mockito.Mockito.`when`
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest
 import org.springframework.boot.test.mock.mockito.MockBean
 import org.springframework.context.annotation.Import
+import org.springframework.http.MediaType
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken
 import org.springframework.security.core.authority.SimpleGrantedAuthority
 import org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.authentication
 import org.springframework.test.web.servlet.MockMvc
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get
+import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.status
 import java.math.BigDecimal
@@ -93,6 +98,114 @@ class VendorMenuControllerTest {
     @Test
     fun `GET vendor menu items returns 401 when unauthenticated`() {
         mockMvc.perform(get("/api/vendor/menu-items"))
+            .andExpect(status().isUnauthorized)
+    }
+
+    // menu-01 (TAB-111): controller tests for POST /api/vendor/menu-items
+    @Test
+    fun `POST vendor menu items returns 201 when VENDOR sends valid item`() {
+        val now = Instant.now()
+        val created = MenuItemResponse(
+            id = 10L,
+            name = "Authentic Egyptian Meat Tagine",
+            description = "Slow-cooked Baladi beef",
+            price = BigDecimal("190.00"),
+            prepTimeMinutes = 45,
+            category = "Trays & Feasts",
+            imageKey = null,
+            maxQuantityPerOrder = null,
+            isSoldOut = false,
+            isAvailable = true,
+            version = 0L,
+            createdAt = now,
+            updatedAt = now
+        )
+        `when`(vendorMenuService.createMenuItem(eq(7L), any(CreateMenuItemRequest::class.java)))
+            .thenReturn(created)
+
+        val principal = AuthenticatedUser(uid = "uid-vendor", email = "vendor@test.com", userId = 7L, role = Role.VENDOR)
+        val auth = UsernamePasswordAuthenticationToken(
+            principal,
+            null,
+            listOf(SimpleGrantedAuthority("ROLE_VENDOR"))
+        )
+
+        mockMvc.perform(
+            post("/api/vendor/menu-items")
+                .with(authentication(auth))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(
+                    """
+                    {
+                      "name": "Authentic Egyptian Meat Tagine",
+                      "description": "Slow-cooked Baladi beef",
+                      "price": 190.00,
+                      "prepTimeMinutes": 45,
+                      "category": "Trays & Feasts",
+                      "isAvailable": true
+                    }
+                    """.trimIndent()
+                )
+        )
+            .andExpect(status().isCreated)
+            .andExpect(jsonPath("$.id").value(10))
+            .andExpect(jsonPath("$.name").value("Authentic Egyptian Meat Tagine"))
+            .andExpect(jsonPath("$.price").value(190.00))
+    }
+
+    @Test
+    fun `POST vendor menu items returns 400 when name is blank or price is invalid`() {
+        val principal = AuthenticatedUser(uid = "uid-vendor", email = "vendor@test.com", userId = 7L, role = Role.VENDOR)
+        val auth = UsernamePasswordAuthenticationToken(
+            principal,
+            null,
+            listOf(SimpleGrantedAuthority("ROLE_VENDOR"))
+        )
+
+        mockMvc.perform(
+            post("/api/vendor/menu-items")
+                .with(authentication(auth))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(
+                    """
+                    {
+                      "name": "",
+                      "description": "Missing name and invalid price",
+                      "price": 0,
+                      "prepTimeMinutes": 15,
+                      "category": "Single Portions"
+                    }
+                    """.trimIndent()
+                )
+        )
+            .andExpect(status().isBadRequest)
+    }
+
+    @Test
+    fun `POST vendor menu items returns 403 for CUSTOMER`() {
+        val principal = AuthenticatedUser(uid = "uid-cust", email = "cust@test.com", userId = 8L, role = Role.CUSTOMER)
+        val auth = UsernamePasswordAuthenticationToken(
+            principal,
+            null,
+            listOf(SimpleGrantedAuthority("ROLE_CUSTOMER"))
+        )
+
+        mockMvc.perform(
+            post("/api/vendor/menu-items")
+                .with(authentication(auth))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""{"name":"Koshary","price":80.00,"prepTimeMinutes":15,"category":"Single Portions"}""")
+        )
+            .andExpect(status().isForbidden)
+    }
+
+    @Test
+    fun `POST vendor menu items returns 401 when unauthenticated`() {
+        mockMvc.perform(
+            post("/api/vendor/menu-items")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""{"name":"Koshary","price":80.00,"prepTimeMinutes":15,"category":"Single Portions"}""")
+        )
             .andExpect(status().isUnauthorized)
     }
 }
