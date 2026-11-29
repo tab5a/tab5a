@@ -5,6 +5,7 @@ import com.tab5a.backend.identity.model.Role
 import com.tab5a.backend.identity.repository.UserRepository
 import com.tab5a.backend.menu.dto.CreateMenuItemRequest
 import com.tab5a.backend.menu.dto.MenuItemResponse
+import com.tab5a.backend.menu.dto.UpdateAvailabilityRequest
 import com.tab5a.backend.menu.dto.UpdateMenuItemRequest
 import com.tab5a.backend.menu.service.VendorMenuService
 import com.tab5a.backend.security.AuthenticatedUser
@@ -25,6 +26,7 @@ import org.springframework.security.test.web.servlet.request.SecurityMockMvcRequ
 import org.springframework.test.web.servlet.MockMvc
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get
+import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath
@@ -393,6 +395,95 @@ class VendorMenuControllerTest {
     @Test
     fun `DELETE vendor menu item returns 401 when unauthenticated`() {
         mockMvc.perform(delete("/api/vendor/menu-items/10"))
+            .andExpect(status().isUnauthorized)
+    }
+
+    // menu-04 (TAB-121): controller tests for PATCH /api/vendor/menu-items/{id}/availability
+    @Test
+    fun `PATCH vendor menu item availability returns 200 for VENDOR`() {
+        val now = Instant.now()
+        val updated = MenuItemResponse(
+            id = 10L,
+            name = "Alexandrian Liver",
+            description = "Family tray",
+            price = BigDecimal("150.00"),
+            category = "Trays & Feasts",
+            imageKey = null,
+            maxQuantityPerOrder = null,
+            isSoldOut = true,
+            isAvailable = false,
+            version = 1L,
+            createdAt = now,
+            updatedAt = now
+        )
+        `when`(vendorMenuService.updateAvailability(7L, 10L, UpdateAvailabilityRequest(isAvailable = false)))
+            .thenReturn(updated)
+
+        val principal = AuthenticatedUser(uid = "uid-vendor", email = "vendor@test.com", userId = 7L, role = Role.VENDOR)
+        val auth = UsernamePasswordAuthenticationToken(
+            principal,
+            null,
+            listOf(SimpleGrantedAuthority("ROLE_VENDOR"))
+        )
+
+        mockMvc.perform(
+            patch("/api/vendor/menu-items/10/availability")
+                .with(authentication(auth))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""{"isAvailable":false}""")
+        )
+            .andExpect(status().isOk)
+            .andExpect(jsonPath("$.id").value(10))
+            .andExpect(jsonPath("$.isAvailable").value(false))
+            .andExpect(jsonPath("$.isSoldOut").value(true))
+    }
+
+    @Test
+    fun `PATCH vendor menu item availability returns 404 when item not found`() {
+        `when`(vendorMenuService.updateAvailability(7L, 999L, UpdateAvailabilityRequest(isAvailable = false)))
+            .thenThrow(ResponseStatusException(HttpStatus.NOT_FOUND, "Menu item not found"))
+
+        val principal = AuthenticatedUser(uid = "uid-vendor", email = "vendor@test.com", userId = 7L, role = Role.VENDOR)
+        val auth = UsernamePasswordAuthenticationToken(
+            principal,
+            null,
+            listOf(SimpleGrantedAuthority("ROLE_VENDOR"))
+        )
+
+        mockMvc.perform(
+            patch("/api/vendor/menu-items/999/availability")
+                .with(authentication(auth))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""{"isAvailable":false}""")
+        )
+            .andExpect(status().isNotFound)
+    }
+
+    @Test
+    fun `PATCH vendor menu item availability returns 403 for CUSTOMER`() {
+        val principal = AuthenticatedUser(uid = "uid-cust", email = "cust@test.com", userId = 8L, role = Role.CUSTOMER)
+        val auth = UsernamePasswordAuthenticationToken(
+            principal,
+            null,
+            listOf(SimpleGrantedAuthority("ROLE_CUSTOMER"))
+        )
+
+        mockMvc.perform(
+            patch("/api/vendor/menu-items/10/availability")
+                .with(authentication(auth))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""{"isAvailable":false}""")
+        )
+            .andExpect(status().isForbidden)
+    }
+
+    @Test
+    fun `PATCH vendor menu item availability returns 401 when unauthenticated`() {
+        mockMvc.perform(
+            patch("/api/vendor/menu-items/10/availability")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""{"isAvailable":false}""")
+        )
             .andExpect(status().isUnauthorized)
     }
 }

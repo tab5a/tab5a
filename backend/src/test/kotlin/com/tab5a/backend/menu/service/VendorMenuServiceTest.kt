@@ -1,10 +1,12 @@
 package com.tab5a.backend.menu.service
 
 import com.tab5a.backend.menu.dto.CreateMenuItemRequest
+import com.tab5a.backend.menu.dto.UpdateAvailabilityRequest
 import com.tab5a.backend.menu.dto.UpdateMenuItemRequest
 import com.tab5a.backend.menu.model.MenuItem
 import com.tab5a.backend.menu.repository.MenuItemRepository
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNotNull
 import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Assertions.assertTrue
@@ -259,6 +261,75 @@ class VendorMenuServiceTest {
 
         val ex = assertThrows(ResponseStatusException::class.java) {
             vendorMenuService.deleteMenuItem(5L, 20L)
+        }
+
+        assertEquals(HttpStatus.FORBIDDEN, ex.statusCode)
+    }
+
+    // menu-04 (TAB-121): service tests for toggling item availability / sold out
+    @Test
+    fun `updateAvailability marks item sold out when isAvailable is false`() {
+        val existing = MenuItem(
+            id = 25L,
+            vendorId = 5L,
+            name = "Alexandrian Liver",
+            price = BigDecimal("150.00"),
+            isSoldOut = false,
+            isAvailable = true
+        )
+        `when`(menuItemRepository.findByIdAndDeletedAtIsNull(25L)).thenReturn(Optional.of(existing))
+        `when`(menuItemRepository.save(any(MenuItem::class.java))).thenAnswer { it.getArgument<MenuItem>(0) }
+
+        val result = vendorMenuService.updateAvailability(5L, 25L, UpdateAvailabilityRequest(isAvailable = false))
+
+        assertFalse(result.isAvailable)
+        assertTrue(result.isSoldOut)
+        verify(menuItemRepository).save(existing)
+    }
+
+    @Test
+    fun `updateAvailability marks item available when isAvailable is true`() {
+        val existing = MenuItem(
+            id = 25L,
+            vendorId = 5L,
+            name = "Alexandrian Liver",
+            price = BigDecimal("150.00"),
+            isSoldOut = true,
+            isAvailable = false
+        )
+        `when`(menuItemRepository.findByIdAndDeletedAtIsNull(25L)).thenReturn(Optional.of(existing))
+        `when`(menuItemRepository.save(any(MenuItem::class.java))).thenAnswer { it.getArgument<MenuItem>(0) }
+
+        val result = vendorMenuService.updateAvailability(5L, 25L, UpdateAvailabilityRequest(isAvailable = true))
+
+        assertTrue(result.isAvailable)
+        assertFalse(result.isSoldOut)
+        verify(menuItemRepository).save(existing)
+    }
+
+    @Test
+    fun `updateAvailability throws 404 when item not found`() {
+        `when`(menuItemRepository.findByIdAndDeletedAtIsNull(999L)).thenReturn(Optional.empty())
+
+        val ex = assertThrows(ResponseStatusException::class.java) {
+            vendorMenuService.updateAvailability(5L, 999L, UpdateAvailabilityRequest(isAvailable = false))
+        }
+
+        assertEquals(HttpStatus.NOT_FOUND, ex.statusCode)
+    }
+
+    @Test
+    fun `updateAvailability throws 403 when item belongs to another vendor`() {
+        val otherItem = MenuItem(
+            id = 25L,
+            vendorId = 99L,
+            name = "Other Dish",
+            price = BigDecimal("100.00")
+        )
+        `when`(menuItemRepository.findByIdAndDeletedAtIsNull(25L)).thenReturn(Optional.of(otherItem))
+
+        val ex = assertThrows(ResponseStatusException::class.java) {
+            vendorMenuService.updateAvailability(5L, 25L, UpdateAvailabilityRequest(isAvailable = false))
         }
 
         assertEquals(HttpStatus.FORBIDDEN, ex.statusCode)
