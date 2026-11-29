@@ -410,4 +410,53 @@ class VendorMenuViewModelTest {
         assertFalse(succeeded)
         assertEquals("Delete failed", viewModel.uiState.value.errorMessage)
     }
+
+    // menu-04 (TAB-141): tests for toggling item availability / sold out
+    @Test
+    fun `toggleAvailability patches availability and reloads list`() = runTest {
+        val availableItem = MenuItemDto(
+            id = 9L,
+            name = "Alexandrian Liver",
+            description = "Family tray",
+            price = 150.0,
+            category = "Trays & Feasts",
+            imageKey = null,
+            maxQuantityPerOrder = null,
+            isSoldOut = false,
+            isAvailable = true,
+            version = 0L,
+            createdAt = "2026-11-29T12:00:00Z",
+            updatedAt = "2026-11-29T12:00:00Z"
+        )
+        val soldOutItem = availableItem.copy(isAvailable = false, isSoldOut = true, version = 1L)
+        coEvery { repository.getMenuItems() } returnsMany listOf(listOf(availableItem), listOf(soldOutItem))
+        coEvery { repository.updateAvailability(9L, false) } returns soldOutItem
+
+        val viewModel = VendorMenuViewModel(repository)
+        advanceUntilIdle()
+        assertTrue(viewModel.uiState.value.items[0].isAvailable)
+
+        viewModel.toggleAvailability(9L, isAvailable = false)
+        advanceUntilIdle()
+
+        assertNull(viewModel.uiState.value.errorMessage)
+        assertFalse(viewModel.uiState.value.items[0].isAvailable)
+        assertTrue(viewModel.uiState.value.items[0].isSoldOut)
+        coVerify(exactly = 1) { repository.updateAvailability(9L, false) }
+        coVerify(exactly = 2) { repository.getMenuItems() }
+    }
+
+    @Test
+    fun `toggleAvailability sets errorMessage when repository throws`() = runTest {
+        coEvery { repository.getMenuItems() } returns emptyList()
+        coEvery { repository.updateAvailability(9L, false) } throws RuntimeException("Toggle failed")
+
+        val viewModel = VendorMenuViewModel(repository)
+        advanceUntilIdle()
+
+        viewModel.toggleAvailability(9L, isAvailable = false)
+        advanceUntilIdle()
+
+        assertEquals("Toggle failed", viewModel.uiState.value.errorMessage)
+    }
 }
