@@ -5,6 +5,7 @@ import com.tab5a.backend.identity.model.Role
 import com.tab5a.backend.identity.repository.UserRepository
 import com.tab5a.backend.menu.dto.CreateMenuItemRequest
 import com.tab5a.backend.menu.dto.MenuItemResponse
+import com.tab5a.backend.menu.dto.UpdateMenuItemRequest
 import com.tab5a.backend.menu.service.VendorMenuService
 import com.tab5a.backend.security.AuthenticatedUser
 import com.tab5a.backend.security.SecurityConfig
@@ -14,6 +15,7 @@ import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest
 import org.springframework.boot.test.mock.mockito.MockBean
 import org.springframework.context.annotation.Import
+import org.springframework.http.HttpStatus
 import org.springframework.http.MediaType
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken
 import org.springframework.security.core.authority.SimpleGrantedAuthority
@@ -21,8 +23,10 @@ import org.springframework.security.test.web.servlet.request.SecurityMockMvcRequ
 import org.springframework.test.web.servlet.MockMvc
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post
+import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.status
+import org.springframework.web.server.ResponseStatusException
 import java.math.BigDecimal
 import java.time.Instant
 
@@ -206,6 +210,134 @@ class VendorMenuControllerTest {
             post("/api/vendor/menu-items")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("""{"name":"Koshary","price":80.00,"category":"Single Portions"}""")
+        )
+            .andExpect(status().isUnauthorized)
+    }
+
+    // menu-02 (TAB-115): controller tests for PUT /api/vendor/menu-items/{id}
+    @Test
+    fun `PUT vendor menu item returns 200 when VENDOR sends valid update`() {
+        val now = Instant.now()
+        val updated = MenuItemResponse(
+            id = 10L,
+            name = "Updated Meat Tagine",
+            description = "Slow-cooked Baladi beef",
+            price = BigDecimal("210.00"),
+            category = "Trays & Feasts",
+            imageKey = null,
+            maxQuantityPerOrder = null,
+            isSoldOut = false,
+            isAvailable = true,
+            version = 1L,
+            createdAt = now,
+            updatedAt = now
+        )
+        val expectedRequest = UpdateMenuItemRequest(
+            name = "Updated Meat Tagine",
+            description = "Slow-cooked Baladi beef",
+            price = BigDecimal("210.00"),
+            category = "Trays & Feasts",
+            isAvailable = true
+        )
+        `when`(vendorMenuService.updateMenuItem(7L, 10L, expectedRequest)).thenReturn(updated)
+
+        val principal = AuthenticatedUser(uid = "uid-vendor", email = "vendor@test.com", userId = 7L, role = Role.VENDOR)
+        val auth = UsernamePasswordAuthenticationToken(
+            principal,
+            null,
+            listOf(SimpleGrantedAuthority("ROLE_VENDOR"))
+        )
+
+        mockMvc.perform(
+            put("/api/vendor/menu-items/10")
+                .with(authentication(auth))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(
+                    """
+                    {
+                      "name": "Updated Meat Tagine",
+                      "description": "Slow-cooked Baladi beef",
+                      "price": 210.00,
+                      "category": "Trays & Feasts",
+                      "isAvailable": true
+                    }
+                    """.trimIndent()
+                )
+        )
+            .andExpect(status().isOk)
+            .andExpect(jsonPath("$.id").value(10))
+            .andExpect(jsonPath("$.name").value("Updated Meat Tagine"))
+            .andExpect(jsonPath("$.price").value(210.00))
+    }
+
+    @Test
+    fun `PUT vendor menu item returns 400 when name is blank or price is invalid`() {
+        val principal = AuthenticatedUser(uid = "uid-vendor", email = "vendor@test.com", userId = 7L, role = Role.VENDOR)
+        val auth = UsernamePasswordAuthenticationToken(
+            principal,
+            null,
+            listOf(SimpleGrantedAuthority("ROLE_VENDOR"))
+        )
+
+        mockMvc.perform(
+            put("/api/vendor/menu-items/10")
+                .with(authentication(auth))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""{"name":"","price":0,"category":"Single Portions"}""")
+        )
+            .andExpect(status().isBadRequest)
+    }
+
+    @Test
+    fun `PUT vendor menu item returns 404 when item is not found`() {
+        val request = UpdateMenuItemRequest(
+            name = "Updated Meat Tagine",
+            price = BigDecimal("210.00"),
+            category = "Trays & Feasts"
+        )
+        `when`(vendorMenuService.updateMenuItem(7L, 999L, request))
+            .thenThrow(ResponseStatusException(HttpStatus.NOT_FOUND, "Menu item not found"))
+
+        val principal = AuthenticatedUser(uid = "uid-vendor", email = "vendor@test.com", userId = 7L, role = Role.VENDOR)
+        val auth = UsernamePasswordAuthenticationToken(
+            principal,
+            null,
+            listOf(SimpleGrantedAuthority("ROLE_VENDOR"))
+        )
+
+        mockMvc.perform(
+            put("/api/vendor/menu-items/999")
+                .with(authentication(auth))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""{"name":"Updated Meat Tagine","price":210.00,"category":"Trays & Feasts"}""")
+        )
+            .andExpect(status().isNotFound)
+    }
+
+    @Test
+    fun `PUT vendor menu item returns 403 for CUSTOMER`() {
+        val principal = AuthenticatedUser(uid = "uid-cust", email = "cust@test.com", userId = 8L, role = Role.CUSTOMER)
+        val auth = UsernamePasswordAuthenticationToken(
+            principal,
+            null,
+            listOf(SimpleGrantedAuthority("ROLE_CUSTOMER"))
+        )
+
+        mockMvc.perform(
+            put("/api/vendor/menu-items/10")
+                .with(authentication(auth))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""{"name":"Updated","price":100.00,"category":"Single Portions"}""")
+        )
+            .andExpect(status().isForbidden)
+    }
+
+    @Test
+    fun `PUT vendor menu item returns 401 when unauthenticated`() {
+        mockMvc.perform(
+            put("/api/vendor/menu-items/10")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""{"name":"Updated","price":100.00,"category":"Single Portions"}""")
         )
             .andExpect(status().isUnauthorized)
     }
