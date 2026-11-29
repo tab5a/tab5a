@@ -1,0 +1,435 @@
+package com.tab5a.mobile.feature.menu.ui
+
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.ArrowForward
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.tab5a.mobile.ui.theme.*
+
+private val FormWarmBg = Color(0xFFFAF8F5)
+private val FormWarmBorder = Color(0xFFECE6DF)
+private val FormSoftPeach = Color(0xFFFDF2EC)
+private val FormKitchenGreen = Color(0xFF15803D)
+private val FormKitchenGreenSoft = Color(0xFFDCFCE7)
+
+// add dish screen matching stitch ui (menu-01)
+@Composable
+fun AddEditDishScreen(
+    isSubmitting: Boolean,
+    errorMessage: String?,
+    onBackClick: () -> Unit,
+    onSubmit: (
+        name: String,
+        description: String,
+        priceText: String,
+        category: String,
+        isAvailable: Boolean
+    ) -> Unit
+) {
+    AddEditDishContent(
+        title = "Add Dish",
+        submitLabel = "Publish Dish",
+        isSubmitting = isSubmitting,
+        errorMessage = errorMessage,
+        onBackClick = onBackClick,
+        onSubmit = onSubmit
+    )
+}
+
+@Composable
+private fun AddEditDishContent(
+    title: String,
+    submitLabel: String,
+    isSubmitting: Boolean,
+    errorMessage: String?,
+    onBackClick: () -> Unit,
+    onSubmit: (
+        name: String,
+        description: String,
+        priceText: String,
+        category: String,
+        isAvailable: Boolean
+    ) -> Unit
+) {
+    var name by rememberSaveable { mutableStateOf("") }
+    var category by rememberSaveable { mutableStateOf("Single Portions") }
+    var description by rememberSaveable { mutableStateOf("") }
+    var priceText by rememberSaveable { mutableStateOf("") }
+    var isAvailable by rememberSaveable { mutableStateOf(true) }
+
+    val defaultCategories = listOf("Single Portions", "Trays & Feasts", "Desserts")
+
+    Tab5aTheme {
+        Scaffold(
+            containerColor = FormWarmBg,
+            topBar = {
+                Surface(color = Color.White, shadowElevation = 1.dp) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 8.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        IconButton(onClick = onBackClick, enabled = !isSubmitting) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                                contentDescription = "Back",
+                                tint = Tab5aTextPrimary
+                            )
+                        }
+                        Text(
+                            text = title,
+                            fontSize = 18.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = Tab5aTextPrimary
+                        )
+                        IconButton(onClick = onBackClick, enabled = !isSubmitting) {
+                            Icon(
+                                imageVector = Icons.Default.Close,
+                                contentDescription = "Close",
+                                tint = Tab5aTextSecondary
+                            )
+                        }
+                    }
+                }
+            }
+        ) { innerPadding ->
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(innerPadding)
+                    .verticalScroll(rememberScrollState())
+                    .padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp)
+            ) {
+                // TODO(menu-images): wire dish photo upload picker (TAB-15)
+                Surface(
+                    color = Color.White,
+                    shape = RoundedCornerShape(16.dp),
+                    border = BorderStroke(1.dp, FormWarmBorder),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(20.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        Surface(
+                            color = FormSoftPeach,
+                            shape = CircleShape,
+                            modifier = Modifier.size(48.dp)
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Icon(
+                                    imageVector = Icons.Default.Add,
+                                    contentDescription = "Upload photo",
+                                    tint = HarissaRed
+                                )
+                            }
+                        }
+                        Spacer(modifier = Modifier.height(8.dp))
+                        Text(
+                            text = "Dish Photo (Coming Soon)",
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = Tab5aTextPrimary
+                        )
+                        Text(
+                            text = "Handled by the Menu Images epic",
+                            fontSize = 12.sp,
+                            color = Tab5aTextSecondary
+                        )
+                    }
+                }
+
+                if (errorMessage != null) {
+                    Card(
+                        colors = CardDefaults.cardColors(containerColor = Tab5aErrorContainer),
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(
+                            text = errorMessage,
+                            color = Tab5aOnError,
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.Medium,
+                            modifier = Modifier.padding(12.dp)
+                        )
+                    }
+                }
+
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text(
+                        text = "Dish Name *",
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = Tab5aTextPrimary
+                    )
+                    OutlinedTextField(
+                        value = name,
+                        onValueChange = { if (it.length <= 120) name = it },
+                        placeholder = { Text("e.g. Authentic Egyptian Meat Tagine") },
+                        singleLine = true,
+                        shape = RoundedCornerShape(14.dp),
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedContainerColor = Color.White,
+                            unfocusedContainerColor = Color.White,
+                            focusedBorderColor = HarissaRed,
+                            unfocusedBorderColor = FormWarmBorder
+                        ),
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        text = "Category *",
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = Tab5aTextPrimary
+                    )
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        defaultCategories.forEach { option ->
+                            val selected = category == option
+                            FilterChip(
+                                selected = selected,
+                                onClick = { category = option },
+                                shape = RoundedCornerShape(50),
+                                border = FilterChipDefaults.filterChipBorder(
+                                    enabled = true,
+                                    selected = selected,
+                                    borderColor = FormWarmBorder,
+                                    selectedBorderColor = HarissaRed
+                                ),
+                                label = {
+                                    Text(
+                                        text = option,
+                                        fontSize = 13.sp,
+                                        fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium
+                                    )
+                                },
+                                colors = FilterChipDefaults.filterChipColors(
+                                    selectedContainerColor = HarissaRed,
+                                    selectedLabelColor = Color.White,
+                                    containerColor = Color.White,
+                                    labelColor = Tab5aTextPrimary
+                                )
+                            )
+                        }
+                    }
+                }
+
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Text(
+                            text = "Description",
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = Tab5aTextPrimary
+                        )
+                        Text(
+                            text = "${description.length}/300",
+                            fontSize = 12.sp,
+                            color = Tab5aTextSecondary
+                        )
+                    }
+                    OutlinedTextField(
+                        value = description,
+                        onValueChange = { if (it.length <= 300) description = it },
+                        placeholder = { Text("Describe ingredients, portion size, or clay-pot cooking...") },
+                        minLines = 3,
+                        maxLines = 4,
+                        shape = RoundedCornerShape(14.dp),
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedContainerColor = Color.White,
+                            unfocusedContainerColor = Color.White,
+                            focusedBorderColor = HarissaRed,
+                            unfocusedBorderColor = FormWarmBorder
+                        ),
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text(
+                        text = "Price in EGP *",
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = Tab5aTextPrimary
+                    )
+                    OutlinedTextField(
+                        value = priceText,
+                        onValueChange = { priceText = it },
+                        placeholder = { Text("190") },
+                        prefix = {
+                            Text(
+                                text = "EGP ",
+                                color = HarissaRed,
+                                fontWeight = FontWeight.Bold
+                            )
+                        },
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                        shape = RoundedCornerShape(14.dp),
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedContainerColor = Color.White,
+                            unfocusedContainerColor = Color.White,
+                            focusedBorderColor = HarissaRed,
+                            unfocusedBorderColor = FormWarmBorder
+                        ),
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+
+                Card(
+                    colors = CardDefaults.cardColors(containerColor = Color.White),
+                    shape = RoundedCornerShape(14.dp),
+                    border = BorderStroke(1.dp, FormWarmBorder),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(14.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Surface(
+                                color = FormKitchenGreenSoft,
+                                shape = CircleShape,
+                                modifier = Modifier.size(34.dp)
+                            ) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    Icon(
+                                        imageVector = Icons.Default.Check,
+                                        contentDescription = null,
+                                        tint = FormKitchenGreen,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                }
+                            }
+                            Spacer(modifier = Modifier.width(12.dp))
+                            Column {
+                                Text(
+                                    text = "Available In Stock",
+                                    fontSize = 14.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = Tab5aTextPrimary
+                                )
+                                Text(
+                                    text = "Turn off if ingredients run out today",
+                                    fontSize = 12.sp,
+                                    color = Tab5aTextSecondary
+                                )
+                            }
+                        }
+                        Switch(
+                            checked = isAvailable,
+                            onCheckedChange = { isAvailable = it },
+                            colors = SwitchDefaults.colors(
+                                checkedThumbColor = Color.White,
+                                checkedTrackColor = HarissaRed
+                            )
+                        )
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(4.dp))
+
+                Button(
+                    onClick = {
+                        onSubmit(name, description, priceText, category, isAvailable)
+                    },
+                    enabled = !isSubmitting,
+                    colors = ButtonDefaults.buttonColors(containerColor = Color.Transparent),
+                    contentPadding = PaddingValues(),
+                    shape = RoundedCornerShape(50),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(52.dp)
+                        .clip(RoundedCornerShape(50))
+                        .background(
+                            Brush.horizontalGradient(
+                                colors = listOf(Color(0xFFE25525), HarissaRed)
+                            )
+                        )
+                ) {
+                    if (isSubmitting) {
+                        CircularProgressIndicator(
+                            color = Color.White,
+                            strokeWidth = 2.dp,
+                            modifier = Modifier.size(22.dp)
+                        )
+                    } else {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(
+                                text = submitLabel,
+                                color = Color.White,
+                                fontSize = 16.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Filled.ArrowForward,
+                                contentDescription = null,
+                                tint = Color.White,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Preview(showBackground = true, showSystemUi = true)
+@Composable
+private fun AddEditDishScreenPreview() {
+    AddEditDishContent(
+        title = "Add Dish",
+        submitLabel = "Publish Dish",
+        isSubmitting = false,
+        errorMessage = null,
+        onBackClick = {},
+        onSubmit = { _, _, _, _, _ -> }
+    )
+}

@@ -21,6 +21,7 @@ import com.tab5a.mobile.feature.auth.ui.LoginScreen
 import com.tab5a.mobile.feature.auth.ui.RoleHomeScreen
 import com.tab5a.mobile.feature.auth.ui.SignUpScreen
 import com.tab5a.mobile.feature.menu.VendorMenuViewModel
+import com.tab5a.mobile.feature.menu.ui.AddEditDishScreen
 import com.tab5a.mobile.feature.menu.ui.VendorMenuScreen
 
 class MainActivity : ComponentActivity() {
@@ -68,10 +69,40 @@ class MainActivity : ComponentActivity() {
 
             if (state.isLoggedIn) {
                 if (state.userRole.equals("VENDOR", ignoreCase = true)) {
-                    VendorMenuScreen(
-                        viewModel = vendorMenuViewModel,
-                        kitchenName = state.userName.ifBlank { state.userEmail }
-                    )
+                    var showAddDish by rememberSaveable { mutableStateOf(false) }
+                    val menuState by vendorMenuViewModel.uiState.collectAsState()
+
+                    if (showAddDish) {
+                        val leaveAddDish = {
+                            vendorMenuViewModel.clearFormError()
+                            showAddDish = false
+                        }
+                        BackHandler(onBack = leaveAddDish)
+                        AddEditDishScreen(
+                            isSubmitting = menuState.isSubmitting,
+                            errorMessage = menuState.formErrorMessage,
+                            onBackClick = leaveAddDish,
+                            onSubmit = { name, description, priceText, category, isAvailable ->
+                                vendorMenuViewModel.createMenuItem(
+                                    name = name,
+                                    description = description,
+                                    priceText = priceText,
+                                    category = category,
+                                    isAvailable = isAvailable,
+                                    onSuccess = { showAddDish = false }
+                                )
+                            }
+                        )
+                    } else {
+                        VendorMenuScreen(
+                            viewModel = vendorMenuViewModel,
+                            kitchenName = state.userName.ifBlank { state.userEmail },
+                            onAddDishClick = {
+                                vendorMenuViewModel.clearFormError()
+                                showAddDish = true
+                            }
+                        )
+                    }
                 } else {
                     RoleHomeScreen(
                         viewModel = authViewModel,
