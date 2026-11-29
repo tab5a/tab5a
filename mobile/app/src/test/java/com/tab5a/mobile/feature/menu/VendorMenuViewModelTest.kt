@@ -2,6 +2,7 @@ package com.tab5a.mobile.feature.menu
 
 import com.tab5a.mobile.core.network.CreateMenuItemRequestDto
 import com.tab5a.mobile.core.network.MenuItemDto
+import com.tab5a.mobile.core.network.UpdateMenuItemRequestDto
 import com.tab5a.mobile.data.repository.VendorMenuRepository
 import io.mockk.coEvery
 import io.mockk.coVerify
@@ -232,5 +233,130 @@ class VendorMenuViewModelTest {
 
         assertFalse(succeeded)
         assertEquals("Server error", viewModel.uiState.value.formErrorMessage)
+    }
+
+    // menu-02 (TAB-139): tests for editing a dish and reloading menu
+    @Test
+    fun `updateMenuItem rejects blank name without calling repository`() = runTest {
+        coEvery { repository.getMenuItems() } returns emptyList()
+        val viewModel = VendorMenuViewModel(repository)
+        advanceUntilIdle()
+
+        var succeeded = false
+        viewModel.updateMenuItem(
+            itemId = 5L,
+            name = "  ",
+            description = "Desc",
+            priceText = "150",
+            category = "Single Portions",
+            isAvailable = true,
+            onSuccess = { succeeded = true }
+        )
+        advanceUntilIdle()
+
+        assertFalse(succeeded)
+        assertNotNull(viewModel.uiState.value.formErrorMessage)
+        coVerify(exactly = 0) { repository.updateMenuItem(any(), any()) }
+    }
+
+    @Test
+    fun `updateMenuItem rejects non-positive price without calling repository`() = runTest {
+        coEvery { repository.getMenuItems() } returns emptyList()
+        val viewModel = VendorMenuViewModel(repository)
+        advanceUntilIdle()
+
+        var succeeded = false
+        viewModel.updateMenuItem(
+            itemId = 5L,
+            name = "Tagine",
+            description = "Desc",
+            priceText = "-5",
+            category = "Single Portions",
+            isAvailable = true,
+            onSuccess = { succeeded = true }
+        )
+        advanceUntilIdle()
+
+        assertFalse(succeeded)
+        assertNotNull(viewModel.uiState.value.formErrorMessage)
+        coVerify(exactly = 0) { repository.updateMenuItem(any(), any()) }
+    }
+
+    @Test
+    fun `updateMenuItem puts changes, reloads list, and calls onSuccess`() = runTest {
+        val original = MenuItemDto(
+            id = 5L,
+            name = "Old Tagine",
+            description = "Old",
+            price = 190.0,
+            category = "Trays & Feasts",
+            imageKey = null,
+            maxQuantityPerOrder = null,
+            isSoldOut = false,
+            isAvailable = true,
+            version = 0L,
+            createdAt = "2026-11-29T12:00:00Z",
+            updatedAt = "2026-11-29T12:00:00Z"
+        )
+        val updated = original.copy(name = "New Tagine", price = 210.0, version = 1L)
+        coEvery { repository.getMenuItems() } returnsMany listOf(listOf(original), listOf(updated))
+        coEvery { repository.updateMenuItem(5L, any()) } returns updated
+
+        val viewModel = VendorMenuViewModel(repository)
+        advanceUntilIdle()
+
+        var succeeded = false
+        viewModel.updateMenuItem(
+            itemId = 5L,
+            name = "New Tagine",
+            description = "Old",
+            priceText = "210",
+            category = "Trays & Feasts",
+            isAvailable = true,
+            onSuccess = { succeeded = true }
+        )
+        advanceUntilIdle()
+
+        assertTrue(succeeded)
+        assertNull(viewModel.uiState.value.formErrorMessage)
+        assertEquals("New Tagine", viewModel.uiState.value.items[0].name)
+        assertEquals(210.0, viewModel.uiState.value.items[0].price, 0.01)
+        coVerify(exactly = 1) {
+            repository.updateMenuItem(
+                5L,
+                UpdateMenuItemRequestDto(
+                    name = "New Tagine",
+                    description = "Old",
+                    price = 210.0,
+                    category = "Trays & Feasts",
+                    isAvailable = true
+                )
+            )
+        }
+        coVerify(exactly = 2) { repository.getMenuItems() }
+    }
+
+    @Test
+    fun `updateMenuItem sets formErrorMessage when repository throws`() = runTest {
+        coEvery { repository.getMenuItems() } returns emptyList()
+        coEvery { repository.updateMenuItem(any(), any()) } throws RuntimeException("Update failed")
+
+        val viewModel = VendorMenuViewModel(repository)
+        advanceUntilIdle()
+
+        var succeeded = false
+        viewModel.updateMenuItem(
+            itemId = 5L,
+            name = "Tagine",
+            description = "",
+            priceText = "190",
+            category = "Trays & Feasts",
+            isAvailable = true,
+            onSuccess = { succeeded = true }
+        )
+        advanceUntilIdle()
+
+        assertFalse(succeeded)
+        assertEquals("Update failed", viewModel.uiState.value.formErrorMessage)
     }
 }
