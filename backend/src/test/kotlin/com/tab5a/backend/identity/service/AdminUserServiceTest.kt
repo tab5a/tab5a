@@ -24,6 +24,78 @@ class AdminUserServiceTest {
         adminUserService = AdminUserService(userRepository)
     }
 
+    @Test
+    fun `should return current admin with unique database id`() {
+        val admin = User(id = 42L, firebaseUid = "admin_uid_42", email = "admin@tab5a.com", role = Role.ADMIN)
+        every { userRepository.findById(42L) } returns Optional.of(admin)
+
+        val response = adminUserService.getAdmin(42L)
+
+        assertEquals(42L, response.id)
+        assertEquals(Role.ADMIN, response.role)
+        assertEquals("admin@tab5a.com", response.email)
+        verify(exactly = 1) { userRepository.findById(42L) }
+    }
+
+    @Test
+    fun `should return 404 when current admin record is missing`() {
+        every { userRepository.findById(404L) } returns Optional.empty()
+
+        val exception = assertThrows<ResponseStatusException> {
+            adminUserService.getAdmin(404L)
+        }
+
+        assertEquals(HttpStatus.NOT_FOUND, exception.statusCode)
+    }
+
+    @Test
+    fun `should forbid current identity lookup when user is no longer an admin`() {
+        val customer = User(id = 5L, firebaseUid = "uid_5", email = "customer@tab5a.com", role = Role.CUSTOMER)
+        every { userRepository.findById(5L) } returns Optional.of(customer)
+
+        val exception = assertThrows<ResponseStatusException> {
+            adminUserService.getAdmin(5L)
+        }
+
+        assertEquals(HttpStatus.FORBIDDEN, exception.statusCode)
+    }
+
+    @Test
+    fun `should forbid current identity lookup for banned admin`() {
+        val bannedAdmin = User(
+            id = 6L,
+            firebaseUid = "uid_6",
+            email = "banned-admin@tab5a.com",
+            role = Role.ADMIN,
+            isBanned = true
+        )
+        every { userRepository.findById(6L) } returns Optional.of(bannedAdmin)
+
+        val exception = assertThrows<ResponseStatusException> {
+            adminUserService.getAdmin(6L)
+        }
+
+        assertEquals(HttpStatus.FORBIDDEN, exception.statusCode)
+    }
+
+    @Test
+    fun `should forbid current identity lookup for deleted admin`() {
+        val deletedAdmin = User(
+            id = 7L,
+            firebaseUid = "uid_7",
+            email = "deleted-admin@tab5a.com",
+            role = Role.ADMIN,
+            deletedAt = java.time.Instant.now()
+        )
+        every { userRepository.findById(7L) } returns Optional.of(deletedAdmin)
+
+        val exception = assertThrows<ResponseStatusException> {
+            adminUserService.getAdmin(7L)
+        }
+
+        assertEquals(HttpStatus.FORBIDDEN, exception.statusCode)
+    }
+
     // 1. should ban user successfully
     @Test
     fun `should set isBanned to true when banning user`() {

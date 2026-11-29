@@ -12,6 +12,22 @@ import org.springframework.web.server.ResponseStatusException
 @Service
 class AdminUserService(private val userRepository: UserRepository) {
 
+    @Transactional(readOnly = true)
+    fun getAdmin(adminId: Long): UserResponse {
+        val admin = userRepository.findById(adminId)
+            .orElseThrow { ResponseStatusException(HttpStatus.NOT_FOUND, "Admin not found with id: $adminId") }
+
+        if (admin.role != Role.ADMIN) {
+            throw ResponseStatusException(HttpStatus.FORBIDDEN, "User is not an admin")
+        }
+
+        if (admin.isBanned || admin.isDeleted) {
+            throw ResponseStatusException(HttpStatus.FORBIDDEN, "Banned or deleted admins cannot retrieve their identity")
+        }
+
+        return UserResponse.from(admin)
+    }
+
     @Transactional
     @JvmOverloads
     fun setUserBanStatus(userId: Long, isBanned: Boolean, actingAdminId: Long? = null): UserResponse {
