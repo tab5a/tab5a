@@ -1,0 +1,117 @@
+package com.tab5a.mobile.feature.menu
+
+import com.tab5a.mobile.core.network.MenuItemDto
+import com.tab5a.mobile.data.repository.VendorMenuRepository
+import io.mockk.coEvery
+import io.mockk.coVerify
+import io.mockk.mockk
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.test.setMain
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Before
+import org.junit.Test
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class VendorMenuViewModelTest {
+
+    private val testDispatcher = StandardTestDispatcher()
+    private lateinit var repository: VendorMenuRepository
+
+    @Before
+    fun setUp() {
+        Dispatchers.setMain(testDispatcher)
+        repository = mockk()
+    }
+
+    @After
+    fun tearDown() {
+        Dispatchers.resetMain()
+    }
+
+    @Test
+    fun `initial load populates menu items`() = runTest {
+        val sampleItems = listOf(
+            MenuItemDto(
+                id = 1L,
+                name = "Molokhia with Roasted Chicken",
+                description = "With garlic ta'leya",
+                price = 175.0,
+                prepTimeMinutes = 40,
+                category = "Single Portions",
+                imageKey = null,
+                maxQuantityPerOrder = null,
+                isSoldOut = false,
+                isAvailable = true,
+                version = 0L,
+                createdAt = "2026-11-29T10:00:00Z",
+                updatedAt = "2026-11-29T10:00:00Z"
+            )
+        )
+        coEvery { repository.getMenuItems() } returns sampleItems
+
+        val viewModel = VendorMenuViewModel(repository)
+        advanceUntilIdle()
+
+        val state = viewModel.uiState.value
+        assertFalse(state.isLoading)
+        assertNull(state.errorMessage)
+        assertEquals(1, state.items.size)
+        assertEquals("Molokhia with Roasted Chicken", state.items[0].name)
+    }
+
+    @Test
+    fun `loadMenu with isRefresh fetches latest items from server`() = runTest {
+        val initial = emptyList<MenuItemDto>()
+        val updated = listOf(
+            MenuItemDto(
+                id = 2L,
+                name = "Family Weekend Feast",
+                description = "Serves 5-6",
+                price = 480.0,
+                prepTimeMinutes = 50,
+                category = "Trays & Feasts",
+                imageKey = null,
+                maxQuantityPerOrder = 2,
+                isSoldOut = false,
+                isAvailable = true,
+                version = 0L,
+                createdAt = "2026-11-29T11:00:00Z",
+                updatedAt = "2026-11-29T11:00:00Z"
+            )
+        )
+        coEvery { repository.getMenuItems() } returnsMany listOf(initial, updated)
+
+        val viewModel = VendorMenuViewModel(repository)
+        advanceUntilIdle()
+        assertEquals(0, viewModel.uiState.value.items.size)
+
+        viewModel.loadMenu(isRefresh = true)
+        advanceUntilIdle()
+
+        val state = viewModel.uiState.value
+        assertFalse(state.isRefreshing)
+        assertEquals(1, state.items.size)
+        assertEquals("Family Weekend Feast", state.items[0].name)
+        coVerify(exactly = 2) { repository.getMenuItems() }
+    }
+
+    @Test
+    fun `loadMenu sets errorMessage when repository fails`() = runTest {
+        coEvery { repository.getMenuItems() } throws RuntimeException("Network error")
+
+        val viewModel = VendorMenuViewModel(repository)
+        advanceUntilIdle()
+
+        val state = viewModel.uiState.value
+        assertFalse(state.isLoading)
+        assertEquals("Network error", state.errorMessage)
+    }
+}

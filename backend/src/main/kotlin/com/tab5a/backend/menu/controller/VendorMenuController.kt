@@ -1,0 +1,31 @@
+package com.tab5a.backend.menu.controller
+
+import com.tab5a.backend.menu.dto.MenuItemResponse
+import com.tab5a.backend.menu.service.VendorMenuService
+import com.tab5a.backend.security.AuthenticatedUser
+import com.tab5a.backend.security.CurrentUser
+import org.springframework.http.HttpStatus
+import org.springframework.http.ResponseEntity
+import org.springframework.security.access.prepost.PreAuthorize
+import org.springframework.web.bind.annotation.GetMapping
+import org.springframework.web.bind.annotation.RequestMapping
+import org.springframework.web.bind.annotation.RestController
+import org.springframework.web.server.ResponseStatusException
+
+@RestController
+@RequestMapping("/api/vendor/menu-items")
+class VendorMenuController(
+    private val vendorMenuService: VendorMenuService
+) {
+
+    @GetMapping
+    @PreAuthorize("hasRole('VENDOR')")
+    fun getVendorMenu(
+        @CurrentUser currentUser: AuthenticatedUser? = null
+    ): ResponseEntity<List<MenuItemResponse>> {
+        val vendorId = currentUser?.userId
+            ?: throw ResponseStatusException(HttpStatus.UNAUTHORIZED, "User not authenticated")
+
+        return ResponseEntity.ok(vendorMenuService.getVendorMenu(vendorId))
+    }
+}

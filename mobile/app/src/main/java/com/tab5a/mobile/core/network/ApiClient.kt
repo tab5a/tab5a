@@ -15,10 +15,13 @@ object ApiClient {
         .addInterceptor(AuthInterceptor())
         .build()
 
-    val authApi: AuthApi = Retrofit.Builder()
+    private val retrofit: Retrofit = Retrofit.Builder()
         .baseUrl(BASE_URL)
         .client(httpClient)
         .addConverterFactory(GsonConverterFactory.create())
         .build()
-        .create(AuthApi::class.java)
+
+    val authApi: AuthApi = retrofit.create(AuthApi::class.java)
+
+    val vendorMenuApi: VendorMenuApi = retrofit.create(VendorMenuApi::class.java)
 }

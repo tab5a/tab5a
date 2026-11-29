@@ -1,0 +1,98 @@
+package com.tab5a.backend.menu.controller
+
+import com.google.firebase.auth.FirebaseAuth
+import com.tab5a.backend.identity.model.Role
+import com.tab5a.backend.identity.repository.UserRepository
+import com.tab5a.backend.menu.dto.MenuItemResponse
+import com.tab5a.backend.menu.service.VendorMenuService
+import com.tab5a.backend.security.AuthenticatedUser
+import com.tab5a.backend.security.SecurityConfig
+import org.junit.jupiter.api.Test
+import org.mockito.Mockito.`when`
+import org.springframework.beans.factory.annotation.Autowired
+import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest
+import org.springframework.boot.test.mock.mockito.MockBean
+import org.springframework.context.annotation.Import
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken
+import org.springframework.security.core.authority.SimpleGrantedAuthority
+import org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.authentication
+import org.springframework.test.web.servlet.MockMvc
+import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get
+import org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath
+import org.springframework.test.web.servlet.result.MockMvcResultMatchers.status
+import java.math.BigDecimal
+import java.time.Instant
+
+@WebMvcTest(VendorMenuController::class)
+@Import(SecurityConfig::class)
+class VendorMenuControllerTest {
+
+    @Autowired
+    private lateinit var mockMvc: MockMvc
+
+    @MockBean
+    private lateinit var vendorMenuService: VendorMenuService
+
+    @MockBean
+    private lateinit var firebaseAuth: FirebaseAuth
+
+    @MockBean
+    private lateinit var userRepository: UserRepository
+
+    @Test
+    fun `GET vendor menu items returns 200 with items for VENDOR`() {
+        val now = Instant.now()
+        val items = listOf(
+            MenuItemResponse(
+                id = 1L,
+                name = "Stuffed Vine Leaves",
+                description = "Herbed Egyptian spiced rice",
+                price = BigDecimal("130.00"),
+                prepTimeMinutes = 30,
+                category = "Single Portions",
+                imageKey = null,
+                maxQuantityPerOrder = null,
+                isSoldOut = false,
+                isAvailable = true,
+                version = 0L,
+                createdAt = now,
+                updatedAt = now
+            )
+        )
+        `when`(vendorMenuService.getVendorMenu(7L)).thenReturn(items)
+
+        val principal = AuthenticatedUser(uid = "uid-vendor", email = "vendor@test.com", userId = 7L, role = Role.VENDOR)
+        val auth = UsernamePasswordAuthenticationToken(
+            principal,
+            null,
+            listOf(SimpleGrantedAuthority("ROLE_VENDOR"))
+        )
+
+        mockMvc.perform(get("/api/vendor/menu-items").with(authentication(auth)))
+            .andExpect(status().isOk)
+            .andExpect(jsonPath("$[0].id").value(1))
+            .andExpect(jsonPath("$[0].name").value("Stuffed Vine Leaves"))
+            .andExpect(jsonPath("$[0].price").value(130.00))
+            .andExpect(jsonPath("$[0].category").value("Single Portions"))
+            .andExpect(jsonPath("$[0].isAvailable").value(true))
+    }
+
+    @Test
+    fun `GET vendor menu items returns 403 for CUSTOMER`() {
+        val principal = AuthenticatedUser(uid = "uid-cust", email = "cust@test.com", userId = 8L, role = Role.CUSTOMER)
+        val auth = UsernamePasswordAuthenticationToken(
+            principal,
+            null,
+            listOf(SimpleGrantedAuthority("ROLE_CUSTOMER"))
+        )
+
+        mockMvc.perform(get("/api/vendor/menu-items").with(authentication(auth)))
+            .andExpect(status().isForbidden)
+    }
+
+    @Test
+    fun `GET vendor menu items returns 401 when unauthenticated`() {
+        mockMvc.perform(get("/api/vendor/menu-items"))
+            .andExpect(status().isUnauthorized)
+    }
+}

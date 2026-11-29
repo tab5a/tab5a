@@ -1,0 +1,618 @@
+package com.tab5a.mobile.feature.menu.ui
+
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowForward
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material3.*
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.tab5a.mobile.core.network.MenuItemDto
+import com.tab5a.mobile.feature.menu.VendorMenuUiState
+import com.tab5a.mobile.feature.menu.VendorMenuViewModel
+import com.tab5a.mobile.ui.theme.*
+import java.util.Locale
+
+private val WarmBackground = Color(0xFFFAF8F5)
+private val WarmBorder = Color(0xFFECE6DF)
+private val WarmChipSelected = Color(0xFF1A1614)
+private val WarmPriceBg = Color(0xFFFDF2EC)
+private val WarmIconBg = Color(0xFFFCE9DF)
+private val SoldOutCardBg = Color(0xFFF1EFEA)
+private val KitchenGreen = Color(0xFF15803D)
+private val SoldOutRed = Color(0xFFDC2626)
+private val SoldOutOverlay = Color(0x991F2937)
+
+// main vendor menu screen with pull-to-refresh and reload (menu-10)
+@Composable
+fun VendorMenuScreen(
+    viewModel: VendorMenuViewModel,
+    kitchenName: String,
+    onAddDishClick: () -> Unit = {}
+) {
+    val uiState by viewModel.uiState.collectAsState()
+
+    VendorMenuContent(
+        uiState = uiState,
+        kitchenName = kitchenName,
+        onRefresh = { viewModel.loadMenu(isRefresh = true) },
+        onRetry = { viewModel.loadMenu(isRefresh = false) },
+        onSelectCategory = viewModel::selectCategory,
+        onAddDishClick = onAddDishClick
+    )
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun VendorMenuContent(
+    uiState: VendorMenuUiState,
+    kitchenName: String,
+    onRefresh: () -> Unit,
+    onRetry: () -> Unit,
+    onSelectCategory: (String) -> Unit,
+    onAddDishClick: () -> Unit = {}
+) {
+    val categories = buildList {
+        add(VendorMenuUiState.ALL_CATEGORIES)
+        uiState.items.map { it.category }.distinct().forEach { add(it) }
+    }
+
+    val displayedItems = if (uiState.selectedCategory == VendorMenuUiState.ALL_CATEGORIES) {
+        uiState.items
+    } else {
+        uiState.items.filter { it.category == uiState.selectedCategory }
+    }
+
+    Tab5aTheme {
+        Scaffold(
+            containerColor = WarmBackground
+        ) { innerPadding ->
+        PullToRefreshBox(
+            isRefreshing = uiState.isRefreshing,
+            onRefresh = onRefresh,
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(innerPadding)
+        ) {
+            LazyColumn(
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(16.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                item {
+                    KitchenHeaderCard(
+                        kitchenName = kitchenName.ifBlank { "My Kitchen" }
+                    )
+                }
+
+                item {
+                    AddDishActionCard(onAddDishClick = onAddDishClick)
+                }
+
+                item {
+                    MenuSectionHeader(
+                        isLoading = uiState.isLoading || uiState.isRefreshing,
+                        onReloadClick = onRefresh
+                    )
+                }
+
+                item {
+                    CategoryFilterRow(
+                        categories = categories,
+                        items = uiState.items,
+                        selectedCategory = uiState.selectedCategory,
+                        onSelectCategory = onSelectCategory
+                    )
+                }
+
+                if (uiState.errorMessage != null) {
+                    item {
+                        ErrorBanner(
+                            message = uiState.errorMessage,
+                            onRetry = onRetry
+                        )
+                    }
+                }
+
+                if (uiState.isLoading && uiState.items.isEmpty()) {
+                    item {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(vertical = 48.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            CircularProgressIndicator(color = HarissaRed)
+                        }
+                    }
+                } else if (displayedItems.isEmpty() && uiState.errorMessage == null) {
+                    item {
+                        EmptyMenuCard(onAddDishClick = onAddDishClick)
+                    }
+                } else {
+                    items(displayedItems, key = { it.id }) { item ->
+                        MenuItemCard(item = item)
+                    }
+                }
+            }
+        }
+    }
+    }
+}
+
+@Composable
+private fun KitchenHeaderCard(kitchenName: String) {
+    Card(
+        colors = CardDefaults.cardColors(containerColor = Color.White),
+        shape = RoundedCornerShape(18.dp),
+        border = BorderStroke(1.dp, WarmBorder),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(16.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(44.dp)
+                    .clip(CircleShape)
+                    .background(WarmIconBg),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    text = kitchenName.take(1).uppercase(Locale.getDefault()),
+                    color = HarissaRed,
+                    fontSize = 18.sp,
+                    fontWeight = FontWeight.Bold
+                )
+            }
+            Spacer(modifier = Modifier.width(12.dp))
+            Column {
+                Text(
+                    text = kitchenName,
+                    fontSize = 18.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = Tab5aTextPrimary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Spacer(modifier = Modifier.height(2.dp))
+                Text(
+                    text = "Vendor Menu Management",
+                    fontSize = 13.sp,
+                    color = Tab5aTextSecondary
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun AddDishActionCard(onAddDishClick: () -> Unit) {
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(18.dp))
+            .background(
+                Brush.horizontalGradient(
+                    colors = listOf(Color(0xFFE25525), HarissaRed)
+                )
+            )
+            .clickable(onClick = onAddDishClick)
+            .padding(18.dp)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Surface(
+                    color = Color.White.copy(alpha = 0.22f),
+                    shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier.size(40.dp)
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(
+                            imageVector = Icons.Default.Add,
+                            contentDescription = "New Dish",
+                            tint = Color.White
+                        )
+                    }
+                }
+                Spacer(modifier = Modifier.width(14.dp))
+                Column {
+                    Text(
+                        text = "+ New Dish",
+                        color = Color.White,
+                        fontSize = 17.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Spacer(modifier = Modifier.height(2.dp))
+                    Text(
+                        text = "Publish item or tray to your menu",
+                        color = Color(0xFFFFE5D9),
+                        fontSize = 12.sp
+                    )
+                }
+            }
+            Icon(
+                imageVector = Icons.AutoMirrored.Filled.ArrowForward,
+                contentDescription = null,
+                tint = Color.White.copy(alpha = 0.9f),
+                modifier = Modifier.size(20.dp)
+            )
+        }
+    }
+}
+
+@Composable
+private fun MenuSectionHeader(
+    isLoading: Boolean,
+    onReloadClick: () -> Unit
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween
+    ) {
+        Text(
+            text = "My Dishes & Trays",
+            fontSize = 19.sp,
+            fontWeight = FontWeight.Bold,
+            letterSpacing = (-0.3).sp,
+            color = Tab5aTextPrimary
+        )
+        TextButton(
+            onClick = onReloadClick,
+            enabled = !isLoading
+        ) {
+            Icon(
+                imageVector = Icons.Default.Refresh,
+                contentDescription = "Reload menu",
+                tint = HarissaRed,
+                modifier = Modifier.size(18.dp)
+            )
+            Spacer(modifier = Modifier.width(4.dp))
+            Text(
+                text = "Reload",
+                color = HarissaRed,
+                fontSize = 13.sp,
+                fontWeight = FontWeight.SemiBold
+            )
+        }
+    }
+}
+
+@Composable
+private fun CategoryFilterRow(
+    categories: List<String>,
+    items: List<MenuItemDto>,
+    selectedCategory: String,
+    onSelectCategory: (String) -> Unit
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .horizontalScroll(rememberScrollState()),
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        categories.forEach { category ->
+            val count = if (category == VendorMenuUiState.ALL_CATEGORIES) {
+                items.size
+            } else {
+                items.count { it.category == category }
+            }
+            val selected = category == selectedCategory
+            FilterChip(
+                selected = selected,
+                onClick = { onSelectCategory(category) },
+                shape = RoundedCornerShape(50),
+                border = FilterChipDefaults.filterChipBorder(
+                    enabled = true,
+                    selected = selected,
+                    borderColor = WarmBorder,
+                    selectedBorderColor = WarmChipSelected
+                ),
+                label = {
+                    Text(
+                        text = "$category ($count)",
+                        fontSize = 13.sp,
+                        fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium
+                    )
+                },
+                colors = FilterChipDefaults.filterChipColors(
+                    selectedContainerColor = WarmChipSelected,
+                    selectedLabelColor = Color.White,
+                    containerColor = Color.White,
+                    labelColor = Tab5aTextPrimary
+                )
+            )
+        }
+    }
+}
+
+@Composable
+private fun MenuItemCard(item: MenuItemDto) {
+    val isUnavailable = item.isSoldOut || !item.isAvailable
+
+    Card(
+        colors = CardDefaults.cardColors(
+            containerColor = if (isUnavailable) SoldOutCardBg else Color.White
+        ),
+        shape = RoundedCornerShape(16.dp),
+        border = BorderStroke(1.dp, WarmBorder),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(12.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            // TODO(menu-images): render item.imageKey thumbnail or default placeholder (TAB-17 / TAB-19)
+            Box(
+                modifier = Modifier
+                    .size(80.dp)
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(TahiniIvory),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    text = item.name.take(2).uppercase(Locale.getDefault()),
+                    color = PotBrown,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 20.sp
+                )
+                if (isUnavailable) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .background(SoldOutOverlay),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Surface(
+                            color = SoldOutRed,
+                            shape = RoundedCornerShape(4.dp)
+                        ) {
+                            Text(
+                                text = "SOLD OUT",
+                                color = Color.White,
+                                fontSize = 9.sp,
+                                fontWeight = FontWeight.Bold,
+                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                            )
+                        }
+                    }
+                }
+            }
+
+            Spacer(modifier = Modifier.width(12.dp))
+
+            Column(modifier = Modifier.weight(1f)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Text(
+                        text = item.name,
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = if (isUnavailable) Tab5aTextSecondary else Tab5aTextPrimary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f)
+                    )
+                    Row {
+                        Icon(
+                            imageVector = Icons.Default.Edit,
+                            contentDescription = "Edit item",
+                            tint = Tab5aTextSecondary,
+                            modifier = Modifier
+                                .padding(horizontal = 4.dp)
+                                .size(18.dp)
+                        )
+                        Icon(
+                            imageVector = Icons.Default.Delete,
+                            contentDescription = "Delete item",
+                            tint = Tab5aTextSecondary,
+                            modifier = Modifier
+                                .padding(start = 4.dp)
+                                .size(18.dp)
+                        )
+                    }
+                }
+
+                if (item.description.isNotBlank()) {
+                    Spacer(modifier = Modifier.height(2.dp))
+                    Text(
+                        text = item.description,
+                        fontSize = 12.sp,
+                        color = Tab5aTextSecondary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+
+                Spacer(modifier = Modifier.height(8.dp))
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Surface(
+                        color = if (isUnavailable) Color(0xFFE5E7EB) else WarmPriceBg,
+                        shape = RoundedCornerShape(8.dp)
+                    ) {
+                        Text(
+                            text = String.format(Locale.US, "%.0f EGP", item.price),
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = if (isUnavailable) Tab5aTextSecondary else HarissaRed,
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                        )
+                    }
+                    Text(
+                        text = if (!isUnavailable) "In Stock" else "Unavailable",
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = if (!isUnavailable) KitchenGreen else SoldOutRed
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ErrorBanner(message: String, onRetry: () -> Unit) {
+    Card(
+        colors = CardDefaults.cardColors(containerColor = Tab5aErrorContainer),
+        shape = RoundedCornerShape(12.dp),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Text(
+                text = message,
+                color = Tab5aOnError,
+                fontSize = 13.sp,
+                modifier = Modifier.weight(1f)
+            )
+            TextButton(onClick = onRetry) {
+                Text("Retry", color = Tab5aOnError, fontWeight = FontWeight.Bold)
+            }
+        }
+    }
+}
+
+@Composable
+private fun EmptyMenuCard(onAddDishClick: () -> Unit) {
+    Card(
+        colors = CardDefaults.cardColors(containerColor = Tab5aSurface),
+        shape = RoundedCornerShape(14.dp),
+        border = BorderStroke(1.dp, Tab5aBorder),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(24.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Text(
+                text = "No dishes in your menu yet",
+                fontSize = 16.sp,
+                fontWeight = FontWeight.Bold,
+                color = Tab5aTextPrimary
+            )
+            Spacer(modifier = Modifier.height(6.dp))
+            Text(
+                text = "Tap + New Dish to add your first item, or pull down to reload.",
+                fontSize = 13.sp,
+                color = Tab5aTextSecondary
+            )
+            Spacer(modifier = Modifier.height(14.dp))
+            Button(
+                onClick = onAddDishClick,
+                colors = ButtonDefaults.buttonColors(containerColor = HarissaRed),
+                shape = RoundedCornerShape(10.dp)
+            ) {
+                Text("+ New Dish", color = Color.White, fontWeight = FontWeight.SemiBold)
+            }
+        }
+    }
+}
+
+@Preview(showBackground = true, showSystemUi = true)
+@Composable
+private fun VendorMenuScreenPreview() {
+    val sampleItems = listOf(
+        MenuItemDto(
+            id = 1L,
+            name = "Authentic Egyptian Meat Tagine",
+            description = "Savory earthenware braised beef with onions",
+            price = 190.0,
+            prepTimeMinutes = 45,
+            category = "Single Portions",
+            imageKey = null,
+            maxQuantityPerOrder = 4,
+            isSoldOut = false,
+            isAvailable = true,
+            version = 0L,
+            createdAt = "",
+            updatedAt = ""
+        ),
+        MenuItemDto(
+            id = 2L,
+            name = "Family Weekend Feast",
+            description = "Serves 5-6 • Kofta, Rice & Dips",
+            price = 480.0,
+            prepTimeMinutes = 50,
+            category = "Trays & Feasts",
+            imageKey = null,
+            maxQuantityPerOrder = 2,
+            isSoldOut = false,
+            isAvailable = true,
+            version = 0L,
+            createdAt = "",
+            updatedAt = ""
+        ),
+        MenuItemDto(
+            id = 3L,
+            name = "Alexandrian Liver & Peppers",
+            description = "Family tray with baladi bread",
+            price = 150.0,
+            prepTimeMinutes = 30,
+            category = "Trays & Feasts",
+            imageKey = null,
+            maxQuantityPerOrder = 2,
+            isSoldOut = true,
+            isAvailable = false,
+            version = 0L,
+            createdAt = "",
+            updatedAt = ""
+        )
+    )
+
+    VendorMenuContent(
+        uiState = VendorMenuUiState(items = sampleItems),
+        kitchenName = "Mama's Kitchen",
+        onRefresh = {},
+        onRetry = {},
+        onSelectCategory = {}
+    )
+}
