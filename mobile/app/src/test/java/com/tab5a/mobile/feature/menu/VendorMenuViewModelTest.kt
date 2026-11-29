@@ -359,4 +359,55 @@ class VendorMenuViewModelTest {
         assertFalse(succeeded)
         assertEquals("Update failed", viewModel.uiState.value.formErrorMessage)
     }
+
+    // menu-03 (TAB-140): tests for deleting a dish and reloading menu
+    @Test
+    fun `deleteMenuItem deletes item, reloads list, and calls onSuccess`() = runTest {
+        val item = MenuItemDto(
+            id = 8L,
+            name = "Molokhia",
+            description = "With garlic",
+            price = 175.0,
+            category = "Single Portions",
+            imageKey = null,
+            maxQuantityPerOrder = null,
+            isSoldOut = false,
+            isAvailable = true,
+            version = 0L,
+            createdAt = "2026-11-29T12:00:00Z",
+            updatedAt = "2026-11-29T12:00:00Z"
+        )
+        coEvery { repository.getMenuItems() } returnsMany listOf(listOf(item), emptyList())
+        coEvery { repository.deleteMenuItem(8L) } returns Unit
+
+        val viewModel = VendorMenuViewModel(repository)
+        advanceUntilIdle()
+        assertEquals(1, viewModel.uiState.value.items.size)
+
+        var succeeded = false
+        viewModel.deleteMenuItem(8L, onSuccess = { succeeded = true })
+        advanceUntilIdle()
+
+        assertTrue(succeeded)
+        assertNull(viewModel.uiState.value.errorMessage)
+        assertEquals(0, viewModel.uiState.value.items.size)
+        coVerify(exactly = 1) { repository.deleteMenuItem(8L) }
+        coVerify(exactly = 2) { repository.getMenuItems() }
+    }
+
+    @Test
+    fun `deleteMenuItem sets errorMessage when repository throws`() = runTest {
+        coEvery { repository.getMenuItems() } returns emptyList()
+        coEvery { repository.deleteMenuItem(8L) } throws RuntimeException("Delete failed")
+
+        val viewModel = VendorMenuViewModel(repository)
+        advanceUntilIdle()
+
+        var succeeded = false
+        viewModel.deleteMenuItem(8L, onSuccess = { succeeded = true })
+        advanceUntilIdle()
+
+        assertFalse(succeeded)
+        assertEquals("Delete failed", viewModel.uiState.value.errorMessage)
+    }
 }
