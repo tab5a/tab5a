@@ -28,7 +28,9 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.tab5a.mobile.core.network.MenuItemDto
 import com.tab5a.mobile.ui.theme.*
+import java.util.Locale
 
 private val FormWarmBg = Color(0xFFFAF8F5)
 private val FormWarmBorder = Color(0xFFECE6DF)
@@ -36,9 +38,10 @@ private val FormSoftPeach = Color(0xFFFDF2EC)
 private val FormKitchenGreen = Color(0xFF15803D)
 private val FormKitchenGreenSoft = Color(0xFFDCFCE7)
 
-// add dish screen matching stitch ui (menu-01)
+// add or edit dish screen matching stitch ui (menu-01 / menu-02)
 @Composable
 fun AddEditDishScreen(
+    initialItem: MenuItemDto? = null,
     isSubmitting: Boolean,
     errorMessage: String?,
     onBackClick: () -> Unit,
@@ -51,8 +54,9 @@ fun AddEditDishScreen(
     ) -> Unit
 ) {
     AddEditDishContent(
-        title = "Add Dish",
-        submitLabel = "Publish Dish",
+        title = if (initialItem == null) "Add Dish" else "Edit Dish",
+        submitLabel = if (initialItem == null) "Publish Dish" else "Save Changes",
+        initialItem = initialItem,
         isSubmitting = isSubmitting,
         errorMessage = errorMessage,
         onBackClick = onBackClick,
@@ -64,6 +68,7 @@ fun AddEditDishScreen(
 private fun AddEditDishContent(
     title: String,
     submitLabel: String,
+    initialItem: MenuItemDto? = null,
     isSubmitting: Boolean,
     errorMessage: String?,
     onBackClick: () -> Unit,
@@ -75,11 +80,15 @@ private fun AddEditDishContent(
         isAvailable: Boolean
     ) -> Unit
 ) {
-    var name by rememberSaveable { mutableStateOf("") }
-    var category by rememberSaveable { mutableStateOf("Single Portions") }
-    var description by rememberSaveable { mutableStateOf("") }
-    var priceText by rememberSaveable { mutableStateOf("") }
-    var isAvailable by rememberSaveable { mutableStateOf(true) }
+    val initialPrice = initialItem?.price?.let { price ->
+        if (price % 1.0 == 0.0) price.toLong().toString() else String.format(Locale.US, "%.2f", price)
+    } ?: ""
+
+    var name by rememberSaveable(initialItem?.id) { mutableStateOf(initialItem?.name ?: "") }
+    var category by rememberSaveable(initialItem?.id) { mutableStateOf(initialItem?.category ?: "Single Portions") }
+    var description by rememberSaveable(initialItem?.id) { mutableStateOf(initialItem?.description ?: "") }
+    var priceText by rememberSaveable(initialItem?.id) { mutableStateOf(initialPrice) }
+    var isAvailable by rememberSaveable(initialItem?.id) { mutableStateOf(initialItem?.isAvailable ?: true) }
 
     val defaultCategories = listOf("Single Portions", "Trays & Feasts", "Desserts")
 

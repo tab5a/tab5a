@@ -69,28 +69,44 @@ class MainActivity : ComponentActivity() {
 
             if (state.isLoggedIn) {
                 if (state.userRole.equals("VENDOR", ignoreCase = true)) {
-                    var showAddDish by rememberSaveable { mutableStateOf(false) }
+                    var showDishForm by rememberSaveable { mutableStateOf(false) }
+                    var editingItemId by rememberSaveable { mutableStateOf<Long?>(null) }
                     val menuState by vendorMenuViewModel.uiState.collectAsState()
+                    val editingItem = editingItemId?.let { id -> menuState.items.find { it.id == id } }
 
-                    if (showAddDish) {
-                        val leaveAddDish = {
+                    if (showDishForm) {
+                        val leaveDishForm = {
                             vendorMenuViewModel.clearFormError()
-                            showAddDish = false
+                            showDishForm = false
+                            editingItemId = null
                         }
-                        BackHandler(onBack = leaveAddDish)
+                        BackHandler(onBack = leaveDishForm)
                         AddEditDishScreen(
+                            initialItem = editingItem,
                             isSubmitting = menuState.isSubmitting,
                             errorMessage = menuState.formErrorMessage,
-                            onBackClick = leaveAddDish,
+                            onBackClick = leaveDishForm,
                             onSubmit = { name, description, priceText, category, isAvailable ->
-                                vendorMenuViewModel.createMenuItem(
-                                    name = name,
-                                    description = description,
-                                    priceText = priceText,
-                                    category = category,
-                                    isAvailable = isAvailable,
-                                    onSuccess = { showAddDish = false }
-                                )
+                                if (editingItem == null) {
+                                    vendorMenuViewModel.createMenuItem(
+                                        name = name,
+                                        description = description,
+                                        priceText = priceText,
+                                        category = category,
+                                        isAvailable = isAvailable,
+                                        onSuccess = leaveDishForm
+                                    )
+                                } else {
+                                    vendorMenuViewModel.updateMenuItem(
+                                        itemId = editingItem.id,
+                                        name = name,
+                                        description = description,
+                                        priceText = priceText,
+                                        category = category,
+                                        isAvailable = isAvailable,
+                                        onSuccess = leaveDishForm
+                                    )
+                                }
                             }
                         )
                     } else {
@@ -99,7 +115,13 @@ class MainActivity : ComponentActivity() {
                             kitchenName = state.userName.ifBlank { state.userEmail },
                             onAddDishClick = {
                                 vendorMenuViewModel.clearFormError()
-                                showAddDish = true
+                                editingItemId = null
+                                showDishForm = true
+                            },
+                            onEditDishClick = { item ->
+                                vendorMenuViewModel.clearFormError()
+                                editingItemId = item.id
+                                showDishForm = true
                             }
                         )
                     }

@@ -52,7 +52,8 @@ private val SoldOutOverlay = Color(0x991F2937)
 fun VendorMenuScreen(
     viewModel: VendorMenuViewModel,
     kitchenName: String,
-    onAddDishClick: () -> Unit = {}
+    onAddDishClick: () -> Unit = {},
+    onEditDishClick: (MenuItemDto) -> Unit = {}
 ) {
     val uiState by viewModel.uiState.collectAsState()
 
@@ -62,7 +63,8 @@ fun VendorMenuScreen(
         onRefresh = { viewModel.loadMenu(isRefresh = true) },
         onRetry = { viewModel.loadMenu(isRefresh = false) },
         onSelectCategory = viewModel::selectCategory,
-        onAddDishClick = onAddDishClick
+        onAddDishClick = onAddDishClick,
+        onEditDishClick = onEditDishClick
     )
 }
 
@@ -74,7 +76,8 @@ private fun VendorMenuContent(
     onRefresh: () -> Unit,
     onRetry: () -> Unit,
     onSelectCategory: (String) -> Unit,
-    onAddDishClick: () -> Unit = {}
+    onAddDishClick: () -> Unit = {},
+    onEditDishClick: (MenuItemDto) -> Unit = {}
 ) {
     val categories = buildList {
         add(VendorMenuUiState.ALL_CATEGORIES)
@@ -155,7 +158,10 @@ private fun VendorMenuContent(
                     }
                 } else {
                     items(displayedItems, key = { it.id }) { item ->
-                        MenuItemCard(item = item)
+                        MenuItemCard(
+                            item = item,
+                            onEditClick = { onEditDishClick(item) }
+                        )
                     }
                 }
             }
@@ -359,7 +365,10 @@ private fun CategoryFilterRow(
 }
 
 @Composable
-private fun MenuItemCard(item: MenuItemDto) {
+private fun MenuItemCard(
+    item: MenuItemDto,
+    onEditClick: () -> Unit = {}
+) {
     val isUnavailable = item.isSoldOut || !item.isAvailable
 
     Card(
@@ -436,6 +445,7 @@ private fun MenuItemCard(item: MenuItemDto) {
                             contentDescription = "Edit item",
                             tint = Tab5aTextSecondary,
                             modifier = Modifier
+                                .clickable(onClick = onEditClick)
                                 .padding(horizontal = 4.dp)
                                 .size(18.dp)
                         )
