@@ -3,6 +3,7 @@ package com.tab5a.backend.menu.service
 import com.tab5a.backend.menu.dto.CreateMenuItemRequest
 import com.tab5a.backend.menu.dto.UpdateAvailabilityRequest
 import com.tab5a.backend.menu.dto.UpdateMenuItemRequest
+import com.tab5a.backend.menu.model.AllergenTag
 import com.tab5a.backend.menu.model.MenuItem
 import com.tab5a.backend.menu.repository.MenuItemRepository
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -333,5 +334,58 @@ class VendorMenuServiceTest {
         }
 
         assertEquals(HttpStatus.FORBIDDEN, ex.statusCode)
+    }
+
+    // menu-06 (TAB-144): service tests for allergen tags on menu items
+    @Test
+    fun `createMenuItem persists allergen tags and returns them`() {
+        val request = CreateMenuItemRequest(
+            name = "Baladi Cream Om Ali",
+            description = "With nuts and dairy",
+            price = BigDecimal("75.00"),
+            category = "Desserts",
+            allergens = setOf(AllergenTag.DAIRY, AllergenTag.NUTS, AllergenTag.GLUTEN)
+        )
+        `when`(menuItemRepository.save(any(MenuItem::class.java))).thenAnswer { invocation ->
+            val saved = invocation.getArgument<MenuItem>(0)
+            MenuItem(
+                id = 30L,
+                vendorId = saved.vendorId,
+                name = saved.name,
+                description = saved.description,
+                price = saved.price,
+                category = saved.category,
+                allergens = saved.allergens
+            )
+        }
+
+        val result = vendorMenuService.createMenuItem(5L, request)
+
+        assertEquals(setOf(AllergenTag.DAIRY, AllergenTag.NUTS, AllergenTag.GLUTEN), result.allergens)
+    }
+
+    @Test
+    fun `updateMenuItem replaces allergen tags`() {
+        val existing = MenuItem(
+            id = 30L,
+            vendorId = 5L,
+            name = "Om Ali",
+            price = BigDecimal("75.00"),
+            category = "Desserts",
+            allergens = mutableSetOf(AllergenTag.DAIRY, AllergenTag.NUTS)
+        )
+        `when`(menuItemRepository.findByIdAndDeletedAtIsNull(30L)).thenReturn(Optional.of(existing))
+        `when`(menuItemRepository.save(any(MenuItem::class.java))).thenAnswer { it.getArgument<MenuItem>(0) }
+
+        val request = UpdateMenuItemRequest(
+            name = "Om Ali",
+            price = BigDecimal("75.00"),
+            category = "Desserts",
+            allergens = setOf(AllergenTag.DAIRY, AllergenTag.SESAME)
+        )
+
+        val result = vendorMenuService.updateMenuItem(5L, 30L, request)
+
+        assertEquals(setOf(AllergenTag.DAIRY, AllergenTag.SESAME), result.allergens)
     }
 }

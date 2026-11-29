@@ -7,6 +7,7 @@ import com.tab5a.backend.menu.dto.CreateMenuItemRequest
 import com.tab5a.backend.menu.dto.MenuItemResponse
 import com.tab5a.backend.menu.dto.UpdateAvailabilityRequest
 import com.tab5a.backend.menu.dto.UpdateMenuItemRequest
+import com.tab5a.backend.menu.model.AllergenTag
 import com.tab5a.backend.menu.service.VendorMenuService
 import com.tab5a.backend.security.AuthenticatedUser
 import com.tab5a.backend.security.SecurityConfig
@@ -485,5 +486,60 @@ class VendorMenuControllerTest {
                 .content("""{"isAvailable":false}""")
         )
             .andExpect(status().isUnauthorized)
+    }
+
+    // menu-06 (TAB-144): controller tests for allergen tags on create and update
+    @Test
+    fun `POST vendor menu items returns allergens in response`() {
+        val now = Instant.now()
+        val created = MenuItemResponse(
+            id = 30L,
+            name = "Om Ali",
+            description = "Dessert",
+            price = BigDecimal("75.00"),
+            category = "Desserts",
+            imageKey = null,
+            maxQuantityPerOrder = null,
+            isSoldOut = false,
+            isAvailable = true,
+            allergens = setOf(AllergenTag.DAIRY, AllergenTag.NUTS),
+            version = 0L,
+            createdAt = now,
+            updatedAt = now
+        )
+        val expectedRequest = CreateMenuItemRequest(
+            name = "Om Ali",
+            description = "Dessert",
+            price = BigDecimal("75.00"),
+            category = "Desserts",
+            allergens = setOf(AllergenTag.DAIRY, AllergenTag.NUTS)
+        )
+        `when`(vendorMenuService.createMenuItem(7L, expectedRequest)).thenReturn(created)
+
+        val principal = AuthenticatedUser(uid = "uid-vendor", email = "vendor@test.com", userId = 7L, role = Role.VENDOR)
+        val auth = UsernamePasswordAuthenticationToken(
+            principal,
+            null,
+            listOf(SimpleGrantedAuthority("ROLE_VENDOR"))
+        )
+
+        mockMvc.perform(
+            post("/api/vendor/menu-items")
+                .with(authentication(auth))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(
+                    """
+                    {
+                      "name": "Om Ali",
+                      "description": "Dessert",
+                      "price": 75.00,
+                      "category": "Desserts",
+                      "allergens": ["DAIRY", "NUTS"]
+                    }
+                    """.trimIndent()
+                )
+        )
+            .andExpect(status().isCreated)
+            .andExpect(jsonPath("$.allergens.length()").value(2))
     }
 }
