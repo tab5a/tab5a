@@ -1,5 +1,6 @@
 package com.tab5a.backend.menu.dto
 
+import com.tab5a.backend.menu.model.AllergenTag
 import jakarta.validation.constraints.DecimalMin
 import jakarta.validation.constraints.Min
 import jakarta.validation.constraints.NotBlank
@@ -27,5 +28,7 @@ data class CreateMenuItemRequest(
     @field:Min(value = 1, message = "Max quantity per order must be at least 1")
     val maxQuantityPerOrder: Int? = null,
 
-    val isAvailable: Boolean = true
+    val isAvailable: Boolean = true,
+
+    val allergens: Set<AllergenTag> = emptySet()
 )

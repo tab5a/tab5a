@@ -43,7 +43,8 @@ class VendorMenuService(
             imageKey = request.imageKey?.trim()?.ifEmpty { null },
             maxQuantityPerOrder = request.maxQuantityPerOrder,
             isSoldOut = !request.isAvailable,
-            isAvailable = request.isAvailable
+            isAvailable = request.isAvailable,
+            allergens = request.allergens.toMutableSet()
         )
 
         return MenuItemResponse.from(menuItemRepository.save(item))
@@ -74,6 +75,7 @@ class VendorMenuService(
         item.maxQuantityPerOrder = request.maxQuantityPerOrder
         item.isAvailable = request.isAvailable
         item.isSoldOut = !request.isAvailable
+        item.allergens = request.allergens.toMutableSet()
         item.updatedAt = Instant.now()
 
         return MenuItemResponse.from(menuItemRepository.save(item))
