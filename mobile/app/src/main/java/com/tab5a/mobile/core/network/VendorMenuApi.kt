@@ -17,7 +17,8 @@ data class CreateMenuItemRequestDto(
     val category: String = "Single Portions",
     val imageKey: String? = null,
     val maxQuantityPerOrder: Int? = null,
-    val isAvailable: Boolean = true
+    val isAvailable: Boolean = true,
+    val allergens: List<String> = emptyList()
 )
 
 // menu-02: request payload for PUT /api/vendor/menu-items/{id}
@@ -28,7 +29,8 @@ data class UpdateMenuItemRequestDto(
     val category: String = "Single Portions",
     val imageKey: String? = null,
     val maxQuantityPerOrder: Int? = null,
-    val isAvailable: Boolean = true
+    val isAvailable: Boolean = true,
+    val allergens: List<String> = emptyList()
 )
 
 // menu-04: request payload for PATCH /api/vendor/menu-items/{id}/availability
@@ -48,6 +50,7 @@ data class MenuItemDto(
     val maxQuantityPerOrder: Int?,
     val isSoldOut: Boolean,
     val isAvailable: Boolean,
+    val allergens: List<String> = emptyList(),
     val version: Long,
     val createdAt: String,
     val updatedAt: String

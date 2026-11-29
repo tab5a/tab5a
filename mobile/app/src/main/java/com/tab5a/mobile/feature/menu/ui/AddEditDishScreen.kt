@@ -50,7 +50,8 @@ fun AddEditDishScreen(
         description: String,
         priceText: String,
         category: String,
-        isAvailable: Boolean
+        isAvailable: Boolean,
+        allergens: List<String>
     ) -> Unit
 ) {
     AddEditDishContent(
@@ -64,6 +65,7 @@ fun AddEditDishScreen(
     )
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun AddEditDishContent(
     title: String,
@@ -77,7 +79,8 @@ private fun AddEditDishContent(
         description: String,
         priceText: String,
         category: String,
-        isAvailable: Boolean
+        isAvailable: Boolean,
+        allergens: List<String>
     ) -> Unit
 ) {
     val initialPrice = initialItem?.price?.let { price ->
@@ -89,8 +92,12 @@ private fun AddEditDishContent(
     var description by rememberSaveable(initialItem?.id) { mutableStateOf(initialItem?.description ?: "") }
     var priceText by rememberSaveable(initialItem?.id) { mutableStateOf(initialPrice) }
     var isAvailable by rememberSaveable(initialItem?.id) { mutableStateOf(initialItem?.isAvailable ?: true) }
+    var selectedAllergens by rememberSaveable(initialItem?.id) {
+        mutableStateOf(initialItem?.allergens ?: emptyList())
+    }
 
     val defaultCategories = listOf("Single Portions", "Trays & Feasts", "Desserts")
+    val allergenOptions = listOf("DAIRY", "NUTS", "PEANUTS", "GLUTEN", "EGGS", "SOY", "SESAME", "SHELLFISH")
 
     Tab5aTheme {
         Scaffold(
@@ -324,6 +331,67 @@ private fun AddEditDishContent(
                     )
                 }
 
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = "Allergen Tags",
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = Tab5aTextPrimary
+                        )
+                        Text(
+                            text = "${selectedAllergens.size} Selected",
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = HarissaRed
+                        )
+                    }
+                    FlowRow(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        allergenOptions.forEach { tag ->
+                            val selected = tag in selectedAllergens
+                            val label = tag.lowercase(Locale.US).replaceFirstChar { it.uppercaseChar() }
+                            FilterChip(
+                                selected = selected,
+                                onClick = {
+                                    selectedAllergens = if (selected) {
+                                        selectedAllergens - tag
+                                    } else {
+                                        selectedAllergens + tag
+                                    }
+                                },
+                                shape = RoundedCornerShape(50),
+                                border = FilterChipDefaults.filterChipBorder(
+                                    enabled = true,
+                                    selected = selected,
+                                    borderColor = FormWarmBorder,
+                                    selectedBorderColor = HarissaRed
+                                ),
+                                label = {
+                                    Text(
+                                        text = label,
+                                        fontSize = 12.sp,
+                                        fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium
+                                    )
+                                },
+                                colors = FilterChipDefaults.filterChipColors(
+                                    selectedContainerColor = FormSoftPeach,
+                                    selectedLabelColor = HarissaRed,
+                                    containerColor = Color.White,
+                                    labelColor = Tab5aTextPrimary
+                                )
+                            )
+                        }
+                    }
+                }
+
                 Card(
                     colors = CardDefaults.cardColors(containerColor = Color.White),
                     shape = RoundedCornerShape(14.dp),
@@ -385,7 +453,7 @@ private fun AddEditDishContent(
 
                 Button(
                     onClick = {
-                        onSubmit(name, description, priceText, category, isAvailable)
+                        onSubmit(name, description, priceText, category, isAvailable, selectedAllergens)
                     },
                     enabled = !isSubmitting,
                     colors = ButtonDefaults.buttonColors(containerColor = Color.Transparent),
@@ -439,6 +507,6 @@ private fun AddEditDishScreenPreview() {
         isSubmitting = false,
         errorMessage = null,
         onBackClick = {},
-        onSubmit = { _, _, _, _, _ -> }
+        onSubmit = { _, _, _, _, _, _ -> }
     )
 }

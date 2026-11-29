@@ -88,6 +88,7 @@ class VendorMenuViewModel(
         priceText: String,
         category: String,
         isAvailable: Boolean,
+        allergens: List<String> = emptyList(),
         onSuccess: () -> Unit
     ) {
         val trimmedName = name.trim()
@@ -111,7 +112,8 @@ class VendorMenuViewModel(
                         description = description.trim(),
                         price = price,
                         category = category.trim().ifEmpty { "Single Portions" },
-                        isAvailable = isAvailable
+                        isAvailable = isAvailable,
+                        allergens = allergens
                     )
                 )
                 val updatedItems = repository.getMenuItems()
@@ -144,6 +146,7 @@ class VendorMenuViewModel(
         priceText: String,
         category: String,
         isAvailable: Boolean,
+        allergens: List<String> = emptyList(),
         onSuccess: () -> Unit
     ) {
         val trimmedName = name.trim()
@@ -168,7 +171,8 @@ class VendorMenuViewModel(
                         description = description.trim(),
                         price = price,
                         category = category.trim().ifEmpty { "Single Portions" },
-                        isAvailable = isAvailable
+                        isAvailable = isAvailable,
+                        allergens = allergens
                     )
                 )
                 val updatedItems = repository.getMenuItems()

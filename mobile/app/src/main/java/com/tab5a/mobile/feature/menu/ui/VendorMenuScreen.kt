@@ -519,6 +519,20 @@ private fun MenuItemCard(
                     )
                 }
 
+                if (item.allergens.isNotEmpty()) {
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Text(
+                        text = "Contains: " + item.allergens.joinToString(", ") {
+                            it.lowercase(Locale.US).replaceFirstChar { ch -> ch.uppercaseChar() }
+                        },
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = HarissaRedDark,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+
                 Spacer(modifier = Modifier.height(8.dp))
 
                 Row(
