@@ -10,6 +10,8 @@ import com.tab5a.backend.menu.service.VendorMenuService
 import com.tab5a.backend.security.AuthenticatedUser
 import com.tab5a.backend.security.SecurityConfig
 import org.junit.jupiter.api.Test
+import org.mockito.Mockito.doNothing
+import org.mockito.Mockito.doThrow
 import org.mockito.Mockito.`when`
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest
@@ -21,6 +23,7 @@ import org.springframework.security.authentication.UsernamePasswordAuthenticatio
 import org.springframework.security.core.authority.SimpleGrantedAuthority
 import org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.authentication
 import org.springframework.test.web.servlet.MockMvc
+import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put
@@ -339,6 +342,57 @@ class VendorMenuControllerTest {
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("""{"name":"Updated","price":100.00,"category":"Single Portions"}""")
         )
+            .andExpect(status().isUnauthorized)
+    }
+
+    // menu-03 (TAB-119): controller tests for DELETE /api/vendor/menu-items/{id}
+    @Test
+    fun `DELETE vendor menu item returns 204 when VENDOR deletes own item`() {
+        doNothing().`when`(vendorMenuService).deleteMenuItem(7L, 10L)
+
+        val principal = AuthenticatedUser(uid = "uid-vendor", email = "vendor@test.com", userId = 7L, role = Role.VENDOR)
+        val auth = UsernamePasswordAuthenticationToken(
+            principal,
+            null,
+            listOf(SimpleGrantedAuthority("ROLE_VENDOR"))
+        )
+
+        mockMvc.perform(delete("/api/vendor/menu-items/10").with(authentication(auth)))
+            .andExpect(status().isNoContent)
+    }
+
+    @Test
+    fun `DELETE vendor menu item returns 404 when item is not found`() {
+        doThrow(ResponseStatusException(HttpStatus.NOT_FOUND, "Menu item not found"))
+            .`when`(vendorMenuService).deleteMenuItem(7L, 999L)
+
+        val principal = AuthenticatedUser(uid = "uid-vendor", email = "vendor@test.com", userId = 7L, role = Role.VENDOR)
+        val auth = UsernamePasswordAuthenticationToken(
+            principal,
+            null,
+            listOf(SimpleGrantedAuthority("ROLE_VENDOR"))
+        )
+
+        mockMvc.perform(delete("/api/vendor/menu-items/999").with(authentication(auth)))
+            .andExpect(status().isNotFound)
+    }
+
+    @Test
+    fun `DELETE vendor menu item returns 403 for CUSTOMER`() {
+        val principal = AuthenticatedUser(uid = "uid-cust", email = "cust@test.com", userId = 8L, role = Role.CUSTOMER)
+        val auth = UsernamePasswordAuthenticationToken(
+            principal,
+            null,
+            listOf(SimpleGrantedAuthority("ROLE_CUSTOMER"))
+        )
+
+        mockMvc.perform(delete("/api/vendor/menu-items/10").with(authentication(auth)))
+            .andExpect(status().isForbidden)
+    }
+
+    @Test
+    fun `DELETE vendor menu item returns 401 when unauthenticated`() {
+        mockMvc.perform(delete("/api/vendor/menu-items/10"))
             .andExpect(status().isUnauthorized)
     }
 }

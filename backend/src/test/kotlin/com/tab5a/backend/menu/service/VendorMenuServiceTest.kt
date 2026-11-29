@@ -5,6 +5,7 @@ import com.tab5a.backend.menu.dto.UpdateMenuItemRequest
 import com.tab5a.backend.menu.model.MenuItem
 import com.tab5a.backend.menu.repository.MenuItemRepository
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertNotNull
 import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
@@ -213,5 +214,53 @@ class VendorMenuServiceTest {
                 UpdateMenuItemRequest(name = "Dish", price = BigDecimal.ZERO, category = "Single Portions")
             )
         }
+    }
+
+    // menu-03 (TAB-119): service tests for soft-deleting a menu item
+    @Test
+    fun `deleteMenuItem sets deletedAt for vendor-owned item`() {
+        val existing = MenuItem(
+            id = 20L,
+            vendorId = 5L,
+            name = "Molokhia",
+            price = BigDecimal("175.00"),
+            category = "Single Portions"
+        )
+        `when`(menuItemRepository.findByIdAndDeletedAtIsNull(20L)).thenReturn(Optional.of(existing))
+        `when`(menuItemRepository.save(any(MenuItem::class.java))).thenAnswer { it.getArgument<MenuItem>(0) }
+
+        vendorMenuService.deleteMenuItem(5L, 20L)
+
+        assertNotNull(existing.deletedAt)
+        assertTrue(existing.isDeleted)
+        verify(menuItemRepository).save(existing)
+    }
+
+    @Test
+    fun `deleteMenuItem throws 404 when item not found`() {
+        `when`(menuItemRepository.findByIdAndDeletedAtIsNull(999L)).thenReturn(Optional.empty())
+
+        val ex = assertThrows(ResponseStatusException::class.java) {
+            vendorMenuService.deleteMenuItem(5L, 999L)
+        }
+
+        assertEquals(HttpStatus.NOT_FOUND, ex.statusCode)
+    }
+
+    @Test
+    fun `deleteMenuItem throws 403 when item belongs to another vendor`() {
+        val otherItem = MenuItem(
+            id = 20L,
+            vendorId = 99L,
+            name = "Other Dish",
+            price = BigDecimal("100.00")
+        )
+        `when`(menuItemRepository.findByIdAndDeletedAtIsNull(20L)).thenReturn(Optional.of(otherItem))
+
+        val ex = assertThrows(ResponseStatusException::class.java) {
+            vendorMenuService.deleteMenuItem(5L, 20L)
+        }
+
+        assertEquals(HttpStatus.FORBIDDEN, ex.statusCode)
     }
 }
