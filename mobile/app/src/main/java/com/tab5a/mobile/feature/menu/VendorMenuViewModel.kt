@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import com.tab5a.mobile.core.network.ApiClient
 import com.tab5a.mobile.core.network.CreateMenuItemRequestDto
 import com.tab5a.mobile.core.network.MenuItemDto
+import com.tab5a.mobile.core.network.UpdateMenuItemRequestDto
 import com.tab5a.mobile.data.repository.VendorMenuRepository
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -129,6 +130,63 @@ class VendorMenuViewModel(
                     it.copy(
                         isSubmitting = false,
                         formErrorMessage = e.message ?: "Failed to save dish"
+                    )
+                }
+            }
+        }
+    }
+
+    // menu-02: validate form fields, update item on backend, and reload menu list
+    fun updateMenuItem(
+        itemId: Long,
+        name: String,
+        description: String,
+        priceText: String,
+        category: String,
+        isAvailable: Boolean,
+        onSuccess: () -> Unit
+    ) {
+        val trimmedName = name.trim()
+        if (trimmedName.isEmpty()) {
+            _uiState.update { it.copy(formErrorMessage = "Dish name is required") }
+            return
+        }
+
+        val price = priceText.trim().toDoubleOrNull()
+        if (price == null || price <= 0.0) {
+            _uiState.update { it.copy(formErrorMessage = "Enter a valid price greater than 0") }
+            return
+        }
+
+        viewModelScope.launch {
+            _uiState.update { it.copy(isSubmitting = true, formErrorMessage = null) }
+            try {
+                repository.updateMenuItem(
+                    itemId,
+                    UpdateMenuItemRequestDto(
+                        name = trimmedName,
+                        description = description.trim(),
+                        price = price,
+                        category = category.trim().ifEmpty { "Single Portions" },
+                        isAvailable = isAvailable
+                    )
+                )
+                val updatedItems = repository.getMenuItems()
+                _uiState.update {
+                    it.copy(
+                        items = updatedItems,
+                        isSubmitting = false,
+                        formErrorMessage = null
+                    )
+                }
+                onSuccess()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _uiState.update {
+                    it.copy(
+                        isSubmitting = false,
+                        formErrorMessage = e.message ?: "Failed to update dish"
                     )
                 }
             }
