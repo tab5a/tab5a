@@ -20,9 +20,12 @@ import com.tab5a.mobile.feature.auth.ui.ForgotPasswordScreen
 import com.tab5a.mobile.feature.auth.ui.LoginScreen
 import com.tab5a.mobile.feature.auth.ui.RoleHomeScreen
 import com.tab5a.mobile.feature.auth.ui.SignUpScreen
+import com.tab5a.mobile.feature.menu.VendorMenuViewModel
+import com.tab5a.mobile.feature.menu.ui.VendorMenuScreen
 
 class MainActivity : ComponentActivity() {
     private val authViewModel: AuthViewModel by viewModels()
+    private val vendorMenuViewModel: VendorMenuViewModel by viewModels()
 
     // auth-03: google account picker. the web client id is generated from google-services.json
     private val googleSignInClient: GoogleSignInClient by lazy {
@@ -64,10 +67,17 @@ class MainActivity : ComponentActivity() {
             }
 
             if (state.isLoggedIn) {
-                RoleHomeScreen(
-                    viewModel = authViewModel,
-                    onLogout = { /* stays on login */ }
-                )
+                if (state.userRole.equals("VENDOR", ignoreCase = true)) {
+                    VendorMenuScreen(
+                        viewModel = vendorMenuViewModel,
+                        kitchenName = state.userName.ifBlank { state.userEmail }
+                    )
+                } else {
+                    RoleHomeScreen(
+                        viewModel = authViewModel,
+                        onLogout = { /* stays on login */ }
+                    )
+                }
             } else if (showForgotPassword) {
                 val leaveForgotPassword = {
                     authViewModel.cancelPasswordReset()
