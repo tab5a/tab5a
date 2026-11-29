@@ -2,6 +2,7 @@ package com.tab5a.backend.menu.service
 
 import com.tab5a.backend.menu.dto.CreateMenuItemRequest
 import com.tab5a.backend.menu.dto.MenuItemResponse
+import com.tab5a.backend.menu.dto.UpdateMenuItemRequest
 import com.tab5a.backend.menu.model.MenuItem
 import com.tab5a.backend.menu.repository.MenuItemRepository
 import org.springframework.http.HttpStatus
@@ -9,6 +10,7 @@ import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 import org.springframework.web.server.ResponseStatusException
 import java.math.BigDecimal
+import java.time.Instant
 
 @Service
 class VendorMenuService(
@@ -42,6 +44,36 @@ class VendorMenuService(
             isSoldOut = !request.isAvailable,
             isAvailable = request.isAvailable
         )
+
+        return MenuItemResponse.from(menuItemRepository.save(item))
+    }
+
+    @Transactional
+    fun updateMenuItem(vendorId: Long, itemId: Long, request: UpdateMenuItemRequest): MenuItemResponse {
+        val item = menuItemRepository.findByIdAndDeletedAtIsNull(itemId)
+            .orElseThrow { ResponseStatusException(HttpStatus.NOT_FOUND, "Menu item not found") }
+
+        if (item.vendorId != vendorId) {
+            throw ResponseStatusException(HttpStatus.FORBIDDEN, "You do not own this menu item")
+        }
+
+        val trimmedName = request.name.trim()
+        if (trimmedName.isEmpty()) {
+            throw ResponseStatusException(HttpStatus.BAD_REQUEST, "Dish name is required")
+        }
+        if (request.price <= BigDecimal.ZERO) {
+            throw ResponseStatusException(HttpStatus.BAD_REQUEST, "Price must be greater than zero")
+        }
+
+        item.name = trimmedName
+        item.description = request.description.trim()
+        item.price = request.price
+        item.category = request.category.trim().ifEmpty { "Single Portions" }
+        item.imageKey = request.imageKey?.trim()?.ifEmpty { null }
+        item.maxQuantityPerOrder = request.maxQuantityPerOrder
+        item.isAvailable = request.isAvailable
+        item.isSoldOut = !request.isAvailable
+        item.updatedAt = Instant.now()
 
         return MenuItemResponse.from(menuItemRepository.save(item))
     }
