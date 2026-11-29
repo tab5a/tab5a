@@ -1,6 +1,19 @@
 package com.tab5a.mobile.core.network
 
+import retrofit2.http.Body
 import retrofit2.http.GET
+import retrofit2.http.POST
+
+// menu-01: request payload for POST /api/vendor/menu-items
+data class CreateMenuItemRequestDto(
+    val name: String,
+    val description: String = "",
+    val price: Double,
+    val category: String = "Single Portions",
+    val imageKey: String? = null,
+    val maxQuantityPerOrder: Int? = null,
+    val isAvailable: Boolean = true
+)
 
 // menu-10: item returned by GET /api/vendor/menu-items
 data class MenuItemDto(
@@ -8,7 +21,6 @@ data class MenuItemDto(
     val name: String,
     val description: String,
     val price: Double,
-    val prepTimeMinutes: Int,
     val category: String,
     // populated by menu images epic (TAB-16)
     val imageKey: String?,
@@ -23,4 +35,7 @@ data class MenuItemDto(
 interface VendorMenuApi {
     @GET("/api/vendor/menu-items")
     suspend fun getMenuItems(): List<MenuItemDto>
+
+    @POST("/api/vendor/menu-items")
+    suspend fun createMenuItem(@Body request: CreateMenuItemRequestDto): MenuItemDto
 }

@@ -1,5 +1,6 @@
 package com.tab5a.mobile.data.repository
 
+import com.tab5a.mobile.core.network.CreateMenuItemRequestDto
 import com.tab5a.mobile.core.network.MenuItemDto
 import com.tab5a.mobile.core.network.VendorMenuApi
 
@@ -8,5 +9,9 @@ open class VendorMenuRepository(
 ) {
     open suspend fun getMenuItems(): List<MenuItemDto> {
         return vendorMenuApi.getMenuItems()
+    }
+
+    open suspend fun createMenuItem(request: CreateMenuItemRequestDto): MenuItemDto {
+        return vendorMenuApi.createMenuItem(request)
     }
 }

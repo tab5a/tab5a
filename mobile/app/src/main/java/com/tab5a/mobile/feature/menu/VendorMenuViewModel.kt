@@ -3,6 +3,7 @@ package com.tab5a.mobile.feature.menu
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.tab5a.mobile.core.network.ApiClient
+import com.tab5a.mobile.core.network.CreateMenuItemRequestDto
 import com.tab5a.mobile.core.network.MenuItemDto
 import com.tab5a.mobile.data.repository.VendorMenuRepository
 import kotlinx.coroutines.CancellationException
@@ -16,7 +17,9 @@ data class VendorMenuUiState(
     val items: List<MenuItemDto> = emptyList(),
     val isLoading: Boolean = false,
     val isRefreshing: Boolean = false,
+    val isSubmitting: Boolean = false,
     val errorMessage: String? = null,
+    val formErrorMessage: String? = null,
     val selectedCategory: String = ALL_CATEGORIES
 ) {
     companion object {
@@ -71,5 +74,64 @@ class VendorMenuViewModel(
 
     fun selectCategory(category: String) {
         _uiState.update { it.copy(selectedCategory = category) }
+    }
+
+    fun clearFormError() {
+        _uiState.update { it.copy(formErrorMessage = null) }
+    }
+
+    // menu-01: validate form fields, create item on backend, and reload menu list
+    fun createMenuItem(
+        name: String,
+        description: String,
+        priceText: String,
+        category: String,
+        isAvailable: Boolean,
+        onSuccess: () -> Unit
+    ) {
+        val trimmedName = name.trim()
+        if (trimmedName.isEmpty()) {
+            _uiState.update { it.copy(formErrorMessage = "Dish name is required") }
+            return
+        }
+
+        val price = priceText.trim().toDoubleOrNull()
+        if (price == null || price <= 0.0) {
+            _uiState.update { it.copy(formErrorMessage = "Enter a valid price greater than 0") }
+            return
+        }
+
+        viewModelScope.launch {
+            _uiState.update { it.copy(isSubmitting = true, formErrorMessage = null) }
+            try {
+                repository.createMenuItem(
+                    CreateMenuItemRequestDto(
+                        name = trimmedName,
+                        description = description.trim(),
+                        price = price,
+                        category = category.trim().ifEmpty { "Single Portions" },
+                        isAvailable = isAvailable
+                    )
+                )
+                val updatedItems = repository.getMenuItems()
+                _uiState.update {
+                    it.copy(
+                        items = updatedItems,
+                        isSubmitting = false,
+                        formErrorMessage = null
+                    )
+                }
+                onSuccess()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _uiState.update {
+                    it.copy(
+                        isSubmitting = false,
+                        formErrorMessage = e.message ?: "Failed to save dish"
+                    )
+                }
+            }
+        }
     }
 }
