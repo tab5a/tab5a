@@ -21,6 +21,9 @@ import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -64,7 +67,8 @@ fun VendorMenuScreen(
         onRetry = { viewModel.loadMenu(isRefresh = false) },
         onSelectCategory = viewModel::selectCategory,
         onAddDishClick = onAddDishClick,
-        onEditDishClick = onEditDishClick
+        onEditDishClick = onEditDishClick,
+        onDeleteDishConfirm = { item -> viewModel.deleteMenuItem(item.id) }
     )
 }
 
@@ -77,8 +81,10 @@ private fun VendorMenuContent(
     onRetry: () -> Unit,
     onSelectCategory: (String) -> Unit,
     onAddDishClick: () -> Unit = {},
-    onEditDishClick: (MenuItemDto) -> Unit = {}
+    onEditDishClick: (MenuItemDto) -> Unit = {},
+    onDeleteDishConfirm: (MenuItemDto) -> Unit = {}
 ) {
+    var itemToDelete by remember { mutableStateOf<MenuItemDto?>(null) }
     val categories = buildList {
         add(VendorMenuUiState.ALL_CATEGORIES)
         uiState.items.map { it.category }.distinct().forEach { add(it) }
@@ -160,13 +166,48 @@ private fun VendorMenuContent(
                     items(displayedItems, key = { it.id }) { item ->
                         MenuItemCard(
                             item = item,
-                            onEditClick = { onEditDishClick(item) }
+                            onEditClick = { onEditDishClick(item) },
+                            onDeleteClick = { itemToDelete = item }
                         )
                     }
                 }
             }
         }
     }
+    }
+
+    itemToDelete?.let { pendingItem ->
+        AlertDialog(
+            onDismissRequest = { itemToDelete = null },
+            title = {
+                Text(
+                    text = "Delete Dish",
+                    fontWeight = FontWeight.Bold,
+                    color = Tab5aTextPrimary
+                )
+            },
+            text = {
+                Text(
+                    text = "Remove \"${pendingItem.name}\" from your menu?",
+                    color = Tab5aTextSecondary
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        onDeleteDishConfirm(pendingItem)
+                        itemToDelete = null
+                    }
+                ) {
+                    Text("Delete", color = SoldOutRed, fontWeight = FontWeight.Bold)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { itemToDelete = null }) {
+                    Text("Cancel", color = Tab5aTextSecondary)
+                }
+            }
+        )
     }
 }
 
@@ -367,7 +408,8 @@ private fun CategoryFilterRow(
 @Composable
 private fun MenuItemCard(
     item: MenuItemDto,
-    onEditClick: () -> Unit = {}
+    onEditClick: () -> Unit = {},
+    onDeleteClick: () -> Unit = {}
 ) {
     val isUnavailable = item.isSoldOut || !item.isAvailable
 
@@ -454,6 +496,7 @@ private fun MenuItemCard(
                             contentDescription = "Delete item",
                             tint = Tab5aTextSecondary,
                             modifier = Modifier
+                                .clickable(onClick = onDeleteClick)
                                 .padding(start = 4.dp)
                                 .size(18.dp)
                         )

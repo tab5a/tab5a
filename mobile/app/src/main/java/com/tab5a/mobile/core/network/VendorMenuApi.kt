@@ -1,6 +1,8 @@
 package com.tab5a.mobile.core.network
 
+import retrofit2.Response
 import retrofit2.http.Body
+import retrofit2.http.DELETE
 import retrofit2.http.GET
 import retrofit2.http.POST
 import retrofit2.http.PUT
@@ -57,4 +59,7 @@ interface VendorMenuApi {
         @Path("id") id: Long,
         @Body request: UpdateMenuItemRequestDto
     ): MenuItemDto
+
+    @DELETE("/api/vendor/menu-items/{id}")
+    suspend fun deleteMenuItem(@Path("id") id: Long): Response<Unit>
 }

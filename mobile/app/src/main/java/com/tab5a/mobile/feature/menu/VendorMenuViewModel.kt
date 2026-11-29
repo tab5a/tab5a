@@ -192,4 +192,35 @@ class VendorMenuViewModel(
             }
         }
     }
+
+    // menu-03: soft-delete item on backend and reload menu list
+    fun deleteMenuItem(
+        itemId: Long,
+        onSuccess: () -> Unit = {}
+    ) {
+        viewModelScope.launch {
+            _uiState.update { it.copy(isRefreshing = true, errorMessage = null) }
+            try {
+                repository.deleteMenuItem(itemId)
+                val updatedItems = repository.getMenuItems()
+                _uiState.update {
+                    it.copy(
+                        items = updatedItems,
+                        isRefreshing = false,
+                        errorMessage = null
+                    )
+                }
+                onSuccess()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _uiState.update {
+                    it.copy(
+                        isRefreshing = false,
+                        errorMessage = e.message ?: "Failed to delete dish"
+                    )
+                }
+            }
+        }
+    }
 }

@@ -19,4 +19,11 @@ open class VendorMenuRepository(
     open suspend fun updateMenuItem(id: Long, request: UpdateMenuItemRequestDto): MenuItemDto {
         return vendorMenuApi.updateMenuItem(id, request)
     }
+
+    open suspend fun deleteMenuItem(id: Long) {
+        val response = vendorMenuApi.deleteMenuItem(id)
+        if (!response.isSuccessful) {
+            throw RuntimeException("Failed to delete menu item (${response.code()})")
+        }
+    }
 }
