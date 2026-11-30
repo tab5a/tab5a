@@ -13,6 +13,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import retrofit2.HttpException
 
 data class VendorMenuUiState(
     val items: List<MenuItemDto> = emptyList(),
@@ -71,7 +72,7 @@ class VendorMenuViewModel(
                     it.copy(
                         isLoading = false,
                         isRefreshing = false,
-                        errorMessage = e.message ?: "Failed to load menu items"
+                        errorMessage = formatMenuError(e, "Failed to load menu items")
                     )
                 }
             }
@@ -195,7 +196,7 @@ class VendorMenuViewModel(
                 _uiState.update {
                     it.copy(
                         isSubmitting = false,
-                        formErrorMessage = e.message ?: "Failed to update dish"
+                        formErrorMessage = formatMenuError(e, "Failed to update dish")
                     )
                 }
             }
@@ -226,7 +227,7 @@ class VendorMenuViewModel(
                 _uiState.update {
                     it.copy(
                         isRefreshing = false,
-                        errorMessage = e.message ?: "Failed to delete dish"
+                        errorMessage = formatMenuError(e, "Failed to delete dish")
                     )
                 }
             }
@@ -253,7 +254,7 @@ class VendorMenuViewModel(
                 _uiState.update {
                     it.copy(
                         isRefreshing = false,
-                        errorMessage = e.message ?: "Failed to update availability"
+                        errorMessage = formatMenuError(e, "Failed to update availability")
                     )
                 }
             }
@@ -298,10 +299,18 @@ class VendorMenuViewModel(
                 _uiState.update {
                     it.copy(
                         isSubmitting = false,
-                        formErrorMessage = e.message ?: "Failed to add category"
+                        formErrorMessage = formatMenuError(e, "Failed to add category")
                     )
                 }
             }
         }
+    }
+
+    // map http 403 ownership errors to a clear vendor-facing message (menu-07)
+    private fun formatMenuError(e: Exception, fallback: String): String {
+        if (e is HttpException && e.code() == 403) {
+            return "You don't have permission to modify this menu item"
+        }
+        return e.message ?: fallback
     }
 }

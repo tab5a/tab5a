@@ -7,6 +7,7 @@ import com.tab5a.mobile.core.network.MenuItemDto
 import com.tab5a.mobile.core.network.UpdateAvailabilityRequestDto
 import com.tab5a.mobile.core.network.UpdateMenuItemRequestDto
 import com.tab5a.mobile.core.network.VendorMenuApi
+import retrofit2.HttpException
 
 open class VendorMenuRepository(
     private val vendorMenuApi: VendorMenuApi
@@ -26,7 +27,7 @@ open class VendorMenuRepository(
     open suspend fun deleteMenuItem(id: Long) {
         val response = vendorMenuApi.deleteMenuItem(id)
         if (!response.isSuccessful) {
-            throw RuntimeException("Failed to delete menu item (${response.code()})")
+            throw HttpException(response)
         }
     }
 
