@@ -30,5 +30,8 @@ data class UpdateMenuItemRequest(
 
     val isAvailable: Boolean = true,
 
-    val allergens: Set<AllergenTag> = emptySet()
+    val allergens: Set<AllergenTag> = emptySet(),
+
+    // optimistic locking version sent by client for conflict detection (menu-09)
+    val version: Long? = null
 )

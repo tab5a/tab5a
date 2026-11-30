@@ -12,8 +12,10 @@ import com.tab5a.backend.security.CurrentUser
 import jakarta.validation.Valid
 import org.springframework.http.HttpStatus
 import org.springframework.http.ResponseEntity
+import org.springframework.orm.ObjectOptimisticLockingFailureException
 import org.springframework.security.access.prepost.PreAuthorize
 import org.springframework.web.bind.annotation.DeleteMapping
+import org.springframework.web.bind.annotation.ExceptionHandler
 import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.PatchMapping
 import org.springframework.web.bind.annotation.PathVariable
@@ -115,5 +117,11 @@ class VendorMenuController(
 
         val created = vendorMenuService.createCategory(vendorId, request)
         return ResponseEntity.status(HttpStatus.CREATED).body(created)
+    }
+
+    @ExceptionHandler(ObjectOptimisticLockingFailureException::class)
+    fun handleOptimisticLockConflict(): ResponseEntity<Map<String, String>> {
+        return ResponseEntity.status(HttpStatus.CONFLICT)
+            .body(mapOf("message" to "Menu item was modified elsewhere, please reload"))
     }
 }
