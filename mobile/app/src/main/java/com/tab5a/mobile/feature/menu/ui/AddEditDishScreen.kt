@@ -45,6 +45,8 @@ fun AddEditDishScreen(
     categories: List<String> = listOf("Single Portions", "Trays & Feasts", "Desserts"),
     isSubmitting: Boolean,
     errorMessage: String?,
+    hasEditConflict: Boolean = false,
+    onReloadConflict: () -> Unit = {},
     onBackClick: () -> Unit,
     onAddCategory: (String, (String) -> Unit) -> Unit = { _, _ -> },
     onSubmit: (
@@ -63,6 +65,8 @@ fun AddEditDishScreen(
         categories = categories,
         isSubmitting = isSubmitting,
         errorMessage = errorMessage,
+        hasEditConflict = hasEditConflict,
+        onReloadConflict = onReloadConflict,
         onBackClick = onBackClick,
         onAddCategory = onAddCategory,
         onSubmit = onSubmit
@@ -78,6 +82,8 @@ private fun AddEditDishContent(
     categories: List<String> = listOf("Single Portions", "Trays & Feasts", "Desserts"),
     isSubmitting: Boolean,
     errorMessage: String?,
+    hasEditConflict: Boolean = false,
+    onReloadConflict: () -> Unit = {},
     onBackClick: () -> Unit,
     onAddCategory: (String, (String) -> Unit) -> Unit = { _, _ -> },
     onSubmit: (
@@ -198,13 +204,27 @@ private fun AddEditDishContent(
                         shape = RoundedCornerShape(12.dp),
                         modifier = Modifier.fillMaxWidth()
                     ) {
-                        Text(
-                            text = errorMessage,
-                            color = Tab5aOnError,
-                            fontSize = 13.sp,
-                            fontWeight = FontWeight.Medium,
-                            modifier = Modifier.padding(12.dp)
-                        )
+                        Column(modifier = Modifier.padding(12.dp)) {
+                            Text(
+                                text = errorMessage,
+                                color = Tab5aOnError,
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.Medium
+                            )
+                            if (hasEditConflict) {
+                                TextButton(
+                                    onClick = onReloadConflict,
+                                    contentPadding = PaddingValues(0.dp)
+                                ) {
+                                    Text(
+                                        text = "Reload Menu",
+                                        color = Tab5aOnError,
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 13.sp
+                                    )
+                                }
+                            }
+                        }
                     }
                 }
 

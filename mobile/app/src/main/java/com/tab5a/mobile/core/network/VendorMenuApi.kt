@@ -30,7 +30,9 @@ data class UpdateMenuItemRequestDto(
     val imageKey: String? = null,
     val maxQuantityPerOrder: Int? = null,
     val isAvailable: Boolean = true,
-    val allergens: List<String> = emptyList()
+    val allergens: List<String> = emptyList(),
+    // optimistic locking version for conflict detection (menu-09)
+    val version: Long? = null
 )
 
 // menu-04: request payload for PATCH /api/vendor/menu-items/{id}/availability
