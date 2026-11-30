@@ -1,10 +1,13 @@
 package com.tab5a.backend.menu.service
 
+import com.tab5a.backend.menu.dto.CreateCategoryRequest
 import com.tab5a.backend.menu.dto.CreateMenuItemRequest
 import com.tab5a.backend.menu.dto.UpdateAvailabilityRequest
 import com.tab5a.backend.menu.dto.UpdateMenuItemRequest
 import com.tab5a.backend.menu.model.AllergenTag
+import com.tab5a.backend.menu.model.MenuCategory
 import com.tab5a.backend.menu.model.MenuItem
+import com.tab5a.backend.menu.repository.MenuCategoryRepository
 import com.tab5a.backend.menu.repository.MenuItemRepository
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
@@ -24,7 +27,8 @@ import java.util.Optional
 class VendorMenuServiceTest {
 
     private val menuItemRepository: MenuItemRepository = mock(MenuItemRepository::class.java)
-    private val vendorMenuService = VendorMenuService(menuItemRepository)
+    private val menuCategoryRepository: MenuCategoryRepository = mock(MenuCategoryRepository::class.java)
+    private val vendorMenuService = VendorMenuService(menuItemRepository, menuCategoryRepository)
 
     @Test
     fun `getVendorMenu returns mapped non-deleted items for vendor`() {
@@ -387,5 +391,69 @@ class VendorMenuServiceTest {
         val result = vendorMenuService.updateMenuItem(5L, 30L, request)
 
         assertEquals(setOf(AllergenTag.DAIRY, AllergenTag.SESAME), result.allergens)
+    }
+
+    // menu-05 (TAB-142): service tests for vendor categories and category validation
+    @Test
+    fun `getVendorCategories returns default and custom categories`() {
+        `when`(menuCategoryRepository.findAllByVendorIdOrderByNameAsc(5L)).thenReturn(
+            listOf(MenuCategory(id = 1L, vendorId = 5L, name = "Sandwiches"))
+        )
+
+        val result = vendorMenuService.getVendorCategories(5L)
+
+        assertTrue(result.contains("Single Portions"))
+        assertTrue(result.contains("Trays & Feasts"))
+        assertTrue(result.contains("Desserts"))
+        assertTrue(result.contains("Sandwiches"))
+    }
+
+    @Test
+    fun `createCategory saves new custom category for vendor`() {
+        `when`(menuCategoryRepository.existsByVendorIdAndNameIgnoreCase(5L, "Burgers")).thenReturn(false)
+        `when`(menuCategoryRepository.save(any(MenuCategory::class.java))).thenAnswer { invocation ->
+            val saved = invocation.getArgument<MenuCategory>(0)
+            MenuCategory(id = 10L, vendorId = saved.vendorId, name = saved.name)
+        }
+
+        val result = vendorMenuService.createCategory(5L, CreateCategoryRequest(name = "Burgers"))
+
+        assertEquals(10L, result.id)
+        assertEquals("Burgers", result.name)
+    }
+
+    @Test
+    fun `createCategory rejects blank name with 400`() {
+        val ex = assertThrows(ResponseStatusException::class.java) {
+            vendorMenuService.createCategory(5L, CreateCategoryRequest(name = "   "))
+        }
+
+        assertEquals(HttpStatus.BAD_REQUEST, ex.statusCode)
+    }
+
+    @Test
+    fun `createCategory rejects duplicate category with 409`() {
+        `when`(menuCategoryRepository.existsByVendorIdAndNameIgnoreCase(5L, "Sandwiches")).thenReturn(true)
+
+        val ex = assertThrows(ResponseStatusException::class.java) {
+            vendorMenuService.createCategory(5L, CreateCategoryRequest(name = "Sandwiches"))
+        }
+
+        assertEquals(HttpStatus.CONFLICT, ex.statusCode)
+    }
+
+    @Test
+    fun `createMenuItem rejects blank category`() {
+        val request = CreateMenuItemRequest(
+            name = "Koshary",
+            price = BigDecimal("80.00"),
+            category = "   "
+        )
+
+        val ex = assertThrows(ResponseStatusException::class.java) {
+            vendorMenuService.createMenuItem(5L, request)
+        }
+
+        assertEquals(HttpStatus.BAD_REQUEST, ex.statusCode)
     }
 }
