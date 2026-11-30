@@ -472,4 +472,31 @@ class VendorMenuServiceTest {
         assertEquals(HttpStatus.FORBIDDEN, ex.statusCode)
         verify(menuCategoryRepository, org.mockito.Mockito.never()).save(any())
     }
+
+    // menu-09 (TAB-133): detect conflicting edits via @Version
+    @Test
+    fun `updateMenuItem throws 409 when request version does not match item version`() {
+        val existing = MenuItem(
+            id = 15L,
+            vendorId = 5L,
+            name = "Old Name",
+            price = BigDecimal("100.00"),
+            version = 3L
+        )
+        `when`(menuItemRepository.findByIdAndDeletedAtIsNull(15L)).thenReturn(Optional.of(existing))
+
+        val request = UpdateMenuItemRequest(
+            name = "Stale Edit",
+            price = BigDecimal("120.00"),
+            category = "Single Portions",
+            version = 1L
+        )
+
+        val ex = assertThrows(ResponseStatusException::class.java) {
+            vendorMenuService.updateMenuItem(5L, 15L, request)
+        }
+
+        assertEquals(HttpStatus.CONFLICT, ex.statusCode)
+        verify(menuItemRepository, org.mockito.Mockito.never()).save(any())
+    }
 }

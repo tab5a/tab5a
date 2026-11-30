@@ -686,4 +686,32 @@ class VendorMenuControllerTest {
         )
             .andExpect(status().isForbidden)
     }
+
+    // menu-09 (TAB-133): controller test for 409 Conflict on stale version edit
+    @Test
+    fun `PUT vendor menu item returns 409 when item was modified concurrently`() {
+        val request = UpdateMenuItemRequest(
+            name = "Updated Meat Tagine",
+            price = BigDecimal("210.00"),
+            category = "Trays & Feasts",
+            version = 1L
+        )
+        `when`(vendorMenuService.updateMenuItem(7L, 10L, request))
+            .thenThrow(ResponseStatusException(HttpStatus.CONFLICT, "Menu item was modified elsewhere, please reload"))
+
+        val principal = AuthenticatedUser(uid = "uid-vendor", email = "vendor@test.com", userId = 7L, role = Role.VENDOR)
+        val auth = UsernamePasswordAuthenticationToken(
+            principal,
+            null,
+            listOf(SimpleGrantedAuthority("ROLE_VENDOR"))
+        )
+
+        mockMvc.perform(
+            put("/api/vendor/menu-items/10")
+                .with(authentication(auth))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""{"name":"Updated Meat Tagine","price":210.00,"category":"Trays & Feasts","version":1}""")
+        )
+            .andExpect(status().isConflict)
+    }
 }
