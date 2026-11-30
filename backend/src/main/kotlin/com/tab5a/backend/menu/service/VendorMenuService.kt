@@ -152,6 +152,20 @@ class VendorMenuService(
                 name = trimmedName
             )
         )
+
+        if (request.itemIds.isNotEmpty()) {
+            val now = Instant.now()
+            val itemsToUpdate = menuItemRepository.findAllById(request.itemIds)
+                .filter { it.vendorId == vendorId && !it.isDeleted }
+            itemsToUpdate.forEach { item ->
+                item.category = saved.name
+                item.updatedAt = now
+            }
+            if (itemsToUpdate.isNotEmpty()) {
+                menuItemRepository.saveAll(itemsToUpdate)
+            }
+        }
+
         return MenuCategoryResponse(id = saved.id, name = saved.name)
     }
 }

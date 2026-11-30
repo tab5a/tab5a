@@ -42,9 +42,11 @@ private val FormKitchenGreenSoft = Color(0xFFDCFCE7)
 @Composable
 fun AddEditDishScreen(
     initialItem: MenuItemDto? = null,
+    categories: List<String> = listOf("Single Portions", "Trays & Feasts", "Desserts"),
     isSubmitting: Boolean,
     errorMessage: String?,
     onBackClick: () -> Unit,
+    onAddCategory: (String, (String) -> Unit) -> Unit = { _, _ -> },
     onSubmit: (
         name: String,
         description: String,
@@ -58,9 +60,11 @@ fun AddEditDishScreen(
         title = if (initialItem == null) "Add Dish" else "Edit Dish",
         submitLabel = if (initialItem == null) "Publish Dish" else "Save Changes",
         initialItem = initialItem,
+        categories = categories,
         isSubmitting = isSubmitting,
         errorMessage = errorMessage,
         onBackClick = onBackClick,
+        onAddCategory = onAddCategory,
         onSubmit = onSubmit
     )
 }
@@ -71,9 +75,11 @@ private fun AddEditDishContent(
     title: String,
     submitLabel: String,
     initialItem: MenuItemDto? = null,
+    categories: List<String> = listOf("Single Portions", "Trays & Feasts", "Desserts"),
     isSubmitting: Boolean,
     errorMessage: String?,
     onBackClick: () -> Unit,
+    onAddCategory: (String, (String) -> Unit) -> Unit = { _, _ -> },
     onSubmit: (
         name: String,
         description: String,
@@ -95,8 +101,10 @@ private fun AddEditDishContent(
     var selectedAllergens by rememberSaveable(initialItem?.id) {
         mutableStateOf(initialItem?.allergens ?: emptyList())
     }
+    var showNewCategoryDialog by rememberSaveable { mutableStateOf(false) }
+    var newCategoryName by rememberSaveable { mutableStateOf("") }
 
-    val defaultCategories = listOf("Single Portions", "Trays & Feasts", "Desserts")
+    val availableCategories = (categories + category).distinct()
     val allergenOptions = listOf("DAIRY", "NUTS", "PEANUTS", "GLUTEN", "EGGS", "SOY", "SESAME", "SHELLFISH")
 
     Tab5aTheme {
@@ -236,7 +244,7 @@ private fun AddEditDishContent(
                             .horizontalScroll(rememberScrollState()),
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        defaultCategories.forEach { option ->
+                        availableCategories.forEach { option ->
                             val selected = category == option
                             FilterChip(
                                 selected = selected,
@@ -263,6 +271,18 @@ private fun AddEditDishContent(
                                 )
                             )
                         }
+                        AssistChip(
+                            onClick = { showNewCategoryDialog = true },
+                            shape = RoundedCornerShape(50),
+                            label = {
+                                Text(
+                                    text = "+ Category",
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = HarissaRed
+                                )
+                            }
+                        )
                     }
                 }
 
@@ -495,6 +515,53 @@ private fun AddEditDishContent(
                 }
             }
         }
+    }
+
+    if (showNewCategoryDialog) {
+        AlertDialog(
+            onDismissRequest = {
+                showNewCategoryDialog = false
+                newCategoryName = ""
+            },
+            title = {
+                Text("New Category", fontWeight = FontWeight.Bold, color = Tab5aTextPrimary)
+            },
+            text = {
+                OutlinedTextField(
+                    value = newCategoryName,
+                    onValueChange = { if (it.length <= 60) newCategoryName = it },
+                    placeholder = { Text("e.g. Sandwiches, Burgers, Offers") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        val trimmed = newCategoryName.trim()
+                        if (trimmed.isNotEmpty()) {
+                            onAddCategory(trimmed) { createdName ->
+                                category = createdName
+                            }
+                        }
+                        showNewCategoryDialog = false
+                        newCategoryName = ""
+                    }
+                ) {
+                    Text("Add", color = HarissaRed, fontWeight = FontWeight.Bold)
+                }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = {
+                        showNewCategoryDialog = false
+                        newCategoryName = ""
+                    }
+                ) {
+                    Text("Cancel", color = Tab5aTextSecondary)
+                }
+            }
+        )
     }
 }
 

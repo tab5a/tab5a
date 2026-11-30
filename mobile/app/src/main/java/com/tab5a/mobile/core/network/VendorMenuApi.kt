@@ -38,6 +38,17 @@ data class UpdateAvailabilityRequestDto(
     val isAvailable: Boolean
 )
 
+// menu-05: request and response dtos for vendor categories
+data class CreateCategoryRequestDto(
+    val name: String,
+    val itemIds: List<Long> = emptyList()
+)
+
+data class MenuCategoryResponseDto(
+    val id: Long,
+    val name: String
+)
+
 // menu-10: item returned by GET /api/vendor/menu-items
 data class MenuItemDto(
     val id: Long,
@@ -77,4 +88,10 @@ interface VendorMenuApi {
         @Path("id") id: Long,
         @Body request: UpdateAvailabilityRequestDto
     ): MenuItemDto
+
+    @GET("/api/vendor/categories")
+    suspend fun getCategories(): List<String>
+
+    @POST("/api/vendor/categories")
+    suspend fun createCategory(@Body request: CreateCategoryRequestDto): MenuCategoryResponseDto
 }

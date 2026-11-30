@@ -7,7 +7,8 @@ import jakarta.validation.constraints.Size
 data class CreateCategoryRequest(
     @field:NotBlank(message = "Category name is required")
     @field:Size(max = 60, message = "Category name must be at most 60 characters")
-    val name: String
+    val name: String,
+    val itemIds: List<Long> = emptyList()
 )
 
 data class MenuCategoryResponse(

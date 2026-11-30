@@ -57,7 +57,8 @@ fun VendorMenuScreen(
     viewModel: VendorMenuViewModel,
     kitchenName: String,
     onAddDishClick: () -> Unit = {},
-    onEditDishClick: (MenuItemDto) -> Unit = {}
+    onEditDishClick: (MenuItemDto) -> Unit = {},
+    onAddCategoryClick: () -> Unit = {}
 ) {
     val uiState by viewModel.uiState.collectAsState()
 
@@ -67,6 +68,7 @@ fun VendorMenuScreen(
         onRefresh = { viewModel.loadMenu(isRefresh = true) },
         onRetry = { viewModel.loadMenu(isRefresh = false) },
         onSelectCategory = viewModel::selectCategory,
+        onAddCategoryClick = onAddCategoryClick,
         onAddDishClick = onAddDishClick,
         onEditDishClick = onEditDishClick,
         onDeleteDishConfirm = { item -> viewModel.deleteMenuItem(item.id) },
@@ -82,15 +84,17 @@ private fun VendorMenuContent(
     onRefresh: () -> Unit,
     onRetry: () -> Unit,
     onSelectCategory: (String) -> Unit,
+    onAddCategoryClick: () -> Unit = {},
     onAddDishClick: () -> Unit = {},
     onEditDishClick: (MenuItemDto) -> Unit = {},
     onDeleteDishConfirm: (MenuItemDto) -> Unit = {},
     onToggleAvailability: (MenuItemDto, Boolean) -> Unit = { _, _ -> }
 ) {
     var itemToDelete by remember { mutableStateOf<MenuItemDto?>(null) }
+
     val categories = buildList {
         add(VendorMenuUiState.ALL_CATEGORIES)
-        uiState.items.map { it.category }.distinct().forEach { add(it) }
+        (uiState.categories + uiState.items.map { it.category }).distinct().forEach { add(it) }
     }
 
     val displayedItems = if (uiState.selectedCategory == VendorMenuUiState.ALL_CATEGORIES) {
@@ -137,7 +141,8 @@ private fun VendorMenuContent(
                         categories = categories,
                         items = uiState.items,
                         selectedCategory = uiState.selectedCategory,
-                        onSelectCategory = onSelectCategory
+                        onSelectCategory = onSelectCategory,
+                        onAddCategoryClick = onAddCategoryClick
                     )
                 }
 
@@ -366,7 +371,8 @@ private fun CategoryFilterRow(
     categories: List<String>,
     items: List<MenuItemDto>,
     selectedCategory: String,
-    onSelectCategory: (String) -> Unit
+    onSelectCategory: (String) -> Unit,
+    onAddCategoryClick: () -> Unit = {}
 ) {
     Row(
         modifier = Modifier
@@ -406,6 +412,18 @@ private fun CategoryFilterRow(
                 )
             )
         }
+        AssistChip(
+            onClick = onAddCategoryClick,
+            shape = RoundedCornerShape(50),
+            label = {
+                Text(
+                    text = "+ Category",
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = HarissaRed
+                )
+            }
+        )
     }
 }
 
