@@ -628,4 +628,82 @@ class VendorMenuViewModelTest {
 
         assertEquals("Sandwiches", viewModel.uiState.value.selectedCategory)
     }
+
+    // menu-07 (TAB-146): owner-only 403 error handling tests
+    @Test
+    fun `updateMenuItem shows ownership message on 403 Forbidden`() = runTest {
+        coEvery { repository.getMenuItems() } returns emptyList()
+        val forbidden = retrofit2.HttpException(
+            retrofit2.Response.error<Any>(
+                403,
+                okhttp3.ResponseBody.create(null, "Forbidden")
+            )
+        )
+        coEvery { repository.updateMenuItem(any(), any()) } throws forbidden
+
+        val viewModel = VendorMenuViewModel(repository)
+        advanceUntilIdle()
+
+        viewModel.updateMenuItem(
+            itemId = 99L,
+            name = "Tagine",
+            description = "",
+            priceText = "190",
+            category = "Trays & Feasts",
+            isAvailable = true,
+            onSuccess = {}
+        )
+        advanceUntilIdle()
+
+        assertEquals(
+            "You don't have permission to modify this menu item",
+            viewModel.uiState.value.formErrorMessage
+        )
+    }
+
+    @Test
+    fun `deleteMenuItem shows ownership message on 403 Forbidden`() = runTest {
+        coEvery { repository.getMenuItems() } returns emptyList()
+        val forbidden = retrofit2.HttpException(
+            retrofit2.Response.error<Any>(
+                403,
+                okhttp3.ResponseBody.create(null, "Forbidden")
+            )
+        )
+        coEvery { repository.deleteMenuItem(99L) } throws forbidden
+
+        val viewModel = VendorMenuViewModel(repository)
+        advanceUntilIdle()
+
+        viewModel.deleteMenuItem(99L)
+        advanceUntilIdle()
+
+        assertEquals(
+            "You don't have permission to modify this menu item",
+            viewModel.uiState.value.errorMessage
+        )
+    }
+
+    @Test
+    fun `toggleAvailability shows ownership message on 403 Forbidden`() = runTest {
+        coEvery { repository.getMenuItems() } returns emptyList()
+        val forbidden = retrofit2.HttpException(
+            retrofit2.Response.error<Any>(
+                403,
+                okhttp3.ResponseBody.create(null, "Forbidden")
+            )
+        )
+        coEvery { repository.updateAvailability(99L, false) } throws forbidden
+
+        val viewModel = VendorMenuViewModel(repository)
+        advanceUntilIdle()
+
+        viewModel.toggleAvailability(99L, false)
+        advanceUntilIdle()
+
+        assertEquals(
+            "You don't have permission to modify this menu item",
+            viewModel.uiState.value.errorMessage
+        )
+    }
 }
