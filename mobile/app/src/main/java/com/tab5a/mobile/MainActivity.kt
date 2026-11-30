@@ -107,6 +107,11 @@ class MainActivity : ComponentActivity() {
                             categories = menuState.categories,
                             isSubmitting = menuState.isSubmitting,
                             errorMessage = menuState.formErrorMessage,
+                            hasEditConflict = menuState.hasEditConflict,
+                            onReloadConflict = {
+                                leaveDishForm()
+                                vendorMenuViewModel.loadMenu(isRefresh = true)
+                            },
                             onBackClick = leaveDishForm,
                             onAddCategory = { name, onCreated ->
                                 vendorMenuViewModel.createCategory(name, onSuccess = onCreated)
@@ -131,6 +136,7 @@ class MainActivity : ComponentActivity() {
                                         category = category,
                                         isAvailable = isAvailable,
                                         allergens = allergens,
+                                        version = editingItem.version,
                                         onSuccess = leaveDishForm
                                     )
                                 }

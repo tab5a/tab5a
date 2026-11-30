@@ -23,6 +23,7 @@ data class VendorMenuUiState(
     val isSubmitting: Boolean = false,
     val errorMessage: String? = null,
     val formErrorMessage: String? = null,
+    val hasEditConflict: Boolean = false,
     val selectedCategory: String = ALL_CATEGORIES
 ) {
     companion object {
@@ -84,7 +85,7 @@ class VendorMenuViewModel(
     }
 
     fun clearFormError() {
-        _uiState.update { it.copy(formErrorMessage = null) }
+        _uiState.update { it.copy(formErrorMessage = null, hasEditConflict = false) }
     }
 
     // menu-01: validate form fields, create item on backend, and reload menu list
@@ -144,7 +145,7 @@ class VendorMenuViewModel(
         }
     }
 
-    // menu-02: validate form fields, update item on backend, and reload menu list
+    // menu-02 & menu-09: validate form fields, update item with version, and reload menu list
     fun updateMenuItem(
         itemId: Long,
         name: String,
@@ -153,6 +154,7 @@ class VendorMenuViewModel(
         category: String,
         isAvailable: Boolean,
         allergens: List<String> = emptyList(),
+        version: Long? = null,
         onSuccess: () -> Unit
     ) {
         val trimmedName = name.trim()
@@ -168,7 +170,7 @@ class VendorMenuViewModel(
         }
 
         viewModelScope.launch {
-            _uiState.update { it.copy(isSubmitting = true, formErrorMessage = null) }
+            _uiState.update { it.copy(isSubmitting = true, formErrorMessage = null, hasEditConflict = false) }
             try {
                 repository.updateMenuItem(
                     itemId,
@@ -178,7 +180,8 @@ class VendorMenuViewModel(
                         price = price,
                         category = category.trim().ifEmpty { "Single Portions" },
                         isAvailable = isAvailable,
-                        allergens = allergens
+                        allergens = allergens,
+                        version = version
                     )
                 )
                 val updatedItems = repository.getMenuItems()
@@ -186,17 +189,24 @@ class VendorMenuViewModel(
                     it.copy(
                         items = updatedItems,
                         isSubmitting = false,
-                        formErrorMessage = null
+                        formErrorMessage = null,
+                        hasEditConflict = false
                     )
                 }
                 onSuccess()
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
+                val isConflict = e is HttpException && e.code() == 409
                 _uiState.update {
                     it.copy(
                         isSubmitting = false,
-                        formErrorMessage = formatMenuError(e, "Failed to update dish")
+                        hasEditConflict = isConflict,
+                        formErrorMessage = if (isConflict) {
+                            "Item changed elsewhere, please reload"
+                        } else {
+                            formatMenuError(e, "Failed to update dish")
+                        }
                     )
                 }
             }
