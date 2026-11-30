@@ -72,6 +72,10 @@ class VendorMenuService(
             throw ResponseStatusException(HttpStatus.FORBIDDEN, "You do not own this menu item")
         }
 
+        if (request.version != null && request.version != item.version) {
+            throw ResponseStatusException(HttpStatus.CONFLICT, "Menu item was modified elsewhere, please reload")
+        }
+
         val trimmedName = request.name.trim()
         if (trimmedName.isEmpty()) {
             throw ResponseStatusException(HttpStatus.BAD_REQUEST, "Dish name is required")
