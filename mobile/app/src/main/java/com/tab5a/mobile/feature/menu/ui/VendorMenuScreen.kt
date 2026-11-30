@@ -21,6 +21,9 @@ import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -52,7 +55,8 @@ private val SoldOutOverlay = Color(0x991F2937)
 fun VendorMenuScreen(
     viewModel: VendorMenuViewModel,
     kitchenName: String,
-    onAddDishClick: () -> Unit = {}
+    onAddDishClick: () -> Unit = {},
+    onEditDishClick: (MenuItemDto) -> Unit = {}
 ) {
     val uiState by viewModel.uiState.collectAsState()
 
@@ -62,7 +66,9 @@ fun VendorMenuScreen(
         onRefresh = { viewModel.loadMenu(isRefresh = true) },
         onRetry = { viewModel.loadMenu(isRefresh = false) },
         onSelectCategory = viewModel::selectCategory,
-        onAddDishClick = onAddDishClick
+        onAddDishClick = onAddDishClick,
+        onEditDishClick = onEditDishClick,
+        onDeleteDishConfirm = { item -> viewModel.deleteMenuItem(item.id) }
     )
 }
 
@@ -74,8 +80,11 @@ private fun VendorMenuContent(
     onRefresh: () -> Unit,
     onRetry: () -> Unit,
     onSelectCategory: (String) -> Unit,
-    onAddDishClick: () -> Unit = {}
+    onAddDishClick: () -> Unit = {},
+    onEditDishClick: (MenuItemDto) -> Unit = {},
+    onDeleteDishConfirm: (MenuItemDto) -> Unit = {}
 ) {
+    var itemToDelete by remember { mutableStateOf<MenuItemDto?>(null) }
     val categories = buildList {
         add(VendorMenuUiState.ALL_CATEGORIES)
         uiState.items.map { it.category }.distinct().forEach { add(it) }
@@ -155,12 +164,50 @@ private fun VendorMenuContent(
                     }
                 } else {
                     items(displayedItems, key = { it.id }) { item ->
-                        MenuItemCard(item = item)
+                        MenuItemCard(
+                            item = item,
+                            onEditClick = { onEditDishClick(item) },
+                            onDeleteClick = { itemToDelete = item }
+                        )
                     }
                 }
             }
         }
     }
+    }
+
+    itemToDelete?.let { pendingItem ->
+        AlertDialog(
+            onDismissRequest = { itemToDelete = null },
+            title = {
+                Text(
+                    text = "Delete Dish",
+                    fontWeight = FontWeight.Bold,
+                    color = Tab5aTextPrimary
+                )
+            },
+            text = {
+                Text(
+                    text = "Remove \"${pendingItem.name}\" from your menu?",
+                    color = Tab5aTextSecondary
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        onDeleteDishConfirm(pendingItem)
+                        itemToDelete = null
+                    }
+                ) {
+                    Text("Delete", color = SoldOutRed, fontWeight = FontWeight.Bold)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { itemToDelete = null }) {
+                    Text("Cancel", color = Tab5aTextSecondary)
+                }
+            }
+        )
     }
 }
 
@@ -359,7 +406,11 @@ private fun CategoryFilterRow(
 }
 
 @Composable
-private fun MenuItemCard(item: MenuItemDto) {
+private fun MenuItemCard(
+    item: MenuItemDto,
+    onEditClick: () -> Unit = {},
+    onDeleteClick: () -> Unit = {}
+) {
     val isUnavailable = item.isSoldOut || !item.isAvailable
 
     Card(
@@ -436,6 +487,7 @@ private fun MenuItemCard(item: MenuItemDto) {
                             contentDescription = "Edit item",
                             tint = Tab5aTextSecondary,
                             modifier = Modifier
+                                .clickable(onClick = onEditClick)
                                 .padding(horizontal = 4.dp)
                                 .size(18.dp)
                         )
@@ -444,6 +496,7 @@ private fun MenuItemCard(item: MenuItemDto) {
                             contentDescription = "Delete item",
                             tint = Tab5aTextSecondary,
                             modifier = Modifier
+                                .clickable(onClick = onDeleteClick)
                                 .padding(start = 4.dp)
                                 .size(18.dp)
                         )
@@ -566,7 +619,6 @@ private fun VendorMenuScreenPreview() {
             name = "Authentic Egyptian Meat Tagine",
             description = "Savory earthenware braised beef with onions",
             price = 190.0,
-            prepTimeMinutes = 45,
             category = "Single Portions",
             imageKey = null,
             maxQuantityPerOrder = 4,
@@ -581,7 +633,6 @@ private fun VendorMenuScreenPreview() {
             name = "Family Weekend Feast",
             description = "Serves 5-6 • Kofta, Rice & Dips",
             price = 480.0,
-            prepTimeMinutes = 50,
             category = "Trays & Feasts",
             imageKey = null,
             maxQuantityPerOrder = 2,
@@ -596,7 +647,6 @@ private fun VendorMenuScreenPreview() {
             name = "Alexandrian Liver & Peppers",
             description = "Family tray with baladi bread",
             price = 150.0,
-            prepTimeMinutes = 30,
             category = "Trays & Feasts",
             imageKey = null,
             maxQuantityPerOrder = 2,

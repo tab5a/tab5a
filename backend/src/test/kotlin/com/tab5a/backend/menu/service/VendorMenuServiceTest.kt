@@ -1,14 +1,22 @@
 package com.tab5a.backend.menu.service
 
+import com.tab5a.backend.menu.dto.CreateMenuItemRequest
+import com.tab5a.backend.menu.dto.UpdateMenuItemRequest
 import com.tab5a.backend.menu.model.MenuItem
 import com.tab5a.backend.menu.repository.MenuItemRepository
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertNotNull
+import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
+import org.mockito.ArgumentMatchers.any
 import org.mockito.Mockito.`when`
 import org.mockito.Mockito.mock
 import org.mockito.Mockito.verify
+import org.springframework.http.HttpStatus
+import org.springframework.web.server.ResponseStatusException
 import java.math.BigDecimal
+import java.util.Optional
 
 class VendorMenuServiceTest {
 
@@ -23,7 +31,6 @@ class VendorMenuServiceTest {
             name = "Authentic Egyptian Meat Tagine",
             description = "Slow-cooked Baladi beef",
             price = BigDecimal("190.00"),
-            prepTimeMinutes = 45,
             category = "Trays & Feasts",
             isAvailable = true
         )
@@ -49,5 +56,211 @@ class VendorMenuServiceTest {
         val result = vendorMenuService.getVendorMenu(99L)
 
         assertTrue(result.isEmpty())
+    }
+
+    // menu-01 (TAB-111): service tests for adding a menu item
+    @Test
+    fun `createMenuItem saves item for vendor and returns response`() {
+        val request = CreateMenuItemRequest(
+            name = "Stuffed Vine Leaves",
+            description = "Herbed Egyptian spiced rice",
+            price = BigDecimal("130.00"),
+            category = "Single Portions",
+            imageKey = "dishes/vine-leaves.jpg",
+            maxQuantityPerOrder = 5,
+            isAvailable = true
+        )
+        `when`(menuItemRepository.save(any(MenuItem::class.java))).thenAnswer { invocation ->
+            val saved = invocation.getArgument<MenuItem>(0)
+            MenuItem(
+                id = 42L,
+                vendorId = saved.vendorId,
+                name = saved.name,
+                description = saved.description,
+                price = saved.price,
+                category = saved.category,
+                imageKey = saved.imageKey,
+                maxQuantityPerOrder = saved.maxQuantityPerOrder,
+                isSoldOut = saved.isSoldOut,
+                isAvailable = saved.isAvailable
+            )
+        }
+
+        val result = vendorMenuService.createMenuItem(5L, request)
+
+        assertEquals(42L, result.id)
+        assertEquals("Stuffed Vine Leaves", result.name)
+        assertEquals(BigDecimal("130.00"), result.price)
+        assertEquals("Single Portions", result.category)
+        assertEquals("dishes/vine-leaves.jpg", result.imageKey)
+        assertEquals(5, result.maxQuantityPerOrder)
+        assertTrue(result.isAvailable)
+        verify(menuItemRepository).save(any(MenuItem::class.java))
+    }
+
+    @Test
+    fun `createMenuItem rejects blank name`() {
+        val request = CreateMenuItemRequest(
+            name = "   ",
+            description = "Desc",
+            price = BigDecimal("50.00"),
+            category = "Single Portions"
+        )
+
+        assertThrows(ResponseStatusException::class.java) {
+            vendorMenuService.createMenuItem(5L, request)
+        }
+    }
+
+    @Test
+    fun `createMenuItem rejects non-positive price`() {
+        val request = CreateMenuItemRequest(
+            name = "Koshary",
+            description = "Classic bowl",
+            price = BigDecimal.ZERO,
+            category = "Single Portions"
+        )
+
+        assertThrows(ResponseStatusException::class.java) {
+            vendorMenuService.createMenuItem(5L, request)
+        }
+    }
+
+    // menu-02 (TAB-115): service tests for editing a menu item
+    @Test
+    fun `updateMenuItem updates item fields and returns response`() {
+        val existing = MenuItem(
+            id = 15L,
+            vendorId = 5L,
+            name = "Old Name",
+            description = "Old desc",
+            price = BigDecimal("100.00"),
+            category = "Single Portions",
+            isAvailable = true
+        )
+        `when`(menuItemRepository.findByIdAndDeletedAtIsNull(15L)).thenReturn(Optional.of(existing))
+        `when`(menuItemRepository.save(any(MenuItem::class.java))).thenAnswer { it.getArgument<MenuItem>(0) }
+
+        val request = UpdateMenuItemRequest(
+            name = "New Tagine",
+            description = "Updated description",
+            price = BigDecimal("210.00"),
+            category = "Trays & Feasts",
+            isAvailable = true
+        )
+
+        val result = vendorMenuService.updateMenuItem(5L, 15L, request)
+
+        assertEquals(15L, result.id)
+        assertEquals("New Tagine", result.name)
+        assertEquals("Updated description", result.description)
+        assertEquals(BigDecimal("210.00"), result.price)
+        assertEquals("Trays & Feasts", result.category)
+        verify(menuItemRepository).save(existing)
+    }
+
+    @Test
+    fun `updateMenuItem throws 404 when item not found`() {
+        `when`(menuItemRepository.findByIdAndDeletedAtIsNull(999L)).thenReturn(Optional.empty())
+
+        val ex = assertThrows(ResponseStatusException::class.java) {
+            vendorMenuService.updateMenuItem(
+                5L,
+                999L,
+                UpdateMenuItemRequest(name = "Tagine", price = BigDecimal("150.00"), category = "Single Portions")
+            )
+        }
+
+        assertEquals(HttpStatus.NOT_FOUND, ex.statusCode)
+    }
+
+    @Test
+    fun `updateMenuItem throws 403 when item belongs to another vendor`() {
+        val otherVendorItem = MenuItem(
+            id = 15L,
+            vendorId = 99L,
+            name = "Other Dish",
+            price = BigDecimal("100.00")
+        )
+        `when`(menuItemRepository.findByIdAndDeletedAtIsNull(15L)).thenReturn(Optional.of(otherVendorItem))
+
+        val ex = assertThrows(ResponseStatusException::class.java) {
+            vendorMenuService.updateMenuItem(
+                5L,
+                15L,
+                UpdateMenuItemRequest(name = "Hack", price = BigDecimal("10.00"), category = "Single Portions")
+            )
+        }
+
+        assertEquals(HttpStatus.FORBIDDEN, ex.statusCode)
+    }
+
+    @Test
+    fun `updateMenuItem rejects blank name or non-positive price`() {
+        val existing = MenuItem(id = 15L, vendorId = 5L, name = "Dish", price = BigDecimal("100.00"))
+        `when`(menuItemRepository.findByIdAndDeletedAtIsNull(15L)).thenReturn(Optional.of(existing))
+
+        assertThrows(ResponseStatusException::class.java) {
+            vendorMenuService.updateMenuItem(
+                5L,
+                15L,
+                UpdateMenuItemRequest(name = "  ", price = BigDecimal("100.00"), category = "Single Portions")
+            )
+        }
+        assertThrows(ResponseStatusException::class.java) {
+            vendorMenuService.updateMenuItem(
+                5L,
+                15L,
+                UpdateMenuItemRequest(name = "Dish", price = BigDecimal.ZERO, category = "Single Portions")
+            )
+        }
+    }
+
+    // menu-03 (TAB-119): service tests for soft-deleting a menu item
+    @Test
+    fun `deleteMenuItem sets deletedAt for vendor-owned item`() {
+        val existing = MenuItem(
+            id = 20L,
+            vendorId = 5L,
+            name = "Molokhia",
+            price = BigDecimal("175.00"),
+            category = "Single Portions"
+        )
+        `when`(menuItemRepository.findByIdAndDeletedAtIsNull(20L)).thenReturn(Optional.of(existing))
+        `when`(menuItemRepository.save(any(MenuItem::class.java))).thenAnswer { it.getArgument<MenuItem>(0) }
+
+        vendorMenuService.deleteMenuItem(5L, 20L)
+
+        assertNotNull(existing.deletedAt)
+        assertTrue(existing.isDeleted)
+        verify(menuItemRepository).save(existing)
+    }
+
+    @Test
+    fun `deleteMenuItem throws 404 when item not found`() {
+        `when`(menuItemRepository.findByIdAndDeletedAtIsNull(999L)).thenReturn(Optional.empty())
+
+        val ex = assertThrows(ResponseStatusException::class.java) {
+            vendorMenuService.deleteMenuItem(5L, 999L)
+        }
+
+        assertEquals(HttpStatus.NOT_FOUND, ex.statusCode)
+    }
+
+    @Test
+    fun `deleteMenuItem throws 403 when item belongs to another vendor`() {
+        val otherItem = MenuItem(
+            id = 20L,
+            vendorId = 99L,
+            name = "Other Dish",
+            price = BigDecimal("100.00")
+        )
+        `when`(menuItemRepository.findByIdAndDeletedAtIsNull(20L)).thenReturn(Optional.of(otherItem))
+
+        val ex = assertThrows(ResponseStatusException::class.java) {
+            vendorMenuService.deleteMenuItem(5L, 20L)
+        }
+
+        assertEquals(HttpStatus.FORBIDDEN, ex.statusCode)
     }
 }

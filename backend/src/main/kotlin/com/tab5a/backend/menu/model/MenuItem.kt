@@ -23,9 +23,6 @@ class MenuItem(
     @Column(nullable = false, precision = 10, scale = 2)
     var price: BigDecimal,
 
-    @Column(name = "prep_time_minutes", nullable = false)
-    var prepTimeMinutes: Int = 30,
-
     @Column(nullable = false, length = 60)
     var category: String = "Single Portions",
 

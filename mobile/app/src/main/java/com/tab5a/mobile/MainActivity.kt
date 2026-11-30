@@ -21,6 +21,7 @@ import com.tab5a.mobile.feature.auth.ui.LoginScreen
 import com.tab5a.mobile.feature.auth.ui.RoleHomeScreen
 import com.tab5a.mobile.feature.auth.ui.SignUpScreen
 import com.tab5a.mobile.feature.menu.VendorMenuViewModel
+import com.tab5a.mobile.feature.menu.ui.AddEditDishScreen
 import com.tab5a.mobile.feature.menu.ui.VendorMenuScreen
 
 class MainActivity : ComponentActivity() {
@@ -68,10 +69,62 @@ class MainActivity : ComponentActivity() {
 
             if (state.isLoggedIn) {
                 if (state.userRole.equals("VENDOR", ignoreCase = true)) {
-                    VendorMenuScreen(
-                        viewModel = vendorMenuViewModel,
-                        kitchenName = state.userName.ifBlank { state.userEmail }
-                    )
+                    var showDishForm by rememberSaveable { mutableStateOf(false) }
+                    var editingItemId by rememberSaveable { mutableStateOf<Long?>(null) }
+                    val menuState by vendorMenuViewModel.uiState.collectAsState()
+                    val editingItem = editingItemId?.let { id -> menuState.items.find { it.id == id } }
+
+                    if (showDishForm) {
+                        val leaveDishForm = {
+                            vendorMenuViewModel.clearFormError()
+                            showDishForm = false
+                            editingItemId = null
+                        }
+                        BackHandler(onBack = leaveDishForm)
+                        AddEditDishScreen(
+                            initialItem = editingItem,
+                            isSubmitting = menuState.isSubmitting,
+                            errorMessage = menuState.formErrorMessage,
+                            onBackClick = leaveDishForm,
+                            onSubmit = { name, description, priceText, category, isAvailable ->
+                                if (editingItem == null) {
+                                    vendorMenuViewModel.createMenuItem(
+                                        name = name,
+                                        description = description,
+                                        priceText = priceText,
+                                        category = category,
+                                        isAvailable = isAvailable,
+                                        onSuccess = leaveDishForm
+                                    )
+                                } else {
+                                    vendorMenuViewModel.updateMenuItem(
+                                        itemId = editingItem.id,
+                                        name = name,
+                                        description = description,
+                                        priceText = priceText,
+                                        category = category,
+                                        isAvailable = isAvailable,
+                                        onSuccess = leaveDishForm
+                                    )
+                                }
+                            }
+                        )
+                    } else {
+                        VendorMenuScreen(
+                            viewModel = vendorMenuViewModel,
+                            kitchenName = state.userName.ifBlank { state.userEmail },
+                            onAddDishClick = {
+                                vendorMenuViewModel.clearFormError()
+                                editingItemId = null
+                                showDishForm = true
+                            },
+                            onEditDishClick = { item ->
+                                vendorMenuViewModel.clearFormError()
+                                editingItemId = item.id
+                                showDishForm = true
+                            }
+                        )
+                    }
                 } else {
                     RoleHomeScreen(
                         viewModel = authViewModel,
