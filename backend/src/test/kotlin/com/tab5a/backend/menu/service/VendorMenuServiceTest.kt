@@ -456,4 +456,20 @@ class VendorMenuServiceTest {
 
         assertEquals(HttpStatus.BAD_REQUEST, ex.statusCode)
     }
+
+    // menu-07 (TAB-128): owner-only menu changes on batch category assignment
+    @Test
+    fun `createCategory throws 403 when itemIds includes another vendor item`() {
+        `when`(menuCategoryRepository.existsByVendorIdAndNameIgnoreCase(5L, "Specials")).thenReturn(false)
+        `when`(menuItemRepository.findAllById(listOf(20L))).thenReturn(
+            listOf(MenuItem(id = 20L, vendorId = 99L, name = "Other Vendor Dish", price = BigDecimal("120.00")))
+        )
+
+        val ex = assertThrows(ResponseStatusException::class.java) {
+            vendorMenuService.createCategory(5L, CreateCategoryRequest(name = "Specials", itemIds = listOf(20L)))
+        }
+
+        assertEquals(HttpStatus.FORBIDDEN, ex.statusCode)
+        verify(menuCategoryRepository, org.mockito.Mockito.never()).save(any())
+    }
 }

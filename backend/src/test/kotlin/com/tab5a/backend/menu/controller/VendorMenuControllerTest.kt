@@ -621,4 +621,69 @@ class VendorMenuControllerTest {
         )
             .andExpect(status().isForbidden)
     }
+
+    // menu-07 (TAB-128): controller tests for 403 when vendor does not own menu item
+    @Test
+    fun `PUT vendor menu item returns 403 when vendor does not own item`() {
+        val request = UpdateMenuItemRequest(
+            name = "Updated Meat Tagine",
+            price = BigDecimal("210.00"),
+            category = "Trays & Feasts"
+        )
+        `when`(vendorMenuService.updateMenuItem(7L, 99L, request))
+            .thenThrow(ResponseStatusException(HttpStatus.FORBIDDEN, "You do not own this menu item"))
+
+        val principal = AuthenticatedUser(uid = "uid-vendor", email = "vendor@test.com", userId = 7L, role = Role.VENDOR)
+        val auth = UsernamePasswordAuthenticationToken(
+            principal,
+            null,
+            listOf(SimpleGrantedAuthority("ROLE_VENDOR"))
+        )
+
+        mockMvc.perform(
+            put("/api/vendor/menu-items/99")
+                .with(authentication(auth))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""{"name":"Updated Meat Tagine","price":210.00,"category":"Trays & Feasts"}""")
+        )
+            .andExpect(status().isForbidden)
+    }
+
+    @Test
+    fun `DELETE vendor menu item returns 403 when vendor does not own item`() {
+        doThrow(ResponseStatusException(HttpStatus.FORBIDDEN, "You do not own this menu item"))
+            .`when`(vendorMenuService).deleteMenuItem(7L, 99L)
+
+        val principal = AuthenticatedUser(uid = "uid-vendor", email = "vendor@test.com", userId = 7L, role = Role.VENDOR)
+        val auth = UsernamePasswordAuthenticationToken(
+            principal,
+            null,
+            listOf(SimpleGrantedAuthority("ROLE_VENDOR"))
+        )
+
+        mockMvc.perform(delete("/api/vendor/menu-items/99").with(authentication(auth)))
+            .andExpect(status().isForbidden)
+    }
+
+    @Test
+    fun `PATCH vendor menu item availability returns 403 when vendor does not own item`() {
+        val request = UpdateAvailabilityRequest(isAvailable = false)
+        `when`(vendorMenuService.updateAvailability(7L, 99L, request))
+            .thenThrow(ResponseStatusException(HttpStatus.FORBIDDEN, "You do not own this menu item"))
+
+        val principal = AuthenticatedUser(uid = "uid-vendor", email = "vendor@test.com", userId = 7L, role = Role.VENDOR)
+        val auth = UsernamePasswordAuthenticationToken(
+            principal,
+            null,
+            listOf(SimpleGrantedAuthority("ROLE_VENDOR"))
+        )
+
+        mockMvc.perform(
+            patch("/api/vendor/menu-items/99/availability")
+                .with(authentication(auth))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""{"isAvailable":false}""")
+        )
+            .andExpect(status().isForbidden)
+    }
 }
