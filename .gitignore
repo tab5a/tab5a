@@ -53,3 +53,4 @@ google-services.json
 
 # Reference Chats (keep repo lightweight)
 docs/chat_references/
+.serena/
