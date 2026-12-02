@@ -445,4 +445,12 @@ class AuthViewModel(
             }
         }
     }
+
+    // vend-06 (TAB-168): refresh backend user role (e.g., CUSTOMER -> VENDOR after approval)
+    fun refreshUserRole() {
+        val user = auth.currentUser ?: return
+        viewModelScope.launch {
+            syncWithBackend(user, showFailure = false)
+        }
+    }
 }

@@ -15,6 +15,8 @@ import com.google.android.gms.auth.api.signin.GoogleSignInClient
 import com.google.android.gms.auth.api.signin.GoogleSignInOptions
 import com.google.android.gms.auth.api.signin.GoogleSignInStatusCodes
 import com.google.android.gms.common.api.ApiException
+import com.tab5a.mobile.feature.admin.applications.AdminVendorApplicationsViewModel
+import com.tab5a.mobile.feature.admin.applications.ui.AdminVendorApplicationsScreen
 import com.tab5a.mobile.feature.auth.AuthViewModel
 import com.tab5a.mobile.feature.auth.ui.ForgotPasswordScreen
 import com.tab5a.mobile.feature.auth.ui.LoginScreen
@@ -23,10 +25,14 @@ import com.tab5a.mobile.feature.auth.ui.SignUpScreen
 import com.tab5a.mobile.feature.menu.VendorMenuViewModel
 import com.tab5a.mobile.feature.menu.ui.AddEditDishScreen
 import com.tab5a.mobile.feature.menu.ui.VendorMenuScreen
+import com.tab5a.mobile.feature.onboarding.VendorOnboardingViewModel
+import com.tab5a.mobile.feature.onboarding.ui.BecomeVendorScreen
 
 class MainActivity : ComponentActivity() {
     private val authViewModel: AuthViewModel by viewModels()
     private val vendorMenuViewModel: VendorMenuViewModel by viewModels()
+    private val vendorOnboardingViewModel: VendorOnboardingViewModel by viewModels()
+    private val adminVendorApplicationsViewModel: AdminVendorApplicationsViewModel by viewModels()
 
     // auth-03: google account picker. the web client id is generated from google-services.json
     private val googleSignInClient: GoogleSignInClient by lazy {
@@ -59,11 +65,15 @@ class MainActivity : ComponentActivity() {
             val state by authViewModel.uiState.collectAsState()
             var showSignUp by rememberSaveable { mutableStateOf(false) }
             var showForgotPassword by rememberSaveable { mutableStateOf(false) }
+            var showBecomeVendor by rememberSaveable { mutableStateOf(false) }
 
             LaunchedEffect(state.isLoggedIn) {
                 if (state.isLoggedIn) {
                     showSignUp = false
                     showForgotPassword = false
+                } else {
+                    showBecomeVendor = false
+                    vendorOnboardingViewModel.reset()
                 }
             }
 
@@ -125,9 +135,34 @@ class MainActivity : ComponentActivity() {
                             }
                         )
                     }
+                } else if (state.userRole.equals("ADMIN", ignoreCase = true)) {
+                    AdminVendorApplicationsScreen(
+                        viewModel = adminVendorApplicationsViewModel,
+                        onLogoutClick = { authViewModel.logout() }
+                    )
+                } else if (showBecomeVendor) {
+                    val leaveOnboarding = {
+                        vendorOnboardingViewModel.clearMessages()
+                        showBecomeVendor = false
+                    }
+                    BackHandler(onBack = leaveOnboarding)
+                    BecomeVendorScreen(
+                        viewModel = vendorOnboardingViewModel,
+                        onBackClick = leaveOnboarding,
+                        onEnterVendorMode = {
+                            showBecomeVendor = false
+                            authViewModel.refreshUserRole()
+                        }
+                    )
                 } else {
                     RoleHomeScreen(
                         viewModel = authViewModel,
+                        onboardingViewModel = vendorOnboardingViewModel,
+                        onBecomeVendorClick = {
+                            vendorOnboardingViewModel.clearMessages()
+                            showBecomeVendor = true
+                        },
+                        onEnterVendorMode = { authViewModel.refreshUserRole() },
                         onLogout = { /* stays on login */ }
                     )
                 }
