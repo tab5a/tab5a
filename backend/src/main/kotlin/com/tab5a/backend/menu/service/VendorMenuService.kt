@@ -92,4 +92,17 @@ class VendorMenuService(
         item.updatedAt = now
         menuItemRepository.save(item)
     }
+
+    fun verifyItemOwnership(vendorId: Long, itemId: Long) {
+        val item = menuItemRepository.findById(itemId)
+            .orElseThrow { ResponseStatusException(HttpStatus.NOT_FOUND, "Menu item not found") }
+
+        if (item.isDeleted) {
+            throw ResponseStatusException(HttpStatus.NOT_FOUND, "Menu item not found")
+        }
+
+        if (item.vendorId != vendorId) {
+            throw ResponseStatusException(HttpStatus.FORBIDDEN, "You do not own this menu item")
+        }
+    }
 }

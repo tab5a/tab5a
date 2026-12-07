@@ -6,6 +6,7 @@ import com.tab5a.backend.identity.repository.UserRepository
 import com.tab5a.backend.menu.dto.CreateMenuItemRequest
 import com.tab5a.backend.menu.dto.MenuItemResponse
 import com.tab5a.backend.menu.dto.UpdateMenuItemRequest
+import com.tab5a.backend.menu.service.ImageValidationService
 import com.tab5a.backend.menu.service.VendorMenuService
 import com.tab5a.backend.security.AuthenticatedUser
 import com.tab5a.backend.security.SecurityConfig
@@ -42,6 +43,9 @@ class VendorMenuControllerTest {
 
     @MockBean
     private lateinit var vendorMenuService: VendorMenuService
+
+    @MockBean
+    private lateinit var imageValidationService: ImageValidationService
 
     @MockBean
     private lateinit var firebaseAuth: FirebaseAuth
