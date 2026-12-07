@@ -7,6 +7,9 @@ import retrofit2.http.GET
 import retrofit2.http.POST
 import retrofit2.http.PUT
 import retrofit2.http.Path
+import okhttp3.MultipartBody
+import retrofit2.http.Multipart
+import retrofit2.http.Part
 
 // menu-01: request payload for POST /api/vendor/menu-items
 data class CreateMenuItemRequestDto(
@@ -47,6 +50,14 @@ data class MenuItemDto(
     val updatedAt: String
 )
 
+// IMG-01 Validate uploaded image
+data class ImageValidationResponseDto(
+    val message: String,
+    val contentType: String,
+    val width: Int,
+    val height: Int
+)
+
 interface VendorMenuApi {
     @GET("/api/vendor/menu-items")
     suspend fun getMenuItems(): List<MenuItemDto>
@@ -62,4 +73,11 @@ interface VendorMenuApi {
 
     @DELETE("/api/vendor/menu-items/{id}")
     suspend fun deleteMenuItem(@Path("id") id: Long): Response<Unit>
+
+    @Multipart
+    @POST("/api/vendor/menu-items/{id}/image")
+    suspend fun uploadMenuItemImage(
+        @Path("id") id: Long,
+        @Part file: MultipartBody.Part
+    ): ImageValidationResponseDto
 }

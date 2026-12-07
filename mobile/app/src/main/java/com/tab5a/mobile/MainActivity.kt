@@ -96,7 +96,7 @@ class MainActivity : ComponentActivity() {
                             isSubmitting = menuState.isSubmitting,
                             errorMessage = menuState.formErrorMessage,
                             onBackClick = leaveDishForm,
-                            onSubmit = { name, description, priceText, category, isAvailable ->
+                            onSubmit = { name, description, priceText, category, isAvailable , image ->
                                 if (editingItem == null) {
                                     vendorMenuViewModel.createMenuItem(
                                         name = name,
@@ -104,6 +104,7 @@ class MainActivity : ComponentActivity() {
                                         priceText = priceText,
                                         category = category,
                                         isAvailable = isAvailable,
+                                        image = image,
                                         onSuccess = leaveDishForm
                                     )
                                 } else {
@@ -114,6 +115,7 @@ class MainActivity : ComponentActivity() {
                                         priceText = priceText,
                                         category = category,
                                         isAvailable = isAvailable,
+                                        image = image,
                                         onSuccess = leaveDishForm
                                     )
                                 }

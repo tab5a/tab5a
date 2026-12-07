@@ -28,6 +28,8 @@ data class VendorMenuUiState(
     }
 }
 
+class DishImage(val bytes: ByteArray, val mimeType: String)
+
 // viewmodel for vendor menu table and server reload (menu-10)
 class VendorMenuViewModel(
     private val repository: VendorMenuRepository = VendorMenuRepository(ApiClient.vendorMenuApi)
@@ -78,16 +80,21 @@ class VendorMenuViewModel(
     }
 
     fun clearFormError() {
+        createdItemId = null
         _uiState.update { it.copy(formErrorMessage = null) }
     }
 
     // menu-01: validate form fields, create item on backend, and reload menu list
+    // remembers a saved dish whose photo upload failed
+    private var createdItemId: Long? = null
+
     fun createMenuItem(
         name: String,
         description: String,
         priceText: String,
         category: String,
         isAvailable: Boolean,
+        image: DishImage? = null,
         onSuccess: () -> Unit
     ) {
         val trimmedName = name.trim()
@@ -104,33 +111,55 @@ class VendorMenuViewModel(
 
         viewModelScope.launch {
             _uiState.update { it.copy(isSubmitting = true, formErrorMessage = null) }
+            var dishSaved = false
             try {
-                repository.createMenuItem(
-                    CreateMenuItemRequestDto(
-                        name = trimmedName,
-                        description = description.trim(),
-                        price = price,
-                        category = category.trim().ifEmpty { "Single Portions" },
-                        isAvailable = isAvailable
-                    )
-                )
-                val updatedItems = repository.getMenuItems()
-                _uiState.update {
-                    it.copy(
-                        items = updatedItems,
-                        isSubmitting = false,
-                        formErrorMessage = null
-                    )
+                val cleanDescription = description.trim()
+                val cleanCategory = category.trim().ifEmpty { "Single Portions" }
+                val existingId = createdItemId
+
+                // 1. save the dish (update it if this is a retry)
+                val savedId = if (existingId == null) {
+                    repository.createMenuItem(
+                        CreateMenuItemRequestDto(
+                            name = trimmedName,
+                            description = cleanDescription,
+                            price = price,
+                            category = cleanCategory,
+                            isAvailable = isAvailable
+                        )
+                    ).id
+                } else {
+                    repository.updateMenuItem(
+                        existingId,
+                        UpdateMenuItemRequestDto(
+                            name = trimmedName,
+                            description = cleanDescription,
+                            price = price,
+                            category = cleanCategory,
+                            isAvailable = isAvailable
+                        )
+                    ).id
                 }
+                createdItemId = savedId
+                dishSaved = true
+
+                val updatedItems = repository.getMenuItems()
+                _uiState.update { it.copy(items = updatedItems) }
+
+                // 2. upload the photo
+                if (image != null) {
+                    repository.uploadMenuItemImage(savedId, image.bytes, image.mimeType)
+                }
+
+                createdItemId = null
+                _uiState.update { it.copy(isSubmitting = false) }
                 onSuccess()
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
+                val prefix = if (dishSaved) "Dish saved, but photo failed" else "Failed to save dish"
                 _uiState.update {
-                    it.copy(
-                        isSubmitting = false,
-                        formErrorMessage = e.message ?: "Failed to save dish"
-                    )
+                    it.copy(isSubmitting = false, formErrorMessage = "$prefix: ${e.message}")
                 }
             }
         }
@@ -144,6 +173,7 @@ class VendorMenuViewModel(
         priceText: String,
         category: String,
         isAvailable: Boolean,
+        image: DishImage? = null,
         onSuccess: () -> Unit
     ) {
         val trimmedName = name.trim()
@@ -171,6 +201,11 @@ class VendorMenuViewModel(
                         isAvailable = isAvailable
                     )
                 )
+
+                if (image != null) {
+                    repository.uploadMenuItemImage(itemId, image.bytes, image.mimeType)
+                }
+
                 val updatedItems = repository.getMenuItems()
                 _uiState.update {
                     it.copy(

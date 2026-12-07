@@ -12,7 +12,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
-import androidx.compose.material.icons.filled.Add
+import com.tab5a.mobile.feature.menu.DishImage
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.*
@@ -31,6 +31,12 @@ import androidx.compose.ui.unit.sp
 import com.tab5a.mobile.core.network.MenuItemDto
 import com.tab5a.mobile.ui.theme.*
 import java.util.Locale
+import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.ui.platform.LocalContext
+import com.tab5a.mobile.feature.menu.DishImageValidator
+import com.tab5a.mobile.feature.menu.ImageValidationResult
 
 private val FormWarmBg = Color(0xFFFAF8F5)
 private val FormWarmBorder = Color(0xFFECE6DF)
@@ -50,7 +56,8 @@ fun AddEditDishScreen(
         description: String,
         priceText: String,
         category: String,
-        isAvailable: Boolean
+        isAvailable: Boolean,
+        image: DishImage?
     ) -> Unit
 ) {
     AddEditDishContent(
@@ -77,7 +84,8 @@ private fun AddEditDishContent(
         description: String,
         priceText: String,
         category: String,
-        isAvailable: Boolean
+        isAvailable: Boolean,
+        image: DishImage?
     ) -> Unit
 ) {
     val initialPrice = initialItem?.price?.let { price ->
@@ -89,6 +97,29 @@ private fun AddEditDishContent(
     var description by rememberSaveable(initialItem?.id) { mutableStateOf(initialItem?.description ?: "") }
     var priceText by rememberSaveable(initialItem?.id) { mutableStateOf(initialPrice) }
     var isAvailable by rememberSaveable(initialItem?.id) { mutableStateOf(initialItem?.isAvailable ?: true) }
+
+    val context = LocalContext.current
+    var selectedImageUri by rememberSaveable(initialItem?.id) { mutableStateOf<Uri?>(null) }
+    var imageError by rememberSaveable(initialItem?.id) { mutableStateOf<String?>(null) }
+    var selectedMimeType by rememberSaveable(initialItem?.id) { mutableStateOf<String?>(null) }
+
+    val imagePickerLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument()
+    ) { uri: Uri? ->
+        if (uri != null) {
+            when (val result = DishImageValidator.validate(context, uri)) {
+                is ImageValidationResult.Valid -> {
+                    selectedImageUri = result.uri
+                    selectedMimeType = result.mimeType
+                    imageError = null
+                }
+                is ImageValidationResult.Invalid -> {
+                    selectedImageUri = null
+                    imageError = result.message
+                }
+            }
+        }
+    }
 
     val defaultCategories = listOf("Single Portions", "Trays & Feasts", "Desserts")
 
@@ -136,46 +167,14 @@ private fun AddEditDishContent(
                     .padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
-                // TODO(menu-images): wire dish photo upload picker (TAB-15)
-                Surface(
-                    color = Color.White,
-                    shape = RoundedCornerShape(16.dp),
-                    border = BorderStroke(1.dp, FormWarmBorder),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(20.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally
-                    ) {
-                        Surface(
-                            color = FormSoftPeach,
-                            shape = CircleShape,
-                            modifier = Modifier.size(48.dp)
-                        ) {
-                            Box(contentAlignment = Alignment.Center) {
-                                Icon(
-                                    imageVector = Icons.Default.Add,
-                                    contentDescription = "Upload photo",
-                                    tint = HarissaRed
-                                )
-                            }
-                        }
-                        Spacer(modifier = Modifier.height(8.dp))
-                        Text(
-                            text = "Dish Photo (Coming Soon)",
-                            fontSize = 14.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = Tab5aTextPrimary
-                        )
-                        Text(
-                            text = "Handled by the Menu Images epic",
-                            fontSize = 12.sp,
-                            color = Tab5aTextSecondary
-                        )
+                DishPhotoUploadCard(
+                    selectedImageUri = selectedImageUri,
+                    imageError = imageError,
+                    enabled = !isSubmitting,
+                    onPickImageClick = {
+                        imagePickerLauncher.launch(arrayOf("image/jpeg", "image/png"))
                     }
-                }
+                )
 
                 if (errorMessage != null) {
                     Card(
@@ -385,7 +384,20 @@ private fun AddEditDishContent(
 
                 Button(
                     onClick = {
-                        onSubmit(name, description, priceText, category, isAvailable)
+                        val uri = selectedImageUri
+                        val mimeType = selectedMimeType
+                        var image: DishImage? = null
+                        if (uri != null && mimeType != null) {
+                            val bytes = runCatching {
+                                context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
+                            }.getOrNull()
+                            if (bytes == null) {
+                                imageError = "Couldn't read the photo. Please pick it again."
+                                return@Button
+                            }
+                            image = DishImage(bytes, mimeType)
+                        }
+                        onSubmit(name, description, priceText, category, isAvailable, image)
                     },
                     enabled = !isSubmitting,
                     colors = ButtonDefaults.buttonColors(containerColor = Color.Transparent),
@@ -439,6 +451,6 @@ private fun AddEditDishScreenPreview() {
         isSubmitting = false,
         errorMessage = null,
         onBackClick = {},
-        onSubmit = { _, _, _, _, _ -> }
+        onSubmit = { _, _, _, _, _, _ -> }
     )
 }
