@@ -4,10 +4,12 @@ import retrofit2.Response
 import retrofit2.http.Body
 import retrofit2.http.DELETE
 import retrofit2.http.GET
-import retrofit2.http.PATCH
 import retrofit2.http.POST
 import retrofit2.http.PUT
 import retrofit2.http.Path
+import okhttp3.MultipartBody
+import retrofit2.http.Multipart
+import retrofit2.http.Part
 
 // menu-01: request payload for POST /api/vendor/menu-items
 data class CreateMenuItemRequestDto(
@@ -17,8 +19,7 @@ data class CreateMenuItemRequestDto(
     val category: String = "Single Portions",
     val imageKey: String? = null,
     val maxQuantityPerOrder: Int? = null,
-    val isAvailable: Boolean = true,
-    val allergens: List<String> = emptyList()
+    val isAvailable: Boolean = true
 )
 
 // menu-02: request payload for PUT /api/vendor/menu-items/{id}
@@ -29,26 +30,7 @@ data class UpdateMenuItemRequestDto(
     val category: String = "Single Portions",
     val imageKey: String? = null,
     val maxQuantityPerOrder: Int? = null,
-    val isAvailable: Boolean = true,
-    val allergens: List<String> = emptyList(),
-    // optimistic locking version for conflict detection (menu-09)
-    val version: Long? = null
-)
-
-// menu-04: request payload for PATCH /api/vendor/menu-items/{id}/availability
-data class UpdateAvailabilityRequestDto(
-    val isAvailable: Boolean
-)
-
-// menu-05: request and response dtos for vendor categories
-data class CreateCategoryRequestDto(
-    val name: String,
-    val itemIds: List<Long> = emptyList()
-)
-
-data class MenuCategoryResponseDto(
-    val id: Long,
-    val name: String
+    val isAvailable: Boolean = true
 )
 
 // menu-10: item returned by GET /api/vendor/menu-items
@@ -63,10 +45,17 @@ data class MenuItemDto(
     val maxQuantityPerOrder: Int?,
     val isSoldOut: Boolean,
     val isAvailable: Boolean,
-    val allergens: List<String> = emptyList(),
     val version: Long,
     val createdAt: String,
     val updatedAt: String
+)
+
+// IMG-01 Validate uploaded image
+data class ImageValidationResponseDto(
+    val message: String,
+    val contentType: String,
+    val width: Int,
+    val height: Int
 )
 
 interface VendorMenuApi {
@@ -85,15 +74,10 @@ interface VendorMenuApi {
     @DELETE("/api/vendor/menu-items/{id}")
     suspend fun deleteMenuItem(@Path("id") id: Long): Response<Unit>
 
-    @PATCH("/api/vendor/menu-items/{id}/availability")
-    suspend fun updateAvailability(
+    @Multipart
+    @POST("/api/vendor/menu-items/{id}/image")
+    suspend fun uploadMenuItemImage(
         @Path("id") id: Long,
-        @Body request: UpdateAvailabilityRequestDto
-    ): MenuItemDto
-
-    @GET("/api/vendor/categories")
-    suspend fun getCategories(): List<String>
-
-    @POST("/api/vendor/categories")
-    suspend fun createCategory(@Body request: CreateCategoryRequestDto): MenuCategoryResponseDto
+        @Part file: MultipartBody.Part
+    ): ImageValidationResponseDto
 }
