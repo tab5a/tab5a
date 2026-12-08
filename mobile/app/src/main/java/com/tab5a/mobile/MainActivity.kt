@@ -15,9 +15,9 @@ import com.google.android.gms.auth.api.signin.GoogleSignInClient
 import com.google.android.gms.auth.api.signin.GoogleSignInOptions
 import com.google.android.gms.auth.api.signin.GoogleSignInStatusCodes
 import com.google.android.gms.common.api.ApiException
-import com.tab5a.mobile.feature.admin.applications.AdminVendorApplicationsViewModel
-import com.tab5a.mobile.feature.admin.applications.ui.AdminVendorApplicationsScreen
 import com.tab5a.mobile.feature.admin.identity.AdminIdentityViewModel
+import com.tab5a.mobile.feature.admin.ui.AdminHomeScreen
+import com.tab5a.mobile.feature.admin.users.AdminUsersViewModel
 import com.tab5a.mobile.feature.auth.AuthViewModel
 import com.tab5a.mobile.feature.auth.ui.ForgotPasswordScreen
 import com.tab5a.mobile.feature.auth.ui.LoginScreen
@@ -34,8 +34,8 @@ class MainActivity : ComponentActivity() {
     private val authViewModel: AuthViewModel by viewModels()
     private val vendorMenuViewModel: VendorMenuViewModel by viewModels()
     private val vendorOnboardingViewModel: VendorOnboardingViewModel by viewModels()
-    private val adminVendorApplicationsViewModel: AdminVendorApplicationsViewModel by viewModels()
     private val adminIdentityViewModel: AdminIdentityViewModel by viewModels()
+    private val adminUsersViewModel: AdminUsersViewModel by viewModels()
 
     // auth-03: google account picker. the web client id is generated from google-services.json
     private val googleSignInClient: GoogleSignInClient by lazy {
@@ -175,11 +175,12 @@ class MainActivity : ComponentActivity() {
                         )
                     }
                 } else if (state.userRole.equals("ADMIN", ignoreCase = true)) {
-                    AdminVendorApplicationsScreen(
-                        viewModel = adminVendorApplicationsViewModel,
+                    AdminHomeScreen(
                         identityViewModel = adminIdentityViewModel,
+                        usersViewModel = adminUsersViewModel,
                         onLogoutClick = {
                             adminIdentityViewModel.clearIdentity()
+                            adminUsersViewModel.clear()
                             authViewModel.logout()
                         }
                     )
