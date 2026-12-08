@@ -706,4 +706,78 @@ class VendorMenuViewModelTest {
             viewModel.uiState.value.errorMessage
         )
     }
+
+    // menu-09 (TAB-148): conflicting edit detection (409 Conflict) tests
+    @Test
+    fun `updateMenuItem passes version and sets conflict prompt on 409`() = runTest {
+        coEvery { repository.getMenuItems() } returns emptyList()
+        val conflict = retrofit2.HttpException(
+            retrofit2.Response.error<Any>(
+                409,
+                okhttp3.ResponseBody.create(null, "Conflict")
+            )
+        )
+        coEvery { repository.updateMenuItem(any(), any()) } throws conflict
+
+        val viewModel = VendorMenuViewModel(repository)
+        advanceUntilIdle()
+
+        var succeeded = false
+        viewModel.updateMenuItem(
+            itemId = 5L,
+            name = "Tagine",
+            description = "",
+            priceText = "190",
+            category = "Trays & Feasts",
+            isAvailable = true,
+            version = 2L,
+            onSuccess = { succeeded = true }
+        )
+        advanceUntilIdle()
+
+        assertFalse(succeeded)
+        assertTrue(viewModel.uiState.value.hasEditConflict)
+        assertEquals(
+            "Item changed elsewhere, please reload",
+            viewModel.uiState.value.formErrorMessage
+        )
+        coVerify {
+            repository.updateMenuItem(
+                5L,
+                match { it.version == 2L }
+            )
+        }
+    }
+
+    @Test
+    fun `clearFormError resets hasEditConflict flag`() = runTest {
+        coEvery { repository.getMenuItems() } returns emptyList()
+        val conflict = retrofit2.HttpException(
+            retrofit2.Response.error<Any>(
+                409,
+                okhttp3.ResponseBody.create(null, "Conflict")
+            )
+        )
+        coEvery { repository.updateMenuItem(any(), any()) } throws conflict
+
+        val viewModel = VendorMenuViewModel(repository)
+        advanceUntilIdle()
+
+        viewModel.updateMenuItem(
+            itemId = 5L,
+            name = "Tagine",
+            description = "",
+            priceText = "190",
+            category = "Trays & Feasts",
+            isAvailable = true,
+            version = 2L,
+            onSuccess = {}
+        )
+        advanceUntilIdle()
+        assertTrue(viewModel.uiState.value.hasEditConflict)
+
+        viewModel.clearFormError()
+        assertFalse(viewModel.uiState.value.hasEditConflict)
+        assertNull(viewModel.uiState.value.formErrorMessage)
+    }
 }
