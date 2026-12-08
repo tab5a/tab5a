@@ -29,4 +29,6 @@ object ApiClient {
 
     val adminVendorApplicationsApi: AdminVendorApplicationsApi =
         retrofit.create(AdminVendorApplicationsApi::class.java)
+
+    val cartApi: CartApi = retrofit.create(CartApi::class.java)
 }

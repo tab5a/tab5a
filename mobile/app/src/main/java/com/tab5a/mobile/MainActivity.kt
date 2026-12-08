@@ -22,6 +22,8 @@ import com.tab5a.mobile.feature.auth.ui.ForgotPasswordScreen
 import com.tab5a.mobile.feature.auth.ui.LoginScreen
 import com.tab5a.mobile.feature.auth.ui.RoleHomeScreen
 import com.tab5a.mobile.feature.auth.ui.SignUpScreen
+import com.tab5a.mobile.feature.cart.CartViewModel
+import com.tab5a.mobile.feature.cart.ui.CartScreen
 import com.tab5a.mobile.feature.menu.VendorMenuViewModel
 import com.tab5a.mobile.feature.menu.ui.AddEditDishScreen
 import com.tab5a.mobile.feature.menu.ui.CreateCategoryScreen
@@ -34,6 +36,7 @@ class MainActivity : ComponentActivity() {
     private val vendorMenuViewModel: VendorMenuViewModel by viewModels()
     private val vendorOnboardingViewModel: VendorOnboardingViewModel by viewModels()
     private val adminVendorApplicationsViewModel: AdminVendorApplicationsViewModel by viewModels()
+    private val cartViewModel: CartViewModel by viewModels()
 
     // auth-03: google account picker. the web client id is generated from google-services.json
     private val googleSignInClient: GoogleSignInClient by lazy {
@@ -67,14 +70,20 @@ class MainActivity : ComponentActivity() {
             var showSignUp by rememberSaveable { mutableStateOf(false) }
             var showForgotPassword by rememberSaveable { mutableStateOf(false) }
             var showBecomeVendor by rememberSaveable { mutableStateOf(false) }
+            var showCart by rememberSaveable { mutableStateOf(false) }
 
             LaunchedEffect(state.isLoggedIn) {
                 if (state.isLoggedIn) {
                     showSignUp = false
                     showForgotPassword = false
+                    if (state.userRole.equals("CUSTOMER", ignoreCase = true)) {
+                        cartViewModel.loadCart()
+                    }
                 } else {
                     showBecomeVendor = false
+                    showCart = false
                     vendorOnboardingViewModel.reset()
+                    cartViewModel.reset()
                 }
             }
 
@@ -191,10 +200,19 @@ class MainActivity : ComponentActivity() {
                             authViewModel.refreshUserRole()
                         }
                     )
+                } else if (showCart) {
+                    BackHandler(onBack = { showCart = false })
+                    CartScreen(
+                        viewModel = cartViewModel,
+                        onBackClick = { showCart = false }
+                    )
                 } else {
+                    val cartState by cartViewModel.uiState.collectAsState()
                     RoleHomeScreen(
                         viewModel = authViewModel,
                         onboardingViewModel = vendorOnboardingViewModel,
+                        cartItemCount = cartState.cart.itemCount,
+                        onOpenCartClick = { showCart = true },
                         onBecomeVendorClick = {
                             vendorOnboardingViewModel.clearMessages()
                             showBecomeVendor = true
