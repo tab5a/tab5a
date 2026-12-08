@@ -24,6 +24,7 @@ import com.tab5a.mobile.feature.auth.ui.RoleHomeScreen
 import com.tab5a.mobile.feature.auth.ui.SignUpScreen
 import com.tab5a.mobile.feature.menu.VendorMenuViewModel
 import com.tab5a.mobile.feature.menu.ui.AddEditDishScreen
+import com.tab5a.mobile.feature.menu.ui.CreateCategoryScreen
 import com.tab5a.mobile.feature.menu.ui.VendorMenuScreen
 import com.tab5a.mobile.feature.onboarding.VendorOnboardingViewModel
 import com.tab5a.mobile.feature.onboarding.ui.BecomeVendorScreen
@@ -80,11 +81,31 @@ class MainActivity : ComponentActivity() {
             if (state.isLoggedIn) {
                 if (state.userRole.equals("VENDOR", ignoreCase = true)) {
                     var showDishForm by rememberSaveable { mutableStateOf(false) }
+                    var showCreateCategory by rememberSaveable { mutableStateOf(false) }
                     var editingItemId by rememberSaveable { mutableStateOf<Long?>(null) }
                     val menuState by vendorMenuViewModel.uiState.collectAsState()
                     val editingItem = editingItemId?.let { id -> menuState.items.find { it.id == id } }
 
-                    if (showDishForm) {
+                    if (showCreateCategory) {
+                        val leaveCreateCategory = {
+                            vendorMenuViewModel.clearFormError()
+                            showCreateCategory = false
+                        }
+                        BackHandler(onBack = leaveCreateCategory)
+                        CreateCategoryScreen(
+                            items = menuState.items,
+                            isSubmitting = menuState.isSubmitting,
+                            errorMessage = menuState.formErrorMessage,
+                            onBackClick = leaveCreateCategory,
+                            onSaveCategory = { name, itemIds ->
+                                vendorMenuViewModel.createCategory(
+                                    name = name,
+                                    itemIds = itemIds,
+                                    onSuccess = { leaveCreateCategory() }
+                                )
+                            }
+                        )
+                    } else if (showDishForm) {
                         val leaveDishForm = {
                             vendorMenuViewModel.clearFormError()
                             showDishForm = false
@@ -93,9 +114,13 @@ class MainActivity : ComponentActivity() {
                         BackHandler(onBack = leaveDishForm)
                         AddEditDishScreen(
                             initialItem = editingItem,
+                            categories = menuState.categories,
                             isSubmitting = menuState.isSubmitting,
                             errorMessage = menuState.formErrorMessage,
                             onBackClick = leaveDishForm,
+                            onAddCategory = { name, onCreated ->
+                                vendorMenuViewModel.createCategory(name, onSuccess = onCreated)
+                            },
                             onSubmit = { name, description, priceText, category, isAvailable, allergens ->
                                 if (editingItem == null) {
                                     vendorMenuViewModel.createMenuItem(
@@ -134,6 +159,10 @@ class MainActivity : ComponentActivity() {
                                 vendorMenuViewModel.clearFormError()
                                 editingItemId = item.id
                                 showDishForm = true
+                            },
+                            onAddCategoryClick = {
+                                vendorMenuViewModel.clearFormError()
+                                showCreateCategory = true
                             }
                         )
                     }

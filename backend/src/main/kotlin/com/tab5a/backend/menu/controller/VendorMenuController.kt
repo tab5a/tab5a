@@ -1,6 +1,8 @@
 package com.tab5a.backend.menu.controller
 
+import com.tab5a.backend.menu.dto.CreateCategoryRequest
 import com.tab5a.backend.menu.dto.CreateMenuItemRequest
+import com.tab5a.backend.menu.dto.MenuCategoryResponse
 import com.tab5a.backend.menu.dto.MenuItemResponse
 import com.tab5a.backend.menu.dto.UpdateAvailabilityRequest
 import com.tab5a.backend.menu.dto.UpdateMenuItemRequest
@@ -23,12 +25,12 @@ import org.springframework.web.bind.annotation.RestController
 import org.springframework.web.server.ResponseStatusException
 
 @RestController
-@RequestMapping("/api/vendor/menu-items")
+@RequestMapping("/api/vendor")
 class VendorMenuController(
     private val vendorMenuService: VendorMenuService
 ) {
 
-    @GetMapping
+    @GetMapping("/menu-items")
     @PreAuthorize("hasRole('VENDOR')")
     fun getVendorMenu(
         @CurrentUser currentUser: AuthenticatedUser? = null
@@ -39,7 +41,7 @@ class VendorMenuController(
         return ResponseEntity.ok(vendorMenuService.getVendorMenu(vendorId))
     }
 
-    @PostMapping
+    @PostMapping("/menu-items")
     @PreAuthorize("hasRole('VENDOR')")
     fun createMenuItem(
         @Valid @RequestBody request: CreateMenuItemRequest,
@@ -52,7 +54,7 @@ class VendorMenuController(
         return ResponseEntity.status(HttpStatus.CREATED).body(created)
     }
 
-    @PutMapping("/{id}")
+    @PutMapping("/menu-items/{id}")
     @PreAuthorize("hasRole('VENDOR')")
     fun updateMenuItem(
         @PathVariable id: Long,
@@ -65,7 +67,7 @@ class VendorMenuController(
         return ResponseEntity.ok(vendorMenuService.updateMenuItem(vendorId, id, request))
     }
 
-    @DeleteMapping("/{id}")
+    @DeleteMapping("/menu-items/{id}")
     @PreAuthorize("hasRole('VENDOR')")
     fun deleteMenuItem(
         @PathVariable id: Long,
@@ -78,7 +80,7 @@ class VendorMenuController(
         return ResponseEntity.noContent().build()
     }
 
-    @PatchMapping("/{id}/availability")
+    @PatchMapping("/menu-items/{id}/availability")
     @PreAuthorize("hasRole('VENDOR')")
     fun updateAvailability(
         @PathVariable id: Long,
@@ -89,5 +91,29 @@ class VendorMenuController(
             ?: throw ResponseStatusException(HttpStatus.UNAUTHORIZED, "User not authenticated")
 
         return ResponseEntity.ok(vendorMenuService.updateAvailability(vendorId, id, request))
+    }
+
+    @GetMapping("/categories")
+    @PreAuthorize("hasRole('VENDOR')")
+    fun getVendorCategories(
+        @CurrentUser currentUser: AuthenticatedUser? = null
+    ): ResponseEntity<List<String>> {
+        val vendorId = currentUser?.userId
+            ?: throw ResponseStatusException(HttpStatus.UNAUTHORIZED, "User not authenticated")
+
+        return ResponseEntity.ok(vendorMenuService.getVendorCategories(vendorId))
+    }
+
+    @PostMapping("/categories")
+    @PreAuthorize("hasRole('VENDOR')")
+    fun createCategory(
+        @Valid @RequestBody request: CreateCategoryRequest,
+        @CurrentUser currentUser: AuthenticatedUser? = null
+    ): ResponseEntity<MenuCategoryResponse> {
+        val vendorId = currentUser?.userId
+            ?: throw ResponseStatusException(HttpStatus.UNAUTHORIZED, "User not authenticated")
+
+        val created = vendorMenuService.createCategory(vendorId, request)
+        return ResponseEntity.status(HttpStatus.CREATED).body(created)
     }
 }

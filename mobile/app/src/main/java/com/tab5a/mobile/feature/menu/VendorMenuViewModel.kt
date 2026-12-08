@@ -16,6 +16,7 @@ import kotlinx.coroutines.launch
 
 data class VendorMenuUiState(
     val items: List<MenuItemDto> = emptyList(),
+    val categories: List<String> = DEFAULT_CATEGORIES,
     val isLoading: Boolean = false,
     val isRefreshing: Boolean = false,
     val isSubmitting: Boolean = false,
@@ -25,6 +26,7 @@ data class VendorMenuUiState(
 ) {
     companion object {
         const val ALL_CATEGORIES = "All Dishes"
+        val DEFAULT_CATEGORIES = listOf("Single Portions", "Trays & Feasts", "Desserts")
     }
 }
 
@@ -51,9 +53,12 @@ class VendorMenuViewModel(
             }
             try {
                 val items = repository.getMenuItems()
+                val categories = runCatching { repository.getCategories() }
+                    .getOrDefault(_uiState.value.categories)
                 _uiState.update {
                     it.copy(
                         items = items,
+                        categories = categories,
                         isLoading = false,
                         isRefreshing = false,
                         errorMessage = null
@@ -249,6 +254,51 @@ class VendorMenuViewModel(
                     it.copy(
                         isRefreshing = false,
                         errorMessage = e.message ?: "Failed to update availability"
+                    )
+                }
+            }
+        }
+    }
+
+    // menu-05: create a custom category for the vendor, assign selected items, and refresh
+    fun createCategory(
+        name: String,
+        itemIds: List<Long> = emptyList(),
+        onSuccess: (String) -> Unit = {}
+    ) {
+        val trimmed = name.trim()
+        if (trimmed.isEmpty()) {
+            _uiState.update { it.copy(formErrorMessage = "Category name is required") }
+            return
+        }
+
+        viewModelScope.launch {
+            _uiState.update { it.copy(isSubmitting = true, formErrorMessage = null) }
+            try {
+                val created = repository.createCategory(trimmed, itemIds)
+                val updatedCategories = runCatching { repository.getCategories() }
+                    .getOrDefault((_uiState.value.categories + created.name).distinct())
+                val updatedItems = if (itemIds.isNotEmpty()) {
+                    runCatching { repository.getMenuItems() }.getOrDefault(_uiState.value.items)
+                } else {
+                    _uiState.value.items
+                }
+                _uiState.update {
+                    it.copy(
+                        items = updatedItems,
+                        categories = updatedCategories,
+                        isSubmitting = false,
+                        formErrorMessage = null
+                    )
+                }
+                onSuccess(created.name)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _uiState.update {
+                    it.copy(
+                        isSubmitting = false,
+                        formErrorMessage = e.message ?: "Failed to add category"
                     )
                 }
             }

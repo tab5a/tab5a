@@ -3,7 +3,9 @@ package com.tab5a.backend.menu.controller
 import com.google.firebase.auth.FirebaseAuth
 import com.tab5a.backend.identity.model.Role
 import com.tab5a.backend.identity.repository.UserRepository
+import com.tab5a.backend.menu.dto.CreateCategoryRequest
 import com.tab5a.backend.menu.dto.CreateMenuItemRequest
+import com.tab5a.backend.menu.dto.MenuCategoryResponse
 import com.tab5a.backend.menu.dto.MenuItemResponse
 import com.tab5a.backend.menu.dto.UpdateAvailabilityRequest
 import com.tab5a.backend.menu.dto.UpdateMenuItemRequest
@@ -541,5 +543,82 @@ class VendorMenuControllerTest {
         )
             .andExpect(status().isCreated)
             .andExpect(jsonPath("$.allergens.length()").value(2))
+    }
+
+    // menu-05 (TAB-142): controller tests for vendor categories
+    @Test
+    fun `GET vendor categories returns 200 for VENDOR`() {
+        `when`(vendorMenuService.getVendorCategories(7L))
+            .thenReturn(listOf("Single Portions", "Trays & Feasts", "Sandwiches"))
+
+        val principal = AuthenticatedUser(uid = "uid-vendor", email = "vendor@test.com", userId = 7L, role = Role.VENDOR)
+        val auth = UsernamePasswordAuthenticationToken(
+            principal,
+            null,
+            listOf(SimpleGrantedAuthority("ROLE_VENDOR"))
+        )
+
+        mockMvc.perform(get("/api/vendor/categories").with(authentication(auth)))
+            .andExpect(status().isOk)
+            .andExpect(jsonPath("$[2]").value("Sandwiches"))
+    }
+
+    @Test
+    fun `POST vendor categories returns 201 when VENDOR creates category`() {
+        `when`(vendorMenuService.createCategory(7L, CreateCategoryRequest(name = "Sandwiches")))
+            .thenReturn(MenuCategoryResponse(id = 4L, name = "Sandwiches"))
+
+        val principal = AuthenticatedUser(uid = "uid-vendor", email = "vendor@test.com", userId = 7L, role = Role.VENDOR)
+        val auth = UsernamePasswordAuthenticationToken(
+            principal,
+            null,
+            listOf(SimpleGrantedAuthority("ROLE_VENDOR"))
+        )
+
+        mockMvc.perform(
+            post("/api/vendor/categories")
+                .with(authentication(auth))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""{"name":"Sandwiches"}""")
+        )
+            .andExpect(status().isCreated)
+            .andExpect(jsonPath("$.id").value(4))
+            .andExpect(jsonPath("$.name").value("Sandwiches"))
+    }
+
+    @Test
+    fun `POST vendor categories returns 400 when name is blank`() {
+        val principal = AuthenticatedUser(uid = "uid-vendor", email = "vendor@test.com", userId = 7L, role = Role.VENDOR)
+        val auth = UsernamePasswordAuthenticationToken(
+            principal,
+            null,
+            listOf(SimpleGrantedAuthority("ROLE_VENDOR"))
+        )
+
+        mockMvc.perform(
+            post("/api/vendor/categories")
+                .with(authentication(auth))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""{"name":""}""")
+        )
+            .andExpect(status().isBadRequest)
+    }
+
+    @Test
+    fun `POST vendor categories returns 403 for CUSTOMER`() {
+        val principal = AuthenticatedUser(uid = "uid-cust", email = "cust@test.com", userId = 8L, role = Role.CUSTOMER)
+        val auth = UsernamePasswordAuthenticationToken(
+            principal,
+            null,
+            listOf(SimpleGrantedAuthority("ROLE_CUSTOMER"))
+        )
+
+        mockMvc.perform(
+            post("/api/vendor/categories")
+                .with(authentication(auth))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""{"name":"Sandwiches"}""")
+        )
+            .andExpect(status().isForbidden)
     }
 }

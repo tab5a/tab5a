@@ -1,6 +1,7 @@
 package com.tab5a.mobile.feature.menu
 
 import com.tab5a.mobile.core.network.CreateMenuItemRequestDto
+import com.tab5a.mobile.core.network.MenuCategoryResponseDto
 import com.tab5a.mobile.core.network.MenuItemDto
 import com.tab5a.mobile.core.network.UpdateMenuItemRequestDto
 import com.tab5a.mobile.data.repository.VendorMenuRepository
@@ -33,6 +34,7 @@ class VendorMenuViewModelTest {
     fun setUp() {
         Dispatchers.setMain(testDispatcher)
         repository = mockk()
+        coEvery { repository.getCategories() } returns listOf("Single Portions", "Trays & Feasts", "Desserts")
     }
 
     @After
@@ -566,5 +568,64 @@ class VendorMenuViewModelTest {
                 )
             )
         }
+    }
+
+    // menu-05 (TAB-143): tests for custom vendor categories and filter selection
+    @Test
+    fun `loadMenu populates vendor categories from repository`() = runTest {
+        coEvery { repository.getMenuItems() } returns emptyList()
+        coEvery { repository.getCategories() } returns listOf("Single Portions", "Sandwiches", "Burgers")
+
+        val viewModel = VendorMenuViewModel(repository)
+        advanceUntilIdle()
+
+        assertEquals(listOf("Single Portions", "Sandwiches", "Burgers"), viewModel.uiState.value.categories)
+    }
+
+    @Test
+    fun `createCategory adds custom category and calls onSuccess`() = runTest {
+        coEvery { repository.getMenuItems() } returns emptyList()
+        coEvery { repository.getCategories() } returnsMany listOf(
+            listOf("Single Portions"),
+            listOf("Single Portions", "Burgers")
+        )
+        coEvery { repository.createCategory("Burgers") } returns MenuCategoryResponseDto(id = 3L, name = "Burgers")
+
+        val viewModel = VendorMenuViewModel(repository)
+        advanceUntilIdle()
+
+        var createdName: String? = null
+        viewModel.createCategory("Burgers") { name -> createdName = name }
+        advanceUntilIdle()
+
+        assertEquals("Burgers", createdName)
+        assertTrue(viewModel.uiState.value.categories.contains("Burgers"))
+        assertNull(viewModel.uiState.value.formErrorMessage)
+    }
+
+    @Test
+    fun `createCategory rejects blank name without calling repository`() = runTest {
+        coEvery { repository.getMenuItems() } returns emptyList()
+        val viewModel = VendorMenuViewModel(repository)
+        advanceUntilIdle()
+
+        var called = false
+        viewModel.createCategory("   ") { called = true }
+        advanceUntilIdle()
+
+        assertFalse(called)
+        assertNotNull(viewModel.uiState.value.formErrorMessage)
+        coVerify(exactly = 0) { repository.createCategory(any()) }
+    }
+
+    @Test
+    fun `selectCategory updates selectedCategory in uiState`() = runTest {
+        coEvery { repository.getMenuItems() } returns emptyList()
+        val viewModel = VendorMenuViewModel(repository)
+        advanceUntilIdle()
+
+        viewModel.selectCategory("Sandwiches")
+
+        assertEquals("Sandwiches", viewModel.uiState.value.selectedCategory)
     }
 }

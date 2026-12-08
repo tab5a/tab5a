@@ -1,10 +1,14 @@
 package com.tab5a.backend.menu.service
 
+import com.tab5a.backend.menu.dto.CreateCategoryRequest
 import com.tab5a.backend.menu.dto.CreateMenuItemRequest
+import com.tab5a.backend.menu.dto.MenuCategoryResponse
 import com.tab5a.backend.menu.dto.MenuItemResponse
 import com.tab5a.backend.menu.dto.UpdateAvailabilityRequest
 import com.tab5a.backend.menu.dto.UpdateMenuItemRequest
+import com.tab5a.backend.menu.model.MenuCategory
 import com.tab5a.backend.menu.model.MenuItem
+import com.tab5a.backend.menu.repository.MenuCategoryRepository
 import com.tab5a.backend.menu.repository.MenuItemRepository
 import org.springframework.http.HttpStatus
 import org.springframework.stereotype.Service
@@ -15,8 +19,12 @@ import java.time.Instant
 
 @Service
 class VendorMenuService(
-    private val menuItemRepository: MenuItemRepository
+    private val menuItemRepository: MenuItemRepository,
+    private val menuCategoryRepository: MenuCategoryRepository
 ) {
+    companion object {
+        val DEFAULT_CATEGORIES = listOf("Single Portions", "Trays & Feasts", "Desserts")
+    }
     @Transactional(readOnly = true)
     fun getVendorMenu(vendorId: Long): List<MenuItemResponse> {
         return menuItemRepository
@@ -34,12 +42,17 @@ class VendorMenuService(
             throw ResponseStatusException(HttpStatus.BAD_REQUEST, "Price must be greater than zero")
         }
 
+        val trimmedCategory = request.category.trim()
+        if (trimmedCategory.isEmpty()) {
+            throw ResponseStatusException(HttpStatus.BAD_REQUEST, "Category is required")
+        }
+
         val item = MenuItem(
             vendorId = vendorId,
             name = trimmedName,
             description = request.description.trim(),
             price = request.price,
-            category = request.category.trim().ifEmpty { "Single Portions" },
+            category = trimmedCategory,
             imageKey = request.imageKey?.trim()?.ifEmpty { null },
             maxQuantityPerOrder = request.maxQuantityPerOrder,
             isSoldOut = !request.isAvailable,
@@ -67,10 +80,15 @@ class VendorMenuService(
             throw ResponseStatusException(HttpStatus.BAD_REQUEST, "Price must be greater than zero")
         }
 
+        val trimmedCategory = request.category.trim()
+        if (trimmedCategory.isEmpty()) {
+            throw ResponseStatusException(HttpStatus.BAD_REQUEST, "Category is required")
+        }
+
         item.name = trimmedName
         item.description = request.description.trim()
         item.price = request.price
-        item.category = request.category.trim().ifEmpty { "Single Portions" }
+        item.category = trimmedCategory
         item.imageKey = request.imageKey?.trim()?.ifEmpty { null }
         item.maxQuantityPerOrder = request.maxQuantityPerOrder
         item.isAvailable = request.isAvailable
@@ -110,5 +128,44 @@ class VendorMenuService(
         item.updatedAt = Instant.now()
 
         return MenuItemResponse.from(menuItemRepository.save(item))
+    }
+
+    @Transactional(readOnly = true)
+    fun getVendorCategories(vendorId: Long): List<String> {
+        val custom = menuCategoryRepository.findAllByVendorIdOrderByNameAsc(vendorId).map { it.name }
+        return (DEFAULT_CATEGORIES + custom).distinct()
+    }
+
+    @Transactional
+    fun createCategory(vendorId: Long, request: CreateCategoryRequest): MenuCategoryResponse {
+        val trimmedName = request.name.trim()
+        if (trimmedName.isEmpty()) {
+            throw ResponseStatusException(HttpStatus.BAD_REQUEST, "Category name is required")
+        }
+        if (menuCategoryRepository.existsByVendorIdAndNameIgnoreCase(vendorId, trimmedName)) {
+            throw ResponseStatusException(HttpStatus.CONFLICT, "Category already exists")
+        }
+
+        val saved = menuCategoryRepository.save(
+            MenuCategory(
+                vendorId = vendorId,
+                name = trimmedName
+            )
+        )
+
+        if (request.itemIds.isNotEmpty()) {
+            val now = Instant.now()
+            val itemsToUpdate = menuItemRepository.findAllById(request.itemIds)
+                .filter { it.vendorId == vendorId && !it.isDeleted }
+            itemsToUpdate.forEach { item ->
+                item.category = saved.name
+                item.updatedAt = now
+            }
+            if (itemsToUpdate.isNotEmpty()) {
+                menuItemRepository.saveAll(itemsToUpdate)
+            }
+        }
+
+        return MenuCategoryResponse(id = saved.id, name = saved.name)
     }
 }
