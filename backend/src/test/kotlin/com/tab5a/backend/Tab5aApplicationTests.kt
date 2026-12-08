@@ -14,7 +14,8 @@ import org.springframework.test.context.TestPropertySource
     "spring.datasource.username=sa",
     "spring.datasource.password=",
     "spring.flyway.enabled=false",
-    "spring.jpa.hibernate.ddl-auto=create-drop"
+    "spring.jpa.hibernate.ddl-auto=create-drop",
+    "app.admin.seed-email="
 ])
 class Tab5aApplicationTests {
 

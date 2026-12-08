@@ -54,7 +54,8 @@ import java.time.Instant
         "spring.datasource.username=sa",
         "spring.datasource.password=",
         "spring.flyway.enabled=true",
-        "spring.jpa.hibernate.ddl-auto=validate"
+        "spring.jpa.hibernate.ddl-auto=validate",
+        "app.admin.seed-email="
     ]
 )
 class VendorOnboardingIntegrationTest {
