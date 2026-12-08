@@ -28,6 +28,12 @@ firebase:
 app:
   admin:
     seed-email: ${INITIAL_ADMIN_EMAIL:}
+  s3:
+    bucket: ${S3_BUCKET:tab5a-menu-images}
+    region: ${S3_REGION:us-east-1}
+    endpoint: ${S3_ENDPOINT:}
+    access-key: ${AWS_ACCESS_KEY_ID:}
+    secret-key: ${AWS_SECRET_ACCESS_KEY:}
 
 server:
   port: ${SERVER_PORT:8080}
