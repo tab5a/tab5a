@@ -146,6 +146,16 @@ class VendorMenuService(
             throw ResponseStatusException(HttpStatus.CONFLICT, "Category already exists")
         }
 
+        val itemsToUpdate = if (request.itemIds.isNotEmpty()) {
+            val requestedItems = menuItemRepository.findAllById(request.itemIds)
+            if (requestedItems.any { it.vendorId != vendorId }) {
+                throw ResponseStatusException(HttpStatus.FORBIDDEN, "You do not own this menu item")
+            }
+            requestedItems.filter { !it.isDeleted }
+        } else {
+            emptyList()
+        }
+
         val saved = menuCategoryRepository.save(
             MenuCategory(
                 vendorId = vendorId,
@@ -153,17 +163,13 @@ class VendorMenuService(
             )
         )
 
-        if (request.itemIds.isNotEmpty()) {
+        if (itemsToUpdate.isNotEmpty()) {
             val now = Instant.now()
-            val itemsToUpdate = menuItemRepository.findAllById(request.itemIds)
-                .filter { it.vendorId == vendorId && !it.isDeleted }
             itemsToUpdate.forEach { item ->
                 item.category = saved.name
                 item.updatedAt = now
             }
-            if (itemsToUpdate.isNotEmpty()) {
-                menuItemRepository.saveAll(itemsToUpdate)
-            }
+            menuItemRepository.saveAll(itemsToUpdate)
         }
 
         return MenuCategoryResponse(id = saved.id, name = saved.name)
