@@ -73,6 +73,8 @@ import androidx.compose.ui.unit.sp
 import com.tab5a.mobile.core.network.AdminVendorApplicationSummaryDto
 import com.tab5a.mobile.core.network.CulinaryCategoryOption
 import com.tab5a.mobile.core.network.VendorApplicationStatuses
+import com.tab5a.mobile.feature.admin.identity.AdminIdentityUiState
+import com.tab5a.mobile.feature.admin.identity.AdminIdentityViewModel
 import com.tab5a.mobile.feature.admin.applications.AdminVendorApplicationsUiState
 import com.tab5a.mobile.feature.admin.applications.AdminVendorApplicationsViewModel
 import com.tab5a.mobile.feature.onboarding.ui.ALEXANDRIA_NEIGHBORHOODS
@@ -101,17 +103,25 @@ private val AdminPendingAmberText = Color(0xFFB45309)
 @Composable
 fun AdminVendorApplicationsScreen(
     viewModel: AdminVendorApplicationsViewModel,
+    identityViewModel: AdminIdentityViewModel,
     onLogoutClick: () -> Unit = {}
 ) {
     val uiState by viewModel.uiState.collectAsState()
+    val identityState by identityViewModel.uiState.collectAsState()
 
     LaunchedEffect(Unit) {
         viewModel.loadApplications(isRefresh = false)
+        identityViewModel.loadIdentity()
     }
 
     AdminVendorApplicationsContent(
         uiState = uiState,
-        onRefresh = { viewModel.loadApplications(isRefresh = true) },
+        identityState = identityState,
+        onRetryIdentity = identityViewModel::loadIdentity,
+        onRefresh = {
+            viewModel.loadApplications(isRefresh = true)
+            identityViewModel.loadIdentity()
+        },
         onRetry = { viewModel.loadApplications(isRefresh = false) },
         onLoadMore = { viewModel.loadApplications(loadNextPage = true) },
         onSelectStatus = viewModel::selectStatus,
@@ -136,6 +146,8 @@ fun AdminVendorApplicationsScreen(
 @Composable
 fun AdminVendorApplicationsContent(
     uiState: AdminVendorApplicationsUiState,
+    identityState: AdminIdentityUiState = AdminIdentityUiState(),
+    onRetryIdentity: () -> Unit = {},
     onRefresh: () -> Unit = {},
     onRetry: () -> Unit = {},
     onLoadMore: () -> Unit = {},
@@ -168,7 +180,9 @@ fun AdminVendorApplicationsContent(
             topBar = {
                 AdminPortalTopBar(
                     pendingCount = uiState.pendingCount,
+                    identityState = identityState,
                     onRefreshClick = onRefresh,
+                    onIdentityRetryClick = onRetryIdentity,
                     onLogoutClick = onLogoutClick
                 )
             },
@@ -602,7 +616,9 @@ fun AdminVendorApplicationsContent(
 @Composable
 private fun AdminPortalTopBar(
     pendingCount: Long,
+    identityState: AdminIdentityUiState,
     onRefreshClick: () -> Unit,
+    onIdentityRetryClick: () -> Unit,
     onLogoutClick: () -> Unit
 ) {
     Surface(color = AdminWarmBg) {
@@ -613,7 +629,7 @@ private fun AdminPortalTopBar(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
-            Column {
+            Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
@@ -654,6 +670,41 @@ private fun AdminPortalTopBar(
                         color = Tab5aTextSecondary,
                         fontWeight = FontWeight.Medium
                     )
+                }
+                Surface(
+                    color = Color.White,
+                    shape = RoundedCornerShape(10.dp),
+                    modifier = Modifier
+                        .padding(top = 7.dp)
+                        .clickable(onClick = onIdentityRetryClick)
+                ) {
+                    Column(modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp)) {
+                        Text(
+                            text = identityState.identity?.name
+                                ?: if (identityState.isLoading) "Loading admin identity…"
+                                else "Admin identity unavailable",
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = Tab5aTextPrimary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        identityState.identity?.let { identity ->
+                            Text(
+                                text = "Admin ID · ${identity.adminCode}",
+                                fontSize = 9.5.sp,
+                                color = Tab5aTextSecondary,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        } ?: identityState.errorMessage?.let {
+                            Text(
+                                text = "Tap to retry",
+                                fontSize = 9.5.sp,
+                                color = AdminBurntOrange
+                            )
+                        }
+                    }
                 }
             }
 
