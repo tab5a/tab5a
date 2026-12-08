@@ -88,6 +88,7 @@ class VendorMenuViewModel(
         priceText: String,
         category: String,
         isAvailable: Boolean,
+        allergens: List<String> = emptyList(),
         onSuccess: () -> Unit
     ) {
         val trimmedName = name.trim()
@@ -111,7 +112,8 @@ class VendorMenuViewModel(
                         description = description.trim(),
                         price = price,
                         category = category.trim().ifEmpty { "Single Portions" },
-                        isAvailable = isAvailable
+                        isAvailable = isAvailable,
+                        allergens = allergens
                     )
                 )
                 val updatedItems = repository.getMenuItems()
@@ -144,6 +146,7 @@ class VendorMenuViewModel(
         priceText: String,
         category: String,
         isAvailable: Boolean,
+        allergens: List<String> = emptyList(),
         onSuccess: () -> Unit
     ) {
         val trimmedName = name.trim()
@@ -168,7 +171,8 @@ class VendorMenuViewModel(
                         description = description.trim(),
                         price = price,
                         category = category.trim().ifEmpty { "Single Portions" },
-                        isAvailable = isAvailable
+                        isAvailable = isAvailable,
+                        allergens = allergens
                     )
                 )
                 val updatedItems = repository.getMenuItems()
@@ -218,6 +222,33 @@ class VendorMenuViewModel(
                     it.copy(
                         isRefreshing = false,
                         errorMessage = e.message ?: "Failed to delete dish"
+                    )
+                }
+            }
+        }
+    }
+
+    // menu-04: toggle item availability / sold out and reload menu list
+    fun toggleAvailability(itemId: Long, isAvailable: Boolean) {
+        viewModelScope.launch {
+            _uiState.update { it.copy(isRefreshing = true, errorMessage = null) }
+            try {
+                repository.updateAvailability(itemId, isAvailable)
+                val updatedItems = repository.getMenuItems()
+                _uiState.update {
+                    it.copy(
+                        items = updatedItems,
+                        isRefreshing = false,
+                        errorMessage = null
+                    )
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _uiState.update {
+                    it.copy(
+                        isRefreshing = false,
+                        errorMessage = e.message ?: "Failed to update availability"
                     )
                 }
             }

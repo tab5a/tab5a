@@ -2,6 +2,7 @@ package com.tab5a.backend.menu.controller
 
 import com.tab5a.backend.menu.dto.CreateMenuItemRequest
 import com.tab5a.backend.menu.dto.MenuItemResponse
+import com.tab5a.backend.menu.dto.UpdateAvailabilityRequest
 import com.tab5a.backend.menu.dto.UpdateMenuItemRequest
 import com.tab5a.backend.menu.service.VendorMenuService
 import com.tab5a.backend.security.AuthenticatedUser
@@ -12,6 +13,7 @@ import org.springframework.http.ResponseEntity
 import org.springframework.security.access.prepost.PreAuthorize
 import org.springframework.web.bind.annotation.DeleteMapping
 import org.springframework.web.bind.annotation.GetMapping
+import org.springframework.web.bind.annotation.PatchMapping
 import org.springframework.web.bind.annotation.PathVariable
 import org.springframework.web.bind.annotation.PostMapping
 import org.springframework.web.bind.annotation.PutMapping
@@ -74,5 +76,18 @@ class VendorMenuController(
 
         vendorMenuService.deleteMenuItem(vendorId, id)
         return ResponseEntity.noContent().build()
+    }
+
+    @PatchMapping("/{id}/availability")
+    @PreAuthorize("hasRole('VENDOR')")
+    fun updateAvailability(
+        @PathVariable id: Long,
+        @RequestBody request: UpdateAvailabilityRequest,
+        @CurrentUser currentUser: AuthenticatedUser? = null
+    ): ResponseEntity<MenuItemResponse> {
+        val vendorId = currentUser?.userId
+            ?: throw ResponseStatusException(HttpStatus.UNAUTHORIZED, "User not authenticated")
+
+        return ResponseEntity.ok(vendorMenuService.updateAvailability(vendorId, id, request))
     }
 }

@@ -39,6 +39,12 @@ class MenuItem(
     @Column(name = "is_available", nullable = false)
     var isAvailable: Boolean = true,
 
+    @ElementCollection(fetch = FetchType.EAGER)
+    @CollectionTable(name = "menu_item_allergens", joinColumns = [JoinColumn(name = "menu_item_id")])
+    @Enumerated(EnumType.STRING)
+    @Column(name = "allergen", nullable = false, length = 30)
+    var allergens: MutableSet<AllergenTag> = mutableSetOf(),
+
     // soft-delete timestamp so past orders keep referencing the item
     @Column(name = "deleted_at")
     var deletedAt: Instant? = null,
