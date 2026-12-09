@@ -18,7 +18,6 @@ data class CreateMenuItemRequestDto(
     val description: String = "",
     val price: Double,
     val category: String = "Single Portions",
-    val imageKey: String? = null,
     val maxQuantityPerOrder: Int? = null,
     val isAvailable: Boolean = true,
     val allergens: List<String> = emptyList()
@@ -30,7 +29,6 @@ data class UpdateMenuItemRequestDto(
     val description: String = "",
     val price: Double,
     val category: String = "Single Portions",
-    val imageKey: String? = null,
     val maxQuantityPerOrder: Int? = null,
     val isAvailable: Boolean = true,
     val allergens: List<String> = emptyList(),
@@ -62,7 +60,8 @@ data class MenuItemDto(
     val price: Double,
     val category: String,
     // populated by menu images epic (TAB-16)
-    val imageKey: String?,
+    val imageUrl: String?,
+    val thumbnailUrl: String?,
     val maxQuantityPerOrder: Int?,
     val isSoldOut: Boolean,
     val isAvailable: Boolean,
@@ -75,9 +74,8 @@ data class MenuItemDto(
 // IMG-01 Validate uploaded image
 data class ImageValidationResponseDto(
     val message: String,
-    val contentType: String,
-    val width: Int,
-    val height: Int
+    val imageUrl: String?,
+    val thumbnailUrl: String?
 )
 
 interface VendorMenuApi {
@@ -109,7 +107,7 @@ interface VendorMenuApi {
     suspend fun createCategory(@Body request: CreateCategoryRequestDto): MenuCategoryResponseDto
 
     @Multipart
-    @POST("api/vendor/menu-items/{id}/image")
+    @POST("/api/vendor/menu-items/{id}/image")
     suspend fun uploadMenuItemImage(
         @Path("id") id: Long,
         @Part file: MultipartBody.Part

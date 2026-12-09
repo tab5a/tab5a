@@ -452,7 +452,6 @@ private fun MenuItemCard(
                 .padding(12.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            // TODO(menu-images): render item.imageKey thumbnail or default placeholder (TAB-17 / TAB-19)
             Box(
                 modifier = Modifier
                     .size(80.dp)
@@ -460,15 +459,11 @@ private fun MenuItemCard(
                     .background(TahiniIvory),
                 contentAlignment = Alignment.Center
             ) {
-                if (!item.imageKey.isNullOrBlank()) {
-                    android.util.Log.d("IMG_TOGGLE", "id=${item.id} avail=${item.isAvailable} key=${item.imageKey}")
+                if (!item.thumbnailUrl.isNullOrBlank()) {
                     AsyncImage(
-                        model = item.imageKey,
+                        model = item.thumbnailUrl,
                         contentDescription = item.name,
                         contentScale = ContentScale.Crop,
-                        onError = { state ->
-                            android.util.Log.e("IMG_TOGGLE", "COIL_ERR=${state.result.throwable}")
-                        },
                         modifier = Modifier.fillMaxSize()
                     )
                 } else {
@@ -687,7 +682,8 @@ private fun VendorMenuScreenPreview() {
             description = "Savory earthenware braised beef with onions",
             price = 190.0,
             category = "Single Portions",
-            imageKey = null,
+            imageUrl = null,
+            thumbnailUrl = null,
             maxQuantityPerOrder = 4,
             isSoldOut = false,
             isAvailable = true,
@@ -701,7 +697,8 @@ private fun VendorMenuScreenPreview() {
             description = "Serves 5-6 • Kofta, Rice & Dips",
             price = 480.0,
             category = "Trays & Feasts",
-            imageKey = null,
+            imageUrl = null,
+            thumbnailUrl = null,
             maxQuantityPerOrder = 2,
             isSoldOut = false,
             isAvailable = true,
@@ -715,7 +712,8 @@ private fun VendorMenuScreenPreview() {
             description = "Family tray with baladi bread",
             price = 150.0,
             category = "Trays & Feasts",
-            imageKey = null,
+            imageUrl = null,
+            thumbnailUrl = null,
             maxQuantityPerOrder = 2,
             isSoldOut = true,
             isAvailable = false,

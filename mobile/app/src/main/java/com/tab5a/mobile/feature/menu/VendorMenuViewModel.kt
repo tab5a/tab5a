@@ -153,7 +153,13 @@ class VendorMenuViewModel(
                 createdItemId = savedId
                 dishSaved = true
 
+                // 2. upload photo only if the user selected one
+                if (image != null) {
+                    repository.uploadMenuItemImage(savedId, image.bytes, image.mimeType)
+                }
+
                 val updatedItems = repository.getMenuItems()
+                createdItemId = null
                 _uiState.update {
                     it.copy(
                         items = updatedItems,
@@ -161,9 +167,6 @@ class VendorMenuViewModel(
                         formErrorMessage = null
                     )
                 }
-
-                createdItemId = null
-                _uiState.update { it.copy(isSubmitting = false) }
                 onSuccess()
             } catch (e: CancellationException) {
                 throw e
@@ -172,7 +175,7 @@ class VendorMenuViewModel(
                 _uiState.update {
                     it.copy(
                         isSubmitting = false,
-                        formErrorMessage = e.message ?: "Failed to save dish"
+                        formErrorMessage = formatMenuError(e, prefix)
                     )
                 }
             }

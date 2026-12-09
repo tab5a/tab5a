@@ -1,2 +1,2 @@
 ALTER TABLE menu_items
-    ADD COLUMN IF NOT EXISTS thumbnail_key VARCHAR(512);
+    ADD COLUMN thumbnail_key VARCHAR(512);

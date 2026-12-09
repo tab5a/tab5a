@@ -193,7 +193,7 @@ private fun AddEditDishContent(
             ) {
                 DishPhotoUploadCard(
                     selectedImageUri = selectedImageUri,
-                    existingImageUrl = initialItem?.imageKey,
+                    existingImageUrl = initialItem?.imageUrl,
                     imageError = imageError,
                     enabled = !isSubmitting,
                     onPickImageClick = {
