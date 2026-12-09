@@ -26,6 +26,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import coil.compose.AsyncImage
 
 // Exact Stitch colors
 private val StitchDropzoneBg = Color(0xFFF8F5F4)
@@ -41,6 +42,7 @@ private val StitchOnErrorContainer = Color(0xFF93000A)
 @Composable
 fun DishPhotoUploadCard(
     selectedImageUri: Uri?,
+    existingImageUrl: String? = null,
     imageError: String?,
     enabled: Boolean = true,
     onPickImageClick: () -> Unit
@@ -67,18 +69,30 @@ fun DishPhotoUploadCard(
                 .clip(RoundedCornerShape(16.dp))
                 .clickable(enabled = enabled, onClick = onPickImageClick)
         ) {
-            if (previewBitmap != null) {
+            if (previewBitmap != null || !existingImageUrl.isNullOrBlank()) {
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(200.dp)
                 ) {
-                    Image(
-                        bitmap = previewBitmap,
-                        contentDescription = "Selected dish photo",
-                        contentScale = ContentScale.Crop,
-                        modifier = Modifier.fillMaxSize()
-                    )
+                    if (previewBitmap != null) {
+                        Image(
+                            bitmap = previewBitmap,
+                            contentDescription = "Selected dish photo",
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier.fillMaxSize()
+                        )
+                    } else {
+                        AsyncImage(
+                            model = existingImageUrl,
+                            contentDescription = "Dish photo",
+                            contentScale = ContentScale.Crop,
+                            onError = { state ->
+                                android.util.Log.e("COIL_DEBUG", "URL=$existingImageUrl | ERR=${state.result.throwable}")
+                            },
+                            modifier = Modifier.fillMaxSize()
+                        )
+                    }
                     Surface(
                         color = Color.Black.copy(alpha = 0.6f),
                         shape = RoundedCornerShape(50),

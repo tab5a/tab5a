@@ -48,44 +48,59 @@ private val FormKitchenGreenSoft = Color(0xFFDCFCE7)
 @Composable
 fun AddEditDishScreen(
     initialItem: MenuItemDto? = null,
+    categories: List<String> = listOf("Single Portions", "Trays & Feasts", "Desserts"),
     isSubmitting: Boolean,
     errorMessage: String?,
+    hasEditConflict: Boolean = false,
+    onReloadConflict: () -> Unit = {},
     onBackClick: () -> Unit,
+    onAddCategory: (String, (String) -> Unit) -> Unit = { _, _ -> },
     onSubmit: (
         name: String,
         description: String,
         priceText: String,
         category: String,
         isAvailable: Boolean,
-        image: DishImage?
+        image: DishImage?,
+        allergens: List<String>
     ) -> Unit
 ) {
     AddEditDishContent(
         title = if (initialItem == null) "Add Dish" else "Edit Dish",
         submitLabel = if (initialItem == null) "Publish Dish" else "Save Changes",
         initialItem = initialItem,
+        categories = categories,
         isSubmitting = isSubmitting,
         errorMessage = errorMessage,
+        hasEditConflict = hasEditConflict,
+        onReloadConflict = onReloadConflict,
         onBackClick = onBackClick,
+        onAddCategory = onAddCategory,
         onSubmit = onSubmit
     )
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun AddEditDishContent(
     title: String,
     submitLabel: String,
     initialItem: MenuItemDto? = null,
+    categories: List<String> = listOf("Single Portions", "Trays & Feasts", "Desserts"),
     isSubmitting: Boolean,
     errorMessage: String?,
+    hasEditConflict: Boolean = false,
+    onReloadConflict: () -> Unit = {},
     onBackClick: () -> Unit,
+    onAddCategory: (String, (String) -> Unit) -> Unit = { _, _ -> },
     onSubmit: (
         name: String,
         description: String,
         priceText: String,
         category: String,
         isAvailable: Boolean,
-        image: DishImage?
+        image: DishImage?,
+        allergens: List<String>
     ) -> Unit
 ) {
     val initialPrice = initialItem?.price?.let { price ->
@@ -97,6 +112,10 @@ private fun AddEditDishContent(
     var description by rememberSaveable(initialItem?.id) { mutableStateOf(initialItem?.description ?: "") }
     var priceText by rememberSaveable(initialItem?.id) { mutableStateOf(initialPrice) }
     var isAvailable by rememberSaveable(initialItem?.id) { mutableStateOf(initialItem?.isAvailable ?: true) }
+
+    var selectedAllergens by rememberSaveable(initialItem?.id) {
+        mutableStateOf(initialItem?.allergens ?: emptyList())
+    }
 
     val context = LocalContext.current
     var selectedImageUri by rememberSaveable(initialItem?.id) { mutableStateOf<Uri?>(null) }
@@ -120,6 +139,11 @@ private fun AddEditDishContent(
             }
         }
     }
+    var showNewCategoryDialog by rememberSaveable { mutableStateOf(false) }
+    var newCategoryName by rememberSaveable { mutableStateOf("") }
+
+    val availableCategories = (categories + category).distinct()
+    val allergenOptions = listOf("DAIRY", "NUTS", "PEANUTS", "GLUTEN", "EGGS", "SOY", "SESAME", "SHELLFISH")
 
     val defaultCategories = listOf("Single Portions", "Trays & Feasts", "Desserts")
 
@@ -169,6 +193,7 @@ private fun AddEditDishContent(
             ) {
                 DishPhotoUploadCard(
                     selectedImageUri = selectedImageUri,
+                    existingImageUrl = initialItem?.imageKey,
                     imageError = imageError,
                     enabled = !isSubmitting,
                     onPickImageClick = {
@@ -182,13 +207,27 @@ private fun AddEditDishContent(
                         shape = RoundedCornerShape(12.dp),
                         modifier = Modifier.fillMaxWidth()
                     ) {
-                        Text(
-                            text = errorMessage,
-                            color = Tab5aOnError,
-                            fontSize = 13.sp,
-                            fontWeight = FontWeight.Medium,
-                            modifier = Modifier.padding(12.dp)
-                        )
+                        Column(modifier = Modifier.padding(12.dp)) {
+                            Text(
+                                text = errorMessage,
+                                color = Tab5aOnError,
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.Medium
+                            )
+                            if (hasEditConflict) {
+                                TextButton(
+                                    onClick = onReloadConflict,
+                                    contentPadding = PaddingValues(0.dp)
+                                ) {
+                                    Text(
+                                        text = "Reload Menu",
+                                        color = Tab5aOnError,
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 13.sp
+                                    )
+                                }
+                            }
+                        }
                     }
                 }
 
@@ -228,7 +267,7 @@ private fun AddEditDishContent(
                             .horizontalScroll(rememberScrollState()),
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        defaultCategories.forEach { option ->
+                        availableCategories.forEach { option ->
                             val selected = category == option
                             FilterChip(
                                 selected = selected,
@@ -255,6 +294,18 @@ private fun AddEditDishContent(
                                 )
                             )
                         }
+                        AssistChip(
+                            onClick = { showNewCategoryDialog = true },
+                            shape = RoundedCornerShape(50),
+                            label = {
+                                Text(
+                                    text = "+ Category",
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = HarissaRed
+                                )
+                            }
+                        )
                     }
                 }
 
@@ -321,6 +372,67 @@ private fun AddEditDishContent(
                         ),
                         modifier = Modifier.fillMaxWidth()
                     )
+                }
+
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = "Allergen Tags",
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = Tab5aTextPrimary
+                        )
+                        Text(
+                            text = "${selectedAllergens.size} Selected",
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = HarissaRed
+                        )
+                    }
+                    FlowRow(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        allergenOptions.forEach { tag ->
+                            val selected = tag in selectedAllergens
+                            val label = tag.lowercase(Locale.US).replaceFirstChar { it.uppercaseChar() }
+                            FilterChip(
+                                selected = selected,
+                                onClick = {
+                                    selectedAllergens = if (selected) {
+                                        selectedAllergens - tag
+                                    } else {
+                                        selectedAllergens + tag
+                                    }
+                                },
+                                shape = RoundedCornerShape(50),
+                                border = FilterChipDefaults.filterChipBorder(
+                                    enabled = true,
+                                    selected = selected,
+                                    borderColor = FormWarmBorder,
+                                    selectedBorderColor = HarissaRed
+                                ),
+                                label = {
+                                    Text(
+                                        text = label,
+                                        fontSize = 12.sp,
+                                        fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium
+                                    )
+                                },
+                                colors = FilterChipDefaults.filterChipColors(
+                                    selectedContainerColor = FormSoftPeach,
+                                    selectedLabelColor = HarissaRed,
+                                    containerColor = Color.White,
+                                    labelColor = Tab5aTextPrimary
+                                )
+                            )
+                        }
+                    }
                 }
 
                 Card(
@@ -397,7 +509,7 @@ private fun AddEditDishContent(
                             }
                             image = DishImage(bytes, mimeType)
                         }
-                        onSubmit(name, description, priceText, category, isAvailable, image)
+                        onSubmit(name, description, priceText, category, isAvailable, image , selectedAllergens)
                     },
                     enabled = !isSubmitting,
                     colors = ButtonDefaults.buttonColors(containerColor = Color.Transparent),
@@ -440,6 +552,53 @@ private fun AddEditDishContent(
             }
         }
     }
+
+    if (showNewCategoryDialog) {
+        AlertDialog(
+            onDismissRequest = {
+                showNewCategoryDialog = false
+                newCategoryName = ""
+            },
+            title = {
+                Text("New Category", fontWeight = FontWeight.Bold, color = Tab5aTextPrimary)
+            },
+            text = {
+                OutlinedTextField(
+                    value = newCategoryName,
+                    onValueChange = { if (it.length <= 60) newCategoryName = it },
+                    placeholder = { Text("e.g. Sandwiches, Burgers, Offers") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        val trimmed = newCategoryName.trim()
+                        if (trimmed.isNotEmpty()) {
+                            onAddCategory(trimmed) { createdName ->
+                                category = createdName
+                            }
+                        }
+                        showNewCategoryDialog = false
+                        newCategoryName = ""
+                    }
+                ) {
+                    Text("Add", color = HarissaRed, fontWeight = FontWeight.Bold)
+                }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = {
+                        showNewCategoryDialog = false
+                        newCategoryName = ""
+                    }
+                ) {
+                    Text("Cancel", color = Tab5aTextSecondary)
+                }
+            }
+        )
+    }
 }
 
 @Preview(showBackground = true, showSystemUi = true)
@@ -451,6 +610,6 @@ private fun AddEditDishScreenPreview() {
         isSubmitting = false,
         errorMessage = null,
         onBackClick = {},
-        onSubmit = { _, _, _, _, _, _ -> }
+        onSubmit = { _, _, _, _, _, _ , _-> }
     )
 }

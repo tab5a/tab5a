@@ -40,6 +40,8 @@ import com.tab5a.mobile.feature.menu.VendorMenuUiState
 import com.tab5a.mobile.feature.menu.VendorMenuViewModel
 import com.tab5a.mobile.ui.theme.*
 import java.util.Locale
+import androidx.compose.ui.layout.ContentScale
+import coil.compose.AsyncImage
 
 private val WarmBackground = Color(0xFFFAF8F5)
 private val WarmBorder = Color(0xFFECE6DF)
@@ -458,12 +460,25 @@ private fun MenuItemCard(
                     .background(TahiniIvory),
                 contentAlignment = Alignment.Center
             ) {
-                Text(
-                    text = item.name.take(2).uppercase(Locale.getDefault()),
-                    color = PotBrown,
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 20.sp
-                )
+                if (!item.imageKey.isNullOrBlank()) {
+                    android.util.Log.d("IMG_TOGGLE", "id=${item.id} avail=${item.isAvailable} key=${item.imageKey}")
+                    AsyncImage(
+                        model = item.imageKey,
+                        contentDescription = item.name,
+                        contentScale = ContentScale.Crop,
+                        onError = { state ->
+                            android.util.Log.e("IMG_TOGGLE", "COIL_ERR=${state.result.throwable}")
+                        },
+                        modifier = Modifier.fillMaxSize()
+                    )
+                } else {
+                    Text(
+                        text = item.name.take(2).uppercase(Locale.getDefault()),
+                        color = PotBrown,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 20.sp
+                    )
+                }
                 if (isUnavailable) {
                     Box(
                         modifier = Modifier

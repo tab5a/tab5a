@@ -13,18 +13,22 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import retrofit2.HttpException
 
 data class VendorMenuUiState(
     val items: List<MenuItemDto> = emptyList(),
+    val categories: List<String> = DEFAULT_CATEGORIES,
     val isLoading: Boolean = false,
     val isRefreshing: Boolean = false,
     val isSubmitting: Boolean = false,
     val errorMessage: String? = null,
     val formErrorMessage: String? = null,
+    val hasEditConflict: Boolean = false,
     val selectedCategory: String = ALL_CATEGORIES
 ) {
     companion object {
         const val ALL_CATEGORIES = "All Dishes"
+        val DEFAULT_CATEGORIES = listOf("Single Portions", "Trays & Feasts", "Desserts")
     }
 }
 
@@ -53,9 +57,12 @@ class VendorMenuViewModel(
             }
             try {
                 val items = repository.getMenuItems()
+                val categories = runCatching { repository.getCategories() }
+                    .getOrDefault(_uiState.value.categories)
                 _uiState.update {
                     it.copy(
                         items = items,
+                        categories = categories,
                         isLoading = false,
                         isRefreshing = false,
                         errorMessage = null
@@ -68,7 +75,7 @@ class VendorMenuViewModel(
                     it.copy(
                         isLoading = false,
                         isRefreshing = false,
-                        errorMessage = e.message ?: "Failed to load menu items"
+                        errorMessage = formatMenuError(e, "Failed to load menu items")
                     )
                 }
             }
@@ -81,7 +88,7 @@ class VendorMenuViewModel(
 
     fun clearFormError() {
         createdItemId = null
-        _uiState.update { it.copy(formErrorMessage = null) }
+        _uiState.update { it.copy(formErrorMessage = null, hasEditConflict = false) }
     }
 
     // menu-01: validate form fields, create item on backend, and reload menu list
@@ -94,6 +101,7 @@ class VendorMenuViewModel(
         priceText: String,
         category: String,
         isAvailable: Boolean,
+        allergens: List<String> = emptyList(),
         image: DishImage? = null,
         onSuccess: () -> Unit
     ) {
@@ -125,7 +133,8 @@ class VendorMenuViewModel(
                             description = cleanDescription,
                             price = price,
                             category = cleanCategory,
-                            isAvailable = isAvailable
+                            isAvailable = isAvailable,
+                            allergens = allergens
                         )
                     ).id
                 } else {
@@ -136,7 +145,8 @@ class VendorMenuViewModel(
                             description = cleanDescription,
                             price = price,
                             category = cleanCategory,
-                            isAvailable = isAvailable
+                            isAvailable = isAvailable,
+                            allergens = allergens
                         )
                     ).id
                 }
@@ -144,11 +154,12 @@ class VendorMenuViewModel(
                 dishSaved = true
 
                 val updatedItems = repository.getMenuItems()
-                _uiState.update { it.copy(items = updatedItems) }
-
-                // 2. upload the photo
-                if (image != null) {
-                    repository.uploadMenuItemImage(savedId, image.bytes, image.mimeType)
+                _uiState.update {
+                    it.copy(
+                        items = updatedItems,
+                        isSubmitting = false,
+                        formErrorMessage = null
+                    )
                 }
 
                 createdItemId = null
@@ -159,13 +170,16 @@ class VendorMenuViewModel(
             } catch (e: Exception) {
                 val prefix = if (dishSaved) "Dish saved, but photo failed" else "Failed to save dish"
                 _uiState.update {
-                    it.copy(isSubmitting = false, formErrorMessage = "$prefix: ${e.message}")
+                    it.copy(
+                        isSubmitting = false,
+                        formErrorMessage = e.message ?: "Failed to save dish"
+                    )
                 }
             }
         }
     }
 
-    // menu-02: validate form fields, update item on backend, and reload menu list
+    // menu-02 & menu-09: validate form fields, update item with version, and reload menu list
     fun updateMenuItem(
         itemId: Long,
         name: String,
@@ -173,6 +187,8 @@ class VendorMenuViewModel(
         priceText: String,
         category: String,
         isAvailable: Boolean,
+        allergens: List<String> = emptyList(),
+        version: Long? = null,
         image: DishImage? = null,
         onSuccess: () -> Unit
     ) {
@@ -189,7 +205,7 @@ class VendorMenuViewModel(
         }
 
         viewModelScope.launch {
-            _uiState.update { it.copy(isSubmitting = true, formErrorMessage = null) }
+            _uiState.update { it.copy(isSubmitting = true, formErrorMessage = null, hasEditConflict = false) }
             try {
                 repository.updateMenuItem(
                     itemId,
@@ -198,7 +214,9 @@ class VendorMenuViewModel(
                         description = description.trim(),
                         price = price,
                         category = category.trim().ifEmpty { "Single Portions" },
-                        isAvailable = isAvailable
+                        isAvailable = isAvailable,
+                        allergens = allergens,
+                        version = version
                     )
                 )
 
@@ -211,17 +229,24 @@ class VendorMenuViewModel(
                     it.copy(
                         items = updatedItems,
                         isSubmitting = false,
-                        formErrorMessage = null
+                        formErrorMessage = null,
+                        hasEditConflict = false
                     )
                 }
                 onSuccess()
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
+                val isConflict = e is HttpException && e.code() == 409
                 _uiState.update {
                     it.copy(
                         isSubmitting = false,
-                        formErrorMessage = e.message ?: "Failed to update dish"
+                        hasEditConflict = isConflict,
+                        formErrorMessage = if (isConflict) {
+                            "Item changed elsewhere, please reload"
+                        } else {
+                            formatMenuError(e, "Failed to update dish")
+                        }
                     )
                 }
             }
@@ -252,10 +277,90 @@ class VendorMenuViewModel(
                 _uiState.update {
                     it.copy(
                         isRefreshing = false,
-                        errorMessage = e.message ?: "Failed to delete dish"
+                        errorMessage = formatMenuError(e, "Failed to delete dish")
                     )
                 }
             }
         }
+    }
+
+    // menu-04: toggle item availability / sold out and reload menu list
+    fun toggleAvailability(itemId: Long, isAvailable: Boolean) {
+        viewModelScope.launch {
+            _uiState.update { it.copy(isRefreshing = true, errorMessage = null) }
+            try {
+                repository.updateAvailability(itemId, isAvailable)
+                val updatedItems = repository.getMenuItems()
+                _uiState.update {
+                    it.copy(
+                        items = updatedItems,
+                        isRefreshing = false,
+                        errorMessage = null
+                    )
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _uiState.update {
+                    it.copy(
+                        isRefreshing = false,
+                        errorMessage = formatMenuError(e, "Failed to update availability")
+                    )
+                }
+            }
+        }
+    }
+
+    // menu-05: create a custom category for the vendor, assign selected items, and refresh
+    fun createCategory(
+        name: String,
+        itemIds: List<Long> = emptyList(),
+        onSuccess: (String) -> Unit = {}
+    ) {
+        val trimmed = name.trim()
+        if (trimmed.isEmpty()) {
+            _uiState.update { it.copy(formErrorMessage = "Category name is required") }
+            return
+        }
+
+        viewModelScope.launch {
+            _uiState.update { it.copy(isSubmitting = true, formErrorMessage = null) }
+            try {
+                val created = repository.createCategory(trimmed, itemIds)
+                val updatedCategories = runCatching { repository.getCategories() }
+                    .getOrDefault((_uiState.value.categories + created.name).distinct())
+                val updatedItems = if (itemIds.isNotEmpty()) {
+                    runCatching { repository.getMenuItems() }.getOrDefault(_uiState.value.items)
+                } else {
+                    _uiState.value.items
+                }
+                _uiState.update {
+                    it.copy(
+                        items = updatedItems,
+                        categories = updatedCategories,
+                        isSubmitting = false,
+                        formErrorMessage = null
+                    )
+                }
+                onSuccess(created.name)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _uiState.update {
+                    it.copy(
+                        isSubmitting = false,
+                        formErrorMessage = formatMenuError(e, "Failed to add category")
+                    )
+                }
+            }
+        }
+    }
+
+    // map http 403 ownership errors to a clear vendor-facing message (menu-07)
+    private fun formatMenuError(e: Exception, fallback: String): String {
+        if (e is HttpException && e.code() == 403) {
+            return "You don't have permission to modify this menu item"
+        }
+        return e.message ?: fallback
     }
 }
