@@ -17,6 +17,8 @@ import org.springframework.transaction.annotation.Transactional
 import org.springframework.web.server.ResponseStatusException
 import java.math.BigDecimal
 import java.time.Instant
+import org.springframework.transaction.support.TransactionSynchronization
+import org.springframework.transaction.support.TransactionSynchronizationManager
 
 @Service
 class VendorMenuService(
@@ -114,10 +116,17 @@ class VendorMenuService(
             throw ResponseStatusException(HttpStatus.FORBIDDEN, "You do not own this menu item")
         }
 
+        val oldImageKey = item.imageKey
+        val oldThumbnailKey = item.thumbnailKey
+
         val now = Instant.now()
         item.deletedAt = now
         item.updatedAt = now
+        item.imageKey = null
+        item.thumbnailKey = null
         menuItemRepository.save(item)
+
+        deleteImagesAfterCommit(oldImageKey, oldThumbnailKey)
     }
 
     @Transactional
@@ -195,7 +204,7 @@ class VendorMenuService(
     }
 
     @Transactional
-     fun uploadMenuItemImage(
+    fun uploadMenuItemImage(
         vendorId: Long,
         itemId: Long,
         validatedImage: ValidatedImage
@@ -207,6 +216,9 @@ class VendorMenuService(
             throw ResponseStatusException(HttpStatus.FORBIDDEN, "You do not own this menu item")
         }
 
+        val oldImageKey = item.imageKey
+        val oldThumbnailKey = item.thumbnailKey
+
         val processed = imageProcessingService.processDishImage(validatedImage.bytes)
         val keys = imageStorageService.upload(vendorId, processed)
 
@@ -214,6 +226,8 @@ class VendorMenuService(
         item.thumbnailKey = keys.thumbnailKey
         item.updatedAt = Instant.now()
         menuItemRepository.save(item)
+
+        deleteImagesAfterCommit(oldImageKey, oldThumbnailKey)
 
         val imageUrl = imageStorageService.resolveUrl(keys.imageKey)
             ?: throw ImageStorageException("Failed to resolve display image URL")
@@ -229,5 +243,22 @@ class VendorMenuService(
             imageUrl = imageStorageService.resolveUrl(item.imageKey),
             thumbnailUrl = imageStorageService.resolveUrl(item.thumbnailKey)
         )
+    }
+
+    private fun deleteImagesAfterCommit(vararg keys: String?) {
+        val nonBlankKeys = keys.filterNotNull().filter { it.isNotBlank() }.toTypedArray()
+        if (nonBlankKeys.isEmpty()) return
+
+        if (TransactionSynchronizationManager.isSynchronizationActive()) {
+            TransactionSynchronizationManager.registerSynchronization(
+                object : TransactionSynchronization {
+                    override fun afterCommit() {
+                        imageStorageService.deleteImagesSafely(*nonBlankKeys)
+                    }
+                }
+            )
+        } else {
+            imageStorageService.deleteImagesSafely(*nonBlankKeys)
+        }
     }
 }

@@ -9,12 +9,16 @@ import software.amazon.awssdk.core.sync.RequestBody
 import software.amazon.awssdk.services.s3.S3Client
 import software.amazon.awssdk.services.s3.model.PutObjectRequest
 import java.util.UUID
+import org.slf4j.LoggerFactory
+import software.amazon.awssdk.services.s3.model.DeleteObjectRequest
 
 @Service
 class ImageStorageService(
     private val s3Client: S3Client,
     private val s3Properties: S3Properties
 ) {
+
+    private val logger = LoggerFactory.getLogger(ImageStorageService::class.java)
 
     fun upload(vendorId: Long, processed: ProcessedDishImages): UploadedImageKeys {
         val baseId = UUID.randomUUID().toString()
@@ -57,5 +61,24 @@ class ImageStorageService(
 
         println(">>> RESOLVE_URL: key=$imageKey -> url=$url")
         return url
+    }
+
+    fun deleteImagesSafely(vararg keys: String?) {
+        keys.asSequence()
+            .filterNotNull()
+            .map { it.trim() }
+            .filter { it.isNotEmpty() }
+            .distinct()
+            .forEach { key ->
+                try {
+                    val request = DeleteObjectRequest.builder()
+                        .bucket(s3Properties.bucket)
+                        .key(key)
+                        .build()
+                    s3Client.deleteObject(request)
+                } catch (ex: Exception) {
+                    logger.warn("Failed to delete image '{}' from bucket '{}': {}", key, s3Properties.bucket, ex.message, ex)
+                }
+            }
     }
 }
