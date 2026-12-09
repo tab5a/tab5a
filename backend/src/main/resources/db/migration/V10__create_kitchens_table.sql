@@ -1,4 +1,4 @@
--- V8__create_kitchens_table.sql
+-- V10__create_kitchens_table.sql
 -- Kitchen discovery table for DISC-01 (TAB-174)
 -- Contains only public vendor onboarding fields + future community attributes
 
