@@ -6,6 +6,7 @@ import org.springframework.data.domain.Pageable
 import org.springframework.data.jpa.repository.JpaRepository
 import org.springframework.data.jpa.repository.Query
 import org.springframework.data.repository.query.Param
+import java.util.Optional
 
 interface KitchenRepository : JpaRepository<Kitchen, Long> {
 
@@ -33,4 +34,6 @@ interface KitchenRepository : JpaRepository<Kitchen, Long> {
         @Param("searchQuery") searchQuery: String?,
         pageable: Pageable
     ): Page<Kitchen>
+
+    fun findByIdAndIsActiveTrue(id: Long): Optional<Kitchen>
 }
