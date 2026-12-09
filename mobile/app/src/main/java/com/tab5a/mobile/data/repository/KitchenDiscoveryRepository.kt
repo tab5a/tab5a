@@ -1,6 +1,5 @@
 package com.tab5a.mobile.data.repository
 
-import com.tab5a.mobile.core.network.KitchenDetailsDto
 import com.tab5a.mobile.core.network.KitchenDiscoveryApi
 import com.tab5a.mobile.core.network.PopularKitchenDto
 import com.tab5a.mobile.core.network.PopularKitchensPageResponse
@@ -20,13 +19,5 @@ open class KitchenDiscoveryRepository(
             page = page,
             size = size
         )
-    }
-
-    open suspend fun getKitchenDetails(
-        kitchenId: Long,
-        lat: Double? = null,
-        lng: Double? = null
-    ): KitchenDetailsDto {
-        return kitchenDiscoveryApi.getKitchenDetails(kitchenId = kitchenId, lat = lat, lng = lng)
     }
 }

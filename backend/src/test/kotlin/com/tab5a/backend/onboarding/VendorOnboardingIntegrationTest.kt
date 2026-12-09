@@ -55,9 +55,7 @@ import java.time.Instant
         "spring.datasource.password=",
         "spring.flyway.enabled=true",
         "spring.jpa.hibernate.ddl-auto=validate",
-        "app.admin.seed-email=",
-        // backend/.env is loaded into tests too; the kitchen seed would add rows this test can't clean up
-        "app.discovery.seed-kitchens=false"
+        "app.admin.seed-email="
     ]
 )
 class VendorOnboardingIntegrationTest {

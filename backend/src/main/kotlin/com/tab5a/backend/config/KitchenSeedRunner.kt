@@ -236,20 +236,10 @@ class KitchenSeedRunner(
                     }
                 }
 
-            val coordinates = AREA_COORDINATES[spec.neighborhoodArea]
             val existing = existingKitchensByOwner[owner.id]
             if (existing != null) {
-                var changed = false
                 if (existing.imageUrl.isNullOrBlank()) {
                     existing.imageUrl = spec.imageUrl
-                    changed = true
-                }
-                if (existing.latitude == null && coordinates != null) {
-                    existing.latitude = coordinates.first
-                    existing.longitude = coordinates.second
-                    changed = true
-                }
-                if (changed) {
                     updatedKitchens.add(existing)
                 }
                 return@forEach
@@ -261,8 +251,6 @@ class KitchenSeedRunner(
                     name = spec.kitchenName,
                     phoneNumber = spec.phoneNumber,
                     neighborhoodArea = spec.neighborhoodArea,
-                    latitude = coordinates?.first,
-                    longitude = coordinates?.second,
                     primaryCategory = spec.primaryCategory,
                     bio = spec.bio,
                     imageUrl = spec.imageUrl,
@@ -294,26 +282,10 @@ class KitchenSeedRunner(
             menuItemRepository.saveAll(newMenuItems)
         }
         log.info(
-            "KitchenSeedRunner: added {} kitchens ({} menu items), backfilled {} kitchens",
+            "KitchenSeedRunner: added {} kitchens ({} menu items), backfilled {} images",
             newKitchens.size,
             newMenuItems.size,
             updatedKitchens.size
-        )
-    }
-
-    private companion object {
-        // Approximate centre of each Alexandria neighbourhood used by the seed kitchens.
-        val AREA_COORDINATES: Map<String, Pair<BigDecimal, BigDecimal>> = mapOf(
-            "Smouha" to (BigDecimal("31.204500") to BigDecimal("29.953000")),
-            "Stanley" to (BigDecimal("31.235300") to BigDecimal("29.948600")),
-            "Gleem" to (BigDecimal("31.241500") to BigDecimal("29.962900")),
-            "Sidi Gaber" to (BigDecimal("31.218600") to BigDecimal("29.941900")),
-            "Kafr Abdo" to (BigDecimal("31.233000") to BigDecimal("29.956000")),
-            "Louran" to (BigDecimal("31.262000") to BigDecimal("29.989000")),
-            "San Stefano" to (BigDecimal("31.246800") to BigDecimal("29.970000")),
-            "Bahary" to (BigDecimal("31.205000") to BigDecimal("29.882000")),
-            "Miami" to (BigDecimal("31.268000") to BigDecimal("30.003000")),
-            "Roushdy" to (BigDecimal("31.229000") to BigDecimal("29.955000"))
         )
     }
 

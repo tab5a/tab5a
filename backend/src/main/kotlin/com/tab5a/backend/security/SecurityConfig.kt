@@ -65,9 +65,6 @@ class SecurityConfig(
                 auth
                     // Health & public endpoints
                     .requestMatchers("/actuator/health", "/actuator/info").permitAll()
-                    // Spring forwards errors (e.g. a 404 from a public endpoint) to /error; without this
-                    // the forward is blocked and the client gets 401 instead of the real status.
-                    .requestMatchers("/error").permitAll()
                     .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
                     .requestMatchers(HttpMethod.GET, "/api/recipes/**", "/api/kitchens/**").permitAll()
                     // Unified idempotent auth sync (accessible to both unsynced and synced Firebase users)

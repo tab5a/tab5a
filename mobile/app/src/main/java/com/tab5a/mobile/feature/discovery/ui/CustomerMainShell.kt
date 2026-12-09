@@ -1,6 +1,5 @@
 package com.tab5a.mobile.feature.discovery.ui
 
-import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -31,8 +30,6 @@ import androidx.compose.ui.unit.sp
 import com.tab5a.mobile.feature.auth.AuthViewModel
 import com.tab5a.mobile.feature.auth.ui.RoleHomeScreen
 import com.tab5a.mobile.feature.discovery.CustomerHomeViewModel
-import com.tab5a.mobile.feature.kitchen.KitchenDetailsViewModel
-import com.tab5a.mobile.feature.kitchen.ui.KitchenDetailsScreen
 import com.tab5a.mobile.feature.onboarding.VendorOnboardingViewModel
 import com.tab5a.mobile.ui.theme.HarissaRed
 import com.tab5a.mobile.ui.theme.SteamCream
@@ -49,21 +46,18 @@ enum class CustomerBottomTab {
 
 /**
  * Persistent bottom navigation shell for logged-in CUSTOMER users:
- * Home (Discovery, with the kitchen page opened from it), Community (placeholder for upcoming feature), and Profile (RoleHomeScreen).
+ * Home (Discovery), Community (placeholder for upcoming feature), and Profile (RoleHomeScreen).
  */
 @Composable
 fun CustomerMainShell(
     authViewModel: AuthViewModel,
     onboardingViewModel: VendorOnboardingViewModel,
     customerHomeViewModel: CustomerHomeViewModel,
-    kitchenDetailsViewModel: KitchenDetailsViewModel,
     onBecomeVendorClick: () -> Unit,
     onEnterVendorMode: () -> Unit,
     onLogout: () -> Unit
 ) {
     var selectedTab by rememberSaveable { mutableStateOf(CustomerBottomTab.HOME) }
-    // Kitchen page opened from Home (KIT-01); null shows the Home list.
-    var openKitchenId by rememberSaveable { mutableStateOf<Long?>(null) }
 
     Tab5aTheme {
         Scaffold(
@@ -72,11 +66,7 @@ fun CustomerMainShell(
                 NavigationBar(containerColor = Color.White) {
                     NavigationBarItem(
                         selected = selectedTab == CustomerBottomTab.HOME,
-                        onClick = {
-                            // tapping Home again from a kitchen page returns to the list
-                            if (selectedTab == CustomerBottomTab.HOME) openKitchenId = null
-                            selectedTab = CustomerBottomTab.HOME
-                        },
+                        onClick = { selectedTab = CustomerBottomTab.HOME },
                         icon = {
                             Icon(
                                 imageVector = Icons.Default.Home,
@@ -138,20 +128,7 @@ fun CustomerMainShell(
             ) {
                 when (selectedTab) {
                     CustomerBottomTab.HOME -> {
-                        val kitchenId = openKitchenId
-                        if (kitchenId != null) {
-                            BackHandler { openKitchenId = null }
-                            KitchenDetailsScreen(
-                                kitchenId = kitchenId,
-                                viewModel = kitchenDetailsViewModel,
-                                onBack = { openKitchenId = null }
-                            )
-                        } else {
-                            CustomerHomeScreen(
-                                viewModel = customerHomeViewModel,
-                                onKitchenClick = { kitchen -> openKitchenId = kitchen.id }
-                            )
-                        }
+                        CustomerHomeScreen(viewModel = customerHomeViewModel)
                     }
 
                     CustomerBottomTab.COMMUNITY -> {

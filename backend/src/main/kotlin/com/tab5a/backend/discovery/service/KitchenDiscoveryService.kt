@@ -39,7 +39,7 @@ class KitchenDiscoveryService(
             size = kitchenPage.size,
             totalElements = kitchenPage.totalElements,
             totalPages = kitchenPage.totalPages,
-            hasNext = kitchenPage.hasNext()
+            hasNext = kitchenPage.hasNext
         )
     }
 
