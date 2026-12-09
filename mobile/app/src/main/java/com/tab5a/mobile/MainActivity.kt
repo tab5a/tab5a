@@ -165,6 +165,7 @@ class MainActivity : ComponentActivity() {
                     AdminHomeScreen(
                         identityViewModel = adminIdentityViewModel,
                         usersViewModel = adminUsersViewModel,
+                        applicationsViewModel = adminVendorApplicationsViewModel,
                         onLogoutClick = {
                             adminIdentityViewModel.clearIdentity()
                             adminUsersViewModel.clear()

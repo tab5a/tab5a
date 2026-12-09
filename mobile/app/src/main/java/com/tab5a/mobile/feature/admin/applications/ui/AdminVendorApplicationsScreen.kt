@@ -104,7 +104,9 @@ private val AdminPendingAmberText = Color(0xFFB45309)
 fun AdminVendorApplicationsScreen(
     viewModel: AdminVendorApplicationsViewModel,
     identityViewModel: AdminIdentityViewModel,
-    onLogoutClick: () -> Unit = {}
+    onLogoutClick: () -> Unit = {},
+    modifier: Modifier = Modifier,
+    showPortalChrome: Boolean = true
 ) {
     val uiState by viewModel.uiState.collectAsState()
     val identityState by identityViewModel.uiState.collectAsState()
@@ -138,7 +140,9 @@ fun AdminVendorApplicationsScreen(
         },
         onClearDecisionError = viewModel::clearDecisionError,
         onClearFeedback = viewModel::clearActionFeedback,
-        onLogoutClick = onLogoutClick
+        onLogoutClick = onLogoutClick,
+        modifier = modifier,
+        showPortalChrome = showPortalChrome
     )
 }
 
@@ -163,7 +167,9 @@ fun AdminVendorApplicationsContent(
     onReject: (Long, String, () -> Unit) -> Unit = { _, _, _ -> },
     onClearDecisionError: () -> Unit = {},
     onClearFeedback: () -> Unit = {},
-    onLogoutClick: () -> Unit = {}
+    onLogoutClick: () -> Unit = {},
+    modifier: Modifier = Modifier,
+    showPortalChrome: Boolean = true
 ) {
     val focusManager = LocalFocusManager.current
     var districtMenuExpanded by remember { mutableStateOf(false) }
@@ -176,18 +182,21 @@ fun AdminVendorApplicationsContent(
 
     Tab5aTheme {
         Scaffold(
+            modifier = modifier,
             containerColor = AdminWarmBg,
             topBar = {
-                AdminPortalTopBar(
-                    pendingCount = uiState.pendingCount,
-                    identityState = identityState,
-                    onRefreshClick = onRefresh,
-                    onIdentityRetryClick = onRetryIdentity,
-                    onLogoutClick = onLogoutClick
-                )
+                if (showPortalChrome) {
+                    AdminPortalTopBar(
+                        pendingCount = uiState.pendingCount,
+                        identityState = identityState,
+                        onRefreshClick = onRefresh,
+                        onIdentityRetryClick = onRetryIdentity,
+                        onLogoutClick = onLogoutClick
+                    )
+                }
             },
             bottomBar = {
-                AdminPortalBottomBar()
+                if (showPortalChrome) AdminPortalBottomBar()
             }
         ) { innerPadding ->
             PullToRefreshBox(
