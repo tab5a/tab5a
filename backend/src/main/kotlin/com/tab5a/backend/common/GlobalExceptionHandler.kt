@@ -5,6 +5,7 @@ import com.tab5a.backend.menu.service.ImageStorageException
 import com.tab5a.backend.menu.service.InvalidImageException
 import org.springframework.http.HttpStatus
 import org.springframework.http.ResponseEntity
+import org.springframework.orm.ObjectOptimisticLockingFailureException
 import org.springframework.web.bind.MethodArgumentNotValidException
 import org.springframework.web.bind.annotation.ExceptionHandler
 import org.springframework.web.bind.annotation.RestControllerAdvice
@@ -66,4 +67,10 @@ class GlobalExceptionHandler {
                 error = ex.message ?: "Image storage service is currently unavailable"
             )
         )
+
+    @ExceptionHandler(ObjectOptimisticLockingFailureException::class)
+    fun handleOptimisticLockConflict(): ResponseEntity<Map<String, String>> {
+        return ResponseEntity.status(HttpStatus.CONFLICT)
+            .body(mapOf("message" to "Resource was modified elsewhere, please reload"))
+    }
 }

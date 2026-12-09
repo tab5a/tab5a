@@ -15,10 +15,8 @@ import jakarta.validation.Valid
 import org.springframework.http.HttpStatus
 import org.springframework.http.MediaType
 import org.springframework.http.ResponseEntity
-import org.springframework.orm.ObjectOptimisticLockingFailureException
 import org.springframework.security.access.prepost.PreAuthorize
 import org.springframework.web.bind.annotation.DeleteMapping
-import org.springframework.web.bind.annotation.ExceptionHandler
 import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.PatchMapping
 import org.springframework.web.bind.annotation.PathVariable
@@ -125,12 +123,6 @@ class VendorMenuController(
         return ResponseEntity.status(HttpStatus.CREATED).body(created)
     }
 
-    @ExceptionHandler(ObjectOptimisticLockingFailureException::class)
-    fun handleOptimisticLockConflict(): ResponseEntity<Map<String, String>> {
-        return ResponseEntity.status(HttpStatus.CONFLICT)
-            .body(mapOf("message" to "Menu item was modified elsewhere, please reload"))
-    }
-
     @PostMapping("/menu-items/{id}/image", consumes = [MediaType.MULTIPART_FORM_DATA_VALUE])
     @PreAuthorize("hasRole('VENDOR')")
     fun uploadMenuItemImage(
@@ -144,15 +136,13 @@ class VendorMenuController(
         vendorMenuService.verifyItemOwnership(vendorId, id)
 
         val validated = imageValidationService.validate(file)
-        val imageUrl = vendorMenuService.uploadMenuItemImage(vendorId, id, validated)
+        val urls = vendorMenuService.uploadMenuItemImage(vendorId, id, validated)
 
         return ResponseEntity.ok(
             ImageValidationResponse(
                 message = "Image uploaded successfully",
-                contentType = validated.contentType,
-                width = validated.width,
-                height = validated.height,
-                imageUrl = imageUrl
+                imageUrl = urls.imageUrl,
+                thumbnailUrl = urls.thumbnailUrl
             )
         )
     }

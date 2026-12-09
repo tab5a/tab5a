@@ -1,6 +1,8 @@
 package com.tab5a.backend.menu.service
 
 import com.tab5a.backend.config.S3Properties
+import com.tab5a.backend.menu.model.ProcessedDishImages
+import com.tab5a.backend.menu.model.UploadedImageKeys
 import org.springframework.stereotype.Service
 import software.amazon.awssdk.core.exception.SdkException
 import software.amazon.awssdk.core.sync.RequestBody
@@ -14,27 +16,28 @@ class ImageStorageService(
     private val s3Properties: S3Properties
 ) {
 
-    fun upload(vendorId: Long, image: ValidatedImage): String {
-        val ext = when (image.contentType) {
-            "image/jpeg" -> "jpg"
-            "image/png" -> "png"
-            else -> throw ImageStorageException("Unsupported content type: ${image.contentType}")
-        }
-
-        val key = "menu-items/$vendorId/${UUID.randomUUID()}.$ext"
+    fun upload(vendorId: Long, processed: ProcessedDishImages): UploadedImageKeys {
+        val baseId = UUID.randomUUID().toString()
+        val displayKey = "menu-items/$vendorId/${baseId}_display.jpg"
+        val thumbnailKey = "menu-items/$vendorId/${baseId}_thumb.jpg"
 
         try {
-            val request = PutObjectRequest.builder()
-                .bucket(s3Properties.bucket)
-                .key(key)
-                .contentType(image.contentType)
-                .build()
-
-            s3Client.putObject(request, RequestBody.fromBytes(image.bytes))
-            return key
+            putBytes(displayKey, processed.displayBytes, processed.contentType)
+            putBytes(thumbnailKey, processed.thumbnailBytes, processed.contentType)
+            return UploadedImageKeys(imageKey = displayKey, thumbnailKey = thumbnailKey)
         } catch (ex: SdkException) {
             throw ImageStorageException("Failed to upload image to storage", ex)
         }
+    }
+
+    private fun putBytes(key: String, bytes: ByteArray, contentType: String) {
+        val request = PutObjectRequest.builder()
+            .bucket(s3Properties.bucket)
+            .key(key)
+            .contentType(contentType)
+            .build()
+
+        s3Client.putObject(request, RequestBody.fromBytes(bytes))
     }
 
     fun resolveUrl(imageKey: String?): String? {

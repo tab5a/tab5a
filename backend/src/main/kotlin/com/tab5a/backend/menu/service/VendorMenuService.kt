@@ -6,6 +6,7 @@ import com.tab5a.backend.menu.dto.MenuCategoryResponse
 import com.tab5a.backend.menu.dto.MenuItemResponse
 import com.tab5a.backend.menu.dto.UpdateAvailabilityRequest
 import com.tab5a.backend.menu.dto.UpdateMenuItemRequest
+import com.tab5a.backend.menu.dto.UploadedImageUrls
 import com.tab5a.backend.menu.model.MenuCategory
 import com.tab5a.backend.menu.model.MenuItem
 import com.tab5a.backend.menu.repository.MenuCategoryRepository
@@ -21,7 +22,8 @@ import java.time.Instant
 class VendorMenuService(
     private val menuItemRepository: MenuItemRepository,
     private val menuCategoryRepository: MenuCategoryRepository,
-    private val imageStorageService: ImageStorageService
+    private val imageStorageService: ImageStorageService,
+    private val imageProcessingService: ImageProcessingService
 ) {
     companion object {
         val DEFAULT_CATEGORIES = listOf("Single Portions", "Trays & Feasts", "Desserts")
@@ -55,7 +57,6 @@ class VendorMenuService(
             description = request.description.trim(),
             price = request.price,
             category = trimmedCategory,
-            imageKey = request.imageKey?.trim()?.ifEmpty { null },
             maxQuantityPerOrder = request.maxQuantityPerOrder,
             isSoldOut = !request.isAvailable,
             isAvailable = request.isAvailable,
@@ -95,7 +96,6 @@ class VendorMenuService(
         item.description = request.description.trim()
         item.price = request.price
         item.category = trimmedCategory
-        item.imageKey = request.imageKey?.trim()?.ifEmpty { null }
         item.maxQuantityPerOrder = request.maxQuantityPerOrder
         item.isAvailable = request.isAvailable
         item.isSoldOut = !request.isAvailable
@@ -195,29 +195,39 @@ class VendorMenuService(
     }
 
     @Transactional
-    open fun uploadMenuItemImage(
+     fun uploadMenuItemImage(
         vendorId: Long,
         itemId: Long,
         validatedImage: ValidatedImage
-    ): String {
-        val item = menuItemRepository.findById(itemId)
+    ): UploadedImageUrls {
+        val item = menuItemRepository.findByIdAndDeletedAtIsNull(itemId)
             .orElseThrow { ResponseStatusException(HttpStatus.NOT_FOUND, "Menu item not found") }
 
         if (item.vendorId != vendorId) {
             throw ResponseStatusException(HttpStatus.FORBIDDEN, "You do not own this menu item")
         }
 
-        val imageKey = imageStorageService.upload(vendorId, validatedImage)
-        item.imageKey = imageKey
+        val processed = imageProcessingService.processDishImage(validatedImage.bytes)
+        val keys = imageStorageService.upload(vendorId, processed)
+
+        item.imageKey = keys.imageKey
+        item.thumbnailKey = keys.thumbnailKey
+        item.updatedAt = Instant.now()
         menuItemRepository.save(item)
 
-        return imageStorageService.resolveUrl(imageKey)
-            ?: throw ImageStorageException("Failed to resolve image URL")
+        val imageUrl = imageStorageService.resolveUrl(keys.imageKey)
+            ?: throw ImageStorageException("Failed to resolve display image URL")
+        val thumbnailUrl = imageStorageService.resolveUrl(keys.thumbnailKey)
+            ?: throw ImageStorageException("Failed to resolve thumbnail image URL")
+
+        return UploadedImageUrls(imageUrl = imageUrl, thumbnailUrl = thumbnailUrl)
     }
 
     private fun toResponse(item: MenuItem): MenuItemResponse {
-        return MenuItemResponse.from(item).copy(
-            imageKey = imageStorageService.resolveUrl(item.imageKey)
+        return MenuItemResponse.from(
+            item = item,
+            imageUrl = imageStorageService.resolveUrl(item.imageKey),
+            thumbnailUrl = imageStorageService.resolveUrl(item.thumbnailKey)
         )
     }
 }

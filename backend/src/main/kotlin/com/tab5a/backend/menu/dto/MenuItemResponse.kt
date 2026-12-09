@@ -11,7 +11,8 @@ data class MenuItemResponse(
     val description: String,
     val price: BigDecimal,
     val category: String,
-    val imageKey: String?,
+    val imageUrl: String?,
+    val thumbnailUrl: String?,
     val maxQuantityPerOrder: Int?,
     val isSoldOut: Boolean,
     val isAvailable: Boolean,
@@ -21,13 +22,18 @@ data class MenuItemResponse(
     val updatedAt: Instant
 ) {
     companion object {
-        fun from(item: MenuItem): MenuItemResponse = MenuItemResponse(
+        fun from(
+            item: MenuItem,
+            imageUrl: String? = null,
+            thumbnailUrl: String? = null
+        ): MenuItemResponse = MenuItemResponse(
             id = item.id,
             name = item.name,
             description = item.description,
             price = item.price,
             category = item.category,
-            imageKey = item.imageKey,
+            imageUrl = imageUrl,
+            thumbnailUrl = thumbnailUrl,
             maxQuantityPerOrder = item.maxQuantityPerOrder,
             isSoldOut = item.isSoldOut,
             isAvailable = item.isAvailable,
