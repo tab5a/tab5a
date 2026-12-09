@@ -26,6 +26,7 @@ import com.tab5a.mobile.feature.auth.ui.LoginScreen
 import com.tab5a.mobile.feature.auth.ui.RoleHomeScreen
 import com.tab5a.mobile.feature.auth.ui.SignUpScreen
 import com.tab5a.mobile.feature.discovery.CustomerHomeViewModel
+import com.tab5a.mobile.feature.kitchen.KitchenDetailsViewModel
 import com.tab5a.mobile.feature.discovery.ui.CustomerMainShell
 import com.tab5a.mobile.feature.menu.VendorMenuViewModel
 import com.tab5a.mobile.feature.menu.ui.AddEditDishScreen
@@ -42,6 +43,7 @@ class MainActivity : ComponentActivity() {
     private val adminUsersViewModel: AdminUsersViewModel by viewModels()
     private val adminVendorApplicationsViewModel: AdminVendorApplicationsViewModel by viewModels()
     private val customerHomeViewModel: CustomerHomeViewModel by viewModels()
+    private val kitchenDetailsViewModel: KitchenDetailsViewModel by viewModels()
 
     // auth-03: google account picker. the web client id is generated from google-services.json
     private val googleSignInClient: GoogleSignInClient by lazy {
@@ -190,6 +192,7 @@ class MainActivity : ComponentActivity() {
                         authViewModel = authViewModel,
                         onboardingViewModel = vendorOnboardingViewModel,
                         customerHomeViewModel = customerHomeViewModel,
+                        kitchenDetailsViewModel = kitchenDetailsViewModel,
                         onBecomeVendorClick = {
                             vendorOnboardingViewModel.clearMessages()
                             showBecomeVendor = true
