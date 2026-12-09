@@ -37,7 +37,6 @@ class KitchenDiscoveryControllerTest {
         val kitchen = PopularKitchenResponse(
             id = 1L,
             name = "Mama Fatma's Pot",
-            phoneNumber = "+201001112233",
             neighborhoodArea = "Gleem",
             primaryCategory = "SAVORY_HOME_FEASTS",
             bio = "Slow-cooked Alexandrian classics",

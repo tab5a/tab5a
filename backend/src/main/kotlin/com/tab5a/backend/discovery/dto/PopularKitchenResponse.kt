@@ -5,7 +5,6 @@ import com.tab5a.backend.discovery.model.Kitchen
 data class PopularKitchenResponse(
     val id: Long,
     val name: String,
-    val phoneNumber: String,
     val neighborhoodArea: String,
     val primaryCategory: String,
     val bio: String?,
@@ -19,7 +18,6 @@ data class PopularKitchenResponse(
             return PopularKitchenResponse(
                 id = kitchen.id,
                 name = kitchen.name,
-                phoneNumber = kitchen.phoneNumber,
                 neighborhoodArea = kitchen.neighborhoodArea,
                 primaryCategory = kitchen.primaryCategory,
                 bio = kitchen.bio,

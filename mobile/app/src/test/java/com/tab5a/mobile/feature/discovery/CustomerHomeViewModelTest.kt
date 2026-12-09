@@ -45,7 +45,6 @@ class CustomerHomeViewModelTest {
     ) = PopularKitchenDto(
         id = id,
         name = name,
-        phoneNumber = "+201001112233",
         neighborhoodArea = "Smouha",
         primaryCategory = category,
         bio = "Authentic Alexandrian home cooking",

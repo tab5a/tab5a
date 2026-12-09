@@ -29,6 +29,8 @@ firebase:
 app:
   admin:
     seed-email: ${INITIAL_ADMIN_EMAIL:}
+  discovery:
+    seed-kitchens: ${SEED_KITCHENS:false}
 
 server:
   port: ${SERVER_PORT:8080}

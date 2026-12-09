@@ -30,6 +30,12 @@ object ApiClient {
     val adminVendorApplicationsApi: AdminVendorApplicationsApi =
         retrofit.create(AdminVendorApplicationsApi::class.java)
 
+    val adminIdentityApi: AdminIdentityApi =
+        retrofit.create(AdminIdentityApi::class.java)
+
+    val adminUsersApi: AdminUsersApi =
+        retrofit.create(AdminUsersApi::class.java)
+
     val kitchenDiscoveryApi: KitchenDiscoveryApi =
         retrofit.create(KitchenDiscoveryApi::class.java)
 }

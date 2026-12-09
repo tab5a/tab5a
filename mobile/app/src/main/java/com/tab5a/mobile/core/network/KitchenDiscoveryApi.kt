@@ -6,7 +6,6 @@ import retrofit2.http.Query
 data class PopularKitchenDto(
     val id: Long,
     val name: String,
-    val phoneNumber: String,
     val neighborhoodArea: String,
     val primaryCategory: String,
     val bio: String? = null,

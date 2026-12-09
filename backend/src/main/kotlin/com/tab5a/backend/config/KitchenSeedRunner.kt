@@ -16,17 +16,12 @@ import org.springframework.context.annotation.Profile
 import org.springframework.stereotype.Component
 import org.springframework.transaction.annotation.Transactional
 import java.math.BigDecimal
-
-/**
- * Idempotently seeds sample Alexandria home kitchens (and sample menu items)
- * so DISC-01 can be previewed before AdminVendorApplicationService wiring lands.
- */
 @Component
 @Profile("!test")
 @ConditionalOnProperty(
     name = ["app.discovery.seed-kitchens"],
     havingValue = "true",
-    matchIfMissing = true
+    matchIfMissing = false
 )
 class KitchenSeedRunner(
     private val kitchenRepository: KitchenRepository,

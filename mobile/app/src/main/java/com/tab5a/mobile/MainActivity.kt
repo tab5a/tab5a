@@ -17,6 +17,9 @@ import com.google.android.gms.auth.api.signin.GoogleSignInStatusCodes
 import com.google.android.gms.common.api.ApiException
 import com.tab5a.mobile.feature.admin.applications.AdminVendorApplicationsViewModel
 import com.tab5a.mobile.feature.admin.applications.ui.AdminVendorApplicationsScreen
+import com.tab5a.mobile.feature.admin.identity.AdminIdentityViewModel
+import com.tab5a.mobile.feature.admin.ui.AdminHomeScreen
+import com.tab5a.mobile.feature.admin.users.AdminUsersViewModel
 import com.tab5a.mobile.feature.auth.AuthViewModel
 import com.tab5a.mobile.feature.auth.ui.ForgotPasswordScreen
 import com.tab5a.mobile.feature.auth.ui.LoginScreen
@@ -72,6 +75,7 @@ class MainActivity : ComponentActivity() {
             var showSignUp by rememberSaveable { mutableStateOf(false) }
             var showForgotPassword by rememberSaveable { mutableStateOf(false) }
             var showBecomeVendor by rememberSaveable { mutableStateOf(false) }
+            var showCreateCategory by rememberSaveable { mutableStateOf(false) }
 
             LaunchedEffect(state.isLoggedIn) {
                 if (state.isLoggedIn) {
