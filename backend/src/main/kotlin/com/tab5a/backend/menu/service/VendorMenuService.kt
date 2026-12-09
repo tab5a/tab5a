@@ -20,16 +20,18 @@ import java.time.Instant
 @Service
 class VendorMenuService(
     private val menuItemRepository: MenuItemRepository,
-    private val menuCategoryRepository: MenuCategoryRepository
+    private val menuCategoryRepository: MenuCategoryRepository,
+    private val imageStorageService: ImageStorageService
 ) {
     companion object {
         val DEFAULT_CATEGORIES = listOf("Single Portions", "Trays & Feasts", "Desserts")
     }
+
     @Transactional(readOnly = true)
     fun getVendorMenu(vendorId: Long): List<MenuItemResponse> {
         return menuItemRepository
             .findAllByVendorIdAndDeletedAtIsNullOrderByCreatedAtDesc(vendorId)
-            .map { MenuItemResponse.from(it) }
+            .map { toResponse(it) }
     }
 
     @Transactional
@@ -60,7 +62,7 @@ class VendorMenuService(
             allergens = request.allergens.toMutableSet()
         )
 
-        return MenuItemResponse.from(menuItemRepository.save(item))
+        return toResponse(menuItemRepository.save(item))
     }
 
     @Transactional
@@ -100,7 +102,7 @@ class VendorMenuService(
         item.allergens = request.allergens.toMutableSet()
         item.updatedAt = Instant.now()
 
-        return MenuItemResponse.from(menuItemRepository.save(item))
+        return toResponse(menuItemRepository.save(item))
     }
 
     @Transactional
@@ -131,7 +133,7 @@ class VendorMenuService(
         item.isSoldOut = !request.isAvailable
         item.updatedAt = Instant.now()
 
-        return MenuItemResponse.from(menuItemRepository.save(item))
+        return toResponse(menuItemRepository.save(item))
     }
 
     @Transactional(readOnly = true)
@@ -190,5 +192,32 @@ class VendorMenuService(
         if (item.vendorId != vendorId) {
             throw ResponseStatusException(HttpStatus.FORBIDDEN, "You do not own this menu item")
         }
+    }
+
+    @Transactional
+    open fun uploadMenuItemImage(
+        vendorId: Long,
+        itemId: Long,
+        validatedImage: ValidatedImage
+    ): String {
+        val item = menuItemRepository.findById(itemId)
+            .orElseThrow { ResponseStatusException(HttpStatus.NOT_FOUND, "Menu item not found") }
+
+        if (item.vendorId != vendorId) {
+            throw ResponseStatusException(HttpStatus.FORBIDDEN, "You do not own this menu item")
+        }
+
+        val imageKey = imageStorageService.upload(vendorId, validatedImage)
+        item.imageKey = imageKey
+        menuItemRepository.save(item)
+
+        return imageStorageService.resolveUrl(imageKey)
+            ?: throw ImageStorageException("Failed to resolve image URL")
+    }
+
+    private fun toResponse(item: MenuItem): MenuItemResponse {
+        return MenuItemResponse.from(item).copy(
+            imageKey = imageStorageService.resolveUrl(item.imageKey)
+        )
     }
 }

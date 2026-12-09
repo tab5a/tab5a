@@ -131,7 +131,7 @@ class VendorMenuController(
             .body(mapOf("message" to "Menu item was modified elsewhere, please reload"))
     }
 
-    @PostMapping("/{id}/image", consumes = [MediaType.MULTIPART_FORM_DATA_VALUE])
+    @PostMapping("/menu-items/{id}/image", consumes = [MediaType.MULTIPART_FORM_DATA_VALUE])
     @PreAuthorize("hasRole('VENDOR')")
     fun uploadMenuItemImage(
         @PathVariable id: Long,
@@ -144,13 +144,15 @@ class VendorMenuController(
         vendorMenuService.verifyItemOwnership(vendorId, id)
 
         val validated = imageValidationService.validate(file)
+        val imageUrl = vendorMenuService.uploadMenuItemImage(vendorId, id, validated)
 
         return ResponseEntity.ok(
             ImageValidationResponse(
-                message = "Image validated successfully",
+                message = "Image uploaded successfully",
                 contentType = validated.contentType,
                 width = validated.width,
-                height = validated.height
+                height = validated.height,
+                imageUrl = imageUrl
             )
         )
     }

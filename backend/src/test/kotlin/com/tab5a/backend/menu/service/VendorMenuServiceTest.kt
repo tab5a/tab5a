@@ -28,7 +28,8 @@ class VendorMenuServiceTest {
 
     private val menuItemRepository: MenuItemRepository = mock(MenuItemRepository::class.java)
     private val menuCategoryRepository: MenuCategoryRepository = mock(MenuCategoryRepository::class.java)
-    private val vendorMenuService = VendorMenuService(menuItemRepository, menuCategoryRepository)
+    private val imageStorageService : ImageStorageService = mock(ImageStorageService::class.java)
+    private val vendorMenuService = VendorMenuService(menuItemRepository, menuCategoryRepository , imageStorageService)
 
     @Test
     fun `getVendorMenu returns mapped non-deleted items for vendor`() {

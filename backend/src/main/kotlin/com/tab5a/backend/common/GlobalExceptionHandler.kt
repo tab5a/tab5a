@@ -1,6 +1,7 @@
 package com.tab5a.backend.common
 
 import com.tab5a.backend.menu.service.ImageTooLargeException
+import com.tab5a.backend.menu.service.ImageStorageException
 import com.tab5a.backend.menu.service.InvalidImageException
 import org.springframework.http.HttpStatus
 import org.springframework.http.ResponseEntity
@@ -54,6 +55,15 @@ class GlobalExceptionHandler {
             ImageErrorResponse(
                 status = HttpStatus.PAYLOAD_TOO_LARGE.value(),
                 error = "Image size must not exceed 5 MB"
+            )
+        )
+
+    @ExceptionHandler(ImageStorageException::class)
+    fun handleImageStorageException(ex: ImageStorageException): ResponseEntity<ImageErrorResponse> =
+        ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE).body(
+            ImageErrorResponse(
+                status = HttpStatus.SERVICE_UNAVAILABLE.value(),
+                error = ex.message ?: "Image storage service is currently unavailable"
             )
         )
 }
