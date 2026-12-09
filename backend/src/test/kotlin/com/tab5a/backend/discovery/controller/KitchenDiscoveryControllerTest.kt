@@ -2,6 +2,7 @@ package com.tab5a.backend.discovery.controller
 
 import com.google.firebase.auth.FirebaseAuth
 import com.tab5a.backend.discovery.dto.PopularKitchenResponse
+import com.tab5a.backend.discovery.dto.PopularKitchensPageResponse
 import com.tab5a.backend.discovery.service.KitchenDiscoveryService
 import com.tab5a.backend.identity.repository.UserRepository
 import com.tab5a.backend.security.SecurityConfig
@@ -46,25 +47,41 @@ class KitchenDiscoveryControllerTest {
             followerCount = 480
         )
 
+        val pageResponse = PopularKitchensPageResponse(
+            content = listOf(kitchen),
+            page = 0,
+            size = 6,
+            totalElements = 1,
+            totalPages = 1,
+            hasNext = false
+        )
+
         `when`(
             kitchenDiscoveryService.getPopularKitchens(
                 category = "SAVORY_HOME_FEASTS",
                 query = "mahshi",
-                limit = 6
+                page = 0,
+                size = 6
             )
-        ).thenReturn(listOf(kitchen))
+        ).thenReturn(pageResponse)
 
         mockMvc.perform(
             get("/api/kitchens/popular")
                 .param("category", "SAVORY_HOME_FEASTS")
                 .param("query", "mahshi")
-                .param("limit", "6")
+                .param("page", "0")
+                .param("size", "6")
         )
             .andExpect(status().isOk)
-            .andExpect(jsonPath("$[0].id").value(1))
-            .andExpect(jsonPath("$[0].name").value("Mama Fatma's Pot"))
-            .andExpect(jsonPath("$[0].primaryCategory").value("SAVORY_HOME_FEASTS"))
-            .andExpect(jsonPath("$[0].followerCount").value(480))
-            .andExpect(jsonPath("$[0].rating").value(4.9))
+            .andExpect(jsonPath("$.content[0].id").value(1))
+            .andExpect(jsonPath("$.content[0].name").value("Mama Fatma's Pot"))
+            .andExpect(jsonPath("$.content[0].primaryCategory").value("SAVORY_HOME_FEASTS"))
+            .andExpect(jsonPath("$.content[0].followerCount").value(480))
+            .andExpect(jsonPath("$.content[0].rating").value(4.9))
+            .andExpect(jsonPath("$.page").value(0))
+            .andExpect(jsonPath("$.size").value(6))
+            .andExpect(jsonPath("$.totalElements").value(1))
+            .andExpect(jsonPath("$.totalPages").value(1))
+            .andExpect(jsonPath("$.hasNext").value(false))
     }
 }

@@ -66,6 +66,7 @@ import kotlinx.coroutines.launch
 /**
  * Customer Home Screen with Popular Kitchens (DISC-01 / TAB-174).
  * Supports searching by kitchen name or dish name and filtering by culinary category.
+ * Implements infinite scroll pagination.
  */
 @Composable
 fun CustomerHomeScreen(
@@ -218,10 +219,12 @@ fun CustomerHomeScreen(
                     }
 
                     else -> {
+                        val kitchens = uiState.kitchens
+                        val kitchensWithIndex = kitchens.withIndex().toList()
                         items(
-                            items = uiState.kitchens,
-                            key = { it.id }
-                        ) { kitchen ->
+                            items = kitchensWithIndex,
+                            key = { (_, kitchen) -> kitchen.id }
+                        ) { (index, kitchen) ->
                             KitchenCard(
                                 kitchen = kitchen,
                                 onClick = {
@@ -231,6 +234,27 @@ fun CustomerHomeScreen(
                                     }
                                 }
                             )
+
+                            // Trigger loadMore when we're 3 items from the end
+                            if (index >= kitchens.size - 3 && uiState.hasNext && !uiState.isLoadingMore && !uiState.isLoading) {
+                                viewModel.loadMore()
+                            }
+                        }
+
+                        // Show loading more indicator at the end
+                        if (uiState.hasNext) {
+                            item {
+                                if (uiState.isLoadingMore) {
+                                    Box(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(vertical = 16.dp),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        androidx.compose.material3.CircularProgressIndicator(color = HarissaRed)
+                                    }
+                                }
+                            }
                         }
                     }
                 }

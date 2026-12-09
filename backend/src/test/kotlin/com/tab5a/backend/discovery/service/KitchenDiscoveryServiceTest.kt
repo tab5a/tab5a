@@ -1,5 +1,7 @@
 package com.tab5a.backend.discovery.service
 
+import com.tab5a.backend.discovery.dto.PopularKitchenResponse
+import com.tab5a.backend.discovery.dto.PopularKitchensPageResponse
 import com.tab5a.backend.discovery.model.Kitchen
 import com.tab5a.backend.discovery.repository.KitchenRepository
 import io.mockk.every
@@ -9,6 +11,8 @@ import io.mockk.verify
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
+import org.springframework.data.domain.Page
+import org.springframework.data.domain.PageImpl
 import org.springframework.data.domain.Pageable
 import java.math.BigDecimal
 
@@ -46,35 +50,79 @@ class KitchenDiscoveryServiceTest {
     @Test
     fun `getPopularKitchens normalizes All and blank filters to null`() {
         val pageableSlot = slot<Pageable>()
+        val kitchenPage = PageImpl(listOf(sampleKitchen()), pageableSlot.captured, 1)
         every {
             kitchenRepository.findPopularKitchens(null, null, capture(pageableSlot))
-        } returns listOf(sampleKitchen())
+        } returns kitchenPage
 
-        val result = service.getPopularKitchens(category = "All", query = "   ", limit = 10)
+        val result = service.getPopularKitchens(category = "All", query = "   ", page = 0, size = 10)
 
-        assertEquals(1, result.size)
-        assertEquals("SAVORY_HOME_FEASTS", result.first().primaryCategory)
+        assertEquals(1, result.content.size)
+        assertEquals("SAVORY_HOME_FEASTS", result.content.first().primaryCategory)
         assertEquals(10, pageableSlot.captured.pageSize)
+        assertEquals(0, result.page)
+        assertEquals(1, result.totalPages)
+        assertEquals(1L, result.totalElements)
+        assertEquals(false, result.hasNext)
         verify(exactly = 1) {
             kitchenRepository.findPopularKitchens(null, null, any())
         }
     }
 
     @Test
-    fun `getPopularKitchens forwards trimmed category and search query and clamps limit`() {
+    fun `getPopularKitchens forwards trimmed category and search query and clamps size`() {
         val pageableSlot = slot<Pageable>()
+        val kitchenPage = PageImpl(listOf(sampleKitchen(name = "Sweet Bites Home", category = "SWEET_DESSERTS")), pageableSlot.captured, 1)
         every {
             kitchenRepository.findPopularKitchens("SWEET_DESSERTS", "kunafa", capture(pageableSlot))
-        } returns listOf(sampleKitchen(name = "Sweet Bites Home", category = "SWEET_DESSERTS"))
+        } returns kitchenPage
 
         val result = service.getPopularKitchens(
             category = " SWEET_DESSERTS ",
             query = " kunafa ",
-            limit = 200
+            page = 0,
+            size = 200
         )
 
-        assertEquals(1, result.size)
-        assertEquals("SWEET_DESSERTS", result.first().primaryCategory)
+        assertEquals(1, result.content.size)
+        assertEquals("SWEET_DESSERTS", result.content.first().primaryCategory)
         assertEquals(KitchenDiscoveryService.MAX_POPULAR_LIMIT, pageableSlot.captured.pageSize)
+        assertEquals(0, result.page)
+        assertEquals(1, result.totalPages)
+        assertEquals(1L, result.totalElements)
+        assertEquals(false, result.hasNext)
+    }
+
+    @Test
+    fun `getPopularKitchens returns paginated response with hasNext`() {
+        val pageableSlot = slot<Pageable>()
+        val kitchens = (1..15).map { sampleKitchen(id = it.toLong()) }
+        val kitchenPage = PageImpl(kitchens, pageableSlot.captured, 100)
+        every {
+            kitchenRepository.findPopularKitchens(null, null, capture(pageableSlot))
+        } returns kitchenPage
+
+        val result = service.getPopularKitchens(page = 0, size = 10)
+
+        assertEquals(10, result.content.size)
+        assertEquals(0, result.page)
+        assertEquals(10, result.size)
+        assertEquals(100L, result.totalElements)
+        assertEquals(10, result.totalPages)
+        assertEquals(true, result.hasNext)
+    }
+
+    @Test
+    fun `getPopularKitchens clamps page to 0 if negative`() {
+        val pageableSlot = slot<Pageable>()
+        val kitchenPage = PageImpl(listOf(sampleKitchen()), pageableSlot.captured, 1)
+        every {
+            kitchenRepository.findPopularKitchens(null, null, capture(pageableSlot))
+        } returns kitchenPage
+
+        val result = service.getPopularKitchens(page = -5, size = 10)
+
+        assertEquals(0, pageableSlot.captured.pageNumber)
+        assertEquals(0, result.page)
     }
 }

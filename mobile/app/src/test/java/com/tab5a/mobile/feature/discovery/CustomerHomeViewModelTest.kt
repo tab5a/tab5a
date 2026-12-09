@@ -1,6 +1,7 @@
 package com.tab5a.mobile.feature.discovery
 
 import com.tab5a.mobile.core.network.PopularKitchenDto
+import com.tab5a.mobile.core.network.PopularKitchensPageResponse
 import com.tab5a.mobile.data.repository.KitchenDiscoveryRepository
 import io.mockk.coEvery
 import io.mockk.coVerify
@@ -17,6 +18,7 @@ import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 
@@ -54,9 +56,17 @@ class CustomerHomeViewModelTest {
     )
 
     @Test
-    fun `initial load fetches all popular kitchens`() = runTest {
+    fun `initial load fetches first page of popular kitchens`() = runTest {
         val kitchens = listOf(sampleKitchen())
-        coEvery { repository.getPopularKitchens(category = null, query = null, limit = 50) } returns kitchens
+        val pageResponse = PopularKitchensPageResponse(
+            content = kitchens,
+            page = 0,
+            size = 10,
+            totalElements = 1,
+            totalPages = 1,
+            hasNext = false
+        )
+        coEvery { repository.getPopularKitchens(category = null, query = null, page = 0, size = 10) } returns pageResponse
 
         val viewModel = CustomerHomeViewModel(repository)
         advanceUntilIdle()
@@ -66,6 +76,9 @@ class CustomerHomeViewModelTest {
         assertNull(state.errorMessage)
         assertEquals(CustomerHomeUiState.ALL_CATEGORIES, state.selectedCategory)
         assertEquals(kitchens, state.kitchens)
+        assertEquals(0, state.currentPage)
+        assertEquals(1, state.totalPages)
+        assertFalse(state.hasNext)
     }
 
     @Test
@@ -74,10 +87,16 @@ class CustomerHomeViewModelTest {
         val dessertKitchens = listOf(
             sampleKitchen(id = 2L, name = "Sweet Bites Home", category = "SWEET_DESSERTS")
         )
-        coEvery { repository.getPopularKitchens(category = null, query = null, limit = 50) } returns allKitchens
+        val allPageResponse = PopularKitchensPageResponse(
+            content = allKitchens, page = 0, size = 10, totalElements = 1, totalPages = 1, hasNext = false
+        )
+        val dessertPageResponse = PopularKitchensPageResponse(
+            content = dessertKitchens, page = 0, size = 10, totalElements = 1, totalPages = 1, hasNext = false
+        )
+        coEvery { repository.getPopularKitchens(category = null, query = null, page = 0, size = 10) } returns allPageResponse
         coEvery {
-            repository.getPopularKitchens(category = "SWEET_DESSERTS", query = null, limit = 50)
-        } returns dessertKitchens
+            repository.getPopularKitchens(category = "SWEET_DESSERTS", query = null, page = 0, size = 10)
+        } returns dessertPageResponse
 
         val viewModel = CustomerHomeViewModel(repository)
         advanceUntilIdle()
@@ -89,16 +108,22 @@ class CustomerHomeViewModelTest {
         assertEquals("SWEET_DESSERTS", state.selectedCategory)
         assertEquals(dessertKitchens, state.kitchens)
         coVerify(exactly = 1) {
-            repository.getPopularKitchens(category = "SWEET_DESSERTS", query = null, limit = 50)
+            repository.getPopularKitchens(category = "SWEET_DESSERTS", query = null, page = 0, size = 10)
         }
     }
 
     @Test
-    fun `onSearchQueryChange debounces and searches kitchens and dishes`() = runTest {
+    fun `onSearchQueryChange debounces and searches kitchens`() = runTest {
         val allKitchens = listOf(sampleKitchen())
         val mahshiKitchens = listOf(sampleKitchen(id = 3L, name = "Mama's Kitchen"))
-        coEvery { repository.getPopularKitchens(category = null, query = null, limit = 50) } returns allKitchens
-        coEvery { repository.getPopularKitchens(category = null, query = "mahshi", limit = 50) } returns mahshiKitchens
+        val allPageResponse = PopularKitchensPageResponse(
+            content = allKitchens, page = 0, size = 10, totalElements = 1, totalPages = 1, hasNext = false
+        )
+        val mahshiPageResponse = PopularKitchensPageResponse(
+            content = mahshiKitchens, page = 0, size = 10, totalElements = 1, totalPages = 1, hasNext = false
+        )
+        coEvery { repository.getPopularKitchens(category = null, query = null, page = 0, size = 10) } returns allPageResponse
+        coEvery { repository.getPopularKitchens(category = null, query = "mahshi", page = 0, size = 10) } returns mahshiPageResponse
 
         val viewModel = CustomerHomeViewModel(repository)
         advanceUntilIdle()
@@ -112,10 +137,76 @@ class CustomerHomeViewModelTest {
     }
 
     @Test
+    fun `loadMore appends next page when hasNext is true`() = runTest {
+        val firstPageKitchens = (1..10).map { sampleKitchen(id = it.toLong()) }
+        val secondPageKitchens = (11..15).map { sampleKitchen(id = it.toLong()) }
+        
+        val firstPageResponse = PopularKitchensPageResponse(
+            content = firstPageKitchens,
+            page = 0,
+            size = 10,
+            totalElements = 15,
+            totalPages = 2,
+            hasNext = true
+        )
+        val secondPageResponse = PopularKitchensPageResponse(
+            content = secondPageKitchens,
+            page = 1,
+            size = 10,
+            totalElements = 15,
+            totalPages = 2,
+            hasNext = false
+        )
+        
+        coEvery { repository.getPopularKitchens(category = null, query = null, page = 0, size = 10) } returns firstPageResponse
+        coEvery { repository.getPopularKitchens(category = null, query = null, page = 1, size = 10) } returns secondPageResponse
+
+        val viewModel = CustomerHomeViewModel(repository)
+        advanceUntilIdle()
+
+        // Initial load
+        var state = viewModel.uiState.value
+        assertEquals(10, state.kitchens.size)
+        assertTrue(state.hasNext)
+        assertEquals(0, state.currentPage)
+
+        // Load more
+        viewModel.loadMore()
+        advanceUntilIdle()
+
+        state = viewModel.uiState.value
+        assertEquals(15, state.kitchens.size)
+        assertEquals(1, state.currentPage)
+        assertFalse(state.hasNext)
+    }
+
+    @Test
+    fun `loadMore does nothing when hasNext is false`() = runTest {
+        val kitchens = listOf(sampleKitchen())
+        val pageResponse = PopularKitchensPageResponse(
+            content = kitchens, page = 0, size = 10, totalElements = 1, totalPages = 1, hasNext = false
+        )
+        coEvery { repository.getPopularKitchens(category = null, query = null, page = 0, size = 10) } returns pageResponse
+
+        val viewModel = CustomerHomeViewModel(repository)
+        advanceUntilIdle()
+
+        val initialSize = viewModel.uiState.value.kitchens.size
+        viewModel.loadMore()
+        advanceUntilIdle()
+
+        // Should not have changed
+        assertEquals(initialSize, viewModel.uiState.value.kitchens.size)
+    }
+
+    @Test
     fun `error during load surfaces errorMessage and retry recovers`() = runTest {
         val kitchens = listOf(sampleKitchen())
-        coEvery { repository.getPopularKitchens(category = null, query = null, limit = 50) } throws
-            RuntimeException("Network timeout") andThen kitchens
+        val pageResponse = PopularKitchensPageResponse(
+            content = kitchens, page = 0, size = 10, totalElements = 1, totalPages = 1, hasNext = false
+        )
+        coEvery { repository.getPopularKitchens(category = null, query = null, page = 0, size = 10) } throws
+            RuntimeException("Network timeout") andThen pageResponse
 
         val viewModel = CustomerHomeViewModel(repository)
         advanceUntilIdle()

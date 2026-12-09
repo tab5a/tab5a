@@ -1,6 +1,7 @@
 package com.tab5a.backend.discovery.repository
 
 import com.tab5a.backend.discovery.model.Kitchen
+import org.springframework.data.domain.Page
 import org.springframework.data.domain.Pageable
 import org.springframework.data.jpa.repository.JpaRepository
 import org.springframework.data.jpa.repository.Query
@@ -31,5 +32,5 @@ interface KitchenRepository : JpaRepository<Kitchen, Long> {
         @Param("category") category: String?,
         @Param("searchQuery") searchQuery: String?,
         pageable: Pageable
-    ): List<Kitchen>
+    ): Page<Kitchen>
 }

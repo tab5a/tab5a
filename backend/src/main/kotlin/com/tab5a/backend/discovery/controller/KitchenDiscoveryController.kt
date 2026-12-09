@@ -1,6 +1,6 @@
 package com.tab5a.backend.discovery.controller
 
-import com.tab5a.backend.discovery.dto.PopularKitchenResponse
+import com.tab5a.backend.discovery.dto.PopularKitchensPageResponse
 import com.tab5a.backend.discovery.service.KitchenDiscoveryService
 import org.springframework.http.ResponseEntity
 import org.springframework.web.bind.annotation.GetMapping
@@ -18,13 +18,15 @@ class KitchenDiscoveryController(
     fun getPopularKitchens(
         @RequestParam(required = false) category: String?,
         @RequestParam(required = false) query: String?,
-        @RequestParam(defaultValue = "50") limit: Int
-    ): ResponseEntity<List<PopularKitchenResponse>> {
+        @RequestParam(defaultValue = "0") page: Int,
+        @RequestParam(defaultValue = "10") size: Int
+    ): ResponseEntity<PopularKitchensPageResponse> {
         return ResponseEntity.ok(
             kitchenDiscoveryService.getPopularKitchens(
                 category = category,
                 query = query,
-                limit = limit
+                page = page,
+                size = size
             )
         )
     }

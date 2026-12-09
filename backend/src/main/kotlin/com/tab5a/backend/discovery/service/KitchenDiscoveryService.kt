@@ -1,6 +1,7 @@
 package com.tab5a.backend.discovery.service
 
 import com.tab5a.backend.discovery.dto.PopularKitchenResponse
+import com.tab5a.backend.discovery.dto.PopularKitchensPageResponse
 import com.tab5a.backend.discovery.repository.KitchenRepository
 import org.springframework.data.domain.PageRequest
 import org.springframework.stereotype.Service
@@ -15,20 +16,31 @@ class KitchenDiscoveryService(
     fun getPopularKitchens(
         category: String? = null,
         query: String? = null,
-        limit: Int = 10
-    ): List<PopularKitchenResponse> {
-        val boundedLimit = limit.coerceIn(1, MAX_POPULAR_LIMIT)
-        val pageable = PageRequest.of(0, boundedLimit)
+        page: Int = 0,
+        size: Int = 10
+    ): PopularKitchensPageResponse {
+        val boundedSize = size.coerceIn(1, MAX_POPULAR_LIMIT)
+        val boundedPage = page.coerceAtLeast(0)
+        val pageable = PageRequest.of(boundedPage, boundedSize)
         val normalizedCategory = category?.trim()?.takeIf {
             it.isNotEmpty() && !it.equals("all", ignoreCase = true)
         }
         val normalizedQuery = query?.trim()?.takeIf { it.isNotEmpty() }
 
-        return kitchenRepository.findPopularKitchens(
+        val kitchenPage = kitchenRepository.findPopularKitchens(
             category = normalizedCategory,
             searchQuery = normalizedQuery,
             pageable = pageable
-        ).map(PopularKitchenResponse::from)
+        )
+
+        return PopularKitchensPageResponse(
+            content = kitchenPage.content.map(PopularKitchenResponse::from),
+            page = kitchenPage.number,
+            size = kitchenPage.size,
+            totalElements = kitchenPage.totalElements,
+            totalPages = kitchenPage.totalPages,
+            hasNext = kitchenPage.hasNext
+        )
     }
 
     companion object {
