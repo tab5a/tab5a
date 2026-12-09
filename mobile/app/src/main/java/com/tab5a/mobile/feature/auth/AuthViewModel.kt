@@ -26,9 +26,11 @@ import kotlinx.coroutines.tasks.await
 data class AuthUiState(
     val isLoggedIn: Boolean = false,
     val isLoading: Boolean = false,
+    val isResolvingRole: Boolean = false,
     val userEmail: String = "",
     val userName: String = "",
     val userRole: String = "",
+    val roleResolutionErrorMessage: String? = null,
     val errorMessage: String? = null,
     val isEmailVerified: Boolean = false,
     val warningMessage: String? = null,
@@ -63,6 +65,7 @@ class AuthViewModel(
             _uiState.update {
                 it.copy(
                     isLoggedIn = true,
+                    isResolvingRole = true,
                     userEmail = currentUser.email ?: "",
                     userName = currentUser.displayName ?: "",
                     isEmailVerified = currentUser.isEmailVerified
@@ -80,12 +83,16 @@ class AuthViewModel(
         name: String? = null,
         showFailure: Boolean = true
     ) {
+        _uiState.update {
+            it.copy(isResolvingRole = true, roleResolutionErrorMessage = null)
+        }
         try {
             val response = authRepository.syncUser(name ?: user.displayName)
             _uiState.update {
                 it.copy(
                     userRole = response.role,
-                    userName = response.name.ifBlank { it.userName }
+                    userName = response.name.ifBlank { it.userName },
+                    roleResolutionErrorMessage = null
                 )
             }
         } catch (e: CancellationException) {
@@ -94,11 +101,12 @@ class AuthViewModel(
             if (showFailure) {
                 _uiState.update {
                     it.copy(
-                        warningMessage = listOfNotNull(it.warningMessage, SYNC_FAILED_MESSAGE)
-                            .joinToString(" ")
+                        roleResolutionErrorMessage = SYNC_FAILED_MESSAGE
                     )
                 }
             }
+        } finally {
+            _uiState.update { it.copy(isResolvingRole = false) }
         }
     }
 
@@ -156,6 +164,8 @@ class AuthViewModel(
                 _uiState.update {
                     it.copy(
                         isLoggedIn = true,
+                        isResolvingRole = true,
+                        userRole = "",
                         isLoading = false,
                         userEmail = signedInEmail,
                         errorMessage = null
@@ -209,6 +219,8 @@ class AuthViewModel(
                 _uiState.update {
                     it.copy(
                         isLoggedIn = true,
+                        isResolvingRole = true,
+                        userRole = "",
                         isLoading = false,
                         userEmail = signedInEmail,
                         errorMessage = null
@@ -358,6 +370,8 @@ class AuthViewModel(
                 _uiState.update {
                     it.copy(
                         isLoggedIn = true,
+                        isResolvingRole = true,
+                        userRole = "",
                         userEmail = user.email ?: trimmedEmail,
                         userName = trimmedName,
                         isEmailVerified = user.isEmailVerified
@@ -450,7 +464,7 @@ class AuthViewModel(
     fun refreshUserRole() {
         val user = auth.currentUser ?: return
         viewModelScope.launch {
-            syncWithBackend(user, showFailure = false)
+            syncWithBackend(user, showFailure = true)
         }
     }
 }

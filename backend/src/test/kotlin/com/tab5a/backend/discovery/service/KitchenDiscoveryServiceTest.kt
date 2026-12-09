@@ -13,6 +13,7 @@ import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.springframework.data.domain.Page
 import org.springframework.data.domain.PageImpl
+import org.springframework.data.domain.PageRequest
 import org.springframework.data.domain.Pageable
 import java.math.BigDecimal
 
@@ -49,8 +50,9 @@ class KitchenDiscoveryServiceTest {
 
     @Test
     fun `getPopularKitchens normalizes All and blank filters to null`() {
+        val pageable = PageRequest.of(0, 10)
         val pageableSlot = slot<Pageable>()
-        val kitchenPage = PageImpl(listOf(sampleKitchen()), pageableSlot.captured, 1)
+        val kitchenPage = PageImpl(listOf(sampleKitchen()), pageable, 1)
         every {
             kitchenRepository.findPopularKitchens(null, null, capture(pageableSlot))
         } returns kitchenPage
@@ -71,8 +73,9 @@ class KitchenDiscoveryServiceTest {
 
     @Test
     fun `getPopularKitchens forwards trimmed category and search query and clamps size`() {
+        val pageable = PageRequest.of(0, KitchenDiscoveryService.MAX_POPULAR_LIMIT)
         val pageableSlot = slot<Pageable>()
-        val kitchenPage = PageImpl(listOf(sampleKitchen(name = "Sweet Bites Home", category = "SWEET_DESSERTS")), pageableSlot.captured, 1)
+        val kitchenPage = PageImpl(listOf(sampleKitchen(name = "Sweet Bites Home", category = "SWEET_DESSERTS")), pageable, 1)
         every {
             kitchenRepository.findPopularKitchens("SWEET_DESSERTS", "kunafa", capture(pageableSlot))
         } returns kitchenPage
@@ -95,9 +98,10 @@ class KitchenDiscoveryServiceTest {
 
     @Test
     fun `getPopularKitchens returns paginated response with hasNext`() {
+        val pageable = PageRequest.of(0, 10)
         val pageableSlot = slot<Pageable>()
         val kitchens = (1..15).map { sampleKitchen(id = it.toLong()) }
-        val kitchenPage = PageImpl(kitchens, pageableSlot.captured, 100)
+        val kitchenPage = PageImpl(kitchens.take(10), pageable, 100)
         every {
             kitchenRepository.findPopularKitchens(null, null, capture(pageableSlot))
         } returns kitchenPage
@@ -114,8 +118,9 @@ class KitchenDiscoveryServiceTest {
 
     @Test
     fun `getPopularKitchens clamps page to 0 if negative`() {
+        val pageable = PageRequest.of(0, 10)
         val pageableSlot = slot<Pageable>()
-        val kitchenPage = PageImpl(listOf(sampleKitchen()), pageableSlot.captured, 1)
+        val kitchenPage = PageImpl(listOf(sampleKitchen()), pageable, 1)
         every {
             kitchenRepository.findPopularKitchens(null, null, capture(pageableSlot))
         } returns kitchenPage
