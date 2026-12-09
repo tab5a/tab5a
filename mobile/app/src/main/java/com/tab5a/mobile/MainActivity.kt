@@ -23,6 +23,7 @@ import com.tab5a.mobile.feature.admin.users.AdminUsersViewModel
 import com.tab5a.mobile.feature.auth.AuthViewModel
 import com.tab5a.mobile.feature.auth.ui.ForgotPasswordScreen
 import com.tab5a.mobile.feature.auth.ui.LoginScreen
+import com.tab5a.mobile.feature.auth.ui.RoleResolutionScreen
 import com.tab5a.mobile.feature.auth.ui.RoleHomeScreen
 import com.tab5a.mobile.feature.auth.ui.SignUpScreen
 import com.tab5a.mobile.feature.discovery.CustomerHomeViewModel
@@ -88,7 +89,18 @@ class MainActivity : ComponentActivity() {
             }
 
             if (state.isLoggedIn) {
-                if (state.userRole.equals("VENDOR", ignoreCase = true)) {
+                if (state.userRole.isBlank()) {
+                    RoleResolutionScreen(
+                        isLoading = state.isResolvingRole,
+                        warningMessage = state.roleResolutionErrorMessage,
+                        onRetry = authViewModel::refreshUserRole,
+                        onLogout = {
+                            adminIdentityViewModel.clearIdentity()
+                            adminUsersViewModel.clear()
+                            authViewModel.logout()
+                        }
+                    )
+                } else if (state.userRole.equals("VENDOR", ignoreCase = true)) {
                     var showDishForm by rememberSaveable { mutableStateOf(false) }
                     var editingItemId by rememberSaveable { mutableStateOf<Long?>(null) }
                     val menuState by vendorMenuViewModel.uiState.collectAsState()
