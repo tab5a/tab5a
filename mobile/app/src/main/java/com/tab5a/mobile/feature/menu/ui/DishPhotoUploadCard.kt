@@ -27,6 +27,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
+import com.tab5a.mobile.ui.components.DishImage
 
 // Exact Stitch colors
 private val StitchDropzoneBg = Color(0xFFF8F5F4)
@@ -83,13 +84,9 @@ fun DishPhotoUploadCard(
                             modifier = Modifier.fillMaxSize()
                         )
                     } else {
-                        AsyncImage(
-                            model = existingImageUrl,
+                        DishImage(
+                            imageUrl = existingImageUrl,
                             contentDescription = "Dish photo",
-                            contentScale = ContentScale.Crop,
-                            onError = { state ->
-                                android.util.Log.e("COIL_DEBUG", "URL=$existingImageUrl | ERR=${state.result.throwable}")
-                            },
                             modifier = Modifier.fillMaxSize()
                         )
                     }

@@ -42,6 +42,7 @@ import com.tab5a.mobile.ui.theme.*
 import java.util.Locale
 import androidx.compose.ui.layout.ContentScale
 import coil.compose.AsyncImage
+import com.tab5a.mobile.ui.components.DishImage
 
 private val WarmBackground = Color(0xFFFAF8F5)
 private val WarmBorder = Color(0xFFECE6DF)
@@ -459,21 +460,12 @@ private fun MenuItemCard(
                     .background(TahiniIvory),
                 contentAlignment = Alignment.Center
             ) {
-                if (!item.thumbnailUrl.isNullOrBlank()) {
-                    AsyncImage(
-                        model = item.thumbnailUrl,
-                        contentDescription = item.name,
-                        contentScale = ContentScale.Crop,
-                        modifier = Modifier.fillMaxSize()
-                    )
-                } else {
-                    Text(
-                        text = item.name.take(2).uppercase(Locale.getDefault()),
-                        color = PotBrown,
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 20.sp
-                    )
-                }
+                val displayThumb = item.thumbnailUrl?.takeIf { it.isNotBlank() } ?: item.imageUrl
+                DishImage(
+                    imageUrl = displayThumb,
+                    contentDescription = item.name,
+                    modifier = Modifier.fillMaxSize()
+                )
                 if (isUnavailable) {
                     Box(
                         modifier = Modifier

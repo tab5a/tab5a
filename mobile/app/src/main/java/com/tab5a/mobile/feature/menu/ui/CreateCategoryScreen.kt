@@ -29,6 +29,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import com.tab5a.mobile.core.network.MenuItemDto
+import com.tab5a.mobile.ui.components.DishImage
 import com.tab5a.mobile.ui.theme.*
 import java.util.Locale
 
@@ -340,21 +341,11 @@ private fun SelectableDishRow(
                 contentAlignment = Alignment.Center
             ) {
                 val thumbUrl = item.thumbnailUrl?.takeIf { it.isNotBlank() } ?: item.imageUrl
-                if (!thumbUrl.isNullOrBlank()) {
-                    AsyncImage(
-                        model = thumbUrl,
-                        contentDescription = item.name,
-                        contentScale = ContentScale.Crop,
-                        modifier = Modifier.fillMaxSize()
-                    )
-                } else {
-                    Text(
-                        text = item.name.take(2).uppercase(Locale.getDefault()),
-                        color = PotBrown,
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 16.sp
-                    )
-                }
+                DishImage(
+                    imageUrl = thumbUrl,
+                    contentDescription = item.name,
+                    modifier = Modifier.fillMaxSize()
+                )
             }
 
             Spacer(modifier = Modifier.width(12.dp))
