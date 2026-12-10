@@ -2,6 +2,7 @@ package com.tab5a.mobile.feature.kitchen
 
 import com.tab5a.mobile.core.network.DeliveryQuoteDto
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Test
 
 class KitchenFormattersTest {
@@ -60,5 +61,11 @@ class KitchenFormattersTest {
     fun `delivery chip says outside delivery area when out of range`() {
         val outOfRange = quote(outOfRange = true, distanceKm = 14.5, fee = null, etaMin = null, etaMax = null)
         assertEquals("Outside delivery area", KitchenFormatters.deliveryChip(outOfRange))
+    }
+
+    @Test
+    fun `allergens read as a sentence`() {
+        assertEquals("Contains gluten, dairy", KitchenFormatters.allergens(listOf("GLUTEN", "DAIRY")))
+        assertNull(KitchenFormatters.allergens(emptyList()))
     }
 }
