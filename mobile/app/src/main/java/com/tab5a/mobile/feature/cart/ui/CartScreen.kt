@@ -103,7 +103,7 @@ fun CartScreen(
     val uiState by viewModel.uiState.collectAsState()
     val snackbarHostState = remember { SnackbarHostState() }
     val coroutineScope = rememberCoroutineScope()
-    var showClearCartDialog by remember { mutableStateOf(false) }
+    val showClearCartDialog = remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
         viewModel.loadCart()
@@ -119,16 +119,16 @@ fun CartScreen(
         )
     }
 
-    if (showClearCartDialog) {
+    if (showClearCartDialog.value) {
         AlertDialog(
-            onDismissRequest = { showClearCartDialog = false },
+            onDismissRequest = { showClearCartDialog.value = false },
             title = { Text("Clear cart?") },
             text = { Text("Remove all items from your cart? This cannot be undone.") },
             confirmButton = {
                 TextButton(
                     onClick = {
                         viewModel.clearCart()
-                        showClearCartDialog = false
+                        showClearCartDialog.value = false
                     },
                     colors = ButtonDefaults.textButtonColors(contentColor = HarissaRed)
                 ) {
@@ -136,7 +136,7 @@ fun CartScreen(
                 }
             },
             dismissButton = {
-                TextButton(onClick = { showClearCartDialog = false }) {
+                TextButton(onClick = { showClearCartDialog.value = false }) {
                     Text("Cancel", fontWeight = FontWeight.Bold)
                 }
             }
@@ -177,7 +177,7 @@ fun CartScreen(
 
                         if (uiState.cart.items.isNotEmpty()) {
                             TextButton(
-                                onClick = { showClearCartDialog = true },
+                                onClick = { showClearCartDialog.value = true },
                                 enabled = !uiState.isMutating
                             ) {
                                 Icon(

@@ -10,38 +10,30 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Clear
-import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SnackbarHost
-import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -75,8 +67,6 @@ fun CustomerHomeScreen(
     modifier: Modifier = Modifier
 ) {
     val uiState by viewModel.uiState.collectAsState()
-    val snackbarHostState = remember { SnackbarHostState() }
-    val coroutineScope = rememberCoroutineScope()
 
     val categoryChips = remember {
         listOf(CustomerHomeUiState.ALL_CATEGORIES to "All") +
@@ -84,73 +74,17 @@ fun CustomerHomeScreen(
     }
 
     Tab5aTheme {
-        Scaffold(
-            modifier = modifier,
-            containerColor = Tab5aBackground,
-            contentWindowInsets = WindowInsets(0, 0, 0, 0),
-            snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
-            topBar = {
-                Surface(color = Color.White, shadowElevation = 1.dp) {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 16.dp, vertical = 12.dp),
-                        verticalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        Text(
-                            text = "Tab5a",
-                            fontSize = 22.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = HarissaRed
-                        )
-
-                        OutlinedTextField(
-                            value = uiState.searchQuery,
-                            onValueChange = viewModel::onSearchQueryChange,
-                            placeholder = {
-                                Text(
-                                    text = "Search kitchens or dishes...",
-                                    fontSize = 14.sp,
-                                    color = Tab5aTextSecondary
-                                )
-                            },
-                            leadingIcon = {
-                                Icon(
-                                    imageVector = Icons.Default.Search,
-                                    contentDescription = "Search",
-                                    tint = Tab5aTextSecondary
-                                )
-                            },
-                            trailingIcon = {
-                                if (uiState.searchQuery.isNotEmpty()) {
-                                    IconButton(onClick = { viewModel.onSearchQueryChange("") }) {
-                                        Icon(
-                                            imageVector = Icons.Default.Clear,
-                                            contentDescription = "Clear search",
-                                            tint = Tab5aTextSecondary
-                                        )
-                                    }
-                                }
-                            },
-                            singleLine = true,
-                            shape = RoundedCornerShape(16.dp),
-                            colors = OutlinedTextFieldDefaults.colors(
-                                focusedContainerColor = Color(0xFFF9FAFB),
-                                unfocusedContainerColor = Color(0xFFF9FAFB),
-                                focusedBorderColor = HarissaRed,
-                                unfocusedBorderColor = Tab5aBorder
-                            ),
-                            modifier = Modifier.fillMaxWidth()
-                        )
-                    }
-                }
-            }
-        ) { innerPadding ->
+        // Content only - topBar is now in CustomerMainShell
+        Box(
+            modifier = modifier
+                .fillMaxSize()
+                .background(Tab5aBackground)
+        ) {
             LazyColumn(
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(innerPadding),
-                contentPadding = PaddingValues(start = 16.dp, top = 16.dp, end = 16.dp, bottom = 24.dp),
+                    .padding(top = 16.dp, bottom = 24.dp, start = 16.dp, end = 16.dp),
+                contentPadding = PaddingValues(top = 0.dp),
                 verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
                 // Category filter chips
@@ -227,12 +161,7 @@ fun CustomerHomeScreen(
                         ) { (index, kitchen) ->
                             KitchenCard(
                                 kitchen = kitchen,
-                                onClick = {
-                                    onKitchenClick(kitchen)
-                                    coroutineScope.launch {
-                                        snackbarHostState.showSnackbar("Opening ${kitchen.name}")
-                                    }
-                                }
+                                onClick = { onKitchenClick(kitchen) }
                             )
 
                             // Trigger loadMore when we're 3 items from the end

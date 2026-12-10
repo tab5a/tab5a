@@ -1,54 +1,55 @@
 package com.tab5a.mobile.core.network
 
+import com.google.gson.annotations.SerializedName
 import retrofit2.http.GET
 import retrofit2.http.Path
 import retrofit2.http.Query
 
 
 data class PopularKitchenDto(
-    val id: Long,
-    val name: String,
-    val neighborhoodArea: String,
-    val primaryCategory: String,
-    val bio: String? = null,
-    val imageUrl: String? = null,
-    val rating: Double,
-    val ratingCount: Int,
-    val followerCount: Int
+    @SerializedName("id") val id: Long,
+    @SerializedName("name") val name: String,
+    @SerializedName("neighborhoodArea") val neighborhoodArea: String,
+    @SerializedName("primaryCategory") val primaryCategory: String,
+    @SerializedName("bio") val bio: String? = null,
+    @SerializedName("imageUrl") val imageUrl: String? = null,
+    @SerializedName("rating") val rating: Double,
+    @SerializedName("ratingCount") val ratingCount: Int,
+    @SerializedName("followerCount") val followerCount: Int
 )
 
 data class PopularKitchensPageResponse(
-    val content: List<PopularKitchenDto>,
-    val page: Int,
-    val size: Int,
-    val totalElements: Long,
-    val totalPages: Int,
-    val hasNext: Boolean
+    @SerializedName("content") val content: List<PopularKitchenDto>,
+    @SerializedName("page") val page: Int,
+    @SerializedName("size") val size: Int,
+    @SerializedName("totalElements") val totalElements: Long,
+    @SerializedName("totalPages") val totalPages: Int,
+    @SerializedName("hasNext") val hasNext: Boolean
 )
 
 data class DeliveryQuoteDto(
-    val locationProvided: Boolean,
-    val outOfRange: Boolean,
-    val distanceKm: Double? = null,
-    val fee: Double? = null,
-    val baseFee: Double,
-    val etaMinMinutes: Int? = null,
-    val etaMaxMinutes: Int? = null
+    @SerializedName("locationProvided") val locationProvided: Boolean,
+    @SerializedName("outOfRange") val outOfRange: Boolean,
+    @SerializedName("distanceKm") val distanceKm: Double? = null,
+    @SerializedName("fee") val fee: Double? = null,
+    @SerializedName("baseFee") val baseFee: Double,
+    @SerializedName("etaMinMinutes") val etaMinMinutes: Int? = null,
+    @SerializedName("etaMaxMinutes") val etaMaxMinutes: Int? = null
 )
 
 data class KitchenDetailsDto(
-    val id: Long,
-    val name: String,
-    val phoneNumber: String,
-    val bio: String? = null,
-    val imageUrl: String? = null,
-    val neighborhoodArea: String,
-    val primaryCategory: String,
-    val rating: Double,
-    val ratingCount: Int,
-    val followerCount: Int,
-    val dishCount: Long,
-    val delivery: DeliveryQuoteDto
+    @SerializedName("id") val id: Long,
+    @SerializedName("name") val name: String,
+    @SerializedName("phoneNumber") val phoneNumber: String,
+    @SerializedName("bio") val bio: String? = null,
+    @SerializedName("imageUrl") val imageUrl: String? = null,
+    @SerializedName("neighborhoodArea") val neighborhoodArea: String,
+    @SerializedName("primaryCategory") val primaryCategory: String,
+    @SerializedName("rating") val rating: Double,
+    @SerializedName("ratingCount") val ratingCount: Int,
+    @SerializedName("followerCount") val followerCount: Int,
+    @SerializedName("dishCount") val dishCount: Long,
+    @SerializedName("delivery") val delivery: DeliveryQuoteDto
 )
 
 /** Kitchen menu (KIT-02 / TAB-181): ordered sections of dishes. */

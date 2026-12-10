@@ -102,7 +102,9 @@ fun KitchenDetailsScreen(
     viewModel: KitchenDetailsViewModel,
     onBack: () -> Unit,
     // KIT-03: the chosen dish, options and quantity; the cart work stores it
-    onAddToCart: ((CartSelection) -> Unit)? = null
+    onAddToCart: ((CartSelection) -> Unit)? = null,
+    // the customer shell shows its own shared top bar (TAB-185)
+    showTopBar: Boolean = true
 ) {
     val context = LocalContext.current
     // dish opened from the menu: full page when it has options, bottom sheet when not.
@@ -151,7 +153,9 @@ fun KitchenDetailsScreen(
                 .fillMaxSize()
                 .background(Tab5aBackground)
         ) {
-            KitchenTopBar(title = details?.name.orEmpty(), onBack = onBack)
+            if (showTopBar) {
+                KitchenTopBar(title = details?.name.orEmpty(), onBack = onBack)
+            }
 
             when {
                 state?.isNotFound == true -> KitchenNotFound(onBack = onBack)
