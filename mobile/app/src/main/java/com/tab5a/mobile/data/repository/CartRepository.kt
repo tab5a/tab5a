@@ -30,14 +30,16 @@ open class CartRepository(
     open suspend fun addItem(
         menuItemId: Long,
         quantity: Int = 1,
-        replaceExistingCart: Boolean = false
+        replaceExistingCart: Boolean = false,
+        optionIds: List<Long> = emptyList()
     ): CartDto {
         try {
             return cartApi.addItem(
                 AddCartItemRequestDto(
                     menuItemId = menuItemId,
                     quantity = quantity,
-                    replaceExistingCart = replaceExistingCart
+                    replaceExistingCart = replaceExistingCart,
+                    optionIds = optionIds
                 )
             )
         } catch (ex: HttpException) {

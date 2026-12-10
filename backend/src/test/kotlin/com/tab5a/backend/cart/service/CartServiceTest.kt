@@ -9,6 +9,10 @@ import com.tab5a.backend.identity.model.Role
 import com.tab5a.backend.identity.model.User
 import com.tab5a.backend.identity.repository.UserRepository
 import com.tab5a.backend.menu.model.MenuItem
+import com.tab5a.backend.menu.model.MenuItemOption
+import com.tab5a.backend.menu.model.MenuItemOptionGroup
+import com.tab5a.backend.menu.repository.MenuItemOptionGroupRepository
+import com.tab5a.backend.menu.repository.MenuItemOptionRepository
 import com.tab5a.backend.menu.repository.MenuItemRepository
 import com.tab5a.backend.onboarding.model.CulinaryCategory
 import com.tab5a.backend.onboarding.model.VendorApplication
@@ -26,6 +30,9 @@ import org.junit.jupiter.api.Test
 import org.springframework.http.HttpStatus
 import org.springframework.web.server.ResponseStatusException
 import java.math.BigDecimal
+import java.time.Clock
+import java.time.Instant
+import java.time.ZoneOffset
 import java.util.Optional
 
 class CartServiceTest {
@@ -35,7 +42,11 @@ class CartServiceTest {
     private lateinit var menuItemRepository: MenuItemRepository
     private lateinit var vendorApplicationRepository: VendorApplicationRepository
     private lateinit var userRepository: UserRepository
+    private lateinit var optionGroupRepository: MenuItemOptionGroupRepository
+    private lateinit var optionRepository: MenuItemOptionRepository
     private lateinit var cartService: CartService
+
+    private val now = Instant.parse("2026-12-10T12:00:00Z")
 
     @BeforeEach
     fun setUp() {
@@ -44,13 +55,20 @@ class CartServiceTest {
         menuItemRepository = mockk()
         vendorApplicationRepository = mockk()
         userRepository = mockk()
+        optionGroupRepository = mockk()
+        optionRepository = mockk()
         cartService = CartService(
             cartRepository,
             cartItemRepository,
             menuItemRepository,
             vendorApplicationRepository,
-            userRepository
+            userRepository,
+            optionGroupRepository,
+            optionRepository,
+            Clock.fixed(now, ZoneOffset.UTC)
         )
+        // dishes have no option groups unless a test says otherwise
+        every { optionGroupRepository.findAllByMenuItemIdInOrderBySortOrderAscIdAsc(any()) } returns emptyList()
     }
 
     private fun sampleMenuItem(
@@ -59,7 +77,9 @@ class CartServiceTest {
         name: String = "Mahshi Tray",
         price: BigDecimal = BigDecimal("190.00"),
         maxQty: Int? = 3,
-        isSoldOut: Boolean = false
+        isSoldOut: Boolean = false,
+        offerPrice: BigDecimal? = null,
+        offerEndsAt: Instant? = null
     ) = MenuItem(
         id = id,
         vendorId = vendorId,
@@ -68,8 +88,34 @@ class CartServiceTest {
         price = price,
         maxQuantityPerOrder = maxQty,
         isSoldOut = isSoldOut,
-        isAvailable = true
+        isAvailable = true,
+        offerPrice = offerPrice,
+        offerEndsAt = offerEndsAt
     )
+
+    // Molokhia (id 10): Size (required, pick 1): Regular 1 (+0), Large 3 (+25);
+    // Extras (optional, up to 2): Rice 7 (+15), Bread 8 (+5), Salad 9 (+20)
+    private val size = MenuItemOptionGroup(id = 1L, menuItemId = 10L, name = "Size", isRequired = true, minSelect = 1, maxSelect = 1, sortOrder = 0)
+    private val extras = MenuItemOptionGroup(id = 2L, menuItemId = 10L, name = "Extras", isRequired = false, minSelect = 0, maxSelect = 2, sortOrder = 1)
+    private val regular = MenuItemOption(id = 1L, groupId = 1L, name = "Regular", extraPrice = BigDecimal("0.00"), sortOrder = 0)
+    private val large = MenuItemOption(id = 3L, groupId = 1L, name = "Large", extraPrice = BigDecimal("25.00"), sortOrder = 1)
+    private val rice = MenuItemOption(id = 7L, groupId = 2L, name = "Rice", extraPrice = BigDecimal("15.00"), sortOrder = 0)
+    private val bread = MenuItemOption(id = 8L, groupId = 2L, name = "Bread", extraPrice = BigDecimal("5.00"), sortOrder = 1)
+    private val salad = MenuItemOption(id = 9L, groupId = 2L, name = "Salad", extraPrice = BigDecimal("20.00"), sortOrder = 2)
+    private val allOptions = listOf(regular, large, rice, bread, salad)
+
+    /** Dish 10 with the option groups above, an empty cart for user 1, and saves that return the cart. */
+    private fun stubDishWithOptions(dish: MenuItem = sampleMenuItem(price = BigDecimal("100.00"), maxQty = 5)): MenuItem {
+        every { menuItemRepository.findByIdAndDeletedAtIsNull(dish.id) } returns Optional.of(dish)
+        every { menuItemRepository.findAllById(any()) } returns listOf(dish)
+        every { optionGroupRepository.findAllByMenuItemIdInOrderBySortOrderAscIdAsc(listOf(dish.id)) } returns listOf(size, extras)
+        every { optionGroupRepository.findAllById(any()) } answers { listOf(size, extras).filter { it.id in firstArg<Iterable<Long>>() } }
+        every { optionRepository.findAllByGroupIdInOrderBySortOrderAscIdAsc(any()) } returns allOptions
+        every { optionRepository.findAllById(any()) } answers { allOptions.filter { it.id in firstArg<Iterable<Long>>() } }
+        every { cartRepository.save(any()) } answers { firstArg() }
+        stubVendorMeta()
+        return dish
+    }
 
     private fun stubVendorMeta(vendorId: Long = 20L, kitchenName: String = "Mama's Kitchen") {
         every { vendorApplicationRepository.findFirstByUserIdOrderByCreatedAtDescIdDesc(vendorId) } returns
@@ -165,5 +211,136 @@ class CartServiceTest {
         assertEquals(0, result.itemCount)
         assertEquals(BigDecimal.ZERO, result.subtotal)
         verify(exactly = 1) { cartRepository.delete(cart) }
+    }
+
+    @Test
+    fun `addItem saves the chosen options and prices the line with their extras`() {
+        stubDishWithOptions()
+        every { cartRepository.findByUserId(1L) } returns null
+
+        val result = cartService.addItem(1L, AddCartItemRequest(menuItemId = 10L, quantity = 2, optionIds = listOf(7L, 3L)))
+
+        val line = result.items.single()
+        assertEquals(BigDecimal("140.00"), line.unitPrice) // 100 + Large 25 + Rice 15
+        assertEquals(BigDecimal("280.00"), result.subtotal)
+        assertEquals(listOf("Size: Large", "Extras: Rice"), line.options.map { "${it.groupName}: ${it.name}" })
+    }
+
+    @Test
+    fun `the same dish with other options is a new line and with the same options adds to its line`() {
+        stubDishWithOptions()
+        val cart = Cart(id = 5L, userId = 1L, vendorId = 20L)
+        every { cartRepository.findByUserId(1L) } returns cart
+
+        cartService.addItem(1L, AddCartItemRequest(menuItemId = 10L, quantity = 1, optionIds = listOf(1L)))
+        cartService.addItem(1L, AddCartItemRequest(menuItemId = 10L, quantity = 1, optionIds = listOf(3L, 8L)))
+        val result = cartService.addItem(1L, AddCartItemRequest(menuItemId = 10L, quantity = 2, optionIds = listOf(8L, 3L)))
+
+        assertEquals(2, cart.items.size)
+        assertEquals(listOf("1" to 1, "3,8" to 3), cart.items.map { it.optionsKey to it.quantity })
+        assertEquals(listOf(BigDecimal("100.00"), BigDecimal("130.00")), result.items.map { it.unitPrice })
+        assertEquals(4, result.itemCount)
+    }
+
+    @Test
+    fun `addItem refuses a missing required option`() {
+        stubDishWithOptions()
+        every { cartRepository.findByUserId(1L) } returns null
+
+        val ex = assertThrows(ResponseStatusException::class.java) {
+            cartService.addItem(1L, AddCartItemRequest(menuItemId = 10L, optionIds = listOf(7L)))
+        }
+
+        assertEquals(HttpStatus.BAD_REQUEST, ex.statusCode)
+        assertEquals("Choose an option for Size", ex.reason)
+    }
+
+    @Test
+    fun `addItem refuses too many options in a group`() {
+        stubDishWithOptions()
+        every { cartRepository.findByUserId(1L) } returns null
+
+        val tooManyExtras = assertThrows(ResponseStatusException::class.java) {
+            cartService.addItem(1L, AddCartItemRequest(menuItemId = 10L, optionIds = listOf(1L, 7L, 8L, 9L)))
+        }
+        val twoSizes = assertThrows(ResponseStatusException::class.java) {
+            cartService.addItem(1L, AddCartItemRequest(menuItemId = 10L, optionIds = listOf(1L, 3L)))
+        }
+
+        assertEquals("Choose up to 2 for Extras", tooManyExtras.reason)
+        assertEquals("Choose only one option for Size", twoSizes.reason)
+    }
+
+    @Test
+    fun `addItem refuses options that do not belong to the dish or are repeated`() {
+        stubDishWithOptions()
+        every { cartRepository.findByUserId(1L) } returns null
+
+        val unknown = assertThrows(ResponseStatusException::class.java) {
+            cartService.addItem(1L, AddCartItemRequest(menuItemId = 10L, optionIds = listOf(1L, 99L)))
+        }
+        val repeated = assertThrows(ResponseStatusException::class.java) {
+            cartService.addItem(1L, AddCartItemRequest(menuItemId = 10L, optionIds = listOf(1L, 7L, 7L)))
+        }
+
+        assertEquals(HttpStatus.BAD_REQUEST, unknown.statusCode)
+        assertEquals("Some options aren't available for Mahshi Tray", unknown.reason)
+        assertEquals(HttpStatus.BAD_REQUEST, repeated.statusCode)
+    }
+
+    @Test
+    fun `options sent for a dish without option groups are refused`() {
+        val dish = sampleMenuItem(id = 10L)
+        every { menuItemRepository.findByIdAndDeletedAtIsNull(10L) } returns Optional.of(dish)
+
+        val ex = assertThrows(ResponseStatusException::class.java) {
+            cartService.addItem(1L, AddCartItemRequest(menuItemId = 10L, optionIds = listOf(3L)))
+        }
+
+        assertEquals(HttpStatus.BAD_REQUEST, ex.statusCode)
+    }
+
+    @Test
+    fun `an active offer price is used and the extras are added on top`() {
+        stubDishWithOptions(
+            sampleMenuItem(price = BigDecimal("100.00"), maxQty = 5, offerPrice = BigDecimal("80.00"), offerEndsAt = now.plusSeconds(3600))
+        )
+        every { cartRepository.findByUserId(1L) } returns null
+
+        val result = cartService.addItem(1L, AddCartItemRequest(menuItemId = 10L, optionIds = listOf(3L)))
+
+        assertEquals(BigDecimal("105.00"), result.items.single().unitPrice) // offer 80 + Large 25
+    }
+
+    @Test
+    fun `getCart re-prices a line whose offer has ended`() {
+        val dish = stubDishWithOptions(
+            sampleMenuItem(price = BigDecimal("100.00"), offerPrice = BigDecimal("80.00"), offerEndsAt = now.minusSeconds(60))
+        )
+        val cart = Cart(id = 5L, userId = 1L, vendorId = 20L)
+        cart.items.add(
+            CartItem(id = 100L, cart = cart, menuItemId = dish.id, optionIds = mutableSetOf(3L), quantity = 2, unitPrice = BigDecimal("105.00"))
+        )
+        every { cartRepository.findByUserId(1L) } returns cart
+
+        val result = cartService.getCart(1L)
+
+        assertEquals(BigDecimal("125.00"), result.items.single().unitPrice) // normal 100 + Large 25
+        assertEquals(BigDecimal("250.00"), result.subtotal)
+    }
+
+    @Test
+    fun `the per-order limit counts every line of the dish`() {
+        stubDishWithOptions(sampleMenuItem(price = BigDecimal("100.00"), maxQty = 3))
+        val cart = Cart(id = 5L, userId = 1L, vendorId = 20L)
+        cart.items.add(CartItem(id = 100L, cart = cart, menuItemId = 10L, optionIds = mutableSetOf(1L), quantity = 2, unitPrice = BigDecimal("100.00")))
+        every { cartRepository.findByUserId(1L) } returns cart
+
+        val ex = assertThrows(ResponseStatusException::class.java) {
+            cartService.addItem(1L, AddCartItemRequest(menuItemId = 10L, quantity = 2, optionIds = listOf(3L)))
+        }
+
+        assertEquals(HttpStatus.BAD_REQUEST, ex.statusCode)
+        assertEquals(1, cart.items.size)
     }
 }

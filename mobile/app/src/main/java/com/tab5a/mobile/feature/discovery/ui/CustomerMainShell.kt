@@ -33,7 +33,10 @@ import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import android.widget.Toast
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -59,6 +62,8 @@ import com.tab5a.mobile.feature.checkout.DeliveryDetailsViewModel
 import com.tab5a.mobile.feature.checkout.PaymentMethodScreen
 import com.tab5a.mobile.feature.checkout.PaymentMethodViewModel
 import com.tab5a.mobile.feature.discovery.CustomerHomeViewModel
+import com.tab5a.mobile.feature.cart.CartViewModel
+import com.tab5a.mobile.feature.cart.ui.SingleKitchenWarningDialog
 import com.tab5a.mobile.feature.kitchen.KitchenDetailsViewModel
 import com.tab5a.mobile.feature.kitchen.ui.KitchenDetailsScreen
 import com.tab5a.mobile.feature.onboarding.VendorOnboardingViewModel
@@ -99,6 +104,8 @@ fun CustomerMainShell(
     customerHomeViewModel: CustomerHomeViewModel,
     kitchenDetailsViewModel: KitchenDetailsViewModel,
     cartViewModel: CartViewModel,
+    onOpenCartClick: () -> Unit = {},
+    cartViewModel: CartViewModel,
     cartItemCount: Int = 0,
     onBecomeVendorClick: () -> Unit,
     onEnterVendorMode: () -> Unit,
@@ -114,6 +121,26 @@ fun CustomerMainShell(
 
     val deliveryDetailsViewModel = remember { DeliveryDetailsViewModel() }
     val paymentMethodViewModel = remember { PaymentMethodViewModel() }
+    val context = LocalContext.current
+    val cartState by cartViewModel.uiState.collectAsState()
+    val cartItemCount = cartState.cart.itemCount
+
+    // CART-06: a dish from another kitchen asks before replacing the cart
+    cartState.pendingReplacement?.let { pending ->
+        SingleKitchenWarningDialog(
+            currentKitchenName = pending.currentKitchenName,
+            isMutating = cartState.isMutating,
+            onConfirmReplace = cartViewModel::confirmReplaceKitchenCart,
+            onDismiss = cartViewModel::dismissReplaceKitchenModal
+        )
+    }
+    // add-to-cart errors (e.g. the per-order limit) as a short message; the dish page stays open
+    LaunchedEffect(cartState.batchLimitError) {
+        cartState.batchLimitError?.let { message ->
+            Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
+            cartViewModel.clearBatchLimitError()
+        }
+    }
 
     Tab5aTheme {
         Scaffold(
@@ -274,6 +301,36 @@ fun CustomerMainShell(
                                     )
                                 }
                             }
+                when (selectedTab) {
+                    CustomerBottomTab.HOME -> {
+                        val kitchenId = openKitchenId
+                        if (kitchenId != null) {
+                            BackHandler { openKitchenId = null }
+                            KitchenDetailsScreen(
+                                kitchenId = kitchenId,
+                                viewModel = kitchenDetailsViewModel,
+                                onBack = { openKitchenId = null },
+                                onAddToCart = { selection, onAdded ->
+                                    cartViewModel.addItem(
+                                        menuItemId = selection.menuItemId,
+                                        quantity = selection.quantity,
+                                        optionIds = selection.optionIds,
+                                        onAdded = {
+                                            onAdded()
+                                            Toast.makeText(context, "Added to cart", Toast.LENGTH_SHORT).show()
+                                        }
+                                    )
+                                },
+                                isAddingToCart = cartState.isMutating,
+                                showTopBar = false
+                            )
+                        } else {
+                            CustomerHomeScreen(
+                                viewModel = customerHomeViewModel,
+                                onKitchenClick = { kitchen -> openKitchenId = kitchen.id }
+                            )
+                        }
+                    }
 
                             CustomerBottomTab.COMMUNITY -> {
                                 CommunityPlaceholderScreen()

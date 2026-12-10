@@ -101,8 +101,11 @@ fun KitchenDetailsScreen(
     kitchenId: Long,
     viewModel: KitchenDetailsViewModel,
     onBack: () -> Unit,
-    // KIT-03: the chosen dish, options and quantity; the cart work stores it
-    onAddToCart: ((CartSelection) -> Unit)? = null,
+    // CART-06: sends the chosen dish, options and quantity to the cart and calls onAdded once it is
+    // there; until then (an error, or "Start a new cart?" still open) the dish page stays open
+    onAddToCart: (selection: CartSelection, onAdded: () -> Unit) -> Unit = { _, onAdded -> onAdded() },
+    // true while the cart is saving, so Add to cart can't be tapped twice
+    isAddingToCart: Boolean = false,
     // the customer shell shows its own shared top bar (TAB-185)
     showTopBar: Boolean = true
 ) {
@@ -111,11 +114,8 @@ fun KitchenDetailsScreen(
     // Only its id is saved, so it stays open after a rotation; the dish is looked up in the menu.
     var openItemId by rememberSaveable(kitchenId) { mutableStateOf<Long?>(null) }
     val addToCart: (CartSelection) -> Unit = { selection ->
-        openItemId = null
-        if (onAddToCart != null) {
-            onAddToCart(selection)
-        } else {
-            Toast.makeText(context, "Cart is coming soon", Toast.LENGTH_SHORT).show()
+        onAddToCart(selection) {
+            if (openItemId == selection.menuItemId) openItemId = null
         }
     }
     val scope = rememberCoroutineScope()
@@ -185,10 +185,16 @@ fun KitchenDetailsScreen(
                 item = item,
                 onClose = { openItemId = null },
                 onAddToCart = addToCart,
+                isAddingToCart = isAddingToCart,
                 modifier = Modifier.fillMaxSize()
             )
         } else if (item != null) {
-            ItemBottomSheet(item = item, onDismiss = { openItemId = null }, onAddToCart = addToCart)
+            ItemBottomSheet(
+                item = item,
+                onDismiss = { openItemId = null },
+                onAddToCart = addToCart,
+                isAddingToCart = isAddingToCart
+            )
         }
     }
 }

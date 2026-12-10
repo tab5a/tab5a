@@ -17,7 +17,8 @@ import kotlinx.coroutines.launch
 data class PendingCartReplacement(
     val menuItemId: Long,
     val quantity: Int,
-    val currentKitchenName: String
+    val currentKitchenName: String,
+    val optionIds: List<Long> = emptyList()
 )
 
 data class CartUiState(
@@ -38,6 +39,9 @@ class CartViewModel(
 
     private val _uiState = MutableStateFlow(CartUiState())
     val uiState: StateFlow<CartUiState> = _uiState.asStateFlow()
+
+    // CART-06: told when the dish is in the cart, also after "Start a new cart?" is confirmed
+    private var onPendingAdded: (() -> Unit)? = null
 
     fun loadCart() {
         viewModelScope.launch {
@@ -64,7 +68,16 @@ class CartViewModel(
         }
     }
 
-    fun addItem(menuItemId: Long, quantity: Int = 1) {
+    /**
+     * Adds a dish (with the options picked on the dish page) to the cart. [onAdded] runs once it is in
+     * the cart; for a dish from another kitchen it waits for "Start a new cart?" to be confirmed.
+     */
+    fun addItem(
+        menuItemId: Long,
+        quantity: Int = 1,
+        optionIds: List<Long> = emptyList(),
+        onAdded: () -> Unit = {}
+    ) {
         viewModelScope.launch {
             _uiState.update {
                 it.copy(isMutating = true, errorMessage = null, batchLimitError = null)
@@ -73,7 +86,8 @@ class CartViewModel(
                 val updated = repository.addItem(
                     menuItemId = menuItemId,
                     quantity = quantity,
-                    replaceExistingCart = false
+                    replaceExistingCart = false,
+                    optionIds = optionIds
                 )
                 _uiState.update {
                     it.copy(
@@ -82,16 +96,19 @@ class CartViewModel(
                         pendingReplacement = null
                     )
                 }
+                onAdded()
             } catch (e: CancellationException) {
                 throw e
             } catch (e: DifferentKitchenException) {
+                onPendingAdded = onAdded
                 _uiState.update {
                     it.copy(
                         isMutating = false,
                         pendingReplacement = PendingCartReplacement(
                             menuItemId = menuItemId,
                             quantity = quantity,
-                            currentKitchenName = e.currentKitchenName
+                            currentKitchenName = e.currentKitchenName,
+                            optionIds = optionIds
                         )
                     )
                 }
@@ -114,7 +131,8 @@ class CartViewModel(
                 val updated = repository.addItem(
                     menuItemId = pending.menuItemId,
                     quantity = pending.quantity,
-                    replaceExistingCart = true
+                    replaceExistingCart = true,
+                    optionIds = pending.optionIds
                 )
                 _uiState.update {
                     it.copy(
@@ -123,9 +141,12 @@ class CartViewModel(
                         pendingReplacement = null
                     )
                 }
+                onPendingAdded?.invoke()
+                onPendingAdded = null
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
+                onPendingAdded = null
                 _uiState.update {
                     it.copy(
                         isMutating = false,
@@ -138,6 +159,7 @@ class CartViewModel(
     }
 
     fun dismissReplaceKitchenModal() {
+        onPendingAdded = null
         _uiState.update { it.copy(pendingReplacement = null) }
     }
 
@@ -222,6 +244,7 @@ class CartViewModel(
     }
 
     fun reset() {
+        onPendingAdded = null
         _uiState.value = CartUiState()
     }
 }

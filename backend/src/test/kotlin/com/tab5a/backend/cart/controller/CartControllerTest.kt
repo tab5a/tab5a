@@ -1,6 +1,8 @@
 package com.tab5a.backend.cart.controller
 
 import com.google.firebase.auth.FirebaseAuth
+import com.tab5a.backend.cart.dto.AddCartItemRequest
+import com.tab5a.backend.cart.dto.CartItemOptionResponse
 import com.tab5a.backend.cart.dto.CartItemResponse
 import com.tab5a.backend.cart.dto.CartResponse
 import com.tab5a.backend.cart.service.CartService
@@ -109,5 +111,41 @@ class CartControllerTest {
             .andExpect(status().isConflict)
             .andExpect(jsonPath("$.code").value("DIFFERENT_KITCHEN"))
             .andExpect(jsonPath("$.currentKitchenName").value("Mama's Kitchen"))
+    }
+
+    @Test
+    fun `POST api cart items passes the chosen options and returns them on the line`() {
+        val line = CartItemResponse(
+            id = 100L,
+            menuItemId = 10L,
+            name = "Molokhia",
+            description = "",
+            unitPrice = BigDecimal("125.00"),
+            quantity = 1,
+            lineTotal = BigDecimal("125.00"),
+            maxQuantityPerOrder = null,
+            isSoldOut = false,
+            isAvailable = true,
+            imageKey = null,
+            options = listOf(CartItemOptionResponse(3L, "Large", "Size", BigDecimal("25.00")))
+        )
+        val response = CartResponse(
+            id = 1L, vendorId = 20L, kitchenName = "Mama's Kitchen", neighborhoodArea = "Sidi Gaber",
+            etaMinMinutes = 35, etaMaxMinutes = 45, items = listOf(line), itemCount = 1, subtotal = BigDecimal("125.00")
+        )
+        `when`(cartService.addItem(1L, AddCartItemRequest(menuItemId = 10L, quantity = 1, optionIds = listOf(3L))))
+            .thenReturn(response)
+
+        mockMvc.perform(
+            post("/api/cart/items")
+                .with(authentication(authAs(1L, Role.CUSTOMER)))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""{"menuItemId":10,"quantity":1,"optionIds":[3]}""")
+        )
+            .andExpect(status().isOk)
+            .andExpect(jsonPath("$.items[0].unitPrice").value(125.00))
+            .andExpect(jsonPath("$.items[0].options[0].name").value("Large"))
+            .andExpect(jsonPath("$.items[0].options[0].groupName").value("Size"))
+            .andExpect(jsonPath("$.items[0].options[0].extraPrice").value(25.00))
     }
 }
