@@ -17,10 +17,16 @@ data class AdminVendorApplicationSummaryDto(
     val primaryCategory: CulinaryCategory,
     val status: VendorApplicationStatus,
     val submittedAt: Instant,
-    val reviewedAt: Instant?
+    val reviewedByAdminId: Long? = null,
+    val reviewedByAdminName: String? = null,
+    val reviewedAt: Instant? = null
 ) {
     companion object {
-        fun from(application: VendorApplication, applicant: User?): AdminVendorApplicationSummaryDto =
+        fun from(
+            application: VendorApplication,
+            applicant: User?,
+            reviewer: User? = null
+        ): AdminVendorApplicationSummaryDto =
             AdminVendorApplicationSummaryDto(
                 applicationId = application.id,
                 userId = application.userId,
@@ -31,6 +37,8 @@ data class AdminVendorApplicationSummaryDto(
                 primaryCategory = application.primaryCategory,
                 status = application.status,
                 submittedAt = application.createdAt,
+                reviewedByAdminId = application.reviewedByAdminId,
+                reviewedByAdminName = reviewer?.name?.ifBlank { reviewer.email },
                 reviewedAt = application.reviewedAt
             )
     }
