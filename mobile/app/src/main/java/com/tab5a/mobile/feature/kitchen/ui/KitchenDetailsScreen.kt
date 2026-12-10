@@ -98,7 +98,8 @@ fun KitchenDetailsScreen(
     viewModel: KitchenDetailsViewModel,
     onBack: () -> Unit,
     // KIT-03 opens the item page (with options) or bottom sheet (without) from here
-    onMenuItemClick: (CustomerMenuItemDto) -> Unit = {}
+    onMenuItemClick: (CustomerMenuItemDto) -> Unit = {},
+    showTopBar: Boolean = true
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -135,7 +136,9 @@ fun KitchenDetailsScreen(
             .fillMaxSize()
             .background(Tab5aBackground)
     ) {
-        KitchenTopBar(title = details?.name.orEmpty(), onBack = onBack)
+        if (showTopBar) {
+            KitchenTopBar(title = details?.name.orEmpty(), onBack = onBack)
+        }
 
         when {
             state?.isNotFound == true -> KitchenNotFound(onBack = onBack)
