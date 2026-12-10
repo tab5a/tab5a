@@ -39,7 +39,8 @@ import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.Saver
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -77,7 +78,7 @@ fun ItemOptionsPage(
     onAddToCart: (CartSelection) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    var selection by remember(item.id) { mutableStateOf(ItemSelection(item)) }
+    var selection by rememberSaveable(item.id, stateSaver = selectionSaver(item)) { mutableStateOf(ItemSelection(item)) }
 
     Column(modifier = modifier.background(Tab5aBackground)) {
         LazyColumn(modifier = Modifier.weight(1f)) {
@@ -132,7 +133,7 @@ fun ItemBottomSheet(
     onAddToCart: (CartSelection) -> Unit
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    var selection by remember(item.id) { mutableStateOf(ItemSelection(item)) }
+    var selection by rememberSaveable(item.id, stateSaver = selectionSaver(item)) { mutableStateOf(ItemSelection(item)) }
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -156,6 +157,12 @@ fun ItemBottomSheet(
         }
     }
 }
+
+/** Keeps the picked options and quantity across a rotation (stored as plain numbers). */
+private fun selectionSaver(item: CustomerMenuItemDto): Saver<ItemSelection, LongArray> = Saver(
+    save = { it.toSaved() },
+    restore = { ItemSelection.fromSaved(item, it) }
+)
 
 @Composable
 private fun ItemPhoto(item: CustomerMenuItemDto, height: Int, modifier: Modifier = Modifier) {

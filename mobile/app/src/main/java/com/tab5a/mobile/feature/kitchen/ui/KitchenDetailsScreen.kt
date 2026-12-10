@@ -50,6 +50,7 @@ import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberCoroutineScope
@@ -104,10 +105,11 @@ fun KitchenDetailsScreen(
     onAddToCart: ((CartSelection) -> Unit)? = null
 ) {
     val context = LocalContext.current
-    // dish opened from the menu: full page when it has options, bottom sheet when not
-    var openItem by remember(kitchenId) { mutableStateOf<CustomerMenuItemDto?>(null) }
+    // dish opened from the menu: full page when it has options, bottom sheet when not.
+    // Only its id is saved, so it stays open after a rotation; the dish is looked up in the menu.
+    var openItemId by rememberSaveable(kitchenId) { mutableStateOf<Long?>(null) }
     val addToCart: (CartSelection) -> Unit = { selection ->
-        openItem = null
+        openItemId = null
         if (onAddToCart != null) {
             onAddToCart(selection)
         } else {
@@ -159,7 +161,7 @@ fun KitchenDetailsScreen(
                     isMenuLoading = state.isMenuLoading,
                     menuErrorMessage = state.menuErrorMessage,
                     onRetryMenu = viewModel::retryMenu,
-                    onMenuItemClick = { item -> if (!item.isSoldOut) openItem = item }
+                    onMenuItemClick = { item -> if (!item.isSoldOut) openItemId = item.id }
                 )
                 state?.errorMessage != null -> KitchenLoadError(
                     message = state.errorMessage,
@@ -169,18 +171,20 @@ fun KitchenDetailsScreen(
             }
         }
 
-        val item = openItem
+        val item = openItemId?.let { id ->
+            state?.menu?.sections.orEmpty().flatMap { it.items }.firstOrNull { it.id == id }
+        }
         if (item != null && item.hasOptions) {
             // drawn over the kitchen page so the menu keeps its scroll position
-            BackHandler { openItem = null }
+            BackHandler { openItemId = null }
             ItemOptionsPage(
                 item = item,
-                onClose = { openItem = null },
+                onClose = { openItemId = null },
                 onAddToCart = addToCart,
                 modifier = Modifier.fillMaxSize()
             )
         } else if (item != null) {
-            ItemBottomSheet(item = item, onDismiss = { openItem = null }, onAddToCart = addToCart)
+            ItemBottomSheet(item = item, onDismiss = { openItemId = null }, onAddToCart = addToCart)
         }
     }
 }

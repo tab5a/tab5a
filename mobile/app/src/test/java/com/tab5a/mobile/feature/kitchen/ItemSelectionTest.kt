@@ -127,4 +127,35 @@ class ItemSelectionTest {
         assertEquals(emptyList<Long>(), cart.optionIds)
         assertEquals(145.0, cart.total, 0.0)
     }
+
+    @Test
+    fun `choices and quantity survive being saved and restored, as on rotation`() {
+        val selection = ItemSelection(item())
+            .toggle(1, 12)
+            .toggle(2, 22)
+            .toggle(2, 21)
+            .withQuantity(3)
+
+        val restored = ItemSelection.fromSaved(item(), selection.toSaved())
+
+        assertEquals(selection, restored)
+        assertEquals(selection.total, restored.total, 0.0)
+    }
+
+    @Test
+    fun `restoring drops options the dish no longer has and re-checks the limits`() {
+        // saved: quantity 9, Size=Large, an unknown option, three extras (max is 2)
+        val saved = longArrayOf(9, 1, 12, 1, 99, 2, 21, 2, 22, 2, 23)
+
+        val restored = ItemSelection.fromSaved(item(maxQuantity = 5), saved)
+
+        assertTrue(restored.isChosen(1, 12))
+        assertEquals(listOf(21L, 22L), restored.chosen[2])
+        assertEquals(5, restored.quantity)
+    }
+
+    @Test
+    fun `restoring nothing gives a fresh selection`() {
+        assertEquals(ItemSelection(item()), ItemSelection.fromSaved(item(), longArrayOf()))
+    }
 }
