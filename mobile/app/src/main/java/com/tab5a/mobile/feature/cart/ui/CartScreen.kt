@@ -36,7 +36,6 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
@@ -62,6 +61,8 @@ import androidx.compose.ui.unit.sp
 import com.tab5a.mobile.core.network.CartDto
 import com.tab5a.mobile.core.network.CartItemDto
 import com.tab5a.mobile.feature.cart.CartViewModel
+import com.tab5a.mobile.feature.checkout.DeliveryDetailsViewModel
+import com.tab5a.mobile.feature.checkout.DeliveryDetailsScreen
 import com.tab5a.mobile.ui.theme.HarissaRed
 import com.tab5a.mobile.ui.theme.SteamCream
 import com.tab5a.mobile.ui.theme.Tab5aBorder
@@ -98,7 +99,7 @@ fun CartScreen(
     onBackClick: () -> Unit,
     onAddItemsClick: (vendorId: Long?) -> Unit = { onBackClick() },
     onBrowseKitchensClick: () -> Unit = onBackClick,
-    onProceedToCheckoutClick: () -> Unit = {}
+    onProceedToCheckout: ((CartDto) -> Unit)? = null
 ) {
     val uiState by viewModel.uiState.collectAsState()
     val snackbarHostState = remember { SnackbarHostState() }
@@ -144,212 +145,179 @@ fun CartScreen(
     }
 
     Tab5aTheme {
-        Scaffold(
-            containerColor = CartWarmBg,
-            snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
-            topBar = {
-                Surface(color = Color.White, shadowElevation = 1.dp) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 8.dp, vertical = 10.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(4.dp)
-                        ) {
-                            IconButton(onClick = onBackClick) {
-                                Icon(
-                                    imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                                    contentDescription = "Back",
-                                    tint = Tab5aTextPrimary
-                                )
-                            }
-                            Text(
-                                text = "Cart & Checkout",
-                                fontSize = 19.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = Tab5aTextPrimary
-                            )
-                        }
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(CartWarmBg)
+        ) {
+            SnackbarHost(hostState = snackbarHostState)
 
-                        if (uiState.cart.items.isNotEmpty()) {
-                            TextButton(
-                                onClick = { showClearCartDialog.value = true },
-                                enabled = !uiState.isMutating
+            Column(
+                modifier = Modifier.fillMaxSize(),
+                verticalArrangement = Arrangement.spacedBy(0.dp)
+            ) {
+                // Main content
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .weight(1f)
+                ) {
+                    when {
+                        uiState.isLoading -> {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .padding(16.dp),
+                                contentAlignment = Alignment.Center
                             ) {
-                                Icon(
-                                    imageVector = Icons.Default.Delete,
-                                    contentDescription = "Clear cart",
-                                    tint = Tab5aTextSecondary,
-                                    modifier = Modifier.size(16.dp)
-                                )
-                                Spacer(modifier = Modifier.width(4.dp))
-                                Text(
-                                    text = "Clear",
-                                    fontSize = 13.sp,
-                                    color = Tab5aTextSecondary
-                                )
+                                CircularProgressIndicator(color = CartOrange)
                             }
                         }
-                    }
-                }
-            },
-            bottomBar = {
-                if (uiState.cart.items.isNotEmpty()) {
-                    CartCheckoutFooter(
-                        subtotal = uiState.cart.subtotal,
-                        isMutating = uiState.isMutating,
-                        onCheckoutClick = {
-                            onProceedToCheckoutClick()
-                            coroutineScope.launch {
-                                snackbarHostState.showSnackbar("Delivery & payment checkout coming in CART-02–05")
-                            }
-                        }
-                    )
-                }
-            }
-        ) { innerPadding ->
-            when {
-                uiState.isLoading -> {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .padding(innerPadding),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        CircularProgressIndicator(color = CartOrange)
-                    }
-                }
 
-                uiState.errorMessage != null && uiState.cart.items.isEmpty() -> {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .padding(innerPadding)
-                            .padding(16.dp),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Card(
-                            shape = RoundedCornerShape(18.dp),
-                            colors = CardDefaults.cardColors(containerColor = Tab5aErrorContainer),
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Column(
-                                modifier = Modifier.padding(20.dp),
-                                verticalArrangement = Arrangement.spacedBy(10.dp)
+                        uiState.errorMessage != null && uiState.cart.items.isEmpty() -> {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .padding(16.dp),
+                                contentAlignment = Alignment.Center
                             ) {
-                                Text(
-                                    text = "Unable to load your cart",
-                                    fontWeight = FontWeight.Bold,
-                                    color = Tab5aOnError
-                                )
-                                Text(
-                                    text = uiState.errorMessage ?: "Unexpected error",
-                                    fontSize = 13.sp,
-                                    color = Tab5aOnError
-                                )
-                                Button(
-                                    onClick = viewModel::loadCart,
-                                    colors = ButtonDefaults.buttonColors(containerColor = HarissaRed),
-                                    shape = RoundedCornerShape(12.dp)
-                                ) {
-                                    Text("Retry")
-                                }
-                            }
-                        }
-                    }
-                }
-
-                uiState.cart.items.isEmpty() -> {
-                    EmptyCartState(
-                        onBrowseKitchensClick = onBrowseKitchensClick,
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .padding(innerPadding)
-                    )
-                }
-
-                else -> {
-                    LazyColumn(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .padding(innerPadding),
-                        contentPadding = PaddingValues(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(14.dp)
-                    ) {
-                        // Kitchen header card with ETA + Add items
-                        item {
-                            CartKitchenHeaderCard(
-                                cart = uiState.cart,
-                                onAddItemsClick = { onAddItemsClick(uiState.cart.vendorId) }
-                            )
-                        }
-
-                        // Batch-limit or mutation error banner (TAB-239)
-                        if (uiState.batchLimitError != null) {
-                            item {
-                                Surface(
-                                    color = Tab5aErrorContainer,
-                                    shape = RoundedCornerShape(14.dp),
+                                Card(
+                                    shape = RoundedCornerShape(18.dp),
+                                    colors = CardDefaults.cardColors(containerColor = Tab5aErrorContainer),
                                     modifier = Modifier.fillMaxWidth()
                                 ) {
-                                    Row(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .padding(horizontal = 14.dp, vertical = 10.dp),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.SpaceBetween
+                                    Column(
+                                        modifier = Modifier.padding(20.dp),
+                                        verticalArrangement = Arrangement.spacedBy(10.dp)
                                     ) {
                                         Text(
-                                            text = uiState.batchLimitError ?: "",
-                                            color = Tab5aOnError,
-                                            fontSize = 13.sp,
-                                            fontWeight = FontWeight.SemiBold,
-                                            modifier = Modifier.weight(1f)
+                                            text = "Unable to load your cart",
+                                            fontWeight = FontWeight.Bold,
+                                            color = Tab5aOnError
                                         )
-                                        IconButton(
-                                            onClick = viewModel::clearBatchLimitError,
-                                            modifier = Modifier.size(24.dp)
+                                        Text(
+                                            text = uiState.errorMessage ?: "Unexpected error",
+                                            fontSize = 13.sp,
+                                            color = Tab5aOnError
+                                        )
+                                        Button(
+                                            onClick = viewModel::loadCart,
+                                            colors = ButtonDefaults.buttonColors(containerColor = HarissaRed),
+                                            shape = RoundedCornerShape(12.dp)
                                         ) {
-                                            Icon(
-                                                imageVector = Icons.Default.Close,
-                                                contentDescription = "Dismiss",
-                                                tint = Tab5aOnError,
-                                                modifier = Modifier.size(16.dp)
-                                            )
+                                            Text("Retry")
                                         }
                                     }
                                 }
                             }
                         }
 
-                        // Section header
-                        item {
-                            Text(
-                                text = "Your Order (${uiState.cart.itemCount} ${if (uiState.cart.itemCount == 1) "item" else "items"})",
-                                fontSize = 17.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = Tab5aTextPrimary
+                        uiState.cart.items.isEmpty() -> {
+                            EmptyCartState(
+                                onBrowseKitchensClick = onBrowseKitchensClick,
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .padding(16.dp)
                             )
                         }
 
-                        // Cart items
-                        items(
-                            items = uiState.cart.items,
-                            key = { it.id }
-                        ) { item ->
-                            CartItemRowCard(
-                                item = item,
-                                isMutating = uiState.isMutating,
-                                onIncrement = { viewModel.incrementItem(item) },
-                                onDecrement = { viewModel.decrementItem(item) },
-                                onRemove = { viewModel.removeItem(item.id) }
-                            )
+                        else -> {
+                            LazyColumn(
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .padding(16.dp),
+                                contentPadding = PaddingValues(0.dp),
+                                verticalArrangement = Arrangement.spacedBy(14.dp)
+                            ) {
+                                // Kitchen header card with ETA + Add items
+                                item {
+                                    CartKitchenHeaderCard(
+                                        cart = uiState.cart,
+                                        onAddItemsClick = { onAddItemsClick(uiState.cart.vendorId) }
+                                    )
+                                }
+
+                                // Batch-limit or mutation error banner (TAB-239)
+                                if (uiState.batchLimitError != null) {
+                                    item {
+                                        Surface(
+                                            color = Tab5aErrorContainer,
+                                            shape = RoundedCornerShape(14.dp),
+                                            modifier = Modifier.fillMaxWidth()
+                                        ) {
+                                            Row(
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .padding(horizontal = 14.dp, vertical = 10.dp),
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.SpaceBetween
+                                            ) {
+                                                Text(
+                                                    text = uiState.batchLimitError ?: "",
+                                                    color = Tab5aOnError,
+                                                    fontSize = 13.sp,
+                                                    fontWeight = FontWeight.SemiBold,
+                                                    modifier = Modifier.weight(1f)
+                                                )
+                                                IconButton(
+                                                    onClick = viewModel::clearBatchLimitError,
+                                                    modifier = Modifier.size(24.dp)
+                                                ) {
+                                                    Icon(
+                                                        imageVector = Icons.Default.Close,
+                                                        contentDescription = "Dismiss",
+                                                        tint = Tab5aOnError,
+                                                        modifier = Modifier.size(16.dp)
+                                                    )
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+
+                                // Section header
+                                item {
+                                    Text(
+                                        text = "Your Order (${uiState.cart.itemCount} ${if (uiState.cart.itemCount == 1) "item" else "items"})",
+                                        fontSize = 17.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = Tab5aTextPrimary
+                                    )
+                                }
+
+                                // Cart items
+                                items(
+                                    items = uiState.cart.items,
+                                    key = { it.id }
+                                ) { item ->
+                                    CartItemRowCard(
+                                        item = item,
+                                        isMutating = uiState.isMutating,
+                                        onIncrement = { viewModel.incrementItem(item) },
+                                        onDecrement = { viewModel.decrementItem(item) },
+                                        onRemove = { viewModel.removeItem(item.id) }
+                                    )
+                                }
+                            }
                         }
                     }
+                }
+
+                // Bottom bar - Checkout footer
+                if (uiState.cart.items.isNotEmpty()) {
+                    CartCheckoutFooter(
+                        subtotal = uiState.cart.subtotal,
+                        isMutating = uiState.isMutating,
+                        onCheckoutClick = {
+                            if (onProceedToCheckout != null) {
+                                onProceedToCheckout(uiState.cart)
+                            } else {
+                                coroutineScope.launch {
+                                    snackbarHostState.showSnackbar("Delivery & payment checkout coming in CART-02–05")
+                                }
+                            }
+                        }
+                    )
                 }
             }
         }

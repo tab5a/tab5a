@@ -37,6 +37,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -46,8 +47,17 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.tab5a.mobile.core.network.CartDto
+import com.tab5a.mobile.core.network.DeliveryDetailsResponseDto
+import com.tab5a.mobile.core.network.SelectPaymentMethodResponseDto
 import com.tab5a.mobile.feature.auth.AuthViewModel
 import com.tab5a.mobile.feature.auth.ui.RoleHomeScreen
+import com.tab5a.mobile.feature.cart.CartViewModel
+import com.tab5a.mobile.feature.cart.ui.CartScreen
+import com.tab5a.mobile.feature.checkout.DeliveryDetailsScreen
+import com.tab5a.mobile.feature.checkout.DeliveryDetailsViewModel
+import com.tab5a.mobile.feature.checkout.PaymentMethodScreen
+import com.tab5a.mobile.feature.checkout.PaymentMethodViewModel
 import com.tab5a.mobile.feature.discovery.CustomerHomeViewModel
 import com.tab5a.mobile.feature.kitchen.KitchenDetailsViewModel
 import com.tab5a.mobile.feature.kitchen.ui.KitchenDetailsScreen
@@ -70,9 +80,17 @@ enum class CustomerBottomTab {
     PROFILE
 }
 
+enum class CheckoutStep {
+    NONE,
+    CART,
+    DELIVERY_DETAILS,
+    PAYMENT_METHOD
+}
+
 /**
  * Persistent bottom navigation shell for logged-in CUSTOMER users:
  * Home (Discovery, with the kitchen page opened from it), Community (placeholder for upcoming feature), and Profile (RoleHomeScreen).
+ * Also handles the cart and checkout flow (CART-01 / TAB-185, CART-02 / TAB-186, CART-03 / TAB-187).
  */
 @Composable
 fun CustomerMainShell(
@@ -80,8 +98,8 @@ fun CustomerMainShell(
     onboardingViewModel: VendorOnboardingViewModel,
     customerHomeViewModel: CustomerHomeViewModel,
     kitchenDetailsViewModel: KitchenDetailsViewModel,
+    cartViewModel: CartViewModel,
     cartItemCount: Int = 0,
-    onOpenCartClick: () -> Unit = {},
     onBecomeVendorClick: () -> Unit,
     onEnterVendorMode: () -> Unit,
     onLogout: () -> Unit
@@ -89,6 +107,13 @@ fun CustomerMainShell(
     var selectedTab by rememberSaveable { mutableStateOf(CustomerBottomTab.HOME) }
     // Kitchen page opened from Home (KIT-01); null shows the Home list.
     var openKitchenId by rememberSaveable { mutableStateOf<Long?>(null) }
+    // Checkout flow state
+    var checkoutStep by remember { mutableStateOf(CheckoutStep.NONE) }
+    var checkoutCart by remember { mutableStateOf<CartDto?>(null) }
+    var deliveryDetailsResponse by remember { mutableStateOf<DeliveryDetailsResponseDto?>(null) }
+
+    val deliveryDetailsViewModel = remember { DeliveryDetailsViewModel() }
+    val paymentMethodViewModel = remember { PaymentMethodViewModel() }
 
     Tab5aTheme {
         Scaffold(
@@ -97,11 +122,20 @@ fun CustomerMainShell(
                 CustomerShellTopBar(
                     selectedTab = selectedTab,
                     openKitchenId = openKitchenId,
+                    checkoutStep = checkoutStep,
                     kitchenDetailsViewModel = kitchenDetailsViewModel,
                     customerHomeViewModel = customerHomeViewModel,
                     cartItemCount = cartItemCount,
-                    onOpenCartClick = onOpenCartClick,
-                    onBack = { openKitchenId = null },
+                    onOpenCartClick = { checkoutStep = CheckoutStep.CART },
+                    onBack = {
+                        if (checkoutStep != CheckoutStep.NONE) {
+                            checkoutStep = CheckoutStep.NONE
+                            checkoutCart = null
+                            deliveryDetailsResponse = null
+                        } else {
+                            openKitchenId = null
+                        }
+                    },
                     authViewModel = authViewModel,
                     onLogout = onLogout,
                     onBecomeVendorClick = onBecomeVendorClick,
@@ -111,7 +145,7 @@ fun CustomerMainShell(
             bottomBar = {
                 NavigationBar(containerColor = Color.White) {
                     NavigationBarItem(
-                        selected = selectedTab == CustomerBottomTab.HOME,
+                        selected = selectedTab == CustomerBottomTab.HOME && checkoutStep == CheckoutStep.NONE,
                         onClick = {
                             // tapping Home again from a kitchen page returns to the list
                             if (selectedTab == CustomerBottomTab.HOME) openKitchenId = null
@@ -133,7 +167,7 @@ fun CustomerMainShell(
                         )
                     )
                     NavigationBarItem(
-                        selected = selectedTab == CustomerBottomTab.COMMUNITY,
+                        selected = selectedTab == CustomerBottomTab.COMMUNITY && checkoutStep == CheckoutStep.NONE,
                         onClick = { selectedTab = CustomerBottomTab.COMMUNITY },
                         icon = {
                             Icon(
@@ -151,7 +185,7 @@ fun CustomerMainShell(
                         )
                     )
                     NavigationBarItem(
-                        selected = selectedTab == CustomerBottomTab.PROFILE,
+                        selected = selectedTab == CustomerBottomTab.PROFILE && checkoutStep == CheckoutStep.NONE,
                         onClick = { selectedTab = CustomerBottomTab.PROFILE },
                         icon = {
                             Icon(
@@ -176,36 +210,84 @@ fun CustomerMainShell(
                     .fillMaxSize()
                     .padding(innerPadding)
             ) {
-                when (selectedTab) {
-                    CustomerBottomTab.HOME -> {
-                        val kitchenId = openKitchenId
-                        if (kitchenId != null) {
-                            BackHandler { openKitchenId = null }
-                            KitchenDetailsScreen(
-                                kitchenId = kitchenId,
-                                viewModel = kitchenDetailsViewModel,
-                                onBack = { openKitchenId = null },
-                                showTopBar = false
-                            )
-                        } else {
-                            CustomerHomeScreen(
-                                viewModel = customerHomeViewModel,
-                                onKitchenClick = { kitchen -> openKitchenId = kitchen.id }
+                when {
+                    // Cart screen
+                    checkoutStep == CheckoutStep.CART -> {
+                        CartScreen(
+                            viewModel = cartViewModel,
+                            onBackClick = { checkoutStep = CheckoutStep.NONE },
+                            onAddItemsClick = { checkoutStep = CheckoutStep.NONE },
+                            onBrowseKitchensClick = { checkoutStep = CheckoutStep.NONE },
+                            onProceedToCheckout = { cart ->
+                                checkoutCart = cart
+                                checkoutStep = CheckoutStep.DELIVERY_DETAILS
+                            }
+                        )
+                    }
+                    // Checkout flow: Delivery Details
+                    checkoutStep == CheckoutStep.DELIVERY_DETAILS -> {
+                        checkoutCart?.let { cart ->
+                            DeliveryDetailsScreen(
+                                viewModel = deliveryDetailsViewModel,
+                                onBackClick = { checkoutStep = CheckoutStep.CART },
+                                onDeliveryDetailsSubmitted = { response ->
+                                    deliveryDetailsResponse = response
+                                    checkoutStep = CheckoutStep.PAYMENT_METHOD
+                                }
                             )
                         }
                     }
-
-                    CustomerBottomTab.COMMUNITY -> {
-                        CommunityPlaceholderScreen()
+                    // Checkout flow: Payment Method
+                    checkoutStep == CheckoutStep.PAYMENT_METHOD -> {
+                        deliveryDetailsResponse?.let { response ->
+                            PaymentMethodScreen(
+                                viewModel = paymentMethodViewModel,
+                                onBackClick = { checkoutStep = CheckoutStep.DELIVERY_DETAILS },
+                                onPaymentConfirmed = { paymentResponse ->
+                                    // TODO: Navigate to order confirmation screen (CART-04 / TAB-188)
+                                    // For now, clear checkout and show success
+                                    checkoutStep = CheckoutStep.NONE
+                                    checkoutCart = null
+                                    deliveryDetailsResponse = null
+                                    cartViewModel.clearCart()
+                                }
+                            )
+                        }
                     }
+                    // Normal navigation
+                    else -> {
+                        when (selectedTab) {
+                            CustomerBottomTab.HOME -> {
+                                val kitchenId = openKitchenId
+                                if (kitchenId != null) {
+                                    BackHandler { openKitchenId = null }
+                                    KitchenDetailsScreen(
+                                        kitchenId = kitchenId,
+                                        viewModel = kitchenDetailsViewModel,
+                                        onBack = { openKitchenId = null },
+                                        showTopBar = false
+                                    )
+                                } else {
+                                    CustomerHomeScreen(
+                                        viewModel = customerHomeViewModel,
+                                        onKitchenClick = { kitchen -> openKitchenId = kitchen.id }
+                                    )
+                                }
+                            }
 
-                    CustomerBottomTab.PROFILE -> {
-                        RoleHomeScreen(
-                            viewModel = authViewModel,
-                            onboardingViewModel = onboardingViewModel,
-                            onBecomeVendorClick = onBecomeVendorClick,
-                            onEnterVendorMode = onEnterVendorMode
-                        )
+                            CustomerBottomTab.COMMUNITY -> {
+                                CommunityPlaceholderScreen()
+                            }
+
+                            CustomerBottomTab.PROFILE -> {
+                                RoleHomeScreen(
+                                    viewModel = authViewModel,
+                                    onboardingViewModel = onboardingViewModel,
+                                    onBecomeVendorClick = onBecomeVendorClick,
+                                    onEnterVendorMode = onEnterVendorMode
+                                )
+                            }
+                        }
                     }
                 }
             }
@@ -217,6 +299,7 @@ fun CustomerMainShell(
 private fun CustomerShellTopBar(
     selectedTab: CustomerBottomTab,
     openKitchenId: Long?,
+    checkoutStep: CheckoutStep,
     kitchenDetailsViewModel: KitchenDetailsViewModel,
     customerHomeViewModel: CustomerHomeViewModel,
     cartItemCount: Int,
@@ -239,6 +322,96 @@ private fun CustomerShellTopBar(
 
     Surface(color = Color.White, shadowElevation = 1.dp) {
         when {
+            // Cart screen
+            checkoutStep == CheckoutStep.CART -> {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 12.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Surface(shape = CircleShape, color = Tab5aFieldBackground, modifier = Modifier.size(40.dp)) {
+                        IconButton(onClick = onBack) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                                contentDescription = "Back",
+                                tint = Tab5aTextPrimary
+                            )
+                        }
+                    }
+                    Text(
+                        text = "Cart & Checkout",
+                        fontSize = 18.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = Tab5aTextPrimary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+            }
+
+            // Checkout flow: Delivery Details
+            checkoutStep == CheckoutStep.DELIVERY_DETAILS -> {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 12.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Surface(shape = CircleShape, color = Tab5aFieldBackground, modifier = Modifier.size(40.dp)) {
+                        IconButton(onClick = onBack) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                                contentDescription = "Back",
+                                tint = Tab5aTextPrimary
+                            )
+                        }
+                    }
+                    Text(
+                        text = "Delivery Details",
+                        fontSize = 18.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = Tab5aTextPrimary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+            }
+
+            // Checkout flow: Payment Method
+            checkoutStep == CheckoutStep.PAYMENT_METHOD -> {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 12.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Surface(shape = CircleShape, color = Tab5aFieldBackground, modifier = Modifier.size(40.dp)) {
+                        IconButton(onClick = onBack) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                                contentDescription = "Back",
+                                tint = Tab5aTextPrimary
+                            )
+                        }
+                    }
+                    Text(
+                        text = "Payment Method",
+                        fontSize = 18.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = Tab5aTextPrimary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+            }
+
             // Kitchen details page - show back button and kitchen name
             openKitchenId != null -> {
                 Row(
