@@ -22,7 +22,7 @@ data class CustomerMenuItemResponse(
     val description: String,
     val imageUrl: String?,
     val price: BigDecimal,
-    // filled by offers (KIT-04); null until then
+    // active offer only (KIT-04); both null when there is none or it has ended. offerEndsAt is UTC.
     val offerPrice: BigDecimal?,
     val offerEndsAt: Instant?,
     val isSoldOut: Boolean,

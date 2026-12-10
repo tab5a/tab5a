@@ -19,8 +19,10 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.OutlinedButton
@@ -28,6 +30,10 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -52,6 +58,9 @@ import com.tab5a.mobile.ui.theme.Tab5aFieldBackground
 import com.tab5a.mobile.ui.theme.Tab5aTextPrimary
 import com.tab5a.mobile.ui.theme.Tab5aTextSecondary
 import com.tab5a.mobile.ui.theme.TahiniIvory
+import com.tab5a.mobile.feature.kitchen.MenuOffers
+import kotlinx.coroutines.delay
+import java.time.Instant
 import java.util.Locale
 
 private val MenuSkeletonGrey = Color(0xFFE5E7EB)
@@ -66,11 +75,14 @@ internal fun LazyListScope.menuSections(
     selectedSection: Int,
     onTabClick: (Int) -> Unit,
     onTabBarHeight: (Int) -> Unit,
-    onItemClick: (CustomerMenuItemDto) -> Unit
+    onItemClick: (CustomerMenuItemDto) -> Unit,
+    now: Instant
 ) {
     stickyHeader(key = "menu-tabs") {
         MenuTabs(
             titles = sections.map { it.title },
+            // KIT-04: the Offers tab shows how many offers there are
+            badges = sections.map { if (MenuOffers.isOffersSection(it)) it.items.size else null },
             selected = selectedSection,
             onTabClick = onTabClick,
             modifier = Modifier.onSizeChanged { onTabBarHeight(it.height) }
@@ -86,6 +98,20 @@ internal fun LazyListScope.menuSections(
                 modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 20.dp, bottom = 4.dp)
             )
         }
+        if (MenuOffers.isOffersSection(section)) {
+            // one row of offer cards (MenuListLayout counts it as a single row)
+            item(key = "offers-row") {
+                LazyRow(
+                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    items(section.items, key = { "offer-${it.id}" }) { item ->
+                        OfferCard(item = item, now = now, onClick = { onItemClick(item) })
+                    }
+                }
+            }
+            return@forEach
+        }
         itemsIndexed(section.items, key = { _, item -> "item-${section.key}-${item.id}" }) { index, item ->
             MenuItemRow(item = item, onClick = { onItemClick(item) })
             if (index < section.items.lastIndex) {
@@ -99,6 +125,7 @@ internal fun LazyListScope.menuSections(
 @Composable
 private fun MenuTabs(
     titles: List<String>,
+    badges: List<Int?>,
     selected: Int,
     onTabClick: (Int) -> Unit,
     modifier: Modifier = Modifier
@@ -123,13 +150,34 @@ private fun MenuTabs(
                     color = if (isSelected) HarissaRed else Color.White,
                     border = if (isSelected) null else BorderStroke(1.dp, Tab5aBorder)
                 ) {
-                    Text(
-                        text = title,
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = if (isSelected) Color.White else Tab5aTextPrimary,
-                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp)
-                    )
+                    Row(
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Text(
+                            text = title,
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = if (isSelected) Color.White else Tab5aTextPrimary
+                        )
+                        badges.getOrNull(index)?.let { count ->
+                            Box(
+                                modifier = Modifier
+                                    .size(18.dp)
+                                    .clip(CircleShape)
+                                    .background(if (isSelected) Color.White else HarissaRed),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    text = count.toString(),
+                                    fontSize = 10.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = if (isSelected) HarissaRed else Color.White
+                                )
+                            }
+                        }
+                    }
                 }
             }
         }
@@ -198,6 +246,113 @@ internal fun MenuItemRow(item: CustomerMenuItemDto, onClick: () -> Unit) {
         }
         MenuItemImage(item)
     }
+}
+
+/** Offer card (KIT-04.2 / TAB-229): photo with countdown and discount, name, offer price and old price. */
+@Composable
+private fun OfferCard(item: CustomerMenuItemDto, now: Instant, onClick: () -> Unit) {
+    val endsIn = MenuOffers.endsInLabel(MenuOffers.parseEndsAt(item.offerEndsAt), now)
+    val discount = MenuOffers.discountPercent(item)
+    Surface(
+        onClick = onClick,
+        shape = RoundedCornerShape(16.dp),
+        color = Color.White,
+        border = BorderStroke(1.dp, Tab5aBorder),
+        modifier = Modifier.width(240.dp)
+    ) {
+        Column {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(130.dp)
+                    .background(TahiniIvory),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    text = item.name.take(1).uppercase(Locale.getDefault()),
+                    fontSize = 36.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = PotBrown.copy(alpha = 0.5f)
+                )
+                if (!item.imageUrl.isNullOrBlank()) {
+                    AsyncImage(
+                        model = item.imageUrl,
+                        contentDescription = item.name,
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.fillMaxSize()
+                    )
+                }
+                if (endsIn != null) {
+                    OfferChip(
+                        text = endsIn,
+                        background = HarissaRed,
+                        modifier = Modifier
+                            .align(Alignment.TopStart)
+                            .padding(8.dp)
+                    )
+                }
+                if (discount != null) {
+                    OfferChip(
+                        text = "-$discount%",
+                        background = PotBrown,
+                        modifier = Modifier
+                            .align(Alignment.TopEnd)
+                            .padding(8.dp)
+                    )
+                }
+            }
+            Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(
+                    text = item.name,
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = Tab5aTextPrimary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text(
+                        text = KitchenFormatters.money(item.offerPrice ?: item.price),
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = HarissaRed
+                    )
+                    Text(
+                        text = KitchenFormatters.money(item.price),
+                        fontSize = 12.sp,
+                        color = Tab5aTextSecondary,
+                        textDecoration = TextDecoration.LineThrough
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun OfferChip(text: String, background: Color, modifier: Modifier = Modifier) {
+    Surface(color = background, shape = RoundedCornerShape(50), modifier = modifier) {
+        Text(
+            text = text,
+            fontSize = 11.sp,
+            fontWeight = FontWeight.Bold,
+            color = Color.White,
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+        )
+    }
+}
+
+/** The current time, updated every [periodMillis] so offer countdowns tick. */
+@Composable
+internal fun rememberTickingNow(periodMillis: Long = 15_000L): Instant {
+    var now by remember { mutableStateOf(Instant.now()) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            delay(periodMillis)
+            now = Instant.now()
+        }
+    }
+    return now
 }
 
 @Composable

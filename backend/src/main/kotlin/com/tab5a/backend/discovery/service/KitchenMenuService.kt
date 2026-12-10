@@ -15,18 +15,23 @@ import org.springframework.http.HttpStatus
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 import org.springframework.web.server.ResponseStatusException
+import java.time.Clock
+import java.time.Instant
 
 /**
  * Builds a kitchen's public menu (KIT-02 / TAB-181).
  * Section order: Offers (KIT-04), then the default categories in their fixed order,
  * then the kitchen's own categories A–Z. Deleted items and empty sections are left out.
+ * Items on offer appear in Offers and also in their own category, both with the offer price.
  */
 @Service
 class KitchenMenuService(
     private val kitchenRepository: KitchenRepository,
     private val menuItemRepository: MenuItemRepository,
     private val optionGroupRepository: MenuItemOptionGroupRepository,
-    private val optionRepository: MenuItemOptionRepository
+    private val optionRepository: MenuItemOptionRepository,
+    // offers are checked against UTC "now"; tests pass a fixed clock
+    private val clock: Clock = Clock.systemUTC()
 ) {
 
     @Transactional(readOnly = true)
@@ -62,7 +67,10 @@ class KitchenMenuService(
             .filter { (_, group) -> group.options.isNotEmpty() }
             .groupBy({ it.first }, { it.second })
 
-        val sections = items
+        val now = Instant.now(clock)
+        val responses = items.associate { it.id to toResponse(it, groupsByItem[it.id].orEmpty(), now) }
+
+        val categorySections = items
             .groupBy { it.category.trim() }
             .toList()
             .sortedWith(compareBy<Pair<String, List<MenuItem>>>(
@@ -73,11 +81,23 @@ class KitchenMenuService(
                 MenuSectionResponse(
                     key = category,
                     title = category,
-                    items = categoryItems.map { toResponse(it, groupsByItem[it.id].orEmpty()) }
+                    items = categoryItems.map { responses.getValue(it.id) }
                 )
             }
 
-        return KitchenMenuResponse(kitchenId = kitchen.id, sections = sections)
+        // sold-out dishes can't be ordered, so they stay out of Offers (their category still shows the price)
+        val offerItems = responses.values
+            .filter { it.offerPrice != null && !it.isSoldOut }
+            .sortedWith(compareBy<CustomerMenuItemResponse>(
+                { it.offerEndsAt == null },   // ending soonest first, open-ended last
+                { it.offerEndsAt },
+                { it.name.lowercase() }
+            ))
+        val offersSection = offerItems.takeIf { it.isNotEmpty() }?.let {
+            MenuSectionResponse(key = OFFERS_KEY, title = OFFERS_TITLE, items = it)
+        }
+
+        return KitchenMenuResponse(kitchenId = kitchen.id, sections = listOfNotNull(offersSection) + categorySections)
     }
 
     private fun categoryRank(category: String): Int {
@@ -85,19 +105,27 @@ class KitchenMenuService(
         return if (index >= 0) index else VendorMenuService.DEFAULT_CATEGORIES.size
     }
 
-    private fun toResponse(item: MenuItem, groups: List<OptionGroupResponse>) = CustomerMenuItemResponse(
-        id = item.id,
-        name = item.name,
-        description = item.description,
-        // menu images (TAB-16) store a key; it doubles as the URL until S3 lands
-        imageUrl = item.imageKey?.takeIf { it.isNotBlank() },
-        price = item.price,
-        offerPrice = null,
-        offerEndsAt = null,
-        isSoldOut = item.isSoldOut || !item.isAvailable,
-        maxQuantityPerOrder = item.maxQuantityPerOrder,
-        allergens = item.allergens.sortedBy { it.name },
-        hasOptions = groups.isNotEmpty(),
-        optionGroups = groups
-    )
+    private fun toResponse(item: MenuItem, groups: List<OptionGroupResponse>, now: Instant): CustomerMenuItemResponse {
+        val offer = MenuOffers.activeOffer(item, now)
+        return CustomerMenuItemResponse(
+            id = item.id,
+            name = item.name,
+            description = item.description,
+            // menu images (TAB-16) store a key; it doubles as the URL until S3 lands
+            imageUrl = item.imageKey?.takeIf { it.isNotBlank() },
+            price = item.price,
+            offerPrice = offer?.price,
+            offerEndsAt = offer?.endsAt,
+            isSoldOut = item.isSoldOut || !item.isAvailable,
+            maxQuantityPerOrder = item.maxQuantityPerOrder,
+            allergens = item.allergens.sortedBy { it.name },
+            hasOptions = groups.isNotEmpty(),
+            optionGroups = groups
+        )
+    }
+
+    companion object {
+        const val OFFERS_KEY = "offers"
+        const val OFFERS_TITLE = "Offers"
+    }
 }

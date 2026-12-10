@@ -1,5 +1,6 @@
 package com.tab5a.backend.config
 
+import com.tab5a.backend.discovery.service.MenuOffers
 import com.tab5a.backend.menu.model.MenuCategory
 import com.tab5a.backend.menu.model.MenuItem
 import com.tab5a.backend.menu.model.MenuItemOption
@@ -12,6 +13,10 @@ import com.tab5a.backend.menu.service.VendorMenuService
 import com.tab5a.backend.onboarding.model.CulinaryCategory
 import org.springframework.stereotype.Component
 import java.math.BigDecimal
+import java.math.RoundingMode
+import java.time.Clock
+import java.time.Duration
+import java.time.Instant
 
 /**
  * Seeds a fuller demo menu for the seed kitchens (KIT-02 / TAB-181): dishes in every default category,
@@ -24,7 +29,8 @@ class KitchenMenuSeeder(
     private val menuItemRepository: MenuItemRepository,
     private val menuCategoryRepository: MenuCategoryRepository,
     private val optionGroupRepository: MenuItemOptionGroupRepository,
-    private val optionRepository: MenuItemOptionRepository
+    private val optionRepository: MenuItemOptionRepository,
+    private val clock: Clock = Clock.systemUTC()
 ) {
 
     /** Returns the number of dishes added. */
@@ -85,6 +91,34 @@ class KitchenMenuSeeder(
         return savedItems.size
     }
 
+    /**
+     * Puts two dishes on offer (KIT-04) when the kitchen has no active offer: one ending in
+     * [TIMED_OFFER_HOURS] hours and one with no end time. Re-running after the timed one ends
+     * starts a fresh one, so the demo always has offers. Returns the number of offers set.
+     */
+    fun seedOffers(vendorId: Long): Int {
+        val now = Instant.now(clock)
+        val items = menuItemRepository.findAllByVendorIdAndDeletedAtIsNullOrderByCreatedAtAscIdAsc(vendorId)
+        if (items.any { MenuOffers.activeOffer(it, now) != null }) return 0
+
+        val candidates = items.filter { it.isAvailable && !it.isSoldOut }.take(2)
+        candidates.forEachIndexed { index, item ->
+            val timed = index == 0
+            item.offerPrice = discounted(item.price, if (timed) 0.20 else 0.15)
+            item.offerEndsAt = if (timed) now.plus(Duration.ofHours(TIMED_OFFER_HOURS)) else null
+        }
+        if (candidates.isNotEmpty()) menuItemRepository.saveAll(candidates)
+        return candidates.size
+    }
+
+    /** price minus [percent], rounded down to a multiple of 5 EGP and always below the price. */
+    private fun discounted(price: BigDecimal, percent: Double): BigDecimal {
+        val target = price.multiply(BigDecimal.valueOf(1 - percent))
+        val rounded = target.divide(FIVE, 0, RoundingMode.FLOOR).multiply(FIVE)
+        val offer = if (rounded.signum() > 0) rounded else target.setScale(0, RoundingMode.FLOOR)
+        return offer.max(BigDecimal.ONE).min(price.subtract(BigDecimal.ONE)).setScale(2)
+    }
+
     /** Gives a stock photo to the vendor's dishes that have none and match a known dish. Returns how many. */
     fun fillMissingPhotos(vendorId: Long): Int {
         val updated = menuItemRepository.findAllByVendorIdAndDeletedAtIsNullOrderByCreatedAtAscIdAsc(vendorId)
@@ -117,6 +151,9 @@ class KitchenMenuSeeder(
     )
 
     private companion object {
+        const val TIMED_OFFER_HOURS = 8L
+        private val FIVE = BigDecimal(5)
+
         const val SINGLE = "Single Portions"
         const val TRAYS = "Trays & Feasts"
         const val DESSERTS = "Desserts"
