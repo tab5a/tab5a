@@ -43,7 +43,7 @@ class CartControllerTest {
     private lateinit var userRepository: UserRepository
 
     private fun authAs(userId: Long, role: Role) = UsernamePasswordAuthenticationToken(
-        AuthenticatedUser(userId = userId, firebaseUid = "uid-$userId", email = "u$userId@test.com", role = role),
+        AuthenticatedUser(userId = userId, uid = "uid-$userId", email = "u$userId@test.com", role = role),
         null,
         listOf(SimpleGrantedAuthority("ROLE_${role.name}"))
     )
