@@ -2,11 +2,17 @@ package com.tab5a.backend.discovery.controller
 
 import com.google.firebase.auth.FirebaseAuth
 import com.tab5a.backend.discovery.dto.DeliveryQuoteResponse
+import com.tab5a.backend.discovery.dto.CustomerMenuItemResponse
 import com.tab5a.backend.discovery.dto.KitchenDetailsResponse
+import com.tab5a.backend.discovery.dto.KitchenMenuResponse
+import com.tab5a.backend.discovery.dto.MenuSectionResponse
+import com.tab5a.backend.discovery.dto.OptionGroupResponse
+import com.tab5a.backend.discovery.dto.OptionResponse
 import com.tab5a.backend.discovery.dto.PopularKitchenResponse
 import com.tab5a.backend.discovery.dto.PopularKitchensPageResponse
 import com.tab5a.backend.discovery.service.KitchenDetailsService
 import com.tab5a.backend.discovery.service.KitchenDiscoveryService
+import com.tab5a.backend.discovery.service.KitchenMenuService
 import com.tab5a.backend.identity.repository.UserRepository
 import com.tab5a.backend.security.SecurityConfig
 import org.junit.jupiter.api.Test
@@ -35,6 +41,9 @@ class KitchenDiscoveryControllerTest {
 
     @MockBean
     private lateinit var kitchenDetailsService: KitchenDetailsService
+
+    @MockBean
+    private lateinit var kitchenMenuService: KitchenMenuService
 
     @MockBean
     private lateinit var firebaseAuth: FirebaseAuth
@@ -142,6 +151,69 @@ class KitchenDiscoveryControllerTest {
             .thenThrow(ResponseStatusException(HttpStatus.NOT_FOUND, "Kitchen not found"))
 
         mockMvc.perform(get("/api/kitchens/99"))
+            .andExpect(status().isNotFound)
+    }
+
+    @Test
+    fun `GET api kitchens id menu returns sections without authentication`() {
+        `when`(kitchenMenuService.getKitchenMenu(1L)).thenReturn(
+            KitchenMenuResponse(
+                kitchenId = 1L,
+                sections = listOf(
+                    MenuSectionResponse(
+                        key = "Single Portions",
+                        title = "Single Portions",
+                        items = listOf(
+                            CustomerMenuItemResponse(
+                                id = 10L,
+                                name = "Molokhia with Chicken",
+                                description = "Garlicky molokhia",
+                                imageUrl = null,
+                                price = BigDecimal("145.00"),
+                                offerPrice = null,
+                                offerEndsAt = null,
+                                isSoldOut = false,
+                                maxQuantityPerOrder = 5,
+                                allergens = emptyList(),
+                                hasOptions = true,
+                                optionGroups = listOf(
+                                    OptionGroupResponse(
+                                        id = 1L,
+                                        name = "Size",
+                                        isRequired = true,
+                                        minSelect = 1,
+                                        maxSelect = 1,
+                                        options = listOf(
+                                            OptionResponse(1L, "Regular", BigDecimal.ZERO),
+                                            OptionResponse(2L, "Large", BigDecimal("45.00"))
+                                        )
+                                    )
+                                )
+                            )
+                        )
+                    )
+                )
+            )
+        )
+
+        mockMvc.perform(get("/api/kitchens/1/menu"))
+            .andExpect(status().isOk)
+            .andExpect(jsonPath("$.kitchenId").value(1))
+            .andExpect(jsonPath("$.sections[0].title").value("Single Portions"))
+            .andExpect(jsonPath("$.sections[0].items[0].name").value("Molokhia with Chicken"))
+            .andExpect(jsonPath("$.sections[0].items[0].isSoldOut").value(false))
+            .andExpect(jsonPath("$.sections[0].items[0].hasOptions").value(true))
+            .andExpect(jsonPath("$.sections[0].items[0].offerPrice").isEmpty)
+            .andExpect(jsonPath("$.sections[0].items[0].optionGroups[0].isRequired").value(true))
+            .andExpect(jsonPath("$.sections[0].items[0].optionGroups[0].options[1].extraPrice").value(45.0))
+    }
+
+    @Test
+    fun `GET api kitchens id menu returns 404 for an unknown kitchen`() {
+        `when`(kitchenMenuService.getKitchenMenu(99L))
+            .thenThrow(ResponseStatusException(HttpStatus.NOT_FOUND, "Kitchen not found"))
+
+        mockMvc.perform(get("/api/kitchens/99/menu"))
             .andExpect(status().isNotFound)
     }
 }
