@@ -20,7 +20,11 @@ open class CartRepository(
     private val gson = Gson()
 
     open suspend fun getCart(): CartDto {
-        return cartApi.getCart()
+        try {
+            return cartApi.getCart()
+        } catch (ex: HttpException) {
+            throw RuntimeException(extractErrorMessage(ex))
+        }
     }
 
     open suspend fun addItem(
@@ -73,15 +77,35 @@ open class CartRepository(
     }
 
     open suspend fun clearCart() {
-        val response = cartApi.clearCart()
-        if (!response.isSuccessful) {
-            throw RuntimeException("Failed to clear cart (${response.code()})")
+        try {
+            val response = cartApi.clearCart()
+            if (!response.isSuccessful) {
+                throw RuntimeException(extractErrorMessageFromResponse(response.code(), response.errorBody()?.string()))
+            }
+        } catch (ex: HttpException) {
+            throw RuntimeException(extractErrorMessage(ex))
         }
     }
 
     private fun extractErrorMessage(ex: HttpException): String {
+        val code = ex.code()
         val raw = runCatching { ex.response()?.errorBody()?.string() }.getOrNull().orEmpty()
         val msg = Regex(""""message"\s*:\s*"([^"]+)"""").find(raw)?.groupValues?.getOrNull(1)
-        return msg ?: ex.message() ?: "Cart request failed (${ex.code()})"
+        val serverMessage = msg ?: ex.message() ?: "Unknown error"
+        return extractErrorMessageFromResponse(code, raw).let {
+            if (it != "Unknown error") it else serverMessage
+        }
+    }
+
+    private fun extractErrorMessageFromResponse(code: Int, rawBody: String?): String {
+        return when (code) {
+            in 400..499 -> {
+                // Client errors: show server message
+                val msg = Regex(""""message"\s*:\s*"([^"]+)"""").find(rawBody.orEmpty())?.groupValues?.getOrNull(1)
+                msg ?: "Request failed (${code})"
+            }
+            in 500..599 -> "Something went wrong on our end. Please try again later."
+            else -> "Network error. Please check your connection and try again."
+        }
     }
 }

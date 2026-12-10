@@ -179,6 +179,9 @@ class CartService(
             val menuItem = menuItemsById[item.menuItemId]
             val unitPrice = menuItem?.price ?: item.unitPrice
             val lineTotal = unitPrice.multiply(BigDecimal(item.quantity))
+            val isDeleted = menuItem?.deletedAt != null
+            val isAvailable = menuItem?.isAvailable == true && !isDeleted
+            val isSoldOut = menuItem?.isSoldOut == true || isDeleted
             CartItemResponse(
                 id = item.id,
                 menuItemId = item.menuItemId,
@@ -186,17 +189,19 @@ class CartService(
                 description = menuItem?.description ?: "",
                 unitPrice = unitPrice,
                 quantity = item.quantity,
-                lineTotal = lineTotal,
+                lineTotal = if (isAvailable) lineTotal else BigDecimal.ZERO,
                 maxQuantityPerOrder = menuItem?.maxQuantityPerOrder,
-                isSoldOut = menuItem?.isSoldOut ?: false,
-                isAvailable = menuItem?.isAvailable ?: false,
+                isSoldOut = isSoldOut,
+                isAvailable = isAvailable,
                 imageKey = menuItem?.imageKey
             )
         }
 
+        // Filter out unavailable items from subtotal and item count
+        val availableItems = itemResponses.filter { it.isAvailable }
         val (kitchenName, neighborhoodArea) = resolveKitchenMeta(cart.vendorId)
-        val subtotal = itemResponses.fold(BigDecimal.ZERO) { acc, item -> acc.add(item.lineTotal) }
-        val itemCount = itemResponses.sumOf { it.quantity }
+        val subtotal = availableItems.fold(BigDecimal.ZERO) { acc, item -> acc.add(item.lineTotal) }
+        val itemCount = availableItems.sumOf { it.quantity }
 
         return CartResponse(
             id = cart.id,
@@ -205,13 +210,18 @@ class CartService(
             neighborhoodArea = neighborhoodArea,
             etaMinMinutes = DEFAULT_ETA_MIN,
             etaMaxMinutes = DEFAULT_ETA_MAX,
-            items = itemResponses,
+            items = itemResponses, // Return all items so UI can grey out unavailable ones
             itemCount = itemCount,
             subtotal = subtotal
         )
     }
 
     private fun resolveKitchenMeta(vendorId: Long): Pair<String, String> {
+        // TODO(TAB-174): Read from kitchens table when available
+        // val kitchen = kitchenRepository.findByOwnerUserId(vendorId)
+        // if (kitchen != null) return kitchen.name to kitchen.neighborhoodArea
+
+        // Fallback to vendor application
         val approvedApp = vendorApplicationRepository.findFirstByUserIdOrderByCreatedAtDescIdDesc(vendorId)
             ?.takeIf { it.status == VendorApplicationStatus.APPROVED }
         if (approvedApp != null) {

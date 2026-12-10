@@ -72,7 +72,7 @@ class MainActivity : ComponentActivity() {
             var showBecomeVendor by rememberSaveable { mutableStateOf(false) }
             var showCart by rememberSaveable { mutableStateOf(false) }
 
-            LaunchedEffect(state.isLoggedIn) {
+            LaunchedEffect(state.isLoggedIn, state.userRole) {
                 if (state.isLoggedIn) {
                     showSignUp = false
                     showForgotPassword = false

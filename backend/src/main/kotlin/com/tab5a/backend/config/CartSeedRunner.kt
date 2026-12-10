@@ -30,7 +30,7 @@ import java.math.BigDecimal
 @ConditionalOnProperty(
     name = ["app.cart.seed-data"],
     havingValue = "true",
-    matchIfMissing = true
+    matchIfMissing = false
 )
 class CartSeedRunner(
     private val userRepository: UserRepository,
@@ -71,10 +71,8 @@ class CartSeedRunner(
             ensureCustomer("seed-customer-2", "omar.customer@seed.tab5a.local", "Omar Khaled")
         )
 
-        // Seed carts for both sample customers and any existing real CUSTOMER accounts without a cart
-        val existingCustomers = userRepository.findAll()
-            .filter { it.role == Role.CUSTOMER && !it.isDeleted && !it.isBanned }
-        val targetCustomers = (seedCustomers + existingCustomers).distinctBy { it.id }
+        // Seed carts ONLY for sample customers — never for real users
+        val targetCustomers = seedCustomers
 
         var createdCarts = 0
         targetCustomers.forEach { customer ->

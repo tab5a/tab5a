@@ -28,6 +28,7 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.ShoppingCart
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -45,6 +46,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
@@ -69,7 +71,6 @@ import com.tab5a.mobile.ui.theme.Tab5aTextSecondary
 import com.tab5a.mobile.ui.theme.Tab5aTheme
 import kotlinx.coroutines.launch
 import java.util.Locale
-import kotlin.math.roundToInt
 
 private val CartWarmBg = Color(0xFFFAF8F5)
 private val CartOrange = Color(0xFFFF5A00)
@@ -77,6 +78,11 @@ private val CartOrangeSoft = Color(0xFFFFEFE3)
 private val CartVerifiedGreen = Color(0xFF10B981)
 private val CartFreshBg = Color(0xFFD1FAE5)
 private val CartFreshText = Color(0xFF047857)
+
+/** Format price with exactly 2 decimal places (e.g., 12.50 EGP) */
+fun formatPrice(price: Double): String {
+    return "%.2f".format(price)
+}
 
 /**
  * Customer Cart Screen (CART-01 / TAB-185).
@@ -96,6 +102,7 @@ fun CartScreen(
     val uiState by viewModel.uiState.collectAsState()
     val snackbarHostState = remember { SnackbarHostState() }
     val coroutineScope = rememberCoroutineScope()
+    var showClearCartDialog by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
         viewModel.loadCart()
@@ -108,6 +115,30 @@ fun CartScreen(
             isMutating = uiState.isMutating,
             onConfirmReplace = viewModel::confirmReplaceKitchenCart,
             onDismiss = viewModel::dismissReplaceKitchenModal
+        )
+    }
+
+    if (showClearCartDialog) {
+        AlertDialog(
+            onDismissRequest = { showClearCartDialog = false },
+            title = { Text("Clear cart?") },
+            text = { Text("Remove all items from your cart? This cannot be undone.") },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        viewModel.clearCart()
+                        showClearCartDialog = false
+                    },
+                    colors = ButtonDefaults.textButtonColors(contentColor = HarissaRed)
+                ) {
+                    Text("Clear", fontWeight = FontWeight.Bold)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showClearCartDialog = false }) {
+                    Text("Cancel", fontWeight = FontWeight.Bold)
+                }
+            }
         )
     }
 
@@ -145,7 +176,7 @@ fun CartScreen(
 
                         if (uiState.cart.items.isNotEmpty()) {
                             TextButton(
-                                onClick = viewModel::clearCart,
+                                onClick = { showClearCartDialog = true },
                                 enabled = !uiState.isMutating
                             ) {
                                 Icon(
@@ -551,7 +582,7 @@ private fun CartItemRowCard(
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
                     Text(
-                        text = "${item.lineTotal.roundToInt()} EGP",
+                        text = "${formatPrice(item.lineTotal)} EGP",
                         fontSize = 15.sp,
                         fontWeight = FontWeight.Bold,
                         color = CartOrange
@@ -691,7 +722,7 @@ private fun CartCheckoutFooter(
                     color = Tab5aTextSecondary
                 )
                 Text(
-                    text = "${subtotal.roundToInt()} EGP",
+                    text = "${formatPrice(subtotal)} EGP",
                     fontSize = 18.sp,
                     fontWeight = FontWeight.Bold,
                     color = Tab5aTextPrimary
@@ -712,7 +743,7 @@ private fun CartCheckoutFooter(
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     Text(
-                        text = "Proceed to Checkout • ${subtotal.roundToInt()} EGP",
+                        text = "Proceed to Checkout • ${formatPrice(subtotal)} EGP",
                         fontSize = 15.sp,
                         fontWeight = FontWeight.Bold,
                         color = Color.White
