@@ -85,8 +85,30 @@ data class ItemSelection(
         )
     }
 
+    /**
+     * The choices as plain numbers, so they survive a screen rotation: quantity, then
+     * group id / option id pairs in the order they were picked.
+     */
+    fun toSaved(): LongArray {
+        val pairs = chosen.flatMap { (groupId, optionIds) -> optionIds.flatMap { listOf(groupId, it) } }
+        return (listOf(quantity.toLong()) + pairs).toLongArray()
+    }
+
     companion object {
         const val DEFAULT_MAX_QUANTITY = 10
+
+        /**
+         * Rebuilds a selection from [toSaved] by replaying the picks, so the usual rules still apply
+         * and ids the dish no longer has are dropped.
+         */
+        fun fromSaved(item: CustomerMenuItemDto, saved: LongArray): ItemSelection {
+            var selection = ItemSelection(item)
+            if (saved.isEmpty()) return selection
+            for (i in 1 until saved.size - 1 step 2) {
+                selection = selection.toggle(saved[i], saved[i + 1])
+            }
+            return selection.withQuantity(saved[0].toInt())
+        }
 
         private fun roundMoney(value: Double): Double = (value * 100).roundToLong() / 100.0
     }
