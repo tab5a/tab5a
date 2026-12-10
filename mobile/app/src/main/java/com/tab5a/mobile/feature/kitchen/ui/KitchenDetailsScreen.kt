@@ -4,6 +4,7 @@ import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.net.Uri
 import android.widget.Toast
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
@@ -47,6 +48,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.getValue
@@ -69,6 +71,7 @@ import com.tab5a.mobile.core.network.CulinaryCategoryOption
 import com.tab5a.mobile.core.network.CustomerMenuItemDto
 import com.tab5a.mobile.core.network.KitchenDetailsDto
 import com.tab5a.mobile.core.network.KitchenMenuDto
+import com.tab5a.mobile.feature.kitchen.CartSelection
 import com.tab5a.mobile.feature.kitchen.CustomerLocationProvider
 import com.tab5a.mobile.feature.kitchen.KitchenDetailsViewModel
 import com.tab5a.mobile.feature.kitchen.KitchenFormatters
@@ -97,10 +100,20 @@ fun KitchenDetailsScreen(
     kitchenId: Long,
     viewModel: KitchenDetailsViewModel,
     onBack: () -> Unit,
-    // KIT-03 opens the item page (with options) or bottom sheet (without) from here
-    onMenuItemClick: (CustomerMenuItemDto) -> Unit = {}
+    // KIT-03: the chosen dish, options and quantity; the cart work stores it
+    onAddToCart: ((CartSelection) -> Unit)? = null
 ) {
     val context = LocalContext.current
+    // dish opened from the menu: full page when it has options, bottom sheet when not
+    var openItem by remember(kitchenId) { mutableStateOf<CustomerMenuItemDto?>(null) }
+    val addToCart: (CartSelection) -> Unit = { selection ->
+        openItem = null
+        if (onAddToCart != null) {
+            onAddToCart(selection)
+        } else {
+            Toast.makeText(context, "Cart is coming soon", Toast.LENGTH_SHORT).show()
+        }
+    }
     val scope = rememberCoroutineScope()
     val uiState by viewModel.uiState.collectAsState()
 
@@ -128,28 +141,44 @@ fun KitchenDetailsScreen(
 
     val details = uiState.details?.takeIf { it.id == kitchenId }
 
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(Tab5aBackground)
-    ) {
-        KitchenTopBar(title = details?.name.orEmpty(), onBack = onBack)
+    Box(modifier = Modifier.fillMaxSize()) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(Tab5aBackground)
+        ) {
+            KitchenTopBar(title = details?.name.orEmpty(), onBack = onBack)
 
-        when {
-            uiState.isNotFound -> KitchenNotFound(onBack = onBack)
-            details != null -> KitchenProfileContent(
-                details = details,
-                menu = uiState.menu?.takeIf { it.kitchenId == kitchenId },
-                isMenuLoading = uiState.isMenuLoading,
-                menuErrorMessage = uiState.menuErrorMessage,
-                onRetryMenu = viewModel::retryMenu,
-                onMenuItemClick = onMenuItemClick
+            when {
+                uiState.isNotFound -> KitchenNotFound(onBack = onBack)
+                details != null -> KitchenProfileContent(
+                    details = details,
+                    menu = uiState.menu?.takeIf { it.kitchenId == kitchenId },
+                    isMenuLoading = uiState.isMenuLoading,
+                    menuErrorMessage = uiState.menuErrorMessage,
+                    onRetryMenu = viewModel::retryMenu,
+                    onMenuItemClick = { item -> if (!item.isSoldOut) openItem = item }
+                )
+                uiState.errorMessage != null -> KitchenLoadError(
+                    message = uiState.errorMessage.orEmpty(),
+                    onRetry = viewModel::retry
+                )
+                else -> KitchenProfileSkeleton()
+            }
+        }
+
+        val item = openItem
+        if (item != null && item.hasOptions) {
+            // drawn over the kitchen page so the menu keeps its scroll position
+            BackHandler { openItem = null }
+            ItemOptionsPage(
+                item = item,
+                onClose = { openItem = null },
+                onAddToCart = addToCart,
+                modifier = Modifier.fillMaxSize()
             )
-            uiState.errorMessage != null -> KitchenLoadError(
-                message = uiState.errorMessage.orEmpty(),
-                onRetry = viewModel::retry
-            )
-            else -> KitchenProfileSkeleton()
+        } else if (item != null) {
+            ItemBottomSheet(item = item, onDismiss = { openItem = null }, onAddToCart = addToCart)
         }
     }
 }

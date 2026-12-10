@@ -48,4 +48,10 @@ object KitchenFormatters {
             money(fee)
         }
     }
+
+    /** ["GLUTEN", "DAIRY"] -> "Contains gluten, dairy"; null when there are none. */
+    fun allergens(tags: List<String>): String? {
+        if (tags.isEmpty()) return null
+        return "Contains " + tags.joinToString(", ") { it.lowercase(Locale.US).replace('_', ' ') }
+    }
 }
