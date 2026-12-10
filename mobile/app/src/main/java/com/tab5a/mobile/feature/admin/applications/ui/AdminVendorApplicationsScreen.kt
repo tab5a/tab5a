@@ -34,6 +34,7 @@ import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -174,7 +175,20 @@ fun AdminVendorApplicationsContent(
     val focusManager = LocalFocusManager.current
     var districtMenuExpanded by remember { mutableStateOf(false) }
     var categoryMenuExpanded by remember { mutableStateOf(false) }
+    var approveTarget by remember { mutableStateOf<Pair<Long, String>?>(null) }
     var rejectTarget by remember { mutableStateOf<Pair<Long, String>?>(null) }
+
+    fun requestApproval(applicationId: Long, kitchenName: String) {
+        onClearDecisionError()
+        onClearFeedback()
+        approveTarget = applicationId to kitchenName
+    }
+
+    LaunchedEffect(approveTarget, uiState.actionFeedbackMessage) {
+        if (approveTarget != null && uiState.actionFeedbackMessage != null) {
+            approveTarget = null
+        }
+    }
 
     val hasActiveFilters = uiState.selectedNeighborhood != null ||
         uiState.selectedCategory != null ||
@@ -542,7 +556,9 @@ fun AdminVendorApplicationsContent(
                                 item = item,
                                 isDeciding = uiState.isDeciding,
                                 onCardClick = { onInspectDetail(item.applicationId) },
-                                onApproveClick = { onApprove(item.applicationId) },
+                                onApproveClick = {
+                                    requestApproval(item.applicationId, item.kitchenName)
+                                },
                                 onDeclineClick = {
                                     onClearDecisionError()
                                     rejectTarget = item.applicationId to item.kitchenName
@@ -594,10 +610,71 @@ fun AdminVendorApplicationsContent(
             isDeciding = uiState.isDeciding,
             decisionErrorMessage = uiState.decisionErrorMessage,
             onDismiss = onDismissDetail,
-            onApproveClick = onApprove,
+            onApproveClick = { applicationId ->
+                val kitchenName = uiState.selectedDetail
+                    ?.takeIf { it.applicationId == applicationId }
+                    ?.kitchenName
+                    ?: "this vendor application"
+                requestApproval(applicationId, kitchenName)
+            },
             onDeclineClick = { detail ->
                 onClearDecisionError()
                 rejectTarget = detail.applicationId to detail.kitchenName
+            }
+        )
+    }
+
+    approveTarget?.let { (applicationId, kitchenName) ->
+        AlertDialog(
+            onDismissRequest = {
+                if (!uiState.isDeciding) {
+                    approveTarget = null
+                    onClearDecisionError()
+                }
+            },
+            title = { Text("Approve pending application?") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Approve $kitchenName and activate the applicant as a vendor?")
+                    uiState.decisionErrorMessage?.let { message ->
+                        Card(
+                            colors = CardDefaults.cardColors(containerColor = Tab5aErrorContainer),
+                            shape = RoundedCornerShape(12.dp)
+                        ) {
+                            Text(
+                                text = message,
+                                color = Tab5aOnError,
+                                modifier = Modifier.padding(12.dp)
+                            )
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = { onApprove(applicationId) },
+                    enabled = !uiState.isDeciding
+                ) {
+                    if (uiState.isDeciding) {
+                        CircularProgressIndicator(
+                            strokeWidth = 2.dp,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    } else {
+                        Text("Approve & Activate")
+                    }
+                }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = {
+                        approveTarget = null
+                        onClearDecisionError()
+                    },
+                    enabled = !uiState.isDeciding
+                ) {
+                    Text("Cancel")
+                }
             }
         )
     }

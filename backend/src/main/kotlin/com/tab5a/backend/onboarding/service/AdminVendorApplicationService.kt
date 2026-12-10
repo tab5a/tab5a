@@ -86,7 +86,8 @@ class AdminVendorApplicationService(
         request: VendorApplicationDecisionRequest,
         actingAdminId: Long
     ): AdminVendorApplicationDetailDto {
-        val application = vendorApplicationRepository.findById(applicationId)
+        // Serialize competing approve/reject requests so only one can act on a PENDING row.
+        val application = vendorApplicationRepository.findByIdForUpdate(applicationId)
             .orElseThrow {
                 ResponseStatusException(HttpStatus.NOT_FOUND, "Vendor application not found")
             }
