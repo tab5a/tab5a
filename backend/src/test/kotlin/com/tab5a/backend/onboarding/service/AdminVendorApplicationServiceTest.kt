@@ -300,7 +300,7 @@ class AdminVendorApplicationServiceTest {
         val admin = sampleUser(id = 1L, role = Role.ADMIN, name = "Admin Ali")
         val eventSlot = slot<VendorApplicationDecidedEvent>()
 
-        every { vendorApplicationRepository.findById(42L) } returns Optional.of(app)
+        every { vendorApplicationRepository.findByIdForUpdate(42L) } returns Optional.of(app)
         every { userRepository.findById(10L) } returns Optional.of(applicant)
         every { userRepository.findById(1L) } returns Optional.of(admin)
         every { userRepository.save(any()) } answers { firstArg() }
@@ -352,7 +352,7 @@ class AdminVendorApplicationServiceTest {
         val adminApplicant = sampleUser(id = 10L, role = Role.ADMIN, name = "Super Admin")
         val reviewer = sampleUser(id = 1L, role = Role.ADMIN, name = "Reviewer Admin")
 
-        every { vendorApplicationRepository.findById(42L) } returns Optional.of(app)
+        every { vendorApplicationRepository.findByIdForUpdate(42L) } returns Optional.of(app)
         every { userRepository.findById(10L) } returns Optional.of(adminApplicant)
         every { userRepository.findById(1L) } returns Optional.of(reviewer)
         every { vendorApplicationRepository.save(any()) } answers { firstArg() }
@@ -381,7 +381,7 @@ class AdminVendorApplicationServiceTest {
         val admin = sampleUser(id = 1L, role = Role.ADMIN, name = "Admin Ali")
         val eventSlot = slot<VendorApplicationDecidedEvent>()
 
-        every { vendorApplicationRepository.findById(42L) } returns Optional.of(app)
+        every { vendorApplicationRepository.findByIdForUpdate(42L) } returns Optional.of(app)
         every { userRepository.findById(10L) } returns Optional.of(applicant)
         every { userRepository.findById(1L) } returns Optional.of(admin)
         every { vendorApplicationRepository.save(any()) } answers { firstArg() }
@@ -426,7 +426,7 @@ class AdminVendorApplicationServiceTest {
     fun `decideApplication REJECTED throws 400 when reason is null or blank with zero side effects`() {
         for (badReason in listOf(null, "", "   \t  ")) {
             val app = sampleApplication(id = 42L, userId = 10L, status = VendorApplicationStatus.PENDING)
-            every { vendorApplicationRepository.findById(42L) } returns Optional.of(app)
+            every { vendorApplicationRepository.findByIdForUpdate(42L) } returns Optional.of(app)
             every { userRepository.findById(10L) } returns Optional.of(sampleUser(id = 10L))
 
             val ex = assertThrows<ResponseStatusException> {
@@ -457,7 +457,7 @@ class AdminVendorApplicationServiceTest {
             VendorApplicationStatus.WITHDRAWN
         )) {
             val app = sampleApplication(id = 42L, userId = 10L, status = nonPending)
-            every { vendorApplicationRepository.findById(42L) } returns Optional.of(app)
+            every { vendorApplicationRepository.findByIdForUpdate(42L) } returns Optional.of(app)
 
             val ex = assertThrows<ResponseStatusException> {
                 adminVendorApplicationService.decideApplication(
@@ -478,7 +478,7 @@ class AdminVendorApplicationServiceTest {
 
     @Test
     fun `decideApplication throws 404 when application does not exist`() {
-        every { vendorApplicationRepository.findById(999L) } returns Optional.empty()
+        every { vendorApplicationRepository.findByIdForUpdate(999L) } returns Optional.empty()
 
         val ex = assertThrows<ResponseStatusException> {
             adminVendorApplicationService.decideApplication(
@@ -497,7 +497,7 @@ class AdminVendorApplicationServiceTest {
     @Test
     fun `decideApplication throws 404 when applicant user does not exist`() {
         val app = sampleApplication(id = 42L, userId = 10L, status = VendorApplicationStatus.PENDING)
-        every { vendorApplicationRepository.findById(42L) } returns Optional.of(app)
+        every { vendorApplicationRepository.findByIdForUpdate(42L) } returns Optional.of(app)
         every { userRepository.findById(10L) } returns Optional.empty()
 
         val ex = assertThrows<ResponseStatusException> {
@@ -517,7 +517,7 @@ class AdminVendorApplicationServiceTest {
     @Test
     fun `decideApplication APPROVED throws 409 when applicant is banned`() {
         val app = sampleApplication(id = 42L, userId = 10L, status = VendorApplicationStatus.PENDING)
-        every { vendorApplicationRepository.findById(42L) } returns Optional.of(app)
+        every { vendorApplicationRepository.findByIdForUpdate(42L) } returns Optional.of(app)
         every { userRepository.findById(10L) } returns Optional.of(sampleUser(id = 10L, isBanned = true))
 
         val ex = assertThrows<ResponseStatusException> {
@@ -538,7 +538,7 @@ class AdminVendorApplicationServiceTest {
     @Test
     fun `decideApplication APPROVED throws 409 when applicant is soft-deleted`() {
         val app = sampleApplication(id = 42L, userId = 10L, status = VendorApplicationStatus.PENDING)
-        every { vendorApplicationRepository.findById(42L) } returns Optional.of(app)
+        every { vendorApplicationRepository.findByIdForUpdate(42L) } returns Optional.of(app)
         every { userRepository.findById(10L) } returns Optional.of(
             sampleUser(id = 10L, deletedAt = Instant.now())
         )
