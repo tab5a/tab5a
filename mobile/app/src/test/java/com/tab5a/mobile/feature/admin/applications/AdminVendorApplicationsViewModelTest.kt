@@ -7,6 +7,7 @@ import com.tab5a.mobile.core.network.CulinaryCategoryOption
 import com.tab5a.mobile.core.network.VendorApplicationStatuses
 import com.tab5a.mobile.data.repository.AdminVendorApplicationsRepository
 import com.tab5a.mobile.data.repository.OnboardingApiException
+import com.tab5a.mobile.feature.admin.applications.ui.formatReviewerLabel
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.mockk
@@ -57,7 +58,9 @@ class AdminVendorApplicationsViewModelTest {
         primaryCategory = CulinaryCategoryOption.SAVORY_HOME_FEASTS.apiValue,
         status = status,
         submittedAt = "2026-12-01T09:30:00Z",
-        reviewedAt = null
+        reviewedAt = if (status != VendorApplicationStatuses.PENDING) "2026-12-02T12:00:00Z" else null,
+        reviewedByAdminId = if (status != VendorApplicationStatuses.PENDING) 1L else null,
+        reviewedByAdminName = if (status != VendorApplicationStatuses.PENDING) "Admin Lead" else null
     )
 
     private fun sampleDetail(
@@ -121,6 +124,34 @@ class AdminVendorApplicationsViewModelTest {
         assertEquals(12L, state.approvedCount)
         assertEquals(3L, state.rejectedCount)
         assertFalse(state.hasNext)
+        assertNull(state.items.first().reviewedByAdminId)
+        assertNull(state.items.first().reviewedByAdminName)
+        assertNull(state.items.first().reviewedAt)
+    }
+
+    @Test
+    fun `loadApplications retains reviewer metadata for decided applications`() = runTest {
+        val approved = sampleSummary(101L, status = VendorApplicationStatuses.APPROVED)
+        coEvery {
+            repository.listApplications(any(), any(), any(), any(), any(), any())
+        } returns AdminVendorApplicationPageResponseDto(content = listOf(approved))
+
+        val viewModel = AdminVendorApplicationsViewModel(repository)
+        viewModel.loadApplications()
+        advanceUntilIdle()
+
+        val loaded = viewModel.uiState.value.items.single()
+        assertEquals(1L, loaded.reviewedByAdminId)
+        assertEquals("Admin Lead", loaded.reviewedByAdminName)
+        assertEquals("2026-12-02T12:00:00Z", loaded.reviewedAt)
+    }
+
+    @Test
+    fun `formatReviewerLabel includes reviewer name and ID with safe fallbacks`() {
+        assertEquals("Admin Lead (#7)", formatReviewerLabel("Admin Lead", 7L))
+        assertEquals("Admin #7", formatReviewerLabel(null, 7L))
+        assertEquals("admin@example.com", formatReviewerLabel("admin@example.com", null))
+        assertNull(formatReviewerLabel(null, null))
     }
 
     @Test
@@ -274,6 +305,28 @@ class AdminVendorApplicationsViewModelTest {
         assertEquals(1L, state.approvedCount)
         coVerify(exactly = 1) { repository.decideApplication(101L, VendorApplicationStatuses.APPROVED, null) }
         coVerify(exactly = 1) { repository.listApplications(any(), any(), any(), any(), 0, 20) }
+    }
+
+    @Test
+    fun `approveApplication exposes conflict and access errors for confirmation dialog`() = runTest {
+        val failures = listOf(
+            OnboardingApiException(409, "This application has already been decided or cannot be updated."),
+            OnboardingApiException(403, "Admin access is required to review applications."),
+            IllegalStateException("Network unavailable")
+        )
+
+        failures.forEach { failure ->
+            coEvery {
+                repository.decideApplication(101L, VendorApplicationStatuses.APPROVED, null)
+            } throws failure
+
+            val viewModel = AdminVendorApplicationsViewModel(repository)
+            viewModel.approveApplication(101L)
+            advanceUntilIdle()
+
+            assertFalse(viewModel.uiState.value.isDeciding)
+            assertEquals(failure.message, viewModel.uiState.value.decisionErrorMessage)
+        }
     }
 
     @Test

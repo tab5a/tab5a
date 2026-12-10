@@ -115,9 +115,11 @@ class AdminVendorApplicationControllerTest {
             kitchenName = "Mama's Kitchen",
             neighborhoodArea = "Smouha",
             primaryCategory = CulinaryCategory.SAVORY_HOME_FEASTS,
-            status = VendorApplicationStatus.PENDING,
+            status = VendorApplicationStatus.APPROVED,
             submittedAt = Instant.parse("2026-12-01T10:00:00Z"),
-            reviewedAt = null
+            reviewedByAdminId = 1L,
+            reviewedByAdminName = "Admin Ali",
+            reviewedAt = Instant.parse("2026-12-02T12:00:00Z")
         )
         val pageResponse = AdminVendorApplicationPageResponse(
             content = listOf(summary),
@@ -132,7 +134,7 @@ class AdminVendorApplicationControllerTest {
         )
         every {
             adminVendorApplicationService.listApplications(
-                status = VendorApplicationStatus.PENDING,
+                status = VendorApplicationStatus.APPROVED,
                 neighborhood = "Smouha",
                 category = CulinaryCategory.SAVORY_HOME_FEASTS,
                 search = "Mama",
@@ -142,7 +144,7 @@ class AdminVendorApplicationControllerTest {
 
         mockMvc.perform(
             get("/api/admin/vendor-applications")
-                .param("status", "PENDING")
+                .param("status", "APPROVED")
                 .param("neighborhood", "Smouha")
                 .param("category", "SAVORY_HOME_FEASTS")
                 .param("search", "Mama")
@@ -153,6 +155,9 @@ class AdminVendorApplicationControllerTest {
             .andExpect(status().isOk)
             .andExpect(jsonPath("$.content[0].applicationId").value(42))
             .andExpect(jsonPath("$.content[0].kitchenName").value("Mama's Kitchen"))
+            .andExpect(jsonPath("$.content[0].reviewedByAdminId").value(1))
+            .andExpect(jsonPath("$.content[0].reviewedByAdminName").value("Admin Ali"))
+            .andExpect(jsonPath("$.content[0].reviewedAt").value("2026-12-02T12:00:00Z"))
             .andExpect(jsonPath("$.pendingCount").value(4))
             .andExpect(jsonPath("$.approvedCount").value(7))
             .andExpect(jsonPath("$.rejectedCount").value(2))
@@ -192,7 +197,8 @@ class AdminVendorApplicationControllerTest {
 
     @Test
     fun `GET admin vendor-application detail returns 200 with private exactAddress for ADMIN`() {
-        every { adminVendorApplicationService.getApplicationDetail(42L) } returns sampleDetail()
+        every { adminVendorApplicationService.getApplicationDetail(42L) } returns
+            sampleDetail(status = VendorApplicationStatus.APPROVED)
 
         mockMvc.perform(
             get("/api/admin/vendor-applications/42")
@@ -202,6 +208,9 @@ class AdminVendorApplicationControllerTest {
             .andExpect(jsonPath("$.applicationId").value(42))
             .andExpect(jsonPath("$.exactAddress").value("12 Victor Emanuel St, Apt 4"))
             .andExpect(jsonPath("$.applicantEmail").value("salma@tab5a.com"))
+            .andExpect(jsonPath("$.reviewedByAdminId").value(1))
+            .andExpect(jsonPath("$.reviewedByAdminName").value("Admin Ali"))
+            .andExpect(jsonPath("$.reviewedAt").value("2026-12-02T12:00:00Z"))
     }
 
     @Test

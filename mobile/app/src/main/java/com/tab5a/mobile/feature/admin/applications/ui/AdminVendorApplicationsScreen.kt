@@ -34,6 +34,7 @@ import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -99,12 +100,24 @@ private val AdminDeclineBg = Color(0xFFFEE2E2)
 private val AdminPendingAmberBg = Color(0xFFFEF3C7)
 private val AdminPendingAmberText = Color(0xFFB45309)
 
+internal fun formatReviewerLabel(name: String?, adminId: Long?): String? {
+    val displayName = name?.takeIf { it.isNotBlank() }
+    return when {
+        displayName != null && adminId != null -> "$displayName (#$adminId)"
+        displayName != null -> displayName
+        adminId != null -> "Admin #$adminId"
+        else -> null
+    }
+}
+
 // vend-04 (TAB-56 / TAB-166): Mobile Admin Vendor Applications Queue & Detail Inspection Screen
 @Composable
 fun AdminVendorApplicationsScreen(
     viewModel: AdminVendorApplicationsViewModel,
     identityViewModel: AdminIdentityViewModel,
-    onLogoutClick: () -> Unit = {}
+    onLogoutClick: () -> Unit = {},
+    modifier: Modifier = Modifier,
+    showPortalChrome: Boolean = true
 ) {
     val uiState by viewModel.uiState.collectAsState()
     val identityState by identityViewModel.uiState.collectAsState()
@@ -138,7 +151,9 @@ fun AdminVendorApplicationsScreen(
         },
         onClearDecisionError = viewModel::clearDecisionError,
         onClearFeedback = viewModel::clearActionFeedback,
-        onLogoutClick = onLogoutClick
+        onLogoutClick = onLogoutClick,
+        modifier = modifier,
+        showPortalChrome = showPortalChrome
     )
 }
 
@@ -163,12 +178,27 @@ fun AdminVendorApplicationsContent(
     onReject: (Long, String, () -> Unit) -> Unit = { _, _, _ -> },
     onClearDecisionError: () -> Unit = {},
     onClearFeedback: () -> Unit = {},
-    onLogoutClick: () -> Unit = {}
+    onLogoutClick: () -> Unit = {},
+    modifier: Modifier = Modifier,
+    showPortalChrome: Boolean = true
 ) {
     val focusManager = LocalFocusManager.current
     var districtMenuExpanded by remember { mutableStateOf(false) }
     var categoryMenuExpanded by remember { mutableStateOf(false) }
+    var approveTarget by remember { mutableStateOf<Pair<Long, String>?>(null) }
     var rejectTarget by remember { mutableStateOf<Pair<Long, String>?>(null) }
+
+    fun requestApproval(applicationId: Long, kitchenName: String) {
+        onClearDecisionError()
+        onClearFeedback()
+        approveTarget = applicationId to kitchenName
+    }
+
+    LaunchedEffect(approveTarget, uiState.actionFeedbackMessage) {
+        if (approveTarget != null && uiState.actionFeedbackMessage != null) {
+            approveTarget = null
+        }
+    }
 
     val hasActiveFilters = uiState.selectedNeighborhood != null ||
         uiState.selectedCategory != null ||
@@ -176,18 +206,21 @@ fun AdminVendorApplicationsContent(
 
     Tab5aTheme {
         Scaffold(
+            modifier = modifier,
             containerColor = AdminWarmBg,
             topBar = {
-                AdminPortalTopBar(
-                    pendingCount = uiState.pendingCount,
-                    identityState = identityState,
-                    onRefreshClick = onRefresh,
-                    onIdentityRetryClick = onRetryIdentity,
-                    onLogoutClick = onLogoutClick
-                )
+                if (showPortalChrome) {
+                    AdminPortalTopBar(
+                        pendingCount = uiState.pendingCount,
+                        identityState = identityState,
+                        onRefreshClick = onRefresh,
+                        onIdentityRetryClick = onRetryIdentity,
+                        onLogoutClick = onLogoutClick
+                    )
+                }
             },
             bottomBar = {
-                AdminPortalBottomBar()
+                if (showPortalChrome) AdminPortalBottomBar()
             }
         ) { innerPadding ->
             PullToRefreshBox(
@@ -533,7 +566,9 @@ fun AdminVendorApplicationsContent(
                                 item = item,
                                 isDeciding = uiState.isDeciding,
                                 onCardClick = { onInspectDetail(item.applicationId) },
-                                onApproveClick = { onApprove(item.applicationId) },
+                                onApproveClick = {
+                                    requestApproval(item.applicationId, item.kitchenName)
+                                },
                                 onDeclineClick = {
                                     onClearDecisionError()
                                     rejectTarget = item.applicationId to item.kitchenName
@@ -585,10 +620,71 @@ fun AdminVendorApplicationsContent(
             isDeciding = uiState.isDeciding,
             decisionErrorMessage = uiState.decisionErrorMessage,
             onDismiss = onDismissDetail,
-            onApproveClick = onApprove,
+            onApproveClick = { applicationId ->
+                val kitchenName = uiState.selectedDetail
+                    ?.takeIf { it.applicationId == applicationId }
+                    ?.kitchenName
+                    ?: "this vendor application"
+                requestApproval(applicationId, kitchenName)
+            },
             onDeclineClick = { detail ->
                 onClearDecisionError()
                 rejectTarget = detail.applicationId to detail.kitchenName
+            }
+        )
+    }
+
+    approveTarget?.let { (applicationId, kitchenName) ->
+        AlertDialog(
+            onDismissRequest = {
+                if (!uiState.isDeciding) {
+                    approveTarget = null
+                    onClearDecisionError()
+                }
+            },
+            title = { Text("Approve pending application?") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Approve $kitchenName and activate the applicant as a vendor?")
+                    uiState.decisionErrorMessage?.let { message ->
+                        Card(
+                            colors = CardDefaults.cardColors(containerColor = Tab5aErrorContainer),
+                            shape = RoundedCornerShape(12.dp)
+                        ) {
+                            Text(
+                                text = message,
+                                color = Tab5aOnError,
+                                modifier = Modifier.padding(12.dp)
+                            )
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = { onApprove(applicationId) },
+                    enabled = !uiState.isDeciding
+                ) {
+                    if (uiState.isDeciding) {
+                        CircularProgressIndicator(
+                            strokeWidth = 2.dp,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    } else {
+                        Text("Approve & Activate")
+                    }
+                }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = {
+                        approveTarget = null
+                        onClearDecisionError()
+                    },
+                    enabled = !uiState.isDeciding
+                ) {
+                    Text("Cancel")
+                }
             }
         )
     }
@@ -898,6 +994,11 @@ private fun AdminApplicationQueueCard(
 ) {
     val category = CulinaryCategoryOption.fromApiValue(item.primaryCategory)
     val isPending = item.status.equals(VendorApplicationStatuses.PENDING, ignoreCase = true)
+    val reviewerLabel = formatReviewerLabel(item.reviewedByAdminName, item.reviewedByAdminId)
+    val auditDetails = buildList {
+        reviewerLabel?.let { add("Reviewed by $it") }
+        item.reviewedAt?.takeIf { it.isNotBlank() }?.let { add(formatApplicationDate(it)) }
+    }.joinToString(" • ")
 
     Card(
         colors = CardDefaults.cardColors(containerColor = Color.White),
@@ -1038,6 +1139,33 @@ private fun AdminApplicationQueueCard(
                                 overflow = TextOverflow.Ellipsis
                             )
                         }
+                    }
+                }
+            }
+
+            if (!isPending && auditDetails.isNotBlank()) {
+                Surface(
+                    color = AdminEmeraldSoft,
+                    shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        Text(
+                            text = "ONBOARDING AUDIT LOG",
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.Bold,
+                            letterSpacing = 0.5.sp,
+                            color = AdminApproveGreen
+                        )
+                        Text(
+                            text = auditDetails,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Medium,
+                            color = Tab5aTextPrimary
+                        )
                     }
                 }
             }
@@ -1290,6 +1418,20 @@ private fun AdminVendorApplicationsPreview() {
                     primaryCategory = CulinaryCategoryOption.SAVORY_HOME_FEASTS.apiValue,
                     status = VendorApplicationStatuses.PENDING,
                     submittedAt = "2026-12-02T10:00:00Z"
+                ),
+                AdminVendorApplicationSummaryDto(
+                    applicationId = 9820,
+                    userId = 11,
+                    applicantName = "Mona Adel",
+                    applicantEmail = "mona@tab5a.com",
+                    kitchenName = "Mona's Alexandrian Kitchen",
+                    neighborhoodArea = "Gleem, Alexandria",
+                    primaryCategory = CulinaryCategoryOption.SAVORY_HOME_FEASTS.apiValue,
+                    status = VendorApplicationStatuses.APPROVED,
+                    submittedAt = "2026-12-01T10:00:00Z",
+                    reviewedAt = "2026-12-02T12:00:00Z",
+                    reviewedByAdminId = 7,
+                    reviewedByAdminName = "Admin Lead"
                 )
             )
         )
