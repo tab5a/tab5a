@@ -8,12 +8,15 @@ import com.tab5a.mobile.core.network.KitchenMenuDto
 import com.tab5a.mobile.data.repository.KitchenDiscoveryRepository
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import retrofit2.HttpException
+import java.time.Duration
+import java.time.Instant
 
 /** Customer location sent with the kitchen details request; null when permission was not granted. */
 data class CustomerLocation(val latitude: Double, val longitude: Double)
@@ -33,7 +36,9 @@ data class KitchenDetailsUiState(
 /** Kitchen page: profile and delivery quote (KIT-01 / TAB-180) and menu (KIT-02 / TAB-181). */
 class KitchenDetailsViewModel(
     private val repository: KitchenDiscoveryRepository =
-        KitchenDiscoveryRepository(ApiClient.kitchenDiscoveryApi)
+        KitchenDiscoveryRepository(ApiClient.kitchenDiscoveryApi),
+    // offer expiry (KIT-04) is measured against this; tests pass a fixed time
+    private val clock: () -> Instant = Instant::now
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(KitchenDetailsUiState())
@@ -42,6 +47,7 @@ class KitchenDetailsViewModel(
     private var lastLocation: CustomerLocation? = null
     private var detailsJob: Job? = null
     private var menuJob: Job? = null
+    private var offerExpiryJob: Job? = null
 
     /**
      * Loads a kitchen and its menu straight away. The last known location (if any) is used for the
@@ -116,7 +122,22 @@ class KitchenDetailsViewModel(
         }
     }
 
+    /**
+     * When the soonest offer ends, reload the menu: the server then leaves that dish out of Offers
+     * and sends its normal price (KIT-04.4). The current menu stays on screen while it reloads.
+     */
+    private fun scheduleOfferExpiry(kitchenId: Long, menu: KitchenMenuDto) {
+        offerExpiryJob?.cancel()
+        val endsAt = MenuOffers.nextExpiry(menu, clock()) ?: return
+        offerExpiryJob = viewModelScope.launch {
+            // a second's margin so the server sees it as ended too
+            delay(Duration.between(clock(), endsAt).toMillis() + EXPIRY_MARGIN_MS)
+            if (_uiState.value.kitchenId == kitchenId) loadMenu(kitchenId)
+        }
+    }
+
     private fun loadMenu(kitchenId: Long) {
+        offerExpiryJob?.cancel()
         menuJob?.cancel()
         _uiState.update { it.copy(isMenuLoading = true, menuErrorMessage = null) }
 
@@ -124,6 +145,7 @@ class KitchenDetailsViewModel(
             try {
                 val menu = repository.getKitchenMenu(kitchenId)
                 _uiState.update { it.copy(isMenuLoading = false, menu = menu) }
+                scheduleOfferExpiry(kitchenId, menu)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -133,5 +155,9 @@ class KitchenDetailsViewModel(
                 }
             }
         }
+    }
+
+    private companion object {
+        const val EXPIRY_MARGIN_MS = 1_000L
     }
 }

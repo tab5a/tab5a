@@ -15,6 +15,8 @@ import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.setMain
 import okhttp3.ResponseBody.Companion.toResponseBody
 import org.junit.After
@@ -25,6 +27,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
+import java.time.Instant
 import retrofit2.HttpException
 import retrofit2.Response
 import java.io.IOException
@@ -299,5 +302,54 @@ class KitchenDetailsViewModelTest {
 
         coVerify(exactly = 1) { repository.getKitchenMenu(7L) }
         assertNotNull(viewModel.uiState.value.menu)
+    }
+
+    private fun menuWithOfferEnding(endsAt: String?) = KitchenMenuDto(
+        kitchenId = 7L,
+        sections = listOf(
+            MenuSectionDto(
+                key = "offers",
+                title = "Offers",
+                items = listOf(
+                    CustomerMenuItemDto(id = 1L, name = "Om Ali", price = 90.0, offerPrice = 70.0, offerEndsAt = endsAt)
+                )
+            )
+        )
+    )
+
+    @Test
+    fun `the menu reloads once the soonest offer ends`() = runTest(testDispatcher) {
+        val now = Instant.parse("2026-12-10T12:00:00Z")
+        coEvery { repository.getKitchenDetails(7L, null, null) } returns details()
+        coEvery { repository.getKitchenMenu(7L) } returnsMany listOf(
+            menuWithOfferEnding("2026-12-10T12:10:00Z"),
+            menu(7L)
+        )
+        val viewModel = KitchenDetailsViewModel(repository, clock = { now })
+
+        viewModel.open(7L)
+        runCurrent()
+        coVerify(exactly = 1) { repository.getKitchenMenu(7L) }
+
+        advanceTimeBy(10 * 60_000L)          // the offer's end, before the 1 s margin
+        runCurrent()
+        coVerify(exactly = 1) { repository.getKitchenMenu(7L) }
+
+        advanceTimeBy(1_001L)
+        runCurrent()
+        coVerify(exactly = 2) { repository.getKitchenMenu(7L) }
+        assertEquals("Single Portions", viewModel.uiState.value.menu?.sections?.single()?.key)
+    }
+
+    @Test
+    fun `offers without an end time never trigger a reload`() = runTest(testDispatcher) {
+        coEvery { repository.getKitchenDetails(7L, null, null) } returns details()
+        coEvery { repository.getKitchenMenu(7L) } returns menuWithOfferEnding(null)
+        val viewModel = KitchenDetailsViewModel(repository, clock = { Instant.parse("2026-12-10T12:00:00Z") })
+
+        viewModel.open(7L)
+        advanceUntilIdle()
+
+        coVerify(exactly = 1) { repository.getKitchenMenu(7L) }
     }
 }

@@ -46,4 +46,16 @@ class MenuListLayoutTest {
         assertEquals(emptyList<Int>(), empty.headerIndices)
         assertEquals(0, empty.sectionAt(5))
     }
+
+    @Test
+    fun `the offers section takes one row for its card carousel`() {
+        // list: 0 profile, 1 tabs, 2 header Offers, 3 cards row, 4 header A, 5-6 A items
+        val withOffers = MenuListLayout(
+            sections = listOf(section("offers", 3), section("A", 2)),
+            firstSectionIndex = 2
+        )
+        assertEquals(listOf(2, 4), withOffers.headerIndices)
+        assertEquals(0, withOffers.sectionAt(3))
+        assertEquals(1, withOffers.sectionAt(5))
+    }
 }

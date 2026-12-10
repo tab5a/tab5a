@@ -22,6 +22,9 @@ import org.junit.jupiter.api.assertThrows
 import org.springframework.http.HttpStatus
 import org.springframework.web.server.ResponseStatusException
 import java.math.BigDecimal
+import java.time.Clock
+import java.time.Instant
+import java.time.ZoneOffset
 import java.util.Optional
 
 class KitchenMenuServiceTest {
@@ -51,11 +54,20 @@ class KitchenMenuServiceTest {
         primaryCategory = "SAVORY_HOME_FEASTS"
     )
 
+    private val now = Instant.parse("2026-12-10T12:00:00Z")
+
+    private fun serviceAt(instant: Instant) = KitchenMenuService(
+        kitchenRepository, menuItemRepository, optionGroupRepository, optionRepository,
+        Clock.fixed(instant, ZoneOffset.UTC)
+    )
+
     private fun item(
         id: Long,
         category: String,
         isSoldOut: Boolean = false,
-        imageKey: String? = null
+        imageKey: String? = null,
+        offerPrice: String? = null,
+        offerEndsAt: Instant? = null
     ) = MenuItem(
         id = id,
         vendorId = 107L,
@@ -65,7 +77,9 @@ class KitchenMenuServiceTest {
         category = category,
         imageKey = imageKey,
         isSoldOut = isSoldOut,
-        isAvailable = !isSoldOut
+        isAvailable = !isSoldOut,
+        offerPrice = offerPrice?.let(::BigDecimal),
+        offerEndsAt = offerEndsAt
     )
 
     private fun stubItems(items: List<MenuItem>) {
@@ -101,7 +115,7 @@ class KitchenMenuServiceTest {
     }
 
     @Test
-    fun `looks up the menu through the kitchen owner and skips the offers section until offers exist`() {
+    fun `looks up the menu through the kitchen owner and has no offers section when nothing is on offer`() {
         stubItems(listOf(item(1, "Single Portions")))
         stubNoOptions()
 
@@ -176,5 +190,74 @@ class KitchenMenuServiceTest {
         val error = assertThrows<ResponseStatusException> { service.getKitchenMenu(99L) }
 
         assertEquals(HttpStatus.NOT_FOUND, error.statusCode)
+    }
+
+    @Test
+    fun `active offers come first and also stay in their own category with the offer price`() {
+        val endsAt = now.plusSeconds(4 * 3600)
+        stubItems(
+            listOf(
+                item(1, "Single Portions", offerPrice = "80.00", offerEndsAt = endsAt),
+                item(2, "Desserts")
+            )
+        )
+        stubNoOptions()
+
+        val menu = serviceAt(now).getKitchenMenu(7L)
+
+        assertEquals(listOf("offers", "Single Portions", "Desserts"), menu.sections.map { it.key })
+        assertEquals("Offers", menu.sections[0].title)
+        val offer = menu.sections[0].items.single()
+        assertEquals(1L, offer.id)
+        assertEquals(BigDecimal("80.00"), offer.offerPrice)
+        assertEquals(endsAt, offer.offerEndsAt)
+        assertEquals(BigDecimal("80.00"), menu.sections[1].items.single().offerPrice)
+        assertNull(menu.sections[2].items.single().offerPrice)
+    }
+
+    @Test
+    fun `expired and not-cheaper offers are sent as no offer and make no offers section`() {
+        stubItems(
+            listOf(
+                item(1, "Single Portions", offerPrice = "80.00", offerEndsAt = now.minusSeconds(60)),
+                item(2, "Single Portions", offerPrice = "100.00")
+            )
+        )
+        stubNoOptions()
+
+        val menu = serviceAt(now).getKitchenMenu(7L)
+
+        assertEquals(listOf("Single Portions"), menu.sections.map { it.key })
+        menu.sections.single().items.forEach {
+            assertNull(it.offerPrice)
+            assertNull(it.offerEndsAt)
+        }
+    }
+
+    @Test
+    fun `a sold-out dish on offer stays out of offers but keeps the offer price in its category`() {
+        stubItems(listOf(item(1, "Desserts", isSoldOut = true, offerPrice = "70.00")))
+        stubNoOptions()
+
+        val menu = serviceAt(now).getKitchenMenu(7L)
+
+        assertEquals(listOf("Desserts"), menu.sections.map { it.key })
+        assertEquals(BigDecimal("70.00"), menu.sections.single().items.single().offerPrice)
+    }
+
+    @Test
+    fun `offers are ordered by soonest end, open-ended last`() {
+        stubItems(
+            listOf(
+                item(1, "Single Portions", offerPrice = "90.00"),
+                item(2, "Single Portions", offerPrice = "90.00", offerEndsAt = now.plusSeconds(7200)),
+                item(3, "Single Portions", offerPrice = "90.00", offerEndsAt = now.plusSeconds(600))
+            )
+        )
+        stubNoOptions()
+
+        val offers = serviceAt(now).getKitchenMenu(7L).sections.first()
+
+        assertEquals(listOf(3L, 2L, 1L), offers.items.map { it.id })
     }
 }

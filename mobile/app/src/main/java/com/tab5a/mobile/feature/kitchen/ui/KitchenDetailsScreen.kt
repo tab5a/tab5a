@@ -4,6 +4,7 @@ import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.net.Uri
 import android.widget.Toast
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
@@ -47,7 +48,9 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberCoroutineScope
@@ -69,6 +72,7 @@ import com.tab5a.mobile.core.network.CulinaryCategoryOption
 import com.tab5a.mobile.core.network.CustomerMenuItemDto
 import com.tab5a.mobile.core.network.KitchenDetailsDto
 import com.tab5a.mobile.core.network.KitchenMenuDto
+import com.tab5a.mobile.feature.kitchen.CartSelection
 import com.tab5a.mobile.feature.kitchen.CustomerLocationProvider
 import com.tab5a.mobile.feature.kitchen.KitchenDetailsViewModel
 import com.tab5a.mobile.feature.kitchen.KitchenFormatters
@@ -97,11 +101,23 @@ fun KitchenDetailsScreen(
     kitchenId: Long,
     viewModel: KitchenDetailsViewModel,
     onBack: () -> Unit,
-    // KIT-03 opens the item page (with options) or bottom sheet (without) from here
-    onMenuItemClick: (CustomerMenuItemDto) -> Unit = {},
+    // KIT-03: the chosen dish, options and quantity; the cart work stores it
+    onAddToCart: ((CartSelection) -> Unit)? = null,
+    // the customer shell shows its own shared top bar (TAB-185)
     showTopBar: Boolean = true
 ) {
     val context = LocalContext.current
+    // dish opened from the menu: full page when it has options, bottom sheet when not.
+    // Only its id is saved, so it stays open after a rotation; the dish is looked up in the menu.
+    var openItemId by rememberSaveable(kitchenId) { mutableStateOf<Long?>(null) }
+    val addToCart: (CartSelection) -> Unit = { selection ->
+        openItemId = null
+        if (onAddToCart != null) {
+            onAddToCart(selection)
+        } else {
+            Toast.makeText(context, "Cart is coming soon", Toast.LENGTH_SHORT).show()
+        }
+    }
     val scope = rememberCoroutineScope()
     val uiState by viewModel.uiState.collectAsState()
 
@@ -131,30 +147,48 @@ fun KitchenDetailsScreen(
     val state = uiState.takeIf { it.kitchenId == kitchenId }
     val details = state?.details
 
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(Tab5aBackground)
-    ) {
-        if (showTopBar) {
-            KitchenTopBar(title = details?.name.orEmpty(), onBack = onBack)
+    Box(modifier = Modifier.fillMaxSize()) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(Tab5aBackground)
+        ) {
+            if (showTopBar) {
+                KitchenTopBar(title = details?.name.orEmpty(), onBack = onBack)
+            }
+
+            when {
+                state?.isNotFound == true -> KitchenNotFound(onBack = onBack)
+                details != null -> KitchenProfileContent(
+                    details = details,
+                    menu = state.menu?.takeIf { it.kitchenId == kitchenId },
+                    isMenuLoading = state.isMenuLoading,
+                    menuErrorMessage = state.menuErrorMessage,
+                    onRetryMenu = viewModel::retryMenu,
+                    onMenuItemClick = { item -> if (!item.isSoldOut) openItemId = item.id }
+                )
+                state?.errorMessage != null -> KitchenLoadError(
+                    message = state.errorMessage,
+                    onRetry = viewModel::retry
+                )
+                else -> KitchenProfileSkeleton()
+            }
         }
 
-        when {
-            state?.isNotFound == true -> KitchenNotFound(onBack = onBack)
-            details != null -> KitchenProfileContent(
-                details = details,
-                menu = state.menu?.takeIf { it.kitchenId == kitchenId },
-                isMenuLoading = state.isMenuLoading,
-                menuErrorMessage = state.menuErrorMessage,
-                onRetryMenu = viewModel::retryMenu,
-                onMenuItemClick = onMenuItemClick
+        val item = openItemId?.let { id ->
+            state?.menu?.sections.orEmpty().flatMap { it.items }.firstOrNull { it.id == id }
+        }
+        if (item != null && item.hasOptions) {
+            // drawn over the kitchen page so the menu keeps its scroll position
+            BackHandler { openItemId = null }
+            ItemOptionsPage(
+                item = item,
+                onClose = { openItemId = null },
+                onAddToCart = addToCart,
+                modifier = Modifier.fillMaxSize()
             )
-            state?.errorMessage != null -> KitchenLoadError(
-                message = state.errorMessage,
-                onRetry = viewModel::retry
-            )
-            else -> KitchenProfileSkeleton()
+        } else if (item != null) {
+            ItemBottomSheet(item = item, onDismiss = { openItemId = null }, onAddToCart = addToCart)
         }
     }
 }
@@ -204,6 +238,8 @@ private fun KitchenProfileContent(
     // list = profile, sticky tabs, then sections
     val layout = remember(sections) { MenuListLayout(sections, firstSectionIndex = 2) }
     var tabBarHeight by remember { mutableIntStateOf(0) }
+    // offer countdowns (KIT-04) tick with this
+    val now = rememberTickingNow()
 
     // the section under the tab bar is highlighted; at the very bottom the last one is
     val selectedSection by remember(layout) {
@@ -242,7 +278,8 @@ private fun KitchenProfileContent(
                     }
                 },
                 onTabBarHeight = { tabBarHeight = it },
-                onItemClick = onMenuItemClick
+                onItemClick = onMenuItemClick,
+                now = now
             )
             isMenuLoading -> item(key = "menu-loading") { MenuSkeleton() }
             menuErrorMessage != null -> item(key = "menu-error") {
