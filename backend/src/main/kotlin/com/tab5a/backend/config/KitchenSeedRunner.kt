@@ -26,7 +26,8 @@ import java.math.BigDecimal
 class KitchenSeedRunner(
     private val kitchenRepository: KitchenRepository,
     private val userRepository: UserRepository,
-    private val menuItemRepository: MenuItemRepository
+    private val menuItemRepository: MenuItemRepository,
+    private val kitchenMenuSeeder: KitchenMenuSeeder
 ) : ApplicationRunner {
 
     private val log = LoggerFactory.getLogger(KitchenSeedRunner::class.java)
@@ -220,6 +221,7 @@ class KitchenSeedRunner(
         val newKitchens = mutableListOf<Kitchen>()
         val updatedKitchens = mutableListOf<Kitchen>()
         val newMenuItems = mutableListOf<MenuItem>()
+        val seededVendors = mutableListOf<Pair<Long, String>>()
 
         seedEntries.forEach { spec ->
             val owner = userRepository.findByFirebaseUid(spec.firebaseUid)
@@ -236,6 +238,7 @@ class KitchenSeedRunner(
                     }
                 }
 
+            seededVendors.add(owner.id to spec.primaryCategory)
             val coordinates = AREA_COORDINATES[spec.neighborhoodArea]
             val existing = existingKitchensByOwner[owner.id]
             if (existing != null) {
@@ -293,11 +296,16 @@ class KitchenSeedRunner(
             kitchenRepository.saveAll(newKitchens)
             menuItemRepository.saveAll(newMenuItems)
         }
+        // fuller demo menus with options (KIT-02); also fills kitchens seeded before this existed
+        val menuDishesAdded = seededVendors.sumOf { (vendorId, category) -> kitchenMenuSeeder.seedMenu(vendorId, category) }
+        val photosAdded = seededVendors.sumOf { (vendorId, _) -> kitchenMenuSeeder.fillMissingPhotos(vendorId) }
         log.info(
-            "KitchenSeedRunner: added {} kitchens ({} menu items), backfilled {} kitchens",
+            "KitchenSeedRunner: added {} kitchens ({} menu items), backfilled {} kitchens, added {} menu dishes, {} dish photos",
             newKitchens.size,
             newMenuItems.size,
-            updatedKitchens.size
+            updatedKitchens.size,
+            menuDishesAdded,
+            photosAdded
         )
     }
 

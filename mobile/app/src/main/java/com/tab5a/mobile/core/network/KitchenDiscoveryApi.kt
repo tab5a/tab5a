@@ -51,6 +51,48 @@ data class KitchenDetailsDto(
     val delivery: DeliveryQuoteDto
 )
 
+/** Kitchen menu (KIT-02 / TAB-181): ordered sections of dishes. */
+data class KitchenMenuDto(
+    val kitchenId: Long,
+    val sections: List<MenuSectionDto> = emptyList()
+)
+
+data class MenuSectionDto(
+    val key: String,
+    val title: String,
+    val items: List<CustomerMenuItemDto> = emptyList()
+)
+
+data class CustomerMenuItemDto(
+    val id: Long,
+    val name: String,
+    val description: String = "",
+    val imageUrl: String? = null,
+    val price: Double,
+    val offerPrice: Double? = null,
+    val offerEndsAt: String? = null,
+    val isSoldOut: Boolean = false,
+    val maxQuantityPerOrder: Int? = null,
+    val allergens: List<String> = emptyList(),
+    val hasOptions: Boolean = false,
+    val optionGroups: List<MenuOptionGroupDto> = emptyList()
+)
+
+data class MenuOptionGroupDto(
+    val id: Long,
+    val name: String,
+    val isRequired: Boolean,
+    val minSelect: Int,
+    val maxSelect: Int,
+    val options: List<MenuOptionDto> = emptyList()
+)
+
+data class MenuOptionDto(
+    val id: Long,
+    val name: String,
+    val extraPrice: Double
+)
+
 interface KitchenDiscoveryApi {
     @GET("/api/kitchens/popular")
     suspend fun getPopularKitchens(
@@ -66,4 +108,7 @@ interface KitchenDiscoveryApi {
         @Query("lat") lat: Double? = null,
         @Query("lng") lng: Double? = null
     ): KitchenDetailsDto
+
+    @GET("/api/kitchens/{id}/menu")
+    suspend fun getKitchenMenu(@Path("id") kitchenId: Long): KitchenMenuDto
 }

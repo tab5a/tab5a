@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -44,6 +45,10 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
@@ -61,10 +66,13 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import com.tab5a.mobile.core.network.CulinaryCategoryOption
+import com.tab5a.mobile.core.network.CustomerMenuItemDto
 import com.tab5a.mobile.core.network.KitchenDetailsDto
+import com.tab5a.mobile.core.network.KitchenMenuDto
 import com.tab5a.mobile.feature.kitchen.CustomerLocationProvider
 import com.tab5a.mobile.feature.kitchen.KitchenDetailsViewModel
 import com.tab5a.mobile.feature.kitchen.KitchenFormatters
+import com.tab5a.mobile.feature.kitchen.MenuListLayout
 import com.tab5a.mobile.ui.theme.HarissaRed
 import com.tab5a.mobile.ui.theme.PotBrown
 import com.tab5a.mobile.ui.theme.SteamCream
@@ -88,7 +96,9 @@ private val SkeletonGrey = Color(0xFFE5E7EB)
 fun KitchenDetailsScreen(
     kitchenId: Long,
     viewModel: KitchenDetailsViewModel,
-    onBack: () -> Unit
+    onBack: () -> Unit,
+    // KIT-03 opens the item page (with options) or bottom sheet (without) from here
+    onMenuItemClick: (CustomerMenuItemDto) -> Unit = {}
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -129,7 +139,14 @@ fun KitchenDetailsScreen(
 
         when {
             state?.isNotFound == true -> KitchenNotFound(onBack = onBack)
-            details != null -> KitchenProfileContent(details = details)
+            details != null -> KitchenProfileContent(
+                details = details,
+                menu = state.menu?.takeIf { it.kitchenId == kitchenId },
+                isMenuLoading = state.isMenuLoading,
+                menuErrorMessage = state.menuErrorMessage,
+                onRetryMenu = viewModel::retryMenu,
+                onMenuItemClick = onMenuItemClick
+            )
             state?.errorMessage != null -> KitchenLoadError(
                 message = state.errorMessage,
                 onRetry = viewModel::retry
@@ -170,9 +187,34 @@ private fun KitchenTopBar(title: String, onBack: () -> Unit) {
 }
 
 @Composable
-private fun KitchenProfileContent(details: KitchenDetailsDto) {
-    // LazyColumn so the menu (KIT-02) can be appended below the profile header.
-    LazyColumn(modifier = Modifier.fillMaxSize()) {
+private fun KitchenProfileContent(
+    details: KitchenDetailsDto,
+    menu: KitchenMenuDto?,
+    isMenuLoading: Boolean,
+    menuErrorMessage: String?,
+    onRetryMenu: () -> Unit,
+    onMenuItemClick: (CustomerMenuItemDto) -> Unit
+) {
+    val listState = rememberLazyListState()
+    val scope = rememberCoroutineScope()
+    val sections = menu?.sections.orEmpty()
+    // list = profile, sticky tabs, then sections
+    val layout = remember(sections) { MenuListLayout(sections, firstSectionIndex = 2) }
+    var tabBarHeight by remember { mutableIntStateOf(0) }
+
+    // the section under the tab bar is highlighted; at the very bottom the last one is
+    val selectedSection by remember(layout) {
+        derivedStateOf {
+            if (sections.isEmpty()) return@derivedStateOf 0
+            if (!listState.canScrollForward && listState.firstVisibleItemIndex > 0) return@derivedStateOf sections.lastIndex
+            val underTabs = listState.layoutInfo.visibleItemsInfo.firstOrNull {
+                it.index >= layout.firstSectionIndex && it.offset + it.size > tabBarHeight
+            }
+            layout.sectionAt(underTabs?.index ?: 0)
+        }
+    }
+
+    LazyColumn(state = listState, modifier = Modifier.fillMaxSize()) {
         item(key = "profile") {
             Column(
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
@@ -184,6 +226,26 @@ private fun KitchenProfileContent(details: KitchenDetailsDto) {
                 ContactActions(details)
                 Spacer(modifier = Modifier.height(8.dp))
             }
+        }
+
+        when {
+            sections.isNotEmpty() -> menuSections(
+                sections = sections,
+                selectedSection = selectedSection,
+                onTabClick = { index ->
+                    scope.launch {
+                        // land the section header just below the pinned tab bar
+                        listState.animateScrollToItem(layout.headerIndices[index], -tabBarHeight)
+                    }
+                },
+                onTabBarHeight = { tabBarHeight = it },
+                onItemClick = onMenuItemClick
+            )
+            isMenuLoading -> item(key = "menu-loading") { MenuSkeleton() }
+            menuErrorMessage != null -> item(key = "menu-error") {
+                MenuMessage(message = menuErrorMessage, onRetry = onRetryMenu)
+            }
+            menu != null -> item(key = "menu-empty") { MenuMessage(message = "No items yet") }
         }
     }
 }

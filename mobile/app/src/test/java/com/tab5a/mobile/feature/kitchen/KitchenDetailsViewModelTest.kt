@@ -1,7 +1,10 @@
 package com.tab5a.mobile.feature.kitchen
 
+import com.tab5a.mobile.core.network.CustomerMenuItemDto
 import com.tab5a.mobile.core.network.DeliveryQuoteDto
 import com.tab5a.mobile.core.network.KitchenDetailsDto
+import com.tab5a.mobile.core.network.KitchenMenuDto
+import com.tab5a.mobile.core.network.MenuSectionDto
 import com.tab5a.mobile.data.repository.KitchenDiscoveryRepository
 import io.mockk.coEvery
 import io.mockk.coVerify
@@ -36,6 +39,7 @@ class KitchenDetailsViewModelTest {
     fun setUp() {
         Dispatchers.setMain(testDispatcher)
         repository = mockk()
+        coEvery { repository.getKitchenMenu(any()) } answers { menu(firstArg()) }
     }
 
     @After
@@ -63,6 +67,17 @@ class KitchenDetailsViewModelTest {
             baseFee = 15.0,
             etaMinMinutes = 36,
             etaMaxMinutes = 46
+        )
+    )
+
+    private fun menu(kitchenId: Long) = KitchenMenuDto(
+        kitchenId = kitchenId,
+        sections = listOf(
+            MenuSectionDto(
+                key = "Single Portions",
+                title = "Single Portions",
+                items = listOf(CustomerMenuItemDto(id = 1L, name = "Molokhia", price = 145.0))
+            )
         )
     )
 
@@ -146,6 +161,43 @@ class KitchenDetailsViewModelTest {
     }
 
     @Test
+    fun `open loads the menu alongside the details`() = runTest(testDispatcher) {
+        coEvery { repository.getKitchenDetails(7L, null, null) } returns details()
+        val viewModel = KitchenDetailsViewModel(repository)
+
+        viewModel.open(7L, null)
+        assertTrue(viewModel.uiState.value.isMenuLoading)
+        advanceUntilIdle()
+
+        val state = viewModel.uiState.value
+        assertFalse(state.isMenuLoading)
+        assertEquals("Single Portions", state.menu?.sections?.single()?.title)
+        coVerify { repository.getKitchenMenu(7L) }
+    }
+
+    @Test
+    fun `a menu failure keeps the profile and retryMenu reloads only the menu`() = runTest(testDispatcher) {
+        coEvery { repository.getKitchenDetails(7L, null, null) } returns details()
+        coEvery { repository.getKitchenMenu(7L) } throws IOException("offline")
+        val viewModel = KitchenDetailsViewModel(repository)
+
+        viewModel.open(7L, null)
+        advanceUntilIdle()
+        assertNotNull(viewModel.uiState.value.details)
+        assertNotNull(viewModel.uiState.value.menuErrorMessage)
+        assertNull(viewModel.uiState.value.errorMessage)
+
+        coEvery { repository.getKitchenMenu(7L) } returns menu(7L)
+        viewModel.retryMenu()
+        advanceUntilIdle()
+
+        val state = viewModel.uiState.value
+        assertNull(state.menuErrorMessage)
+        assertNotNull(state.menu)
+        coVerify(exactly = 1) { repository.getKitchenDetails(7L, null, null) }
+    }
+
+    @Test
     fun `a failed kitchen does not leak into the next one and retry reloads the new kitchen`() = runTest(testDispatcher) {
         // review: A fails, user opens B -> B must not show A's error, and Retry must load B
         coEvery { repository.getKitchenDetails(7L, null, null) } throws httpError(404)
@@ -169,6 +221,20 @@ class KitchenDetailsViewModelTest {
         assertEquals(8L, viewModel.uiState.value.details?.id)
         // A was loaded once (the original open) and never again
         coVerify(exactly = 1) { repository.getKitchenDetails(7L, null, null) }
+    }
+
+    @Test
+    fun `opening another kitchen clears the previous menu`() = runTest(testDispatcher) {
+        coEvery { repository.getKitchenDetails(any(), null, null) } answers { details(firstArg()) }
+        val viewModel = KitchenDetailsViewModel(repository)
+
+        viewModel.open(7L, null)
+        advanceUntilIdle()
+        viewModel.open(8L, null)
+
+        assertNull(viewModel.uiState.value.menu)
+        advanceUntilIdle()
+        assertEquals(8L, viewModel.uiState.value.menu?.kitchenId)
     }
 
     @Test
@@ -218,5 +284,20 @@ class KitchenDetailsViewModelTest {
         viewModel.open(8L)
         advanceUntilIdle()
         coVerify { repository.getKitchenDetails(8L, 31.2, 29.9) }
+    }
+
+    @Test
+    fun `a location update refreshes the quote but not the menu`() = runTest(testDispatcher) {
+        coEvery { repository.getKitchenDetails(7L, null, null) } returns details()
+        coEvery { repository.getKitchenDetails(7L, 31.2, 29.9) } returns details()
+        val viewModel = KitchenDetailsViewModel(repository)
+
+        viewModel.open(7L)
+        advanceUntilIdle()
+        viewModel.updateLocation(7L, CustomerLocation(31.2, 29.9))
+        advanceUntilIdle()
+
+        coVerify(exactly = 1) { repository.getKitchenMenu(7L) }
+        assertNotNull(viewModel.uiState.value.menu)
     }
 }

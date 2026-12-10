@@ -4,12 +4,14 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.tab5a.mobile.core.network.ApiClient
 import com.tab5a.mobile.core.network.KitchenDetailsDto
+import com.tab5a.mobile.core.network.KitchenMenuDto
 import com.tab5a.mobile.data.repository.KitchenDiscoveryRepository
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import retrofit2.HttpException
 
@@ -21,10 +23,14 @@ data class KitchenDetailsUiState(
     val isLoading: Boolean = false,
     val details: KitchenDetailsDto? = null,
     val isNotFound: Boolean = false,
-    val errorMessage: String? = null
+    val errorMessage: String? = null,
+    // menu (KIT-02) loads separately so a menu failure doesn't hide the profile
+    val isMenuLoading: Boolean = false,
+    val menu: KitchenMenuDto? = null,
+    val menuErrorMessage: String? = null
 )
 
-/** Kitchen page profile and delivery quote (KIT-01 / TAB-180). */
+/** Kitchen page: profile and delivery quote (KIT-01 / TAB-180) and menu (KIT-02 / TAB-181). */
 class KitchenDetailsViewModel(
     private val repository: KitchenDiscoveryRepository =
         KitchenDiscoveryRepository(ApiClient.kitchenDiscoveryApi)
@@ -34,15 +40,24 @@ class KitchenDetailsViewModel(
     val uiState: StateFlow<KitchenDetailsUiState> = _uiState.asStateFlow()
 
     private var lastLocation: CustomerLocation? = null
-    private var loadJob: Job? = null
+    private var detailsJob: Job? = null
+    private var menuJob: Job? = null
 
     /**
-     * Loads a kitchen straight away. The last known location (if any) is used for the quote;
-     * a fresher one arrives later through [updateLocation].
+     * Loads a kitchen and its menu straight away. The last known location (if any) is used for the
+     * quote; a fresher one arrives later through [updateLocation].
      */
     fun open(kitchenId: Long, location: CustomerLocation? = null) {
         if (location != null) lastLocation = location
-        load(kitchenId)
+        val current = _uiState.value
+        // keep what we have while refreshing the same kitchen, clear it for a new one
+        _uiState.value = if (current.kitchenId == kitchenId) {
+            current.copy(isNotFound = false, errorMessage = null, menuErrorMessage = null)
+        } else {
+            KitchenDetailsUiState(kitchenId = kitchenId)
+        }
+        loadDetails(kitchenId)
+        loadMenu(kitchenId)
     }
 
     /**
@@ -53,45 +68,69 @@ class KitchenDetailsViewModel(
         if (location == null || location == lastLocation) return
         lastLocation = location
         val state = _uiState.value
-        if (state.kitchenId == kitchenId && !state.isNotFound) load(kitchenId)
+        if (state.kitchenId == kitchenId && !state.isNotFound) loadDetails(kitchenId)
     }
 
     fun retry() {
-        _uiState.value.kitchenId?.let { load(it) }
+        val state = _uiState.value
+        val kitchenId = state.kitchenId ?: return
+        _uiState.update { it.copy(isNotFound = false, errorMessage = null) }
+        loadDetails(kitchenId)
+        if (state.menu == null) loadMenu(kitchenId)
     }
 
-    private fun load(kitchenId: Long) {
-        loadJob?.cancel()
-        // keep the current details while refreshing the same kitchen, clear them for a new one
-        val keep = _uiState.value.details?.takeIf { it.id == kitchenId }
-        _uiState.value = KitchenDetailsUiState(kitchenId = kitchenId, isLoading = true, details = keep)
+    fun retryMenu() {
+        _uiState.value.kitchenId?.let { loadMenu(it) }
+    }
 
-        loadJob = viewModelScope.launch {
+    private fun loadDetails(kitchenId: Long) {
+        detailsJob?.cancel()
+        _uiState.update { it.copy(isLoading = true) }
+
+        detailsJob = viewModelScope.launch {
             try {
                 val details = repository.getKitchenDetails(
                     kitchenId = kitchenId,
                     lat = lastLocation?.latitude,
                     lng = lastLocation?.longitude
                 )
-                _uiState.value = KitchenDetailsUiState(kitchenId = kitchenId, details = details)
+                _uiState.update { it.copy(isLoading = false, details = details, errorMessage = null) }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: HttpException) {
-                _uiState.value = if (e.code() == 404) {
-                    KitchenDetailsUiState(kitchenId = kitchenId, isNotFound = true)
-                } else {
-                    KitchenDetailsUiState(
-                        kitchenId = kitchenId,
-                        details = keep,
-                        errorMessage = "Couldn't load this kitchen. Please try again."
-                    )
+                _uiState.update {
+                    if (e.code() == 404) {
+                        it.copy(isLoading = false, details = null, isNotFound = true)
+                    } else {
+                        it.copy(isLoading = false, errorMessage = "Couldn't load this kitchen. Please try again.")
+                    }
                 }
             } catch (e: Exception) {
-                _uiState.value = KitchenDetailsUiState(
-                    kitchenId = kitchenId,
-                    details = keep,
-                    errorMessage = "Couldn't load this kitchen. Check your connection and try again."
-                )
+                _uiState.update {
+                    it.copy(
+                        isLoading = false,
+                        errorMessage = "Couldn't load this kitchen. Check your connection and try again."
+                    )
+                }
+            }
+        }
+    }
+
+    private fun loadMenu(kitchenId: Long) {
+        menuJob?.cancel()
+        _uiState.update { it.copy(isMenuLoading = true, menuErrorMessage = null) }
+
+        menuJob = viewModelScope.launch {
+            try {
+                val menu = repository.getKitchenMenu(kitchenId)
+                _uiState.update { it.copy(isMenuLoading = false, menu = menu) }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                // a 404 here means the kitchen is gone; the details call shows "Kitchen not found"
+                _uiState.update {
+                    it.copy(isMenuLoading = false, menuErrorMessage = "Couldn't load the menu.")
+                }
             }
         }
     }
