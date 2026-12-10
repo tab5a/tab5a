@@ -21,6 +21,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ExitToApp
+import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
@@ -61,6 +62,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.tab5a.mobile.core.network.AdminUserDirectoryItemDto
+import com.tab5a.mobile.feature.admin.applications.AdminVendorApplicationsViewModel
+import com.tab5a.mobile.feature.admin.applications.ui.AdminVendorApplicationsScreen
 import com.tab5a.mobile.feature.admin.identity.AdminIdentityUiState
 import com.tab5a.mobile.feature.admin.identity.AdminIdentityViewModel
 import com.tab5a.mobile.feature.admin.users.AdminUsersUiState
@@ -78,12 +81,13 @@ private val AdminPageBorder = Color(0xFFECE6DF)
 private val AdminPageGreen = Color(0xFF047857)
 private val AdminPageGreenSoft = Color(0xFFD1FAE5)
 
-private enum class AdminHomePage { DETAILS, USERS }
+private enum class AdminHomePage { DETAILS, USERS, APPLICATIONS }
 
 @Composable
 fun AdminHomeScreen(
     identityViewModel: AdminIdentityViewModel,
     usersViewModel: AdminUsersViewModel,
+    applicationsViewModel: AdminVendorApplicationsViewModel,
     onLogoutClick: () -> Unit
 ) {
     val identityState by identityViewModel.uiState.collectAsState()
@@ -122,6 +126,12 @@ fun AdminHomeScreen(
                         icon = { Icon(Icons.Default.Search, contentDescription = null) },
                         label = { Text("Users") }
                     )
+                    NavigationBarItem(
+                        selected = selectedPage == AdminHomePage.APPLICATIONS,
+                        onClick = { selectedPageIndex = AdminHomePage.APPLICATIONS.ordinal },
+                        icon = { Icon(Icons.Default.CheckCircle, contentDescription = null) },
+                        label = { Text("Applications") }
+                    )
                 }
             }
         ) { innerPadding ->
@@ -136,6 +146,13 @@ fun AdminHomeScreen(
                     currentAdminId = identityState.identity?.id,
                     viewModel = usersViewModel,
                     modifier = Modifier.padding(innerPadding)
+                )
+                AdminHomePage.APPLICATIONS -> AdminVendorApplicationsScreen(
+                    viewModel = applicationsViewModel,
+                    identityViewModel = identityViewModel,
+                    onLogoutClick = onLogoutClick,
+                    modifier = Modifier.padding(innerPadding),
+                    showPortalChrome = false
                 )
             }
         }

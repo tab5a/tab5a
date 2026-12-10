@@ -18,7 +18,9 @@ data class AdminVendorApplicationSummaryDto(
     val primaryCategory: String,
     val status: String,
     val submittedAt: String,
-    val reviewedAt: String? = null
+    val reviewedAt: String? = null,
+    val reviewedByAdminId: Long? = null,
+    val reviewedByAdminName: String? = null
 )
 
 // vend-04 (TAB-56 / TAB-165): paginated admin queue response with status tab counts

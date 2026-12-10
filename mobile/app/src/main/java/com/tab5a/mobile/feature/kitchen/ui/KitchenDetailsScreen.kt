@@ -108,25 +108,27 @@ fun KitchenDetailsScreen(
         ActivityResultContracts.RequestMultiplePermissions()
     ) {
         scope.launch {
-            viewModel.open(kitchenId, CustomerLocationProvider.currentLocation(context))
+            viewModel.updateLocation(kitchenId, CustomerLocationProvider.currentLocation(context))
         }
     }
 
     LaunchedEffect(kitchenId) {
+        // load right away; the delivery quote is refreshed once the location is ready (up to 6 s)
+        viewModel.open(kitchenId)
         when {
             CustomerLocationProvider.hasPermission(context) ->
-                viewModel.open(kitchenId, CustomerLocationProvider.currentLocation(context))
+                viewModel.updateLocation(kitchenId, CustomerLocationProvider.currentLocation(context))
 
             !CustomerLocationProvider.permissionPromptShown -> {
                 CustomerLocationProvider.permissionPromptShown = true
                 permissionLauncher.launch(CustomerLocationProvider.permissions)
             }
-
-            else -> viewModel.open(kitchenId, null)
         }
     }
 
-    val details = uiState.details?.takeIf { it.id == kitchenId }
+    // only use state that belongs to this kitchen; anything else (e.g. a previous kitchen's error) shows the skeleton
+    val state = uiState.takeIf { it.kitchenId == kitchenId }
+    val details = state?.details
 
     Column(
         modifier = Modifier
@@ -136,17 +138,17 @@ fun KitchenDetailsScreen(
         KitchenTopBar(title = details?.name.orEmpty(), onBack = onBack)
 
         when {
-            uiState.isNotFound -> KitchenNotFound(onBack = onBack)
+            state?.isNotFound == true -> KitchenNotFound(onBack = onBack)
             details != null -> KitchenProfileContent(
                 details = details,
-                menu = uiState.menu?.takeIf { it.kitchenId == kitchenId },
-                isMenuLoading = uiState.isMenuLoading,
-                menuErrorMessage = uiState.menuErrorMessage,
+                menu = state.menu?.takeIf { it.kitchenId == kitchenId },
+                isMenuLoading = state.isMenuLoading,
+                menuErrorMessage = state.menuErrorMessage,
                 onRetryMenu = viewModel::retryMenu,
                 onMenuItemClick = onMenuItemClick
             )
-            uiState.errorMessage != null -> KitchenLoadError(
-                message = uiState.errorMessage.orEmpty(),
+            state?.errorMessage != null -> KitchenLoadError(
+                message = state.errorMessage,
                 onRetry = viewModel::retry
             )
             else -> KitchenProfileSkeleton()
