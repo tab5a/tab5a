@@ -26,6 +26,8 @@ import com.tab5a.mobile.feature.auth.ui.LoginScreen
 import com.tab5a.mobile.feature.auth.ui.RoleResolutionScreen
 import com.tab5a.mobile.feature.auth.ui.RoleHomeScreen
 import com.tab5a.mobile.feature.auth.ui.SignUpScreen
+import com.tab5a.mobile.feature.cart.CartViewModel
+import com.tab5a.mobile.feature.cart.ui.CartScreen
 import com.tab5a.mobile.feature.discovery.CustomerHomeViewModel
 import com.tab5a.mobile.feature.kitchen.KitchenDetailsViewModel
 import com.tab5a.mobile.feature.discovery.ui.CustomerMainShell
@@ -43,6 +45,7 @@ class MainActivity : ComponentActivity() {
     private val adminIdentityViewModel: AdminIdentityViewModel by viewModels()
     private val adminUsersViewModel: AdminUsersViewModel by viewModels()
     private val adminVendorApplicationsViewModel: AdminVendorApplicationsViewModel by viewModels()
+    private val cartViewModel: CartViewModel by viewModels()
     private val customerHomeViewModel: CustomerHomeViewModel by viewModels()
     private val kitchenDetailsViewModel: KitchenDetailsViewModel by viewModels()
 
@@ -78,15 +81,22 @@ class MainActivity : ComponentActivity() {
             var showSignUp by rememberSaveable { mutableStateOf(false) }
             var showForgotPassword by rememberSaveable { mutableStateOf(false) }
             var showBecomeVendor by rememberSaveable { mutableStateOf(false) }
+            var showCart by rememberSaveable { mutableStateOf(false) }
             var showCreateCategory by rememberSaveable { mutableStateOf(false) }
 
-            LaunchedEffect(state.isLoggedIn) {
+            LaunchedEffect(state.isLoggedIn, state.userRole) {
                 if (state.isLoggedIn) {
                     showSignUp = false
                     showForgotPassword = false
+                    if (state.userRole.equals("CUSTOMER", ignoreCase = true)) {
+                        cartViewModel.loadCart()
+                    }
                 } else {
                     showBecomeVendor = false
+                    showCart = false
+                    showCreateCategory = false
                     vendorOnboardingViewModel.reset()
+                    cartViewModel.reset()
                 }
             }
 
@@ -200,18 +210,31 @@ class MainActivity : ComponentActivity() {
                             authViewModel.refreshUserRole()
                         }
                     )
+                } else if (showCart) {
+                    BackHandler(onBack = { showCart = false })
+                    CartScreen(
+                        viewModel = cartViewModel,
+                        onBackClick = { showCart = false }
+                    )
                 } else {
+                    val cartState by cartViewModel.uiState.collectAsState()
                     CustomerMainShell(
                         authViewModel = authViewModel,
                         onboardingViewModel = vendorOnboardingViewModel,
                         customerHomeViewModel = customerHomeViewModel,
                         kitchenDetailsViewModel = kitchenDetailsViewModel,
+                        cartItemCount = cartState.cart.itemCount,
+                        onOpenCartClick = { showCart = true },
                         onBecomeVendorClick = {
                             vendorOnboardingViewModel.clearMessages()
                             showBecomeVendor = true
                         },
                         onEnterVendorMode = { authViewModel.refreshUserRole() },
-                        onLogout = { /* stays on login */ }
+                        onLogout = {
+                            adminIdentityViewModel.clearIdentity()
+                            adminUsersViewModel.clear()
+                            authViewModel.logout()
+                        }
                     )
                 }
             } else if (showForgotPassword) {

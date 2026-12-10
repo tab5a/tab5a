@@ -714,4 +714,31 @@ class VendorMenuControllerTest {
         )
             .andExpect(status().isConflict)
     }
+
+    // menu-08 (TAB-130): controller test for 403 when vendor is not approved
+    @Test
+    fun `POST vendor menu items returns 403 when vendor is not approved`() {
+        val request = CreateMenuItemRequest(
+            name = "Koshary",
+            price = BigDecimal("80.00"),
+            category = "Single Portions"
+        )
+        `when`(vendorMenuService.createMenuItem(7L, request))
+            .thenThrow(ResponseStatusException(HttpStatus.FORBIDDEN, "Your vendor application is pending approval"))
+
+        val principal = AuthenticatedUser(uid = "uid-vendor", email = "vendor@test.com", userId = 7L, role = Role.VENDOR)
+        val auth = UsernamePasswordAuthenticationToken(
+            principal,
+            null,
+            listOf(SimpleGrantedAuthority("ROLE_VENDOR"))
+        )
+
+        mockMvc.perform(
+            post("/api/vendor/menu-items")
+                .with(authentication(auth))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""{"name":"Koshary","price":80.00,"category":"Single Portions"}""")
+        )
+            .andExpect(status().isForbidden)
+    }
 }
