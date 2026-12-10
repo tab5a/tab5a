@@ -1,4 +1,4 @@
--- V10__create_vendor_applications_table.sql
+-- V7__create_vendor_applications_table.sql
 -- Vendor onboarding applications table (TAB-52 / VEND-01, VEND-03, VEND-04, ADM-04, ADM-05)
 
 CREATE TABLE IF NOT EXISTS vendor_applications (

@@ -1,4 +1,4 @@
--- V9__create_cart_tables.sql
+-- V15__create_cart_tables.sql
 -- Persistent customer cart tables for CART-01 (TAB-185)
 
 CREATE TABLE IF NOT EXISTS carts (
