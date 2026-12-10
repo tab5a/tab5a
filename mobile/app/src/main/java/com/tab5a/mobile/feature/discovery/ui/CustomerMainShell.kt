@@ -57,6 +57,8 @@ fun CustomerMainShell(
     onboardingViewModel: VendorOnboardingViewModel,
     customerHomeViewModel: CustomerHomeViewModel,
     kitchenDetailsViewModel: KitchenDetailsViewModel,
+    cartItemCount: Int = 0,
+    onOpenCartClick: () -> Unit = {},
     onBecomeVendorClick: () -> Unit,
     onEnterVendorMode: () -> Unit,
     onLogout: () -> Unit
@@ -162,6 +164,8 @@ fun CustomerMainShell(
                         RoleHomeScreen(
                             viewModel = authViewModel,
                             onboardingViewModel = onboardingViewModel,
+                            cartItemCount = cartItemCount,
+                            onOpenCartClick = onOpenCartClick,
                             onBecomeVendorClick = onBecomeVendorClick,
                             onEnterVendorMode = onEnterVendorMode,
                             onLogout = onLogout

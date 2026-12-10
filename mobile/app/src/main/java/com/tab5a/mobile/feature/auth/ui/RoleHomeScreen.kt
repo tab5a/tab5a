@@ -22,6 +22,9 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.automirrored.filled.ExitToApp
 import androidx.compose.material.icons.filled.LocationOn
+import androidx.compose.material.icons.filled.ShoppingCart
+import androidx.compose.material3.Badge
+import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
@@ -69,6 +72,8 @@ private val ProfileBadgeAmberText = Color(0xFF92400E)
 fun RoleHomeScreen(
     viewModel: AuthViewModel,
     onboardingViewModel: VendorOnboardingViewModel? = null,
+    cartItemCount: Int = 0,
+    onOpenCartClick: () -> Unit = {},
     onBecomeVendorClick: () -> Unit = {},
     onEnterVendorMode: () -> Unit = {},
     onLogout: () -> Unit
@@ -129,17 +134,36 @@ fun RoleHomeScreen(
                             }
                         }
 
-                        IconButton(
-                            onClick = {
-                                viewModel.logout()
-                                onLogout()
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            IconButton(onClick = onOpenCartClick) {
+                                BadgedBox(
+                                    badge = {
+                                        if (cartItemCount > 0) {
+                                            Badge(containerColor = HarissaRed) {
+                                                Text(text = "$cartItemCount")
+                                            }
+                                        }
+                                    }
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.ShoppingCart,
+                                        contentDescription = "Cart",
+                                        tint = Tab5aTextPrimary
+                                    )
+                                }
                             }
-                        ) {
-                            Icon(
-                                imageVector = Icons.AutoMirrored.Filled.ExitToApp,
-                                contentDescription = "Sign out",
-                                tint = Tab5aTextPrimary
-                            )
+                            IconButton(
+                                onClick = {
+                                    viewModel.logout()
+                                    onLogout()
+                                }
+                            ) {
+                                Icon(
+                                    imageVector = Icons.AutoMirrored.Filled.ExitToApp,
+                                    contentDescription = "Sign out",
+                                    tint = Tab5aTextPrimary
+                                )
+                            }
                         }
                     }
                 }
