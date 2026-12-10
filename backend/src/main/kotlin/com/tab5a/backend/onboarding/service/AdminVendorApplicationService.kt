@@ -44,7 +44,10 @@ class AdminVendorApplicationService(
         val spec = buildSpecification(status, neighborhood, category, search)
         val applicationPage = vendorApplicationRepository.findAll(spec, pageable)
 
-        val userIds = applicationPage.content.map { it.userId }.distinct()
+        val userIds = (
+            applicationPage.content.map { it.userId } +
+                applicationPage.content.mapNotNull { it.reviewedByAdminId }
+            ).distinct()
         val usersById = if (userIds.isEmpty()) {
             emptyMap()
         } else {
@@ -52,7 +55,8 @@ class AdminVendorApplicationService(
         }
 
         val summaries = applicationPage.content.map { app ->
-            AdminVendorApplicationSummaryDto.from(app, usersById[app.userId])
+            val reviewer = app.reviewedByAdminId?.let(usersById::get)
+            AdminVendorApplicationSummaryDto.from(app, usersById[app.userId], reviewer)
         }
 
         return AdminVendorApplicationPageResponse(

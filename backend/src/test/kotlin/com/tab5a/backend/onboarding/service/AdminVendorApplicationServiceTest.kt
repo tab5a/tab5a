@@ -150,6 +150,44 @@ class AdminVendorApplicationServiceTest {
     }
 
     @Test
+    fun `listApplications includes reviewer identity and timestamp for decided cards`() {
+        val pageable = PageRequest.of(0, 20)
+        val reviewedAt = Instant.parse("2026-12-02T12:00:00Z")
+        val approved = sampleApplication(
+            id = 42L,
+            userId = 10L,
+            status = VendorApplicationStatus.APPROVED,
+            reviewedByAdminId = 1L,
+            reviewedAt = reviewedAt
+        )
+        val pending = sampleApplication(id = 43L, userId = 10L)
+        val applicant = sampleUser(id = 10L, name = "Applicant")
+        val reviewer = sampleUser(id = 1L, role = Role.ADMIN, name = "Admin Lead")
+        every {
+            vendorApplicationRepository.findAll(any<Specification<VendorApplication>>(), pageable)
+        } returns PageImpl(listOf(approved, pending), pageable, 2L)
+        every { userRepository.findAllById(listOf(10L, 1L)) } returns listOf(applicant, reviewer)
+        every { vendorApplicationRepository.countByStatus(any()) } returns 0L
+
+        val result = adminVendorApplicationService.listApplications(
+            status = null,
+            neighborhood = null,
+            category = null,
+            search = null,
+            pageable = pageable
+        )
+
+        val approvedSummary = result.content.first()
+        assertEquals(1L, approvedSummary.reviewedByAdminId)
+        assertEquals("Admin Lead", approvedSummary.reviewedByAdminName)
+        assertEquals(reviewedAt, approvedSummary.reviewedAt)
+        assertNull(result.content.last().reviewedByAdminId)
+        assertNull(result.content.last().reviewedByAdminName)
+        assertNull(result.content.last().reviewedAt)
+        verify(exactly = 1) { userRepository.findAllById(listOf(10L, 1L)) }
+    }
+
+    @Test
     fun `listApplications skips user batch lookup when page is empty`() {
         val pageable = PageRequest.of(0, 20)
         every { vendorApplicationRepository.findAll(any<Specification<VendorApplication>>(), pageable) } returns
