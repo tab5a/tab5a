@@ -100,6 +100,16 @@ private val AdminDeclineBg = Color(0xFFFEE2E2)
 private val AdminPendingAmberBg = Color(0xFFFEF3C7)
 private val AdminPendingAmberText = Color(0xFFB45309)
 
+internal fun formatReviewerLabel(name: String?, adminId: Long?): String? {
+    val displayName = name?.takeIf { it.isNotBlank() }
+    return when {
+        displayName != null && adminId != null -> "$displayName (#$adminId)"
+        displayName != null -> displayName
+        adminId != null -> "Admin #$adminId"
+        else -> null
+    }
+}
+
 // vend-04 (TAB-56 / TAB-166): Mobile Admin Vendor Applications Queue & Detail Inspection Screen
 @Composable
 fun AdminVendorApplicationsScreen(
@@ -984,6 +994,11 @@ private fun AdminApplicationQueueCard(
 ) {
     val category = CulinaryCategoryOption.fromApiValue(item.primaryCategory)
     val isPending = item.status.equals(VendorApplicationStatuses.PENDING, ignoreCase = true)
+    val reviewerLabel = formatReviewerLabel(item.reviewedByAdminName, item.reviewedByAdminId)
+    val auditDetails = buildList {
+        reviewerLabel?.let { add("Reviewed by $it") }
+        item.reviewedAt?.takeIf { it.isNotBlank() }?.let { add(formatApplicationDate(it)) }
+    }.joinToString(" • ")
 
     Card(
         colors = CardDefaults.cardColors(containerColor = Color.White),
@@ -1124,6 +1139,33 @@ private fun AdminApplicationQueueCard(
                                 overflow = TextOverflow.Ellipsis
                             )
                         }
+                    }
+                }
+            }
+
+            if (!isPending && auditDetails.isNotBlank()) {
+                Surface(
+                    color = AdminEmeraldSoft,
+                    shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        Text(
+                            text = "ONBOARDING AUDIT LOG",
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.Bold,
+                            letterSpacing = 0.5.sp,
+                            color = AdminApproveGreen
+                        )
+                        Text(
+                            text = auditDetails,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Medium,
+                            color = Tab5aTextPrimary
+                        )
                     }
                 }
             }
@@ -1376,6 +1418,20 @@ private fun AdminVendorApplicationsPreview() {
                     primaryCategory = CulinaryCategoryOption.SAVORY_HOME_FEASTS.apiValue,
                     status = VendorApplicationStatuses.PENDING,
                     submittedAt = "2026-12-02T10:00:00Z"
+                ),
+                AdminVendorApplicationSummaryDto(
+                    applicationId = 9820,
+                    userId = 11,
+                    applicantName = "Mona Adel",
+                    applicantEmail = "mona@tab5a.com",
+                    kitchenName = "Mona's Alexandrian Kitchen",
+                    neighborhoodArea = "Gleem, Alexandria",
+                    primaryCategory = CulinaryCategoryOption.SAVORY_HOME_FEASTS.apiValue,
+                    status = VendorApplicationStatuses.APPROVED,
+                    submittedAt = "2026-12-01T10:00:00Z",
+                    reviewedAt = "2026-12-02T12:00:00Z",
+                    reviewedByAdminId = 7,
+                    reviewedByAdminName = "Admin Lead"
                 )
             )
         )
