@@ -209,6 +209,43 @@ class KitchenDiscoveryControllerTest {
     }
 
     @Test
+    fun `GET api kitchens id menu sends offer end time as UTC ISO-8601`() {
+        `when`(kitchenMenuService.getKitchenMenu(1L)).thenReturn(
+            KitchenMenuResponse(
+                kitchenId = 1L,
+                sections = listOf(
+                    MenuSectionResponse(
+                        key = "offers",
+                        title = "Offers",
+                        items = listOf(
+                            CustomerMenuItemResponse(
+                                id = 10L,
+                                name = "Om Ali",
+                                description = "",
+                                imageUrl = null,
+                                price = BigDecimal("90.00"),
+                                offerPrice = BigDecimal("70.00"),
+                                offerEndsAt = java.time.Instant.parse("2026-12-11T18:00:00Z"),
+                                isSoldOut = false,
+                                maxQuantityPerOrder = null,
+                                allergens = emptyList(),
+                                hasOptions = false,
+                                optionGroups = emptyList()
+                            )
+                        )
+                    )
+                )
+            )
+        )
+
+        mockMvc.perform(get("/api/kitchens/1/menu"))
+            .andExpect(status().isOk)
+            .andExpect(jsonPath("$.sections[0].key").value("offers"))
+            .andExpect(jsonPath("$.sections[0].items[0].offerPrice").value(70.0))
+            .andExpect(jsonPath("$.sections[0].items[0].offerEndsAt").value("2026-12-11T18:00:00Z"))
+    }
+
+    @Test
     fun `GET api kitchens id menu returns 404 for an unknown kitchen`() {
         `when`(kitchenMenuService.getKitchenMenu(99L))
             .thenThrow(ResponseStatusException(HttpStatus.NOT_FOUND, "Kitchen not found"))

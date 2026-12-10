@@ -234,6 +234,8 @@ private fun KitchenProfileContent(
     // list = profile, sticky tabs, then sections
     val layout = remember(sections) { MenuListLayout(sections, firstSectionIndex = 2) }
     var tabBarHeight by remember { mutableIntStateOf(0) }
+    // offer countdowns (KIT-04) tick with this
+    val now = rememberTickingNow()
 
     // the section under the tab bar is highlighted; at the very bottom the last one is
     val selectedSection by remember(layout) {
@@ -272,7 +274,8 @@ private fun KitchenProfileContent(
                     }
                 },
                 onTabBarHeight = { tabBarHeight = it },
-                onItemClick = onMenuItemClick
+                onItemClick = onMenuItemClick,
+                now = now
             )
             isMenuLoading -> item(key = "menu-loading") { MenuSkeleton() }
             menuErrorMessage != null -> item(key = "menu-error") {

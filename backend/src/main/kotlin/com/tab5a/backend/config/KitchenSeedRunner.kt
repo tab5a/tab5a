@@ -299,13 +299,16 @@ class KitchenSeedRunner(
         // fuller demo menus with options (KIT-02); also fills kitchens seeded before this existed
         val menuDishesAdded = seededVendors.sumOf { (vendorId, category) -> kitchenMenuSeeder.seedMenu(vendorId, category) }
         val photosAdded = seededVendors.sumOf { (vendorId, _) -> kitchenMenuSeeder.fillMissingPhotos(vendorId) }
+        // demo offers (KIT-04): refreshed when a kitchen has none active
+        val offersSet = seededVendors.sumOf { (vendorId, _) -> kitchenMenuSeeder.seedOffers(vendorId) }
         log.info(
-            "KitchenSeedRunner: added {} kitchens ({} menu items), backfilled {} kitchens, added {} menu dishes, {} dish photos",
+            "KitchenSeedRunner: added {} kitchens ({} menu items), backfilled {} kitchens, added {} menu dishes, {} dish photos, {} offers",
             newKitchens.size,
             newMenuItems.size,
             updatedKitchens.size,
             menuDishesAdded,
-            photosAdded
+            photosAdded,
+            offersSet
         )
     }
 
