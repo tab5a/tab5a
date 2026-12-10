@@ -1,0 +1,500 @@
+package com.tab5a.mobile.feature.kitchen.ui
+
+import android.content.ActivityNotFoundException
+import android.content.Intent
+import android.net.Uri
+import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Call
+import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.LocationOn
+import androidx.compose.material.icons.filled.MailOutline
+import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Star
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import coil.compose.AsyncImage
+import com.tab5a.mobile.core.network.CulinaryCategoryOption
+import com.tab5a.mobile.core.network.KitchenDetailsDto
+import com.tab5a.mobile.feature.kitchen.CustomerLocationProvider
+import com.tab5a.mobile.feature.kitchen.KitchenDetailsViewModel
+import com.tab5a.mobile.feature.kitchen.KitchenFormatters
+import com.tab5a.mobile.ui.theme.HarissaRed
+import com.tab5a.mobile.ui.theme.PotBrown
+import com.tab5a.mobile.ui.theme.SteamCream
+import com.tab5a.mobile.ui.theme.Tab5aBackground
+import com.tab5a.mobile.ui.theme.Tab5aBorder
+import com.tab5a.mobile.ui.theme.Tab5aFieldBackground
+import com.tab5a.mobile.ui.theme.Tab5aTextPrimary
+import com.tab5a.mobile.ui.theme.Tab5aTextSecondary
+import com.tab5a.mobile.ui.theme.TahiniIvory
+import kotlinx.coroutines.launch
+import java.util.Locale
+
+private val RatingAmber = Color(0xFFF59E0B)
+private val SkeletonGrey = Color(0xFFE5E7EB)
+
+/**
+ * Customer kitchen page (KIT-01 / TAB-180): profile header, stats, delivery chips and contact actions.
+ * Layout follows the Stitch kitchen page; colours follow the app theme.
+ */
+@Composable
+fun KitchenDetailsScreen(
+    kitchenId: Long,
+    viewModel: KitchenDetailsViewModel,
+    onBack: () -> Unit
+) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val uiState by viewModel.uiState.collectAsState()
+
+    val permissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestMultiplePermissions()
+    ) {
+        scope.launch {
+            viewModel.updateLocation(kitchenId, CustomerLocationProvider.currentLocation(context))
+        }
+    }
+
+    LaunchedEffect(kitchenId) {
+        // load right away; the delivery quote is refreshed once the location is ready (up to 6 s)
+        viewModel.open(kitchenId)
+        when {
+            CustomerLocationProvider.hasPermission(context) ->
+                viewModel.updateLocation(kitchenId, CustomerLocationProvider.currentLocation(context))
+
+            !CustomerLocationProvider.permissionPromptShown -> {
+                CustomerLocationProvider.permissionPromptShown = true
+                permissionLauncher.launch(CustomerLocationProvider.permissions)
+            }
+        }
+    }
+
+    // only use state that belongs to this kitchen; anything else (e.g. a previous kitchen's error) shows the skeleton
+    val state = uiState.takeIf { it.kitchenId == kitchenId }
+    val details = state?.details
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Tab5aBackground)
+    ) {
+        KitchenTopBar(title = details?.name.orEmpty(), onBack = onBack)
+
+        when {
+            state?.isNotFound == true -> KitchenNotFound(onBack = onBack)
+            details != null -> KitchenProfileContent(details = details)
+            state?.errorMessage != null -> KitchenLoadError(
+                message = state.errorMessage,
+                onRetry = viewModel::retry
+            )
+            else -> KitchenProfileSkeleton()
+        }
+    }
+}
+
+@Composable
+private fun KitchenTopBar(title: String, onBack: () -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(Tab5aBackground)
+            .padding(horizontal = 12.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        Surface(shape = CircleShape, color = Tab5aFieldBackground, modifier = Modifier.size(40.dp)) {
+            IconButton(onClick = onBack) {
+                Icon(
+                    imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                    contentDescription = "Back",
+                    tint = Tab5aTextPrimary
+                )
+            }
+        }
+        Text(
+            text = title,
+            fontSize = 18.sp,
+            fontWeight = FontWeight.Bold,
+            color = Tab5aTextPrimary,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
+    }
+}
+
+@Composable
+private fun KitchenProfileContent(details: KitchenDetailsDto) {
+    // LazyColumn so the menu (KIT-02) can be appended below the profile header.
+    LazyColumn(modifier = Modifier.fillMaxSize()) {
+        item(key = "profile") {
+            Column(
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp)
+            ) {
+                AvatarAndStats(details)
+                KitchenIdentity(details)
+                InfoChips(details)
+                ContactActions(details)
+                Spacer(modifier = Modifier.height(8.dp))
+            }
+        }
+    }
+}
+
+@Composable
+private fun AvatarAndStats(details: KitchenDetailsDto) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(16.dp)
+    ) {
+        Box(
+            modifier = Modifier
+                .size(80.dp)
+                .clip(CircleShape)
+                .background(Brush.linearGradient(listOf(SteamCream, HarissaRed)))
+                .padding(3.dp)
+                .clip(CircleShape)
+                .background(Color.White)
+                .padding(2.dp)
+                .clip(CircleShape)
+                .background(TahiniIvory),
+            contentAlignment = Alignment.Center
+        ) {
+            Text(
+                text = details.name.take(1).uppercase(Locale.getDefault()),
+                fontSize = 28.sp,
+                fontWeight = FontWeight.Bold,
+                color = HarissaRed
+            )
+            if (!details.imageUrl.isNullOrBlank()) {
+                AsyncImage(
+                    model = details.imageUrl,
+                    contentDescription = details.name,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .clip(CircleShape)
+                )
+            }
+        }
+
+        Row(modifier = Modifier.weight(1f)) {
+            StatColumn(
+                value = KitchenFormatters.compactCount(details.dishCount),
+                label = "Dishes",
+                modifier = Modifier.weight(1f)
+            )
+            StatColumn(
+                value = KitchenFormatters.compactCount(details.followerCount.toLong()),
+                label = "Followers",
+                modifier = Modifier.weight(1f)
+            )
+            StatColumn(
+                value = KitchenFormatters.rating(details.rating),
+                label = "(${KitchenFormatters.compactCount(details.ratingCount.toLong())})",
+                leadingIcon = Icons.Default.Star,
+                modifier = Modifier.weight(1f)
+            )
+        }
+    }
+}
+
+@Composable
+private fun StatColumn(
+    value: String,
+    label: String,
+    modifier: Modifier = Modifier,
+    leadingIcon: ImageVector? = null
+) {
+    Column(modifier = modifier, horizontalAlignment = Alignment.CenterHorizontally) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            if (leadingIcon != null) {
+                Icon(
+                    imageVector = leadingIcon,
+                    contentDescription = null,
+                    tint = RatingAmber,
+                    modifier = Modifier.size(16.dp)
+                )
+                Spacer(modifier = Modifier.width(2.dp))
+            }
+            Text(text = value, fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Tab5aTextPrimary)
+        }
+        Text(text = label, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = Tab5aTextSecondary)
+    }
+}
+
+@Composable
+private fun KitchenIdentity(details: KitchenDetailsDto) {
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Text(
+                text = details.name,
+                fontSize = 15.sp,
+                fontWeight = FontWeight.Bold,
+                color = Tab5aTextPrimary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f, fill = false)
+            )
+            Surface(color = SteamCream.copy(alpha = 0.6f), shape = RoundedCornerShape(50)) {
+                Text(
+                    text = CulinaryCategoryOption.fromApiValue(details.primaryCategory).title,
+                    fontSize = 10.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = PotBrown,
+                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                )
+            }
+        }
+        if (!details.bio.isNullOrBlank()) {
+            Text(text = details.bio, fontSize = 14.sp, lineHeight = 20.sp, color = Tab5aTextSecondary)
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun InfoChips(details: KitchenDetailsDto) {
+    FlowRow(
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp)
+    ) {
+        InfoChip(
+            text = KitchenFormatters.areaChip(details.neighborhoodArea, details.delivery),
+            icon = Icons.Default.LocationOn,
+            containerColor = Tab5aFieldBackground,
+            contentColor = Tab5aTextSecondary
+        )
+        InfoChip(
+            text = KitchenFormatters.deliveryChip(details.delivery),
+            icon = null,
+            containerColor = if (details.delivery.outOfRange) Tab5aFieldBackground else TahiniIvory,
+            contentColor = if (details.delivery.outOfRange) Tab5aTextSecondary else PotBrown
+        )
+    }
+}
+
+@Composable
+private fun InfoChip(text: String, icon: ImageVector?, containerColor: Color, contentColor: Color) {
+    Surface(color = containerColor, shape = RoundedCornerShape(50)) {
+        Row(
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            if (icon != null) {
+                Icon(imageVector = icon, contentDescription = null, tint = HarissaRed, modifier = Modifier.size(15.dp))
+            }
+            Text(text = text, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = contentColor)
+        }
+    }
+}
+
+@Composable
+private fun ContactActions(details: KitchenDetailsDto) {
+    val context = LocalContext.current
+    val comingSoon = { Toast.makeText(context, "Coming soon", Toast.LENGTH_SHORT).show() }
+
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        Button(
+            onClick = {
+                val intent = Intent(Intent.ACTION_DIAL, Uri.parse("tel:${details.phoneNumber}"))
+                try {
+                    context.startActivity(intent)
+                } catch (e: ActivityNotFoundException) {
+                    Toast.makeText(context, "No phone app found", Toast.LENGTH_SHORT).show()
+                }
+            },
+            colors = ButtonDefaults.buttonColors(containerColor = HarissaRed, contentColor = Color.White),
+            shape = RoundedCornerShape(50),
+            modifier = Modifier
+                .weight(1f)
+                .height(48.dp)
+        ) {
+            Icon(imageVector = Icons.Default.Call, contentDescription = null, modifier = Modifier.size(18.dp))
+            Spacer(modifier = Modifier.width(6.dp))
+            Text(text = "Call to Order", fontWeight = FontWeight.Bold)
+        }
+
+        // Follow and chat arrive with the community feature; shown muted until then.
+        OutlinedButton(
+            onClick = comingSoon,
+            shape = RoundedCornerShape(50),
+            border = BorderStroke(1.dp, Tab5aBorder),
+            colors = ButtonDefaults.outlinedButtonColors(contentColor = Tab5aTextSecondary),
+            modifier = Modifier
+                .weight(1f)
+                .height(48.dp)
+        ) {
+            Icon(imageVector = Icons.Default.Add, contentDescription = null, modifier = Modifier.size(18.dp))
+            Spacer(modifier = Modifier.width(4.dp))
+            Text(text = "Follow", fontWeight = FontWeight.SemiBold)
+        }
+
+        Surface(
+            onClick = comingSoon,
+            shape = CircleShape,
+            color = Color.Transparent,
+            modifier = Modifier
+                .size(48.dp)
+                .border(1.dp, Tab5aBorder, CircleShape)
+        ) {
+            Box(contentAlignment = Alignment.Center) {
+                Icon(
+                    imageVector = Icons.Default.MailOutline,
+                    contentDescription = "Message kitchen (coming soon)",
+                    tint = Tab5aTextSecondary,
+                    modifier = Modifier.size(20.dp)
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun KitchenProfileSkeleton() {
+    Column(
+        modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp)
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+            Box(
+                modifier = Modifier
+                    .size(80.dp)
+                    .clip(CircleShape)
+                    .background(SkeletonGrey)
+            )
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.weight(1f)) {
+                SkeletonLine(widthFraction = 1f, height = 20)
+                SkeletonLine(widthFraction = 0.7f, height = 12)
+            }
+        }
+        SkeletonLine(widthFraction = 0.5f, height = 16)
+        SkeletonLine(widthFraction = 0.9f, height = 14)
+        SkeletonLine(widthFraction = 0.6f, height = 24)
+        SkeletonLine(widthFraction = 1f, height = 48)
+    }
+}
+
+@Composable
+private fun SkeletonLine(widthFraction: Float, height: Int) {
+    Box(
+        modifier = Modifier
+            .fillMaxWidth(widthFraction)
+            .height(height.dp)
+            .clip(RoundedCornerShape(8.dp))
+            .background(SkeletonGrey)
+    )
+}
+
+@Composable
+private fun KitchenLoadError(message: String, onRetry: () -> Unit) {
+    CenteredMessage(
+        title = "Something went wrong",
+        message = message,
+        actionLabel = "Retry",
+        actionIcon = Icons.Default.Refresh,
+        onAction = onRetry
+    )
+}
+
+@Composable
+private fun KitchenNotFound(onBack: () -> Unit) {
+    CenteredMessage(
+        title = "Kitchen not found",
+        message = "This kitchen isn't available anymore.",
+        actionLabel = "Back to Home",
+        actionIcon = null,
+        onAction = onBack
+    )
+}
+
+@Composable
+private fun CenteredMessage(
+    title: String,
+    message: String,
+    actionLabel: String,
+    actionIcon: ImageVector?,
+    onAction: () -> Unit
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(32.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center
+    ) {
+        Icon(imageVector = Icons.Default.Info, contentDescription = null, tint = HarissaRed, modifier = Modifier.size(44.dp))
+        Spacer(modifier = Modifier.height(12.dp))
+        Text(text = title, fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Tab5aTextPrimary)
+        Spacer(modifier = Modifier.height(4.dp))
+        Text(text = message, fontSize = 14.sp, color = Tab5aTextSecondary, textAlign = TextAlign.Center)
+        Spacer(modifier = Modifier.height(16.dp))
+        Button(
+            onClick = onAction,
+            colors = ButtonDefaults.buttonColors(containerColor = HarissaRed, contentColor = Color.White),
+            shape = RoundedCornerShape(50)
+        ) {
+            if (actionIcon != null) {
+                Icon(imageVector = actionIcon, contentDescription = null, modifier = Modifier.size(18.dp))
+                Spacer(modifier = Modifier.width(6.dp))
+            }
+            Text(text = actionLabel, fontWeight = FontWeight.Bold)
+        }
+    }
+}

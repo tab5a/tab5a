@@ -28,6 +28,25 @@ class Kitchen(
     @Column(name = "neighborhood_area", nullable = false, length = 100)
     var neighborhoodArea: String,
 
+    // Private kitchen location: used only to compute delivery quotes, never exposed to customers.
+    @Column(precision = 9, scale = 6)
+    var latitude: BigDecimal? = null,
+
+    @Column(precision = 9, scale = 6)
+    var longitude: BigDecimal? = null,
+
+    @Column(name = "base_delivery_fee", nullable = false, precision = 10, scale = 2)
+    var baseDeliveryFee: BigDecimal = BigDecimal("15.00"),
+
+    @Column(name = "delivery_fee_per_km", nullable = false, precision = 10, scale = 2)
+    var deliveryFeePerKm: BigDecimal = BigDecimal("5.00"),
+
+    @Column(name = "prep_time_minutes", nullable = false)
+    var prepTimeMinutes: Int = 30,
+
+    @Column(name = "max_delivery_km", nullable = false, precision = 5, scale = 2)
+    var maxDeliveryKm: BigDecimal = BigDecimal("10.00"),
+
     @Column(name = "primary_category", nullable = false, length = 40)
     var primaryCategory: String,
 
