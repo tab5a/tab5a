@@ -18,6 +18,8 @@ import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Assert.assertFalse
 import org.junit.Before
 import org.junit.Test
 
@@ -117,5 +119,70 @@ class CartViewModelTest {
 
         assertNotNull(viewModel.uiState.value.batchLimitError)
         coVerify(exactly = 0) { repository.updateItemQuantity(any(), any()) }
+    }
+
+    @Test
+    fun `addItem sends the chosen options and reports when the dish is in the cart`() = runTest {
+        coEvery { repository.addItem(10L, 2, false, listOf(3L, 7L)) } returns sampleCart()
+        val viewModel = CartViewModel(repository)
+        var added = false
+
+        viewModel.addItem(10L, 2, optionIds = listOf(3L, 7L), onAdded = { added = true })
+        advanceUntilIdle()
+
+        assertTrue(added)
+        assertEquals(2, viewModel.uiState.value.cart.itemCount)
+        coVerify(exactly = 1) { repository.addItem(10L, 2, false, listOf(3L, 7L)) }
+    }
+
+    @Test
+    fun `a dish from another kitchen is added with its options only after Start a new cart`() = runTest {
+        coEvery { repository.addItem(11L, 1, false, listOf(3L)) } throws
+            DifferentKitchenException(20L, "Mama's Kitchen", "Your cart already has items from Mama's Kitchen.")
+        coEvery { repository.addItem(11L, 1, true, listOf(3L)) } returns sampleCart()
+        val viewModel = CartViewModel(repository)
+        var added = 0
+
+        viewModel.addItem(11L, 1, optionIds = listOf(3L), onAdded = { added++ })
+        advanceUntilIdle()
+        assertEquals(0, added)
+        assertEquals(listOf(3L), viewModel.uiState.value.pendingReplacement?.optionIds)
+
+        viewModel.confirmReplaceKitchenCart()
+        advanceUntilIdle()
+
+        assertEquals(1, added)
+        assertNull(viewModel.uiState.value.pendingReplacement)
+        coVerify(exactly = 1) { repository.addItem(11L, 1, true, listOf(3L)) }
+    }
+
+    @Test
+    fun `keeping the current cart never reports the dish as added`() = runTest {
+        coEvery { repository.addItem(11L, 1, false, emptyList()) } throws
+            DifferentKitchenException(20L, "Mama's Kitchen", "Your cart already has items from Mama's Kitchen.")
+        val viewModel = CartViewModel(repository)
+        var added = false
+
+        viewModel.addItem(11L, 1, onAdded = { added = true })
+        advanceUntilIdle()
+        viewModel.dismissReplaceKitchenModal()
+        viewModel.confirmReplaceKitchenCart() // nothing pending any more
+        advanceUntilIdle()
+
+        assertFalse(added)
+        coVerify(exactly = 0) { repository.addItem(11L, 1, true, any()) }
+    }
+
+    @Test
+    fun `a failed add keeps the dish page open and shows the message`() = runTest {
+        coEvery { repository.addItem(10L, 4, false, emptyList()) } throws RuntimeException("Only 3 portions per order allowed for Mahshi Tray")
+        val viewModel = CartViewModel(repository)
+        var added = false
+
+        viewModel.addItem(10L, 4, onAdded = { added = true })
+        advanceUntilIdle()
+
+        assertFalse(added)
+        assertEquals("Only 3 portions per order allowed for Mahshi Tray", viewModel.uiState.value.batchLimitError)
     }
 }

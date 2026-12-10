@@ -76,6 +76,7 @@ fun ItemOptionsPage(
     item: CustomerMenuItemDto,
     onClose: () -> Unit,
     onAddToCart: (CartSelection) -> Unit,
+    isAddingToCart: Boolean = false,
     modifier: Modifier = Modifier
 ) {
     var selection by rememberSaveable(item.id, stateSaver = selectionSaver(item)) { mutableStateOf(ItemSelection(item)) }
@@ -119,6 +120,7 @@ fun ItemOptionsPage(
         AddToCartBar(
             selection = selection,
             onQuantityChange = { selection = it },
+            isAdding = isAddingToCart,
             onAddToCart = { selection.toCartSelection()?.let(onAddToCart) }
         )
     }
@@ -130,7 +132,8 @@ fun ItemOptionsPage(
 fun ItemBottomSheet(
     item: CustomerMenuItemDto,
     onDismiss: () -> Unit,
-    onAddToCart: (CartSelection) -> Unit
+    onAddToCart: (CartSelection) -> Unit,
+    isAddingToCart: Boolean = false
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     var selection by rememberSaveable(item.id, stateSaver = selectionSaver(item)) { mutableStateOf(ItemSelection(item)) }
@@ -152,6 +155,7 @@ fun ItemBottomSheet(
             AddToCartBar(
                 selection = selection,
                 onQuantityChange = { selection = it },
+                isAdding = isAddingToCart,
                 onAddToCart = { selection.toCartSelection()?.let(onAddToCart) }
             )
         }
@@ -324,6 +328,7 @@ private fun RequiredBadge(satisfied: Boolean) {
 private fun AddToCartBar(
     selection: ItemSelection,
     onQuantityChange: (ItemSelection) -> Unit,
+    isAdding: Boolean = false,
     onAddToCart: () -> Unit
 ) {
     Surface(color = Color.White, shadowElevation = 8.dp) {
@@ -350,14 +355,14 @@ private fun AddToCartBar(
                 )
                 Button(
                     onClick = onAddToCart,
-                    enabled = selection.isValid,
+                    enabled = selection.isValid && !isAdding,
                     shape = RoundedCornerShape(50),
                     colors = ButtonDefaults.buttonColors(containerColor = HarissaRed, contentColor = Color.White),
                     modifier = Modifier
                         .weight(1f)
                         .height(50.dp)
                 ) {
-                    Text(text = "Add to cart", fontWeight = FontWeight.Bold)
+                    Text(text = if (isAdding) "Adding..." else "Add to cart", fontWeight = FontWeight.Bold)
                     Spacer(modifier = Modifier.width(8.dp))
                     Text(text = KitchenFormatters.money(selection.total), fontWeight = FontWeight.Bold)
                 }

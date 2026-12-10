@@ -11,7 +11,9 @@ import retrofit2.http.Path
 data class AddCartItemRequestDto(
     val menuItemId: Long,
     val quantity: Int = 1,
-    val replaceExistingCart: Boolean = false
+    val replaceExistingCart: Boolean = false,
+    // CART-06: options picked on the dish page
+    val optionIds: List<Long> = emptyList()
 )
 
 data class UpdateCartItemQuantityRequestDto(
@@ -29,7 +31,16 @@ data class CartItemDto(
     val maxQuantityPerOrder: Int? = null,
     val isSoldOut: Boolean = false,
     val isAvailable: Boolean = true,
-    val imageKey: String? = null
+    val imageKey: String? = null,
+    // CART-06: options on this line (unitPrice already includes their extras); null from older servers
+    val options: List<CartItemOptionDto>? = null
+)
+
+data class CartItemOptionDto(
+    val id: Long,
+    val name: String,
+    val groupName: String = "",
+    val extraPrice: Double = 0.0
 )
 
 data class CartDto(

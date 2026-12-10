@@ -7,7 +7,9 @@ data class AddCartItemRequest(
     val menuItemId: Long,
     @field:Min(value = 1, message = "Quantity must be at least 1")
     val quantity: Int = 1,
-    val replaceExistingCart: Boolean = false
+    val replaceExistingCart: Boolean = false,
+    // CART-06: options picked on the dish page; checked against the dish's option groups
+    val optionIds: List<Long> = emptyList()
 )
 
 data class UpdateCartItemQuantityRequest(
@@ -25,7 +27,16 @@ data class CartItemResponse(
     val maxQuantityPerOrder: Int?,
     val isSoldOut: Boolean,
     val isAvailable: Boolean,
-    val imageKey: String?
+    val imageKey: String?,
+    // CART-06: the options on this line; unitPrice already includes their extras
+    val options: List<CartItemOptionResponse> = emptyList()
+)
+
+data class CartItemOptionResponse(
+    val id: Long,
+    val name: String,
+    val groupName: String,
+    val extraPrice: BigDecimal
 )
 
 data class CartResponse(

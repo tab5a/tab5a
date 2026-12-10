@@ -1,14 +1,21 @@
 package com.tab5a.backend.cart.service
 
 import com.tab5a.backend.cart.dto.AddCartItemRequest
+import com.tab5a.backend.cart.dto.CartItemOptionResponse
 import com.tab5a.backend.cart.dto.CartItemResponse
 import com.tab5a.backend.cart.dto.CartResponse
 import com.tab5a.backend.cart.model.Cart
 import com.tab5a.backend.cart.model.CartItem
+import com.tab5a.backend.cart.model.optionsKeyOf
 import com.tab5a.backend.cart.repository.CartItemRepository
 import com.tab5a.backend.cart.repository.CartRepository
+import com.tab5a.backend.discovery.service.MenuOffers
 import com.tab5a.backend.identity.repository.UserRepository
 import com.tab5a.backend.menu.model.MenuItem
+import com.tab5a.backend.menu.model.MenuItemOption
+import com.tab5a.backend.menu.model.MenuItemOptionGroup
+import com.tab5a.backend.menu.repository.MenuItemOptionGroupRepository
+import com.tab5a.backend.menu.repository.MenuItemOptionRepository
 import com.tab5a.backend.menu.repository.MenuItemRepository
 import com.tab5a.backend.onboarding.model.VendorApplicationStatus
 import com.tab5a.backend.onboarding.repository.VendorApplicationRepository
@@ -17,6 +24,7 @@ import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 import org.springframework.web.server.ResponseStatusException
 import java.math.BigDecimal
+import java.time.Clock
 import java.time.Instant
 
 class DifferentKitchenCartException(
@@ -32,7 +40,11 @@ class CartService(
     private val cartItemRepository: CartItemRepository,
     private val menuItemRepository: MenuItemRepository,
     private val vendorApplicationRepository: VendorApplicationRepository,
-    private val userRepository: UserRepository
+    private val userRepository: UserRepository,
+    private val optionGroupRepository: MenuItemOptionGroupRepository,
+    private val optionRepository: MenuItemOptionRepository,
+    // offer prices are checked against UTC "now"; tests pass a fixed clock
+    private val clock: Clock = Clock.systemUTC()
 ) {
 
     @Transactional(readOnly = true)
@@ -54,6 +66,8 @@ class CartService(
             }
 
         validateMenuItemOrderable(menuItem)
+        val chosenOptions = resolveOptions(menuItem, request.optionIds)
+        val optionsKey = optionsKeyOf(chosenOptions.map { it.id })
 
         var cart = cartRepository.findByUserId(userId)
         if (cart != null && cart.items.isNotEmpty() && cart.vendorId != menuItem.vendorId) {
@@ -73,22 +87,26 @@ class CartService(
             cart.vendorId = menuItem.vendorId
         }
 
-        val existingItem = cart.items.firstOrNull { it.menuItemId == menuItem.id }
+        // same dish + same options adds to that line; other options make a new line
+        val existingItem = cart.items.firstOrNull { it.menuItemId == menuItem.id && it.optionsKey == optionsKey }
         val newQuantity = (existingItem?.quantity ?: 0) + request.quantity
-        validateBatchCapacity(menuItem, newQuantity)
+        validateBatchCapacity(menuItem, quantityOfDishInOtherLines(cart, menuItem.id, existingItem) + newQuantity)
 
         val now = Instant.now()
+        val unitPrice = unitPriceOf(menuItem, chosenOptions, clock.instant())
         if (existingItem != null) {
             existingItem.quantity = newQuantity
-            existingItem.unitPrice = menuItem.price
+            existingItem.unitPrice = unitPrice
             existingItem.updatedAt = now
         } else {
             cart.items.add(
                 CartItem(
                     cart = cart,
                     menuItemId = menuItem.id,
+                    optionIds = chosenOptions.map { it.id }.toMutableSet(),
+                    optionsKey = optionsKey,
                     quantity = newQuantity,
-                    unitPrice = menuItem.price,
+                    unitPrice = unitPrice,
                     createdAt = now,
                     updatedAt = now
                 )
@@ -116,11 +134,12 @@ class CartService(
             }
 
         validateMenuItemOrderable(menuItem)
-        validateBatchCapacity(menuItem, quantity)
+        validateBatchCapacity(menuItem, quantityOfDishInOtherLines(cart, menuItem.id, cartItem) + quantity)
 
         val now = Instant.now()
+        val options = optionRepository.findAllById(cartItem.optionIds)
         cartItem.quantity = quantity
-        cartItem.unitPrice = menuItem.price
+        cartItem.unitPrice = unitPriceOf(menuItem, options, clock.instant())
         cartItem.updatedAt = now
         cart.updatedAt = now
 
@@ -161,6 +180,53 @@ class CartService(
         }
     }
 
+    /**
+     * The options picked for [menuItem], checked against its option groups: every id must belong to
+     * the dish, each group gets at least its minimum (one for a required group) and at most its maximum.
+     */
+    private fun resolveOptions(menuItem: MenuItem, optionIds: List<Long>): List<MenuItemOption> {
+        if (optionIds.size != optionIds.toSet().size) {
+            throw badRequest("Each option can only be picked once")
+        }
+        val groups = optionGroupRepository.findAllByMenuItemIdInOrderBySortOrderAscIdAsc(listOf(menuItem.id))
+        val optionsById = if (groups.isEmpty()) {
+            emptyMap()
+        } else {
+            optionRepository.findAllByGroupIdInOrderBySortOrderAscIdAsc(groups.map { it.id }).associateBy { it.id }
+        }
+        if (optionIds.any { it !in optionsById }) {
+            throw badRequest("Some options aren't available for ${menuItem.name}")
+        }
+        val chosen = optionIds.map { optionsById.getValue(it) }
+        groups.forEach { group -> checkGroupCount(group, chosen.count { it.groupId == group.id }) }
+        return chosen
+    }
+
+    private fun checkGroupCount(group: MenuItemOptionGroup, picked: Int) {
+        val min = if (group.isRequired) maxOf(group.minSelect, 1) else group.minSelect
+        if (picked < min) {
+            throw badRequest(if (min == 1) "Choose an option for ${group.name}" else "Choose at least $min for ${group.name}")
+        }
+        if (picked > group.maxSelect) {
+            throw badRequest(
+                if (group.maxSelect == 1) "Choose only one option for ${group.name}"
+                else "Choose up to ${group.maxSelect} for ${group.name}"
+            )
+        }
+    }
+
+    private fun badRequest(message: String) = ResponseStatusException(HttpStatus.BAD_REQUEST, message)
+
+    /** The dish's portions on the cart's other lines (the per-order limit counts every line of the dish). */
+    private fun quantityOfDishInOtherLines(cart: Cart, menuItemId: Long, line: CartItem?): Int =
+        cart.items.filter { it.menuItemId == menuItemId && it !== line }.sumOf { it.quantity }
+
+    /** One portion: the active offer price (or the normal price) plus the extras of the chosen options. */
+    private fun unitPriceOf(menuItem: MenuItem, options: Collection<MenuItemOption>, now: Instant): BigDecimal {
+        val base = MenuOffers.activeOffer(menuItem, now)?.price ?: menuItem.price
+        return options.fold(base) { total, option -> total.add(option.extraPrice) }
+    }
+
     private fun validateBatchCapacity(menuItem: MenuItem, requestedQuantity: Int) {
         val max = menuItem.maxQuantityPerOrder ?: return
         if (requestedQuantity > max) {
@@ -174,10 +240,21 @@ class CartService(
     private fun toResponse(cart: Cart): CartResponse {
         val menuItemsById = menuItemRepository.findAllById(cart.items.map { it.menuItemId })
             .associateBy { it.id }
+        // options and their groups for every line, in menu order; deleted options simply drop off
+        val pickedIds = cart.items.flatMap { it.optionIds }.toSet()
+        val options = if (pickedIds.isEmpty()) emptyList() else optionRepository.findAllById(pickedIds)
+        val groupsById = if (options.isEmpty()) emptyMap() else optionGroupRepository
+            .findAllById(options.map { it.groupId }.toSet()).associateBy { it.id }
+        val optionsById = options.sortedWith(
+            compareBy<MenuItemOption>({ groupsById[it.groupId]?.sortOrder ?: 0 }, { it.groupId }, { it.sortOrder }, { it.id })
+        ).associateBy { it.id }
+        val now = clock.instant()
 
         val itemResponses = cart.items.map { item ->
             val menuItem = menuItemsById[item.menuItemId]
-            val unitPrice = menuItem?.price ?: item.unitPrice
+            val lineOptions = optionsById.values.filter { it.id in item.optionIds }
+            // re-priced on every read, so an offer that has ended goes back to the normal price
+            val unitPrice = menuItem?.let { unitPriceOf(it, lineOptions, now) } ?: item.unitPrice
             val lineTotal = unitPrice.multiply(BigDecimal(item.quantity))
             val isDeleted = menuItem?.deletedAt != null
             val isAvailable = menuItem?.isAvailable == true && !isDeleted
@@ -193,7 +270,15 @@ class CartService(
                 maxQuantityPerOrder = menuItem?.maxQuantityPerOrder,
                 isSoldOut = isSoldOut,
                 isAvailable = isAvailable,
-                imageKey = menuItem?.imageKey
+                imageKey = menuItem?.imageKey,
+                options = lineOptions.map { option ->
+                    CartItemOptionResponse(
+                        id = option.id,
+                        name = option.name,
+                        groupName = groupsById[option.groupId]?.name.orEmpty(),
+                        extraPrice = option.extraPrice
+                    )
+                }
             )
         }
 
