@@ -1,6 +1,8 @@
 package com.tab5a.backend.cart.model
 
+import jakarta.persistence.CollectionTable
 import jakarta.persistence.Column
+import jakarta.persistence.ElementCollection
 import jakarta.persistence.Entity
 import jakarta.persistence.FetchType
 import jakarta.persistence.GeneratedValue
@@ -26,6 +28,16 @@ class CartItem(
     @Column(name = "menu_item_id", nullable = false)
     val menuItemId: Long,
 
+    // CART-06: the options picked for this line; the same dish with other options is another line
+    @ElementCollection(fetch = FetchType.EAGER)
+    @CollectionTable(name = "cart_item_options", joinColumns = [JoinColumn(name = "cart_item_id")])
+    @Column(name = "option_id", nullable = false)
+    val optionIds: MutableSet<Long> = mutableSetOf(),
+
+    // sorted option ids ("3,7", "" for none); unique per cart and dish
+    @Column(name = "options_key", nullable = false)
+    val optionsKey: String = optionsKeyOf(optionIds),
+
     @Column(nullable = false)
     var quantity: Int,
 
@@ -38,3 +50,6 @@ class CartItem(
     @Column(name = "updated_at", nullable = false)
     var updatedAt: Instant = Instant.now()
 )
+
+/** The line key for a set of options: sorted ids joined by commas, "" for none. */
+fun optionsKeyOf(optionIds: Collection<Long>): String = optionIds.sorted().joinToString(",")

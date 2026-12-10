@@ -217,13 +217,12 @@ class MainActivity : ComponentActivity() {
                         onBackClick = { showCart = false }
                     )
                 } else {
-                    val cartState by cartViewModel.uiState.collectAsState()
                     CustomerMainShell(
                         authViewModel = authViewModel,
                         onboardingViewModel = vendorOnboardingViewModel,
                         customerHomeViewModel = customerHomeViewModel,
                         kitchenDetailsViewModel = kitchenDetailsViewModel,
-                        cartItemCount = cartState.cart.itemCount,
+                        cartViewModel = cartViewModel,
                         onOpenCartClick = { showCart = true },
                         onBecomeVendorClick = {
                             vendorOnboardingViewModel.clearMessages()

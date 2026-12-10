@@ -565,7 +565,18 @@ private fun CartItemRowCard(
                     }
                 }
 
-                if (item.description.isNotBlank()) {
+                // CART-06: the options picked on the dish page, e.g. "Large, Rice"
+                val optionsText = item.optionsLabel()
+                if (optionsText.isNotEmpty()) {
+                    Text(
+                        text = optionsText,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = Tab5aTextPrimary,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                } else if (item.description.isNotBlank()) {
                     Text(
                         text = item.description,
                         fontSize = 12.sp,
@@ -760,3 +771,6 @@ private fun CartCheckoutFooter(
         }
     }
 }
+
+/** The line's options in menu order, e.g. "Large, Rice"; empty when none were picked (CART-06). */
+internal fun CartItemDto.optionsLabel(): String = options.orEmpty().joinToString(", ") { it.name }
