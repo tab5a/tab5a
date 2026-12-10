@@ -144,4 +144,79 @@ class KitchenDetailsViewModelTest {
         advanceUntilIdle()
         assertEquals(8L, viewModel.uiState.value.details?.id)
     }
+
+    @Test
+    fun `a failed kitchen does not leak into the next one and retry reloads the new kitchen`() = runTest(testDispatcher) {
+        // review: A fails, user opens B -> B must not show A's error, and Retry must load B
+        coEvery { repository.getKitchenDetails(7L, null, null) } throws httpError(404)
+        coEvery { repository.getKitchenDetails(8L, null, null) } throws IOException("offline")
+        val viewModel = KitchenDetailsViewModel(repository)
+
+        viewModel.open(7L)
+        advanceUntilIdle()
+        assertTrue(viewModel.uiState.value.isNotFound)
+
+        viewModel.open(8L)
+        val opening = viewModel.uiState.value
+        assertEquals(8L, opening.kitchenId)
+        assertFalse(opening.isNotFound)
+        assertNull(opening.errorMessage)
+        advanceUntilIdle()
+
+        coEvery { repository.getKitchenDetails(8L, null, null) } returns details(8L)
+        viewModel.retry()
+        advanceUntilIdle()
+        assertEquals(8L, viewModel.uiState.value.details?.id)
+        // A was loaded once (the original open) and never again
+        coVerify(exactly = 1) { repository.getKitchenDetails(7L, null, null) }
+    }
+
+    @Test
+    fun `location arriving later refreshes the quote and keeps the profile meanwhile`() = runTest(testDispatcher) {
+        coEvery { repository.getKitchenDetails(7L, null, null) } returns details()
+        coEvery { repository.getKitchenDetails(7L, 31.2, 29.9) } returns details()
+        val viewModel = KitchenDetailsViewModel(repository)
+
+        viewModel.open(7L)
+        advanceUntilIdle()
+
+        viewModel.updateLocation(7L, CustomerLocation(31.2, 29.9))
+        assertNotNull(viewModel.uiState.value.details)
+        advanceUntilIdle()
+
+        coVerify { repository.getKitchenDetails(7L, 31.2, 29.9) }
+        assertNotNull(viewModel.uiState.value.details)
+    }
+
+    @Test
+    fun `the same or no location does not reload`() = runTest(testDispatcher) {
+        coEvery { repository.getKitchenDetails(7L, 31.2, 29.9) } returns details()
+        val viewModel = KitchenDetailsViewModel(repository)
+
+        viewModel.open(7L, CustomerLocation(31.2, 29.9))
+        advanceUntilIdle()
+        viewModel.updateLocation(7L, CustomerLocation(31.2, 29.9))
+        viewModel.updateLocation(7L, null)
+        advanceUntilIdle()
+
+        coVerify(exactly = 1) { repository.getKitchenDetails(7L, 31.2, 29.9) }
+    }
+
+    @Test
+    fun `a location for a kitchen that is no longer open is remembered but does not reload it`() = runTest(testDispatcher) {
+        coEvery { repository.getKitchenDetails(8L, null, null) } returns details(8L)
+        coEvery { repository.getKitchenDetails(8L, 31.2, 29.9) } returns details(8L)
+        val viewModel = KitchenDetailsViewModel(repository)
+
+        viewModel.open(8L)
+        advanceUntilIdle()
+        viewModel.updateLocation(7L, CustomerLocation(31.2, 29.9))
+        advanceUntilIdle()
+        coVerify(exactly = 0) { repository.getKitchenDetails(7L, any(), any()) }
+
+        // the next open uses the remembered location straight away
+        viewModel.open(8L)
+        advanceUntilIdle()
+        coVerify { repository.getKitchenDetails(8L, 31.2, 29.9) }
+    }
 }

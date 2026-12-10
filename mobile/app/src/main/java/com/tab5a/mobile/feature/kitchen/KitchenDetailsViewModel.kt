@@ -36,9 +36,24 @@ class KitchenDetailsViewModel(
     private var lastLocation: CustomerLocation? = null
     private var loadJob: Job? = null
 
-    fun open(kitchenId: Long, location: CustomerLocation?) {
-        lastLocation = location
+    /**
+     * Loads a kitchen straight away. The last known location (if any) is used for the quote;
+     * a fresher one arrives later through [updateLocation].
+     */
+    fun open(kitchenId: Long, location: CustomerLocation? = null) {
+        if (location != null) lastLocation = location
         load(kitchenId)
+    }
+
+    /**
+     * Called when the customer's location is ready. Reloads the open kitchen so the delivery quote
+     * uses it; the profile already on screen stays while this runs.
+     */
+    fun updateLocation(kitchenId: Long, location: CustomerLocation?) {
+        if (location == null || location == lastLocation) return
+        lastLocation = location
+        val state = _uiState.value
+        if (state.kitchenId == kitchenId && !state.isNotFound) load(kitchenId)
     }
 
     fun retry() {
