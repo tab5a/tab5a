@@ -17,13 +17,20 @@ import com.google.android.gms.auth.api.signin.GoogleSignInStatusCodes
 import com.google.android.gms.common.api.ApiException
 import com.tab5a.mobile.feature.admin.applications.AdminVendorApplicationsViewModel
 import com.tab5a.mobile.feature.admin.applications.ui.AdminVendorApplicationsScreen
+import com.tab5a.mobile.feature.admin.identity.AdminIdentityViewModel
+import com.tab5a.mobile.feature.admin.ui.AdminHomeScreen
+import com.tab5a.mobile.feature.admin.users.AdminUsersViewModel
 import com.tab5a.mobile.feature.auth.AuthViewModel
 import com.tab5a.mobile.feature.auth.ui.ForgotPasswordScreen
 import com.tab5a.mobile.feature.auth.ui.LoginScreen
+import com.tab5a.mobile.feature.auth.ui.RoleResolutionScreen
 import com.tab5a.mobile.feature.auth.ui.RoleHomeScreen
 import com.tab5a.mobile.feature.auth.ui.SignUpScreen
 import com.tab5a.mobile.feature.cart.CartViewModel
 import com.tab5a.mobile.feature.cart.ui.CartScreen
+import com.tab5a.mobile.feature.discovery.CustomerHomeViewModel
+import com.tab5a.mobile.feature.kitchen.KitchenDetailsViewModel
+import com.tab5a.mobile.feature.discovery.ui.CustomerMainShell
 import com.tab5a.mobile.feature.menu.VendorMenuViewModel
 import com.tab5a.mobile.feature.menu.ui.AddEditDishScreen
 import com.tab5a.mobile.feature.menu.ui.CreateCategoryScreen
@@ -35,8 +42,12 @@ class MainActivity : ComponentActivity() {
     private val authViewModel: AuthViewModel by viewModels()
     private val vendorMenuViewModel: VendorMenuViewModel by viewModels()
     private val vendorOnboardingViewModel: VendorOnboardingViewModel by viewModels()
+    private val adminIdentityViewModel: AdminIdentityViewModel by viewModels()
+    private val adminUsersViewModel: AdminUsersViewModel by viewModels()
     private val adminVendorApplicationsViewModel: AdminVendorApplicationsViewModel by viewModels()
     private val cartViewModel: CartViewModel by viewModels()
+    private val customerHomeViewModel: CustomerHomeViewModel by viewModels()
+    private val kitchenDetailsViewModel: KitchenDetailsViewModel by viewModels()
 
     // auth-03: google account picker. the web client id is generated from google-services.json
     private val googleSignInClient: GoogleSignInClient by lazy {
@@ -71,6 +82,7 @@ class MainActivity : ComponentActivity() {
             var showForgotPassword by rememberSaveable { mutableStateOf(false) }
             var showBecomeVendor by rememberSaveable { mutableStateOf(false) }
             var showCart by rememberSaveable { mutableStateOf(false) }
+            var showCreateCategory by rememberSaveable { mutableStateOf(false) }
 
             LaunchedEffect(state.isLoggedIn, state.userRole) {
                 if (state.isLoggedIn) {
@@ -82,39 +94,31 @@ class MainActivity : ComponentActivity() {
                 } else {
                     showBecomeVendor = false
                     showCart = false
+                    showCreateCategory = false
                     vendorOnboardingViewModel.reset()
                     cartViewModel.reset()
                 }
             }
 
             if (state.isLoggedIn) {
-                if (state.userRole.equals("VENDOR", ignoreCase = true)) {
+                if (state.userRole.isBlank()) {
+                    RoleResolutionScreen(
+                        isLoading = state.isResolvingRole,
+                        warningMessage = state.roleResolutionErrorMessage,
+                        onRetry = authViewModel::refreshUserRole,
+                        onLogout = {
+                            adminIdentityViewModel.clearIdentity()
+                            adminUsersViewModel.clear()
+                            authViewModel.logout()
+                        }
+                    )
+                } else if (state.userRole.equals("VENDOR", ignoreCase = true)) {
                     var showDishForm by rememberSaveable { mutableStateOf(false) }
-                    var showCreateCategory by rememberSaveable { mutableStateOf(false) }
                     var editingItemId by rememberSaveable { mutableStateOf<Long?>(null) }
                     val menuState by vendorMenuViewModel.uiState.collectAsState()
                     val editingItem = editingItemId?.let { id -> menuState.items.find { it.id == id } }
 
-                    if (showCreateCategory) {
-                        val leaveCreateCategory = {
-                            vendorMenuViewModel.clearFormError()
-                            showCreateCategory = false
-                        }
-                        BackHandler(onBack = leaveCreateCategory)
-                        CreateCategoryScreen(
-                            items = menuState.items,
-                            isSubmitting = menuState.isSubmitting,
-                            errorMessage = menuState.formErrorMessage,
-                            onBackClick = leaveCreateCategory,
-                            onSaveCategory = { name, itemIds ->
-                                vendorMenuViewModel.createCategory(
-                                    name = name,
-                                    itemIds = itemIds,
-                                    onSuccess = { leaveCreateCategory() }
-                                )
-                            }
-                        )
-                    } else if (showDishForm) {
+                    if (showDishForm) {
                         val leaveDishForm = {
                             vendorMenuViewModel.clearFormError()
                             showDishForm = false
@@ -182,9 +186,15 @@ class MainActivity : ComponentActivity() {
                         )
                     }
                 } else if (state.userRole.equals("ADMIN", ignoreCase = true)) {
-                    AdminVendorApplicationsScreen(
-                        viewModel = adminVendorApplicationsViewModel,
-                        onLogoutClick = { authViewModel.logout() }
+                    AdminHomeScreen(
+                        identityViewModel = adminIdentityViewModel,
+                        usersViewModel = adminUsersViewModel,
+                        applicationsViewModel = adminVendorApplicationsViewModel,
+                        onLogoutClick = {
+                            adminIdentityViewModel.clearIdentity()
+                            adminUsersViewModel.clear()
+                            authViewModel.logout()
+                        }
                     )
                 } else if (showBecomeVendor) {
                     val leaveOnboarding = {
@@ -208,9 +218,11 @@ class MainActivity : ComponentActivity() {
                     )
                 } else {
                     val cartState by cartViewModel.uiState.collectAsState()
-                    RoleHomeScreen(
-                        viewModel = authViewModel,
+                    CustomerMainShell(
+                        authViewModel = authViewModel,
                         onboardingViewModel = vendorOnboardingViewModel,
+                        customerHomeViewModel = customerHomeViewModel,
+                        kitchenDetailsViewModel = kitchenDetailsViewModel,
                         cartItemCount = cartState.cart.itemCount,
                         onOpenCartClick = { showCart = true },
                         onBecomeVendorClick = {
@@ -218,7 +230,11 @@ class MainActivity : ComponentActivity() {
                             showBecomeVendor = true
                         },
                         onEnterVendorMode = { authViewModel.refreshUserRole() },
-                        onLogout = { /* stays on login */ }
+                        onLogout = {
+                            adminIdentityViewModel.clearIdentity()
+                            adminUsersViewModel.clear()
+                            authViewModel.logout()
+                        }
                     )
                 }
             } else if (showForgotPassword) {
