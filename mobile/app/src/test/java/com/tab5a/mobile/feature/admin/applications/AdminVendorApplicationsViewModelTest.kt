@@ -277,6 +277,28 @@ class AdminVendorApplicationsViewModelTest {
     }
 
     @Test
+    fun `approveApplication exposes conflict and access errors for confirmation dialog`() = runTest {
+        val failures = listOf(
+            OnboardingApiException(409, "This application has already been decided or cannot be updated."),
+            OnboardingApiException(403, "Admin access is required to review applications."),
+            IllegalStateException("Network unavailable")
+        )
+
+        failures.forEach { failure ->
+            coEvery {
+                repository.decideApplication(101L, VendorApplicationStatuses.APPROVED, null)
+            } throws failure
+
+            val viewModel = AdminVendorApplicationsViewModel(repository)
+            viewModel.approveApplication(101L)
+            advanceUntilIdle()
+
+            assertFalse(viewModel.uiState.value.isDeciding)
+            assertEquals(failure.message, viewModel.uiState.value.decisionErrorMessage)
+        }
+    }
+
+    @Test
     fun `rejectApplication validates blank and over-500-char reason without calling repository`() = runTest {
         val viewModel = AdminVendorApplicationsViewModel(repository)
         var succeeded = false
