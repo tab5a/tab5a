@@ -125,59 +125,69 @@ private fun VendorMenuContent(
                     )
                 }
 
-                item {
-                    AddDishActionCard(onAddDishClick = onAddDishClick)
-                }
-
-                item {
-                    MenuSectionHeader(
-                        isLoading = uiState.isLoading || uiState.isRefreshing,
-                        onReloadClick = onRefresh
-                    )
-                }
-
-                item {
-                    CategoryFilterRow(
-                        categories = categories,
-                        items = uiState.items,
-                        selectedCategory = uiState.selectedCategory,
-                        onSelectCategory = onSelectCategory,
-                        onAddCategoryClick = onAddCategoryClick
-                    )
-                }
-
-                if (uiState.errorMessage != null) {
+                if (!uiState.isVendorApproved) {
                     item {
-                        ErrorBanner(
-                            message = uiState.errorMessage,
-                            onRetry = onRetry
+                        VendorApprovalBannerCard(
+                            message = uiState.vendorApprovalMessage
+                                ?: "Only approved vendors can manage menu items",
+                            onRefreshClick = onRetry
                         )
-                    }
-                }
-
-                if (uiState.isLoading && uiState.items.isEmpty()) {
-                    item {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(vertical = 48.dp),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            CircularProgressIndicator(color = HarissaRed)
-                        }
-                    }
-                } else if (displayedItems.isEmpty() && uiState.errorMessage == null) {
-                    item {
-                        EmptyMenuCard(onAddDishClick = onAddDishClick)
                     }
                 } else {
-                    items(displayedItems, key = { it.id }) { item ->
-                        MenuItemCard(
-                            item = item,
-                            onEditClick = { onEditDishClick(item) },
-                            onDeleteClick = { itemToDelete = item },
-                            onToggleAvailability = { checked -> onToggleAvailability(item, checked) }
+                    item {
+                        AddDishActionCard(onAddDishClick = onAddDishClick)
+                    }
+
+                    item {
+                        MenuSectionHeader(
+                            isLoading = uiState.isLoading || uiState.isRefreshing,
+                            onReloadClick = onRefresh
                         )
+                    }
+
+                    item {
+                        CategoryFilterRow(
+                            categories = categories,
+                            items = uiState.items,
+                            selectedCategory = uiState.selectedCategory,
+                            onSelectCategory = onSelectCategory,
+                            onAddCategoryClick = onAddCategoryClick
+                        )
+                    }
+
+                    if (uiState.errorMessage != null) {
+                        item {
+                            ErrorBanner(
+                                message = uiState.errorMessage,
+                                onRetry = onRetry
+                            )
+                        }
+                    }
+
+                    if (uiState.isLoading && uiState.items.isEmpty()) {
+                        item {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(vertical = 48.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                CircularProgressIndicator(color = HarissaRed)
+                            }
+                        }
+                    } else if (displayedItems.isEmpty() && uiState.errorMessage == null) {
+                        item {
+                            EmptyMenuCard(onAddDishClick = onAddDishClick)
+                        }
+                    } else {
+                        items(displayedItems, key = { it.id }) { item ->
+                            MenuItemCard(
+                                item = item,
+                                onEditClick = { onEditDishClick(item) },
+                                onDeleteClick = { itemToDelete = item },
+                                onToggleAvailability = { checked -> onToggleAvailability(item, checked) }
+                            )
+                        }
                     }
                 }
             }
@@ -712,6 +722,65 @@ private fun VendorMenuScreenPreview() {
 
     VendorMenuContent(
         uiState = VendorMenuUiState(items = sampleItems),
+        kitchenName = "Mama's Kitchen",
+        onRefresh = {},
+        onRetry = {},
+        onSelectCategory = {}
+    )
+}
+
+// banner shown when vendor application is pending or rejected (menu-08)
+@Composable
+private fun VendorApprovalBannerCard(
+    message: String,
+    onRefreshClick: () -> Unit
+) {
+    Card(
+        colors = CardDefaults.cardColors(containerColor = Color(0xFFFFFBEB)),
+        shape = RoundedCornerShape(18.dp),
+        border = BorderStroke(1.dp, Color(0xFFFDE68A)),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(18.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Text(
+                text = "Kitchen Approval Required",
+                fontSize = 16.sp,
+                fontWeight = FontWeight.Bold,
+                color = Color(0xFF92400E)
+            )
+            Text(
+                text = message,
+                fontSize = 13.sp,
+                color = Color(0xFF78350F)
+            )
+            TextButton(
+                onClick = onRefreshClick,
+                contentPadding = PaddingValues(0.dp)
+            ) {
+                Text(
+                    text = "Check Approval Status",
+                    color = HarissaRed,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 13.sp
+                )
+            }
+        }
+    }
+}
+
+@Preview(showBackground = true, showSystemUi = true)
+@Composable
+fun VendorMenuUnapprovedPreview() {
+    VendorMenuContent(
+        uiState = VendorMenuUiState(
+            isVendorApproved = false,
+            vendorApprovalMessage = "Your vendor application is pending approval"
+        ),
         kitchenName = "Mama's Kitchen",
         onRefresh = {},
         onRetry = {},

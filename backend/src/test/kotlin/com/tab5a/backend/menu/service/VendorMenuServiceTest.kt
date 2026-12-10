@@ -9,11 +9,16 @@ import com.tab5a.backend.menu.model.MenuCategory
 import com.tab5a.backend.menu.model.MenuItem
 import com.tab5a.backend.menu.repository.MenuCategoryRepository
 import com.tab5a.backend.menu.repository.MenuItemRepository
+import com.tab5a.backend.onboarding.model.CulinaryCategory
+import com.tab5a.backend.onboarding.model.VendorApplication
+import com.tab5a.backend.onboarding.model.VendorApplicationStatus
+import com.tab5a.backend.onboarding.repository.VendorApplicationRepository
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNotNull
 import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.mockito.ArgumentMatchers.any
 import org.mockito.Mockito.`when`
@@ -28,7 +33,20 @@ class VendorMenuServiceTest {
 
     private val menuItemRepository: MenuItemRepository = mock(MenuItemRepository::class.java)
     private val menuCategoryRepository: MenuCategoryRepository = mock(MenuCategoryRepository::class.java)
-    private val vendorMenuService = VendorMenuService(menuItemRepository, menuCategoryRepository)
+    private val vendorApplicationRepository: VendorApplicationRepository = mock(VendorApplicationRepository::class.java)
+    private val vendorMenuService = VendorMenuService(
+        menuItemRepository,
+        menuCategoryRepository,
+        vendorApplicationRepository
+    )
+
+    @BeforeEach
+    fun setUpApprovedVendors() {
+        `when`(vendorApplicationRepository.existsByUserIdAndStatus(5L, VendorApplicationStatus.APPROVED))
+            .thenReturn(true)
+        `when`(vendorApplicationRepository.existsByUserIdAndStatus(99L, VendorApplicationStatus.APPROVED))
+            .thenReturn(true)
+    }
 
     @Test
     fun `getVendorMenu returns mapped non-deleted items for vendor`() {
@@ -498,5 +516,76 @@ class VendorMenuServiceTest {
 
         assertEquals(HttpStatus.CONFLICT, ex.statusCode)
         verify(menuItemRepository, org.mockito.Mockito.never()).save(any())
+    }
+
+    // menu-08 (TAB-130): approved vendors only
+    @Test
+    fun `createMenuItem throws 403 when vendor application is PENDING`() {
+        `when`(vendorApplicationRepository.existsByUserIdAndStatus(77L, VendorApplicationStatus.APPROVED))
+            .thenReturn(false)
+        `when`(vendorApplicationRepository.findFirstByUserIdOrderByCreatedAtDescIdDesc(77L))
+            .thenReturn(
+                VendorApplication(
+                    id = 1L,
+                    userId = 77L,
+                    kitchenName = "Pending Kitchen",
+                    phoneNumber = "01000000000",
+                    neighborhoodArea = "Smouha",
+                    exactAddress = "12 St",
+                    primaryCategory = CulinaryCategory.SAVORY_HOME_FEASTS,
+                    status = VendorApplicationStatus.PENDING
+                )
+            )
+
+        val request = CreateMenuItemRequest(name = "Koshary", price = BigDecimal("80.00"))
+        val ex = assertThrows(ResponseStatusException::class.java) {
+            vendorMenuService.createMenuItem(77L, request)
+        }
+
+        assertEquals(HttpStatus.FORBIDDEN, ex.statusCode)
+        assertEquals("Your vendor application is pending approval", ex.reason)
+        verify(menuItemRepository, org.mockito.Mockito.never()).save(any())
+    }
+
+    @Test
+    fun `updateMenuItem throws 403 when vendor application is REJECTED`() {
+        `when`(vendorApplicationRepository.existsByUserIdAndStatus(78L, VendorApplicationStatus.APPROVED))
+            .thenReturn(false)
+        `when`(vendorApplicationRepository.findFirstByUserIdOrderByCreatedAtDescIdDesc(78L))
+            .thenReturn(
+                VendorApplication(
+                    id = 2L,
+                    userId = 78L,
+                    kitchenName = "Rejected Kitchen",
+                    phoneNumber = "01000000000",
+                    neighborhoodArea = "Smouha",
+                    exactAddress = "12 St",
+                    primaryCategory = CulinaryCategory.SAVORY_HOME_FEASTS,
+                    status = VendorApplicationStatus.REJECTED
+                )
+            )
+
+        val request = UpdateMenuItemRequest(name = "Koshary", price = BigDecimal("80.00"))
+        val ex = assertThrows(ResponseStatusException::class.java) {
+            vendorMenuService.updateMenuItem(78L, 10L, request)
+        }
+
+        assertEquals(HttpStatus.FORBIDDEN, ex.statusCode)
+        assertEquals("Your vendor application was rejected", ex.reason)
+    }
+
+    @Test
+    fun `getVendorMenu throws 403 when vendor has no approved application`() {
+        `when`(vendorApplicationRepository.existsByUserIdAndStatus(79L, VendorApplicationStatus.APPROVED))
+            .thenReturn(false)
+        `when`(vendorApplicationRepository.findFirstByUserIdOrderByCreatedAtDescIdDesc(79L))
+            .thenReturn(null)
+
+        val ex = assertThrows(ResponseStatusException::class.java) {
+            vendorMenuService.getVendorMenu(79L)
+        }
+
+        assertEquals(HttpStatus.FORBIDDEN, ex.statusCode)
+        assertEquals("Only approved vendors can manage menu items", ex.reason)
     }
 }
