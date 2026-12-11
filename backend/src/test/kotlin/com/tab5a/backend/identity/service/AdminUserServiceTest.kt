@@ -8,8 +8,11 @@ import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
+import org.springframework.data.domain.PageImpl
+import org.springframework.data.domain.PageRequest
 import org.springframework.http.HttpStatus
 import org.springframework.web.server.ResponseStatusException
+import java.time.Instant
 import java.util.Optional
 
 // unit tests for admin user service
@@ -24,6 +27,59 @@ class AdminUserServiceTest {
         userRepository = mockk()
         auditLogService = mockk(relaxed = true)
         adminUserService = AdminUserService(userRepository, auditLogService)
+    }
+
+    @Test
+    fun `should return a paged directory and trim search term`() {
+        val pageable = PageRequest.of(0, 20)
+        val user = User(
+            id = 12L,
+            firebaseUid = "uid_12",
+            email = "alice@example.com",
+            role = Role.CUSTOMER,
+            isBanned = true,
+            createdAt = Instant.parse("2026-11-29T10:00:00Z"),
+            name = "Alice Example"
+        )
+        every { userRepository.searchAdminDirectory("alice", true, pageable) } returns
+            PageImpl(listOf(user), pageable, 1)
+
+        val result = adminUserService.listUsers("  alice  ", true, pageable)
+
+        assertEquals(1, result.totalElements)
+        assertEquals(12L, result.content.single().id)
+        assertEquals("Alice Example", result.content.single().name)
+        assertTrue(result.content.single().isBanned)
+        assertFalse(result.content.single().isDeleted)
+        verify(exactly = 1) { userRepository.searchAdminDirectory("alice", true, pageable) }
+    }
+
+    @Test
+    fun `should treat blank directory search as no search`() {
+        val pageable = PageRequest.of(0, 20)
+        every { userRepository.searchAdminDirectory(null, null, pageable) } returns
+            PageImpl(emptyList(), pageable, 0)
+
+        val result = adminUserService.listUsers("   ", null, pageable)
+
+        assertTrue(result.content.isEmpty())
+        verify(exactly = 1) { userRepository.searchAdminDirectory(null, null, pageable) }
+    }
+
+    @Test
+    fun `should not ban the last active admin`() {
+        val admin = User(id = 2L, firebaseUid = "uid_2", email = "admin2@example.com", role = Role.ADMIN)
+        every { userRepository.findById(2L) } returns Optional.of(admin)
+        every { userRepository.countByRoleAndIsBannedFalseAndDeletedAtIsNull(Role.ADMIN) } returns 1L
+
+        val exception = assertThrows<ResponseStatusException> {
+            adminUserService.setUserBanStatus(userId = 2L, isBanned = true, actingAdminId = 1L)
+        }
+
+        assertEquals(HttpStatus.BAD_REQUEST, exception.statusCode)
+        assertEquals("Cannot ban the last remaining admin", exception.reason)
+        verify(exactly = 0) { userRepository.save(any()) }
+        verify(exactly = 0) { auditLogService.record(any(), any(), any()) }
     }
 
     // 1. should ban user successfully

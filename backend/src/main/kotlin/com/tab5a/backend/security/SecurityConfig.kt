@@ -65,6 +65,10 @@ class SecurityConfig(
             .authorizeHttpRequests { auth ->
                 auth
                     // Health & public endpoints
+                    .requestMatchers("/actuator/health", "/actuator/info").permitAll()
+                    // Spring forwards errors (e.g. a 404 from a public endpoint) to /error; without this
+                    // the forward is blocked and the client gets 401 instead of the real status.
+                    .requestMatchers("/error").permitAll()
                     .requestMatchers("/actuator/health", "/actuator/info", "/error").permitAll()
                     .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
                     .requestMatchers(HttpMethod.GET, "/api/recipes/**", "/api/kitchens/**").permitAll()

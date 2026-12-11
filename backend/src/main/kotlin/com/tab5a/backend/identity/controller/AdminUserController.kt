@@ -1,10 +1,15 @@
 package com.tab5a.backend.identity.controller
 
+import com.tab5a.backend.identity.dto.AdminUserDirectoryItem
 import com.tab5a.backend.identity.dto.UpdateUserStatusRequest
 import com.tab5a.backend.identity.dto.UserResponse
 import com.tab5a.backend.identity.service.AdminUserService
 import com.tab5a.backend.security.AuthenticatedUser
 import com.tab5a.backend.security.CurrentUser
+import org.springframework.data.domain.Page
+import org.springframework.data.domain.Pageable
+import org.springframework.data.domain.Sort
+import org.springframework.data.web.PageableDefault
 import org.springframework.http.HttpStatus
 import org.springframework.http.ResponseEntity
 import org.springframework.security.access.prepost.PreAuthorize
@@ -15,6 +20,16 @@ import org.springframework.web.server.ResponseStatusException
 @RestController
 @RequestMapping("/api/admin/users")
 class AdminUserController(private val adminUserService: AdminUserService) {
+
+    @GetMapping
+    @PreAuthorize("hasRole('ADMIN')")
+    fun listUsers(
+        @RequestParam(required = false) search: String?,
+        @RequestParam(required = false) isBanned: Boolean?,
+        @PageableDefault(size = 20, sort = ["createdAt", "id"], direction = Sort.Direction.DESC)
+        pageable: Pageable
+    ): Page<AdminUserDirectoryItem> =
+        adminUserService.listUsers(search, isBanned, pageable)
 
     // auth-11: toggle user ban status (admin only)
     @PatchMapping("/{id}/status")

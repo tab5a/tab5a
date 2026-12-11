@@ -11,6 +11,8 @@ import com.tab5a.backend.menu.model.MenuCategory
 import com.tab5a.backend.menu.model.MenuItem
 import com.tab5a.backend.menu.repository.MenuCategoryRepository
 import com.tab5a.backend.menu.repository.MenuItemRepository
+import com.tab5a.backend.onboarding.model.VendorApplicationStatus
+import com.tab5a.backend.onboarding.repository.VendorApplicationRepository
 import org.springframework.http.HttpStatus
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
@@ -25,14 +27,31 @@ class VendorMenuService(
     private val menuItemRepository: MenuItemRepository,
     private val menuCategoryRepository: MenuCategoryRepository,
     private val imageStorageService: ImageStorageService,
-    private val imageProcessingService: ImageProcessingService
+    private val imageProcessingService: ImageProcessingService,
+    private val vendorApplicationRepository: VendorApplicationRepository
 ) {
     companion object {
         val DEFAULT_CATEGORIES = listOf("Single Portions", "Trays & Feasts", "Desserts")
     }
 
+
+    // menu-08: restrict menu management to approved vendors only
+    private fun requireApprovedVendor(vendorId: Long) {
+        if (!vendorApplicationRepository.existsByUserIdAndStatus(vendorId, VendorApplicationStatus.APPROVED)) {
+            val latest = vendorApplicationRepository.findFirstByUserIdOrderByCreatedAtDescIdDesc(vendorId)
+            val message = when (latest?.status) {
+                VendorApplicationStatus.PENDING -> "Your vendor application is pending approval"
+                VendorApplicationStatus.REJECTED -> "Your vendor application was rejected"
+                VendorApplicationStatus.WITHDRAWN -> "Your vendor application was withdrawn"
+                else -> "Only approved vendors can manage menu items"
+            }
+            throw ResponseStatusException(HttpStatus.FORBIDDEN, message)
+        }
+    }
+
     @Transactional(readOnly = true)
     fun getVendorMenu(vendorId: Long): List<MenuItemResponse> {
+        requireApprovedVendor(vendorId)
         return menuItemRepository
             .findAllByVendorIdAndDeletedAtIsNullOrderByCreatedAtDesc(vendorId)
             .map { toResponse(it) }
@@ -40,6 +59,7 @@ class VendorMenuService(
 
     @Transactional
     fun createMenuItem(vendorId: Long, request: CreateMenuItemRequest): MenuItemResponse {
+        requireApprovedVendor(vendorId)
         val trimmedName = request.name.trim()
         if (trimmedName.isEmpty()) {
             throw ResponseStatusException(HttpStatus.BAD_REQUEST, "Dish name is required")
@@ -70,6 +90,7 @@ class VendorMenuService(
 
     @Transactional
     fun updateMenuItem(vendorId: Long, itemId: Long, request: UpdateMenuItemRequest): MenuItemResponse {
+        requireApprovedVendor(vendorId)
         val item = menuItemRepository.findByIdAndDeletedAtIsNull(itemId)
             .orElseThrow { ResponseStatusException(HttpStatus.NOT_FOUND, "Menu item not found") }
 
@@ -109,6 +130,7 @@ class VendorMenuService(
 
     @Transactional
     fun deleteMenuItem(vendorId: Long, itemId: Long) {
+        requireApprovedVendor(vendorId)
         val item = menuItemRepository.findByIdAndDeletedAtIsNull(itemId)
             .orElseThrow { ResponseStatusException(HttpStatus.NOT_FOUND, "Menu item not found") }
 
@@ -131,6 +153,7 @@ class VendorMenuService(
 
     @Transactional
     fun updateAvailability(vendorId: Long, itemId: Long, request: UpdateAvailabilityRequest): MenuItemResponse {
+        requireApprovedVendor(vendorId)
         val item = menuItemRepository.findByIdAndDeletedAtIsNull(itemId)
             .orElseThrow { ResponseStatusException(HttpStatus.NOT_FOUND, "Menu item not found") }
 
@@ -147,12 +170,14 @@ class VendorMenuService(
 
     @Transactional(readOnly = true)
     fun getVendorCategories(vendorId: Long): List<String> {
+        requireApprovedVendor(vendorId)
         val custom = menuCategoryRepository.findAllByVendorIdOrderByNameAsc(vendorId).map { it.name }
         return (DEFAULT_CATEGORIES + custom).distinct()
     }
 
     @Transactional
     fun createCategory(vendorId: Long, request: CreateCategoryRequest): MenuCategoryResponse {
+        requireApprovedVendor(vendorId)
         val trimmedName = request.name.trim()
         if (trimmedName.isEmpty()) {
             throw ResponseStatusException(HttpStatus.BAD_REQUEST, "Category name is required")

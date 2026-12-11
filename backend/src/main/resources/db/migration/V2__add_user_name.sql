@@ -1,4 +1,4 @@
--- V3__add_user_name.sql
+-- V2__add_user_name.sql
 -- AUTH-06: users now carry a display name (replaces the old username idea)
 
 ALTER TABLE users

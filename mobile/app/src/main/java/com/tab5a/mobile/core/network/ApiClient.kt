@@ -1,6 +1,8 @@
 package com.tab5a.mobile.core.network
 
+import android.util.Log
 import okhttp3.OkHttpClient
+import okhttp3.logging.HttpLoggingInterceptor
 import retrofit2.Retrofit
 import retrofit2.converter.gson.GsonConverterFactory
 
@@ -11,8 +13,15 @@ object ApiClient {
     // 10.0.2.2 points to host machine localhost:8080 from the Android emulator
     private const val BASE_URL = "http://10.0.2.2:8080"
 
+    private val loggingInterceptor = HttpLoggingInterceptor { message ->
+        Log.d("OkHttp", message)
+    }.apply {
+        level = HttpLoggingInterceptor.Level.BODY
+    }
+
     private val httpClient: OkHttpClient = OkHttpClient.Builder()
         .addInterceptor(AuthInterceptor())
+        .addNetworkInterceptor(loggingInterceptor)
         .build()
 
     private val retrofit: Retrofit = Retrofit.Builder()
@@ -29,4 +38,15 @@ object ApiClient {
 
     val adminVendorApplicationsApi: AdminVendorApplicationsApi =
         retrofit.create(AdminVendorApplicationsApi::class.java)
+
+    val cartApi: CartApi = retrofit.create(CartApi::class.java)
+
+    val adminIdentityApi: AdminIdentityApi =
+        retrofit.create(AdminIdentityApi::class.java)
+
+    val adminUsersApi: AdminUsersApi =
+        retrofit.create(AdminUsersApi::class.java)
+
+    val kitchenDiscoveryApi: KitchenDiscoveryApi =
+        retrofit.create(KitchenDiscoveryApi::class.java)
 }

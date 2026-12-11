@@ -23,6 +23,13 @@ class MenuItem(
     @Column(nullable = false, precision = 10, scale = 2)
     var price: BigDecimal,
 
+    // KIT-04 offers: only active while offerPrice < price and offerEndsAt is null or in the future (UTC)
+    @Column(name = "offer_price", precision = 10, scale = 2)
+    var offerPrice: BigDecimal? = null,
+
+    @Column(name = "offer_ends_at")
+    var offerEndsAt: Instant? = null,
+
     @Column(nullable = false, length = 60)
     var category: String = "Single Portions",
 

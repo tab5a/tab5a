@@ -24,6 +24,8 @@ data class VendorMenuUiState(
     val errorMessage: String? = null,
     val formErrorMessage: String? = null,
     val hasEditConflict: Boolean = false,
+    val isVendorApproved: Boolean = true,
+    val vendorApprovalMessage: String? = null,
     val selectedCategory: String = ALL_CATEGORIES
 ) {
     companion object {
@@ -65,17 +67,22 @@ class VendorMenuViewModel(
                         categories = categories,
                         isLoading = false,
                         isRefreshing = false,
-                        errorMessage = null
+                        errorMessage = null,
+                        isVendorApproved = true,
+                        vendorApprovalMessage = null
                     )
                 }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
+                val approvalMsg = extractApprovalErrorMessage(e)
                 _uiState.update {
                     it.copy(
                         isLoading = false,
                         isRefreshing = false,
-                        errorMessage = formatMenuError(e, "Failed to load menu items")
+                        isVendorApproved = approvalMsg == null,
+                        vendorApprovalMessage = approvalMsg,
+                        errorMessage = approvalMsg ?: formatMenuError(e, "Failed to load menu items")
                     )
                 }
             }
@@ -171,6 +178,7 @@ class VendorMenuViewModel(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
+                val approvalMsg = extractApprovalErrorMessage(e)
                 val errorMessage = if (dishSaved) {
                     val reason = formatMenuError(e, "")
                     if (reason.isNotBlank()) {
@@ -184,6 +192,9 @@ class VendorMenuViewModel(
                 _uiState.update {
                     it.copy(
                         isSubmitting = false,
+                        isVendorApproved = if (approvalMsg != null) false else it.isVendorApproved,
+                        vendorApprovalMessage = approvalMsg ?: it.vendorApprovalMessage,
+                        formErrorMessage = approvalMsg ?: formatMenuError(e, "Failed to save dish")
                         formErrorMessage = errorMessage
                     )
                 }
@@ -250,14 +261,17 @@ class VendorMenuViewModel(
                 throw e
             } catch (e: Exception) {
                 val isConflict = e is HttpException && e.code() == 409
+                val approvalMsg = extractApprovalErrorMessage(e)
                 _uiState.update {
                     it.copy(
                         isSubmitting = false,
                         hasEditConflict = isConflict,
-                        formErrorMessage = if (isConflict) {
-                            "Item changed elsewhere, please reload"
-                        } else {
-                            formatMenuError(e, "Failed to update dish")
+                        isVendorApproved = if (approvalMsg != null) false else it.isVendorApproved,
+                        vendorApprovalMessage = approvalMsg ?: it.vendorApprovalMessage,
+                        formErrorMessage = when {
+                            isConflict -> "Item changed elsewhere, please reload"
+                            approvalMsg != null -> approvalMsg
+                            else -> formatMenuError(e, "Failed to update dish")
                         }
                     )
                 }
@@ -368,11 +382,25 @@ class VendorMenuViewModel(
         }
     }
 
-    // map http 403 ownership errors to a clear vendor-facing message (menu-07)
+    // map http 403 ownership and vendor-approval errors to clear vendor-facing messages (menu-07 / menu-08)
     private fun formatMenuError(e: Exception, fallback: String): String {
         if (e is HttpException && e.code() == 403) {
-            return "You don't have permission to modify this menu item"
+            return extractApprovalErrorMessage(e)
+                ?: "You don't have permission to modify this menu item"
         }
         return e.message ?: fallback
+    }
+
+    private fun extractApprovalErrorMessage(e: Exception): String? {
+        if (e !is HttpException || e.code() != 403) return null
+        val body = runCatching { e.response()?.errorBody()?.string() }.getOrNull().orEmpty()
+        val parsed = Regex("\"message\"\\s*:\\s*\"([^\"]+)\"").find(body)?.groupValues?.getOrNull(1)
+            ?: return null
+        val lower = parsed.lowercase()
+        val isApprovalError = lower.contains("pending approval") ||
+            lower.contains("rejected") ||
+            lower.contains("withdrawn") ||
+            lower.contains("approved vendors")
+        return if (isApprovalError) parsed else null
     }
 }

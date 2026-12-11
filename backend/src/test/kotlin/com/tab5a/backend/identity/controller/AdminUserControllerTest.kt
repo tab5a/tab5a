@@ -2,6 +2,7 @@ package com.tab5a.backend.identity.controller
 
 import com.ninjasquad.springmockk.MockkBean
 import com.tab5a.backend.config.FirebaseConfig
+import com.tab5a.backend.identity.dto.AdminUserDirectoryItem
 import com.tab5a.backend.identity.dto.UserResponse
 import com.tab5a.backend.identity.model.Role
 import com.tab5a.backend.identity.service.AdminUserService
@@ -17,6 +18,8 @@ import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest
 import org.springframework.context.annotation.Import
+import org.springframework.data.domain.PageImpl
+import org.springframework.data.domain.PageRequest
 import org.springframework.http.HttpStatus
 import org.springframework.http.MediaType
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken
@@ -24,9 +27,11 @@ import org.springframework.security.core.authority.SimpleGrantedAuthority
 import org.springframework.security.test.context.support.WithMockUser
 import org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.authentication
 import org.springframework.test.web.servlet.MockMvc
+import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.*
 import org.springframework.web.server.ResponseStatusException
+import java.time.Instant
 
 // acceptance tests for auth-10 & auth-11 (admin user management)
 @WebMvcTest(controllers = [AdminUserController::class])
@@ -54,6 +59,44 @@ class AdminUserControllerTest {
             val chain = thirdArg<FilterChain>()
             chain.doFilter(req, res)
         }
+    }
+
+    @Test
+    @WithMockUser(roles = ["ADMIN"])
+    fun `admin can list users with search and ban status filters`() {
+        val user = AdminUserDirectoryItem(
+            id = 12L,
+            name = "Alice Example",
+            email = "alice@example.com",
+            role = Role.CUSTOMER,
+            isBanned = true,
+            isDeleted = false,
+            createdAt = Instant.parse("2026-11-29T10:00:00Z")
+        )
+        every { adminUserService.listUsers("alice", true, any()) } returns
+            PageImpl(listOf(user), PageRequest.of(0, 20), 1)
+
+        mockMvc.perform(get("/api/admin/users?search=alice&isBanned=true"))
+            .andExpect(status().isOk)
+            .andExpect(jsonPath("$.content[0].id").value(12))
+            .andExpect(jsonPath("$.content[0].name").value("Alice Example"))
+            .andExpect(jsonPath("$.content[0].email").value("alice@example.com"))
+            .andExpect(jsonPath("$.content[0].isBanned").value(true))
+            .andExpect(jsonPath("$.content[0].isDeleted").value(false))
+            .andExpect(jsonPath("$.totalElements").value(1))
+    }
+
+    @Test
+    @WithMockUser(roles = ["CUSTOMER"])
+    fun `customer cannot list users`() {
+        mockMvc.perform(get("/api/admin/users"))
+            .andExpect(status().isForbidden)
+    }
+
+    @Test
+    fun `unauthenticated caller cannot list users`() {
+        mockMvc.perform(get("/api/admin/users"))
+            .andExpect(status().isUnauthorized)
     }
 
     // 1. admin can ban a user (200 ok)

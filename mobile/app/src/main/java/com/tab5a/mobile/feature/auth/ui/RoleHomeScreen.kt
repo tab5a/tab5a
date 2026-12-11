@@ -20,12 +20,10 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
-import androidx.compose.material.icons.automirrored.filled.ExitToApp
 import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -70,8 +68,7 @@ fun RoleHomeScreen(
     viewModel: AuthViewModel,
     onboardingViewModel: VendorOnboardingViewModel? = null,
     onBecomeVendorClick: () -> Unit = {},
-    onEnterVendorMode: () -> Unit = {},
-    onLogout: () -> Unit
+    onEnterVendorMode: () -> Unit = {}
 ) {
     val uiState by viewModel.uiState.collectAsState()
     val onboardingState = onboardingViewModel?.uiState?.collectAsState()?.value
@@ -95,55 +92,7 @@ fun RoleHomeScreen(
 
     Tab5aTheme {
         Scaffold(
-            containerColor = ProfileWarmBg,
-            topBar = {
-                Surface(color = Color.White, shadowElevation = 1.dp) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 16.dp, vertical = 12.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            Text(
-                                text = "My Profile",
-                                fontSize = 20.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = Tab5aTextPrimary
-                            )
-                            Surface(
-                                color = ProfileBadgeAmberBg,
-                                shape = RoundedCornerShape(50)
-                            ) {
-                                Text(
-                                    text = uiState.userRole.ifBlank { "CUSTOMER" },
-                                    fontSize = 11.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = ProfileBadgeAmberText,
-                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
-                                )
-                            }
-                        }
-
-                        IconButton(
-                            onClick = {
-                                viewModel.logout()
-                                onLogout()
-                            }
-                        ) {
-                            Icon(
-                                imageVector = Icons.AutoMirrored.Filled.ExitToApp,
-                                contentDescription = "Sign out",
-                                tint = Tab5aTextPrimary
-                            )
-                        }
-                    }
-                }
-            }
+            containerColor = ProfileWarmBg
         ) { innerPadding ->
             Column(
                 modifier = Modifier

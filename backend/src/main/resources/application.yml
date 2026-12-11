@@ -17,6 +17,7 @@ spring:
   flyway:
     enabled: true
     baseline-on-migrate: true
+    repair: true
   data:
     web:
       pageable:
@@ -38,6 +39,8 @@ app:
     endpoint: ${S3_ENDPOINT:}
     access-key: ${AWS_ACCESS_KEY_ID:}
     secret-key: ${AWS_SECRET_ACCESS_KEY:}
+  discovery:
+    seed-kitchens: ${SEED_KITCHENS:false}
 
 server:
   port: ${SERVER_PORT:8080}

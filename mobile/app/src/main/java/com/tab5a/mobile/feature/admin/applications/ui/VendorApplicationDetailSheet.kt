@@ -334,7 +334,7 @@ fun VendorApplicationDetailSheet(
                         verticalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
                         Text(
-                            text = "SUBMISSION & AUDIT METADATA",
+                            text = "SUBMISSION & ONBOARDING AUDIT LOG",
                             fontSize = 10.5.sp,
                             fontWeight = FontWeight.Bold,
                             letterSpacing = 0.6.sp,
@@ -350,18 +350,24 @@ fun VendorApplicationDetailSheet(
                             fontSize = 12.5.sp,
                             color = Tab5aTextPrimary
                         )
-                        if (!detail.reviewedAt.isNullOrBlank()) {
+                        val reviewerLabel = formatReviewerLabel(
+                            detail.reviewedByAdminName,
+                            detail.reviewedByAdminId
+                        )
+                        val reviewTimestamp = detail.reviewedAt?.takeIf { it.isNotBlank() }
+                        if (!detail.status.equals(VendorApplicationStatuses.PENDING, ignoreCase = true) &&
+                            (reviewerLabel != null || reviewTimestamp != null)
+                        ) {
                             HorizontalDivider(color = DetailWarmBorder)
+                            val auditDetails = listOfNotNull(
+                                reviewerLabel?.let { "Reviewed by $it" },
+                                reviewTimestamp?.let(::formatApplicationDate)
+                            ).joinToString(" • ")
                             Text(
-                                text = "Reviewed by: ${detail.reviewedByAdminName ?: "Admin #${detail.reviewedByAdminId}"}",
+                                text = auditDetails,
                                 fontSize = 12.5.sp,
                                 fontWeight = FontWeight.SemiBold,
                                 color = Tab5aTextPrimary
-                            )
-                            Text(
-                                text = "Reviewed at: ${formatApplicationDate(detail.reviewedAt)}",
-                                fontSize = 12.5.sp,
-                                color = Tab5aTextSecondary
                             )
                         }
                         if (!detail.rejectionReason.isNullOrBlank()) {

@@ -788,4 +788,62 @@ class VendorMenuViewModelTest {
         assertFalse(viewModel.uiState.value.hasEditConflict)
         assertNull(viewModel.uiState.value.formErrorMessage)
     }
+
+    // menu-08 (TAB-147): approved vendors only UI state tests
+    @Test
+    fun `loadMenu marks vendor unapproved when backend returns 403 with approval message`() = runTest {
+        val forbidden = retrofit2.HttpException(
+            retrofit2.Response.error<Any>(
+                403,
+                okhttp3.ResponseBody.create(
+                    null,
+                    """{"message":"Your vendor application is pending approval"}"""
+                )
+            )
+        )
+        coEvery { repository.getMenuItems() } throws forbidden
+
+        val viewModel = VendorMenuViewModel(repository)
+        advanceUntilIdle()
+
+        assertFalse(viewModel.uiState.value.isVendorApproved)
+        assertEquals(
+            "Your vendor application is pending approval",
+            viewModel.uiState.value.vendorApprovalMessage
+        )
+    }
+
+    @Test
+    fun `createMenuItem marks vendor unapproved when backend returns 403 approval error`() = runTest {
+        coEvery { repository.getMenuItems() } returns emptyList()
+        val forbidden = retrofit2.HttpException(
+            retrofit2.Response.error<Any>(
+                403,
+                okhttp3.ResponseBody.create(
+                    null,
+                    """{"message":"Your vendor application was rejected"}"""
+                )
+            )
+        )
+        coEvery { repository.createMenuItem(any()) } throws forbidden
+
+        val viewModel = VendorMenuViewModel(repository)
+        advanceUntilIdle()
+
+        viewModel.createMenuItem(
+            name = "Koshary",
+            description = "",
+            priceText = "80",
+            category = "Single Portions",
+            isAvailable = true,
+            onSuccess = {}
+        )
+        advanceUntilIdle()
+
+        assertFalse(viewModel.uiState.value.isVendorApproved)
+        assertEquals(
+            "Your vendor application was rejected",
+            viewModel.uiState.value.formErrorMessage
+        )
+    }
 }

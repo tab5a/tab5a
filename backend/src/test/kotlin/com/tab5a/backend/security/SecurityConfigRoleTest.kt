@@ -66,7 +66,7 @@ class SecurityConfigRoleTest {
         @GetMapping("/api/vendor/kitchen")
         fun vendorKitchen(): ResponseEntity<String> = ResponseEntity.ok("vendor-kitchen")
 
-        @GetMapping("/api/admin/users")
+        @GetMapping("/api/admin/security-test")
         fun adminUsers(): ResponseEntity<String> = ResponseEntity.ok("admin-users")
 
         @GetMapping("/api/reports/method-guarded")
@@ -190,7 +190,7 @@ class SecurityConfigRoleTest {
         @Test
         fun `customer gets 403 on admin endpoint`() {
             mockMvc.perform(
-                get("/api/admin/users")
+                get("/api/admin/security-test")
                     .header("Authorization", "Bearer customer-token")
             ).andExpect(status().isForbidden)
         }
@@ -198,7 +198,7 @@ class SecurityConfigRoleTest {
         @Test
         fun `vendor gets 403 on admin endpoint`() {
             mockMvc.perform(
-                get("/api/admin/users")
+                get("/api/admin/security-test")
                     .header("Authorization", "Bearer vendor-token")
             ).andExpect(status().isForbidden)
         }
@@ -206,7 +206,7 @@ class SecurityConfigRoleTest {
         @Test
         fun `admin can access admin endpoint`() {
             mockMvc.perform(
-                get("/api/admin/users")
+                get("/api/admin/security-test")
                     .header("Authorization", "Bearer admin-token")
             ).andExpect(status().isOk)
         }
