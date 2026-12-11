@@ -171,11 +171,20 @@ class VendorMenuViewModel(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                val prefix = if (dishSaved) "Dish saved, but photo failed" else "Failed to save dish"
+                val errorMessage = if (dishSaved) {
+                    val reason = formatMenuError(e, "")
+                    if (reason.isNotBlank()) {
+                        "Dish saved, but photo failed: $reason"
+                    } else {
+                        "Dish saved, but photo failed"
+                    }
+                } else {
+                    formatMenuError(e, "Failed to save dish")
+                }
                 _uiState.update {
                     it.copy(
                         isSubmitting = false,
-                        formErrorMessage = formatMenuError(e, prefix)
+                        formErrorMessage = errorMessage
                     )
                 }
             }

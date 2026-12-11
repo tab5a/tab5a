@@ -1,9 +1,8 @@
 package com.tab5a.mobile.feature.menu.ui
 
-import android.graphics.BitmapFactory
+
 import android.net.Uri
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
@@ -12,16 +11,13 @@ import androidx.compose.ui.res.painterResource
 import com.tab5a.mobile.R
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -48,17 +44,6 @@ fun DishPhotoUploadCard(
     enabled: Boolean = true,
     onPickImageClick: () -> Unit
 ) {
-    val context = LocalContext.current
-    val previewBitmap = remember(selectedImageUri) {
-        selectedImageUri?.let { uri ->
-            runCatching {
-                context.contentResolver.openInputStream(uri)?.use { stream ->
-                    BitmapFactory.decodeStream(stream)?.asImageBitmap()
-                }
-            }.getOrNull()
-        }
-    }
-
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Surface(
             shape = RoundedCornerShape(16.dp),
@@ -70,15 +55,15 @@ fun DishPhotoUploadCard(
                 .clip(RoundedCornerShape(16.dp))
                 .clickable(enabled = enabled, onClick = onPickImageClick)
         ) {
-            if (previewBitmap != null || !existingImageUrl.isNullOrBlank()) {
+            if (selectedImageUri != null || !existingImageUrl.isNullOrBlank()) {
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(200.dp)
                 ) {
-                    if (previewBitmap != null) {
-                        Image(
-                            bitmap = previewBitmap,
+                    if (selectedImageUri != null) {
+                        AsyncImage(
+                            model = selectedImageUri,
                             contentDescription = "Selected dish photo",
                             contentScale = ContentScale.Crop,
                             modifier = Modifier.fillMaxSize()

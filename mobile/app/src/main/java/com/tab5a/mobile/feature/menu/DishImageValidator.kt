@@ -16,43 +16,44 @@ object DishImageValidator {
     private const val MAX_DIMENSION = 4000
 
     fun validate(context: Context, uri: Uri): ImageValidationResult {
-        val resolver = context.contentResolver
+        return try {
+            val resolver = context.contentResolver
 
-        // 1. Check file size
-        val sizeBytes = queryFileSize(context, uri)
-        if (sizeBytes != null && sizeBytes > MAX_SIZE_BYTES) {
-            return ImageValidationResult.Invalid("Image size must not exceed 5 MB.")
+            val sizeBytes = queryFileSize(context, uri)
+            if (sizeBytes != null && sizeBytes > MAX_SIZE_BYTES) {
+                return ImageValidationResult.Invalid("Image size must not exceed 5 MB.")
+            }
+
+            val header = ByteArray(8)
+            val bytesRead = resolver.openInputStream(uri)?.use { it.read(header) } ?: -1
+            if (bytesRead <= 0) {
+                return ImageValidationResult.Invalid("Image file must not be empty.")
+            }
+
+            val detectedMime = detectMagicBytes(header, bytesRead)
+                ?: return ImageValidationResult.Invalid("Only JPEG and PNG images are allowed.")
+
+            val options = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            resolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, options) }
+
+            val width = options.outWidth
+            val height = options.outHeight
+            if (width <= 0 || height <= 0) {
+                return ImageValidationResult.Invalid("Invalid or corrupted image file.")
+            }
+
+            if (width < MIN_DIMENSION || height < MIN_DIMENSION ||
+                width > MAX_DIMENSION || height > MAX_DIMENSION
+            ) {
+                return ImageValidationResult.Invalid(
+                    "Image dimensions must be between ${MIN_DIMENSION}x${MIN_DIMENSION} and ${MAX_DIMENSION}x${MAX_DIMENSION} pixels (selected: ${width}x${height})."
+                )
+            }
+
+            ImageValidationResult.Valid(uri, width, height, detectedMime)
+        } catch (_: Exception) {
+            ImageValidationResult.Invalid("Could not read selected image.")
         }
-
-        // 2. Read header bytes for magic-byte inspection
-        val header = ByteArray(8)
-        val bytesRead = resolver.openInputStream(uri)?.use { it.read(header) } ?: -1
-        if (bytesRead <= 0) {
-            return ImageValidationResult.Invalid("Image file must not be empty.")
-        }
-
-        val detectedMime = detectMagicBytes(header, bytesRead)
-            ?: return ImageValidationResult.Invalid("Only JPEG and PNG images are allowed.")
-
-        // 3. Check dimensions without loading full bitmap into memory
-        val options = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-        resolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, options) }
-
-        val width = options.outWidth
-        val height = options.outHeight
-        if (width <= 0 || height <= 0) {
-            return ImageValidationResult.Invalid("Invalid or corrupted image file.")
-        }
-
-        if (width < MIN_DIMENSION || height < MIN_DIMENSION ||
-            width > MAX_DIMENSION || height > MAX_DIMENSION
-        ) {
-            return ImageValidationResult.Invalid(
-                "Image dimensions must be between ${MIN_DIMENSION}x${MIN_DIMENSION} and ${MAX_DIMENSION}x${MAX_DIMENSION} pixels (selected: ${width}x${height})."
-            )
-        }
-
-        return ImageValidationResult.Valid(uri, width, height, detectedMime)
     }
 
     private fun queryFileSize(context: Context, uri: Uri): Long? {

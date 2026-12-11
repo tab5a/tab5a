@@ -60,8 +60,8 @@ data class MenuItemDto(
     val price: Double,
     val category: String,
     // populated by menu images epic (TAB-16)
-    val imageUrl: String?,
-    val thumbnailUrl: String?,
+    val imageUrl: String? = null,
+    val thumbnailUrl: String? = null,
     val maxQuantityPerOrder: Int?,
     val isSoldOut: Boolean,
     val isAvailable: Boolean,
