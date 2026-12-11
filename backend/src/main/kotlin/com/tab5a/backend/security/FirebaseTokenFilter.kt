@@ -28,7 +28,6 @@ class FirebaseTokenFilter(
         filterChain: FilterChain
     ) {
         val authHeader = request.getHeader(HttpHeaders.AUTHORIZATION)
-        println(">>> REQ: ${request.method} ${request.requestURI} | AuthHeader present: ${!authHeader.isNullOrBlank()}")
 
         if (authHeader.isNullOrBlank()) {
             filterChain.doFilter(request, response)
@@ -71,7 +70,6 @@ class FirebaseTokenFilter(
         }
 
         val existingUser = userRepository.findByFirebaseUid(decodedToken.uid).orElse(null)
-        println(">>> UID=${decodedToken.uid} | existingUser=${existingUser?.email} | role=${existingUser?.role}")
 
         if (existingUser != null) {
             if (existingUser.isBanned) {
@@ -119,7 +117,6 @@ class FirebaseTokenFilter(
             SecurityContextHolder.getContext().authentication = authentication
         }
 
-        println(">>> AUTH SET: ${SecurityContextHolder.getContext().authentication?.authorities}")
         filterChain.doFilter(request, response)
     }
 

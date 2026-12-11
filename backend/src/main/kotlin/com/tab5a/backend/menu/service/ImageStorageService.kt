@@ -46,21 +46,24 @@ class ImageStorageService(
 
     fun resolveUrl(imageKey: String?): String? {
         if (imageKey.isNullOrBlank()) {
-            println(">>> RESOLVE_URL: imageKey is null/blank")
             return null
         }
 
-        val url = if (s3Properties.endpoint.isNotBlank()) {
+        val trimmedKey = imageKey.trim()
+        if (trimmedKey.startsWith("http://", ignoreCase = true) ||
+            trimmedKey.startsWith("https://", ignoreCase = true)
+        ) {
+            return trimmedKey
+        }
+
+        return if (s3Properties.endpoint.isNotBlank()) {
             val publicEndpoint = s3Properties.endpoint.trimEnd('/')
                 .replace("localhost", "10.0.2.2")
                 .replace("127.0.0.1", "10.0.2.2")
-            "$publicEndpoint/${s3Properties.bucket}/$imageKey"
+            "$publicEndpoint/${s3Properties.bucket}/$trimmedKey"
         } else {
-            "https://${s3Properties.bucket}.s3.${s3Properties.region}.amazonaws.com/$imageKey"
+            "https://${s3Properties.bucket}.s3.${s3Properties.region}.amazonaws.com/$trimmedKey"
         }
-
-        println(">>> RESOLVE_URL: key=$imageKey -> url=$url")
-        return url
     }
 
     fun deleteImagesSafely(vararg keys: String?) {

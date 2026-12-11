@@ -22,6 +22,10 @@ spring:
       pageable:
         max-page-size: 100
       page-serialization-mode: via-dto
+  servlet:
+    multipart:
+      max-file-size: 6MB
+      max-request-size: 6MB
 firebase:
   credentials-path: ${FIREBASE_CREDENTIALS_PATH:./secrets/firebase-key.json}
 
