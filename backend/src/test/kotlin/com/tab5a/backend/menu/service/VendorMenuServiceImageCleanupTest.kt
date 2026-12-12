@@ -17,6 +17,8 @@ import org.mockito.Mockito.`when`
 import org.springframework.transaction.support.TransactionSynchronizationManager
 import java.math.BigDecimal
 import java.util.Optional
+import com.tab5a.backend.onboarding.model.VendorApplicationStatus
+import com.tab5a.backend.onboarding.repository.VendorApplicationRepository
 
 class VendorMenuServiceImageCleanupTest {
 
@@ -24,10 +26,11 @@ class VendorMenuServiceImageCleanupTest {
     private val menuCategoryRepository: MenuCategoryRepository = mock(MenuCategoryRepository::class.java)
     private val imageStorageService: ImageStorageService = mock(ImageStorageService::class.java)
     private val imageProcessingService: ImageProcessingService = mock(ImageProcessingService::class.java)
-
+    private val vendorApplicationRepository: VendorApplicationRepository = mock(VendorApplicationRepository::class.java)
     private val vendorMenuService = VendorMenuService(
         menuItemRepository = menuItemRepository,
         menuCategoryRepository = menuCategoryRepository,
+        vendorApplicationRepository = vendorApplicationRepository,
         imageStorageService = imageStorageService,
         imageProcessingService = imageProcessingService
     )
@@ -35,6 +38,8 @@ class VendorMenuServiceImageCleanupTest {
     @BeforeEach
     fun setUp() {
         TransactionSynchronizationManager.initSynchronization()
+        `when`(vendorApplicationRepository.existsByUserIdAndStatus(1L, VendorApplicationStatus.APPROVED))
+            .thenReturn(true)
     }
 
     @AfterEach
