@@ -10,6 +10,7 @@ import com.tab5a.backend.menu.dto.MenuItemResponse
 import com.tab5a.backend.menu.dto.UpdateAvailabilityRequest
 import com.tab5a.backend.menu.dto.UpdateMenuItemRequest
 import com.tab5a.backend.menu.model.AllergenTag
+import com.tab5a.backend.menu.service.ImageValidationService
 import com.tab5a.backend.menu.service.VendorMenuService
 import com.tab5a.backend.security.AuthenticatedUser
 import com.tab5a.backend.security.SecurityConfig
@@ -49,6 +50,9 @@ class VendorMenuControllerTest {
     private lateinit var vendorMenuService: VendorMenuService
 
     @MockBean
+    private lateinit var imageValidationService: ImageValidationService
+
+    @MockBean
     private lateinit var firebaseAuth: FirebaseAuth
 
     @MockBean
@@ -64,7 +68,8 @@ class VendorMenuControllerTest {
                 description = "Herbed Egyptian spiced rice",
                 price = BigDecimal("130.00"),
                 category = "Single Portions",
-                imageKey = null,
+                imageUrl = null,
+thumbnailUrl = null,
                 maxQuantityPerOrder = null,
                 isSoldOut = false,
                 isAvailable = true,
@@ -120,7 +125,8 @@ class VendorMenuControllerTest {
             description = "Slow-cooked Baladi beef",
             price = BigDecimal("190.00"),
             category = "Trays & Feasts",
-            imageKey = null,
+            imageUrl = null,
+thumbnailUrl = null,
             maxQuantityPerOrder = null,
             isSoldOut = false,
             isAvailable = true,
@@ -232,7 +238,8 @@ class VendorMenuControllerTest {
             description = "Slow-cooked Baladi beef",
             price = BigDecimal("210.00"),
             category = "Trays & Feasts",
-            imageKey = null,
+            imageUrl = null,
+thumbnailUrl = null,
             maxQuantityPerOrder = null,
             isSoldOut = false,
             isAvailable = true,
@@ -411,7 +418,8 @@ class VendorMenuControllerTest {
             description = "Family tray",
             price = BigDecimal("150.00"),
             category = "Trays & Feasts",
-            imageKey = null,
+            imageUrl = null,
+            thumbnailUrl = null,
             maxQuantityPerOrder = null,
             isSoldOut = true,
             isAvailable = false,
@@ -500,7 +508,8 @@ class VendorMenuControllerTest {
             description = "Dessert",
             price = BigDecimal("75.00"),
             category = "Desserts",
-            imageKey = null,
+            imageUrl = null,
+            thumbnailUrl = null,
             maxQuantityPerOrder = null,
             isSoldOut = false,
             isAvailable = true,

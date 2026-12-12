@@ -8,6 +8,9 @@ import retrofit2.http.PATCH
 import retrofit2.http.POST
 import retrofit2.http.PUT
 import retrofit2.http.Path
+import okhttp3.MultipartBody
+import retrofit2.http.Multipart
+import retrofit2.http.Part
 
 // menu-01: request payload for POST /api/vendor/menu-items
 data class CreateMenuItemRequestDto(
@@ -15,7 +18,6 @@ data class CreateMenuItemRequestDto(
     val description: String = "",
     val price: Double,
     val category: String = "Single Portions",
-    val imageKey: String? = null,
     val maxQuantityPerOrder: Int? = null,
     val isAvailable: Boolean = true,
     val allergens: List<String> = emptyList()
@@ -27,7 +29,6 @@ data class UpdateMenuItemRequestDto(
     val description: String = "",
     val price: Double,
     val category: String = "Single Portions",
-    val imageKey: String? = null,
     val maxQuantityPerOrder: Int? = null,
     val isAvailable: Boolean = true,
     val allergens: List<String> = emptyList(),
@@ -59,7 +60,8 @@ data class MenuItemDto(
     val price: Double,
     val category: String,
     // populated by menu images epic (TAB-16)
-    val imageKey: String?,
+    val imageUrl: String? = null,
+    val thumbnailUrl: String? = null,
     val maxQuantityPerOrder: Int?,
     val isSoldOut: Boolean,
     val isAvailable: Boolean,
@@ -67,6 +69,13 @@ data class MenuItemDto(
     val version: Long,
     val createdAt: String,
     val updatedAt: String
+)
+
+// IMG-01 Validate uploaded image
+data class ImageValidationResponseDto(
+    val message: String,
+    val imageUrl: String?,
+    val thumbnailUrl: String?
 )
 
 interface VendorMenuApi {
@@ -96,4 +105,11 @@ interface VendorMenuApi {
 
     @POST("/api/vendor/categories")
     suspend fun createCategory(@Body request: CreateCategoryRequestDto): MenuCategoryResponseDto
+
+    @Multipart
+    @POST("/api/vendor/menu-items/{id}/image")
+    suspend fun uploadMenuItemImage(
+        @Path("id") id: Long,
+        @Part file: MultipartBody.Part
+    ): ImageValidationResponseDto
 }

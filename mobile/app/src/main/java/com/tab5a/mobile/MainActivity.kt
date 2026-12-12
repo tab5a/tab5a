@@ -139,7 +139,7 @@ class MainActivity : ComponentActivity() {
                             onAddCategory = { name, onCreated ->
                                 vendorMenuViewModel.createCategory(name, onSuccess = onCreated)
                             },
-                            onSubmit = { name, description, priceText, category, isAvailable, allergens ->
+                            onSubmit = { name, description, priceText, category, isAvailable , image , allergens->
                                 if (editingItem == null) {
                                     vendorMenuViewModel.createMenuItem(
                                         name = name,
@@ -148,6 +148,7 @@ class MainActivity : ComponentActivity() {
                                         category = category,
                                         isAvailable = isAvailable,
                                         allergens = allergens,
+                                        image = image,
                                         onSuccess = leaveDishForm
                                     )
                                 } else {
@@ -160,6 +161,7 @@ class MainActivity : ComponentActivity() {
                                         isAvailable = isAvailable,
                                         allergens = allergens,
                                         version = editingItem.version,
+                                        image = image,
                                         onSuccess = leaveDishForm
                                     )
                                 }

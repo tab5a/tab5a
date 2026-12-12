@@ -6,6 +6,7 @@ import com.tab5a.backend.menu.dto.MenuCategoryResponse
 import com.tab5a.backend.menu.dto.MenuItemResponse
 import com.tab5a.backend.menu.dto.UpdateAvailabilityRequest
 import com.tab5a.backend.menu.dto.UpdateMenuItemRequest
+import com.tab5a.backend.menu.dto.UploadedImageUrls
 import com.tab5a.backend.menu.model.MenuCategory
 import com.tab5a.backend.menu.model.MenuItem
 import com.tab5a.backend.menu.repository.MenuCategoryRepository
@@ -18,16 +19,21 @@ import org.springframework.transaction.annotation.Transactional
 import org.springframework.web.server.ResponseStatusException
 import java.math.BigDecimal
 import java.time.Instant
+import org.springframework.transaction.support.TransactionSynchronization
+import org.springframework.transaction.support.TransactionSynchronizationManager
 
 @Service
 class VendorMenuService(
     private val menuItemRepository: MenuItemRepository,
     private val menuCategoryRepository: MenuCategoryRepository,
+    private val imageStorageService: ImageStorageService,
+    private val imageProcessingService: ImageProcessingService,
     private val vendorApplicationRepository: VendorApplicationRepository
 ) {
     companion object {
         val DEFAULT_CATEGORIES = listOf("Single Portions", "Trays & Feasts", "Desserts")
     }
+
 
     // menu-08: restrict menu management to approved vendors only
     private fun requireApprovedVendor(vendorId: Long) {
@@ -48,7 +54,7 @@ class VendorMenuService(
         requireApprovedVendor(vendorId)
         return menuItemRepository
             .findAllByVendorIdAndDeletedAtIsNullOrderByCreatedAtDesc(vendorId)
-            .map { MenuItemResponse.from(it) }
+            .map { toResponse(it) }
     }
 
     @Transactional
@@ -73,14 +79,13 @@ class VendorMenuService(
             description = request.description.trim(),
             price = request.price,
             category = trimmedCategory,
-            imageKey = request.imageKey?.trim()?.ifEmpty { null },
             maxQuantityPerOrder = request.maxQuantityPerOrder,
             isSoldOut = !request.isAvailable,
             isAvailable = request.isAvailable,
             allergens = request.allergens.toMutableSet()
         )
 
-        return MenuItemResponse.from(menuItemRepository.save(item))
+        return toResponse(menuItemRepository.save(item))
     }
 
     @Transactional
@@ -114,14 +119,13 @@ class VendorMenuService(
         item.description = request.description.trim()
         item.price = request.price
         item.category = trimmedCategory
-        item.imageKey = request.imageKey?.trim()?.ifEmpty { null }
         item.maxQuantityPerOrder = request.maxQuantityPerOrder
         item.isAvailable = request.isAvailable
         item.isSoldOut = !request.isAvailable
         item.allergens = request.allergens.toMutableSet()
         item.updatedAt = Instant.now()
 
-        return MenuItemResponse.from(menuItemRepository.save(item))
+        return toResponse(menuItemRepository.save(item))
     }
 
     @Transactional
@@ -134,10 +138,17 @@ class VendorMenuService(
             throw ResponseStatusException(HttpStatus.FORBIDDEN, "You do not own this menu item")
         }
 
+        val oldImageKey = item.imageKey
+        val oldThumbnailKey = item.thumbnailKey
+
         val now = Instant.now()
         item.deletedAt = now
         item.updatedAt = now
+        item.imageKey = null
+        item.thumbnailKey = null
         menuItemRepository.save(item)
+
+        deleteImagesAfterCommit(oldImageKey, oldThumbnailKey)
     }
 
     @Transactional
@@ -154,7 +165,7 @@ class VendorMenuService(
         item.isSoldOut = !request.isAvailable
         item.updatedAt = Instant.now()
 
-        return MenuItemResponse.from(menuItemRepository.save(item))
+        return toResponse(menuItemRepository.save(item))
     }
 
     @Transactional(readOnly = true)
@@ -202,5 +213,77 @@ class VendorMenuService(
         }
 
         return MenuCategoryResponse(id = saved.id, name = saved.name)
+    }
+
+    fun verifyItemOwnership(vendorId: Long, itemId: Long) {
+        val item = menuItemRepository.findById(itemId)
+            .orElseThrow { ResponseStatusException(HttpStatus.NOT_FOUND, "Menu item not found") }
+
+        if (item.isDeleted) {
+            throw ResponseStatusException(HttpStatus.NOT_FOUND, "Menu item not found")
+        }
+
+        if (item.vendorId != vendorId) {
+            throw ResponseStatusException(HttpStatus.FORBIDDEN, "You do not own this menu item")
+        }
+    }
+
+    @Transactional
+    fun uploadMenuItemImage(
+        vendorId: Long,
+        itemId: Long,
+        validatedImage: ValidatedImage
+    ): UploadedImageUrls {
+        val item = menuItemRepository.findByIdAndDeletedAtIsNull(itemId)
+            .orElseThrow { ResponseStatusException(HttpStatus.NOT_FOUND, "Menu item not found") }
+
+        if (item.vendorId != vendorId) {
+            throw ResponseStatusException(HttpStatus.FORBIDDEN, "You do not own this menu item")
+        }
+
+        val oldImageKey = item.imageKey
+        val oldThumbnailKey = item.thumbnailKey
+
+        val processed = imageProcessingService.processDishImage(validatedImage.bytes)
+        val keys = imageStorageService.upload(vendorId, processed)
+
+        item.imageKey = keys.imageKey
+        item.thumbnailKey = keys.thumbnailKey
+        item.updatedAt = Instant.now()
+        menuItemRepository.save(item)
+
+        deleteImagesAfterCommit(oldImageKey, oldThumbnailKey)
+
+        val imageUrl = imageStorageService.resolveUrl(keys.imageKey)
+            ?: throw ImageStorageException("Failed to resolve display image URL")
+        val thumbnailUrl = imageStorageService.resolveUrl(keys.thumbnailKey)
+            ?: throw ImageStorageException("Failed to resolve thumbnail image URL")
+
+        return UploadedImageUrls(imageUrl = imageUrl, thumbnailUrl = thumbnailUrl)
+    }
+
+    private fun toResponse(item: MenuItem): MenuItemResponse {
+        return MenuItemResponse.from(
+            item = item,
+            imageUrl = imageStorageService.resolveUrl(item.imageKey),
+            thumbnailUrl = imageStorageService.resolveUrl(item.thumbnailKey)
+        )
+    }
+
+    private fun deleteImagesAfterCommit(vararg keys: String?) {
+        val nonBlankKeys = keys.filterNotNull().filter { it.isNotBlank() }.toTypedArray()
+        if (nonBlankKeys.isEmpty()) return
+
+        if (TransactionSynchronizationManager.isSynchronizationActive()) {
+            TransactionSynchronizationManager.registerSynchronization(
+                object : TransactionSynchronization {
+                    override fun afterCommit() {
+                        imageStorageService.deleteImagesSafely(*nonBlankKeys)
+                    }
+                }
+            )
+        } else {
+            imageStorageService.deleteImagesSafely(*nonBlankKeys)
+        }
     }
 }

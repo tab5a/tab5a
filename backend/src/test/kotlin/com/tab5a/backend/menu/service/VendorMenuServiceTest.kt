@@ -16,6 +16,7 @@ import com.tab5a.backend.onboarding.repository.VendorApplicationRepository
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNotNull
+import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach
@@ -34,10 +35,14 @@ class VendorMenuServiceTest {
     private val menuItemRepository: MenuItemRepository = mock(MenuItemRepository::class.java)
     private val menuCategoryRepository: MenuCategoryRepository = mock(MenuCategoryRepository::class.java)
     private val vendorApplicationRepository: VendorApplicationRepository = mock(VendorApplicationRepository::class.java)
+    private val imageStorageService: ImageStorageService = mock(ImageStorageService::class.java)
+    private val imageProcessingService: ImageProcessingService = mock(ImageProcessingService::class.java)
     private val vendorMenuService = VendorMenuService(
-        menuItemRepository,
-        menuCategoryRepository,
-        vendorApplicationRepository
+        menuItemRepository = menuItemRepository,
+        menuCategoryRepository = menuCategoryRepository,
+        vendorApplicationRepository = vendorApplicationRepository,
+        imageStorageService = imageStorageService,
+        imageProcessingService = imageProcessingService
     )
 
     @BeforeEach
@@ -117,7 +122,8 @@ class VendorMenuServiceTest {
         assertEquals("Stuffed Vine Leaves", result.name)
         assertEquals(BigDecimal("130.00"), result.price)
         assertEquals("Single Portions", result.category)
-        assertEquals("dishes/vine-leaves.jpg", result.imageKey)
+        assertNull(result.imageUrl)
+        assertNull(result.thumbnailUrl)
         assertEquals(5, result.maxQuantityPerOrder)
         assertTrue(result.isAvailable)
         verify(menuItemRepository).save(any(MenuItem::class.java))

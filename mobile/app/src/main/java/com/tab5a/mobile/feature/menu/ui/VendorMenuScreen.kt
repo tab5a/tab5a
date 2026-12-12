@@ -40,6 +40,9 @@ import com.tab5a.mobile.feature.menu.VendorMenuUiState
 import com.tab5a.mobile.feature.menu.VendorMenuViewModel
 import com.tab5a.mobile.ui.theme.*
 import java.util.Locale
+import androidx.compose.ui.layout.ContentScale
+import coil.compose.AsyncImage
+import com.tab5a.mobile.ui.components.DishImage
 
 private val WarmBackground = Color(0xFFFAF8F5)
 private val WarmBorder = Color(0xFFECE6DF)
@@ -460,7 +463,6 @@ private fun MenuItemCard(
                 .padding(12.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            // TODO(menu-images): render item.imageKey thumbnail or default placeholder (TAB-17 / TAB-19)
             Box(
                 modifier = Modifier
                     .size(80.dp)
@@ -468,11 +470,11 @@ private fun MenuItemCard(
                     .background(TahiniIvory),
                 contentAlignment = Alignment.Center
             ) {
-                Text(
-                    text = item.name.take(2).uppercase(Locale.getDefault()),
-                    color = PotBrown,
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 20.sp
+                val displayThumb = item.thumbnailUrl?.takeIf { it.isNotBlank() } ?: item.imageUrl
+                DishImage(
+                    imageUrl = displayThumb,
+                    contentDescription = item.name,
+                    modifier = Modifier.fillMaxSize()
                 )
                 if (isUnavailable) {
                     Box(
@@ -682,7 +684,8 @@ private fun VendorMenuScreenPreview() {
             description = "Savory earthenware braised beef with onions",
             price = 190.0,
             category = "Single Portions",
-            imageKey = null,
+            imageUrl = null,
+            thumbnailUrl = null,
             maxQuantityPerOrder = 4,
             isSoldOut = false,
             isAvailable = true,
@@ -696,7 +699,8 @@ private fun VendorMenuScreenPreview() {
             description = "Serves 5-6 • Kofta, Rice & Dips",
             price = 480.0,
             category = "Trays & Feasts",
-            imageKey = null,
+            imageUrl = null,
+            thumbnailUrl = null,
             maxQuantityPerOrder = 2,
             isSoldOut = false,
             isAvailable = true,
@@ -710,7 +714,8 @@ private fun VendorMenuScreenPreview() {
             description = "Family tray with baladi bread",
             price = 150.0,
             category = "Trays & Feasts",
-            imageKey = null,
+            imageUrl = null,
+            thumbnailUrl = null,
             maxQuantityPerOrder = 2,
             isSoldOut = true,
             isAvailable = false,
