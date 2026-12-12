@@ -23,6 +23,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
+import com.tab5a.mobile.core.network.ImageValidationResponseDto
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class VendorMenuViewModelTest {
@@ -845,5 +846,128 @@ class VendorMenuViewModelTest {
             "Your vendor application was rejected",
             viewModel.uiState.value.formErrorMessage
         )
+    }
+
+    // TAB-16: tests for dish image upload and partial-save retry behavior
+    @Test
+    fun `createMenuItem uploads image when image is provided`() = runTest {
+        val created = MenuItemDto(
+            id = 50L,
+            name = "Koshary",
+            description = "Classic bowl",
+            price = 80.0,
+            category = "Single Portions",
+            imageUrl = null,
+            thumbnailUrl = null,
+            maxQuantityPerOrder = null,
+            isSoldOut = false,
+            isAvailable = true,
+            version = 0L,
+            createdAt = "2026-11-29T12:00:00Z",
+            updatedAt = "2026-11-29T12:00:00Z"
+        )
+        val imageBytes = byteArrayOf(1, 2, 3)
+        val dishImage = DishImage(bytes = imageBytes, mimeType = "image/jpeg")
+
+        coEvery { repository.getMenuItems() } returnsMany listOf(emptyList(), listOf(created))
+        coEvery { repository.createMenuItem(any()) } returns created
+        coEvery { repository.uploadMenuItemImage(50L, imageBytes, "image/jpeg") } returns
+                ImageValidationResponseDto(
+                    message = "Image uploaded",
+                    imageUrl = "https://cdn.tab5a.com/50.jpg",
+                    thumbnailUrl = "https://cdn.tab5a.com/50_thumb.jpg"
+                )
+
+        val viewModel = VendorMenuViewModel(repository)
+        advanceUntilIdle()
+
+        var succeeded = false
+        viewModel.createMenuItem(
+            name = "Koshary",
+            description = "Classic bowl",
+            priceText = "80",
+            category = "Single Portions",
+            isAvailable = true,
+            image = dishImage,
+            onSuccess = { succeeded = true }
+        )
+        advanceUntilIdle()
+
+        assertTrue(succeeded)
+        assertNull(viewModel.uiState.value.formErrorMessage)
+        coVerify(exactly = 1) { repository.createMenuItem(any()) }
+        coVerify(exactly = 1) { repository.uploadMenuItemImage(50L, imageBytes, "image/jpeg") }
+    }
+
+    @Test
+    fun `createMenuItem keeps partial-save prefix on photo failure and retries with updateMenuItem`() = runTest {
+        val created = MenuItemDto(
+            id = 51L,
+            name = "Hawawshi",
+            description = "Crispy baladi bread",
+            price = 110.0,
+            category = "Single Portions",
+            imageUrl = null,
+            thumbnailUrl = null,
+            maxQuantityPerOrder = null,
+            isSoldOut = false,
+            isAvailable = true,
+            version = 0L,
+            createdAt = "2026-11-29T12:00:00Z",
+            updatedAt = "2026-11-29T12:00:00Z"
+        )
+        val imageBytes = byteArrayOf(4, 5, 6)
+        val dishImage = DishImage(bytes = imageBytes, mimeType = "image/png")
+
+        coEvery { repository.getMenuItems() } returnsMany listOf(emptyList(), listOf(created))
+        coEvery { repository.createMenuItem(any()) } returns created
+        coEvery { repository.updateMenuItem(51L, any()) } returns created
+        coEvery { repository.uploadMenuItemImage(51L, imageBytes, "image/png") } throws
+                RuntimeException("S3 unavailable") andThen
+                ImageValidationResponseDto(
+                    message = "Image uploaded",
+                    imageUrl = "https://cdn.tab5a.com/51.png",
+                    thumbnailUrl = "https://cdn.tab5a.com/51_thumb.png"
+                )
+
+        val viewModel = VendorMenuViewModel(repository)
+        advanceUntilIdle()
+
+        var succeeded = false
+        // First attempt: dish saves, photo upload fails
+        viewModel.createMenuItem(
+            name = "Hawawshi",
+            description = "Crispy baladi bread",
+            priceText = "110",
+            category = "Single Portions",
+            isAvailable = true,
+            image = dishImage,
+            onSuccess = { succeeded = true }
+        )
+        advanceUntilIdle()
+
+        assertFalse(succeeded)
+        assertEquals(
+            "Dish saved, but photo failed: S3 unavailable",
+            viewModel.uiState.value.formErrorMessage
+        )
+
+        // Retry: should update existing dish instead of creating a duplicate, then upload photo
+        viewModel.createMenuItem(
+            name = "Hawawshi",
+            description = "Crispy baladi bread",
+            priceText = "110",
+            category = "Single Portions",
+            isAvailable = true,
+            image = dishImage,
+            onSuccess = { succeeded = true }
+        )
+        advanceUntilIdle()
+
+        assertTrue(succeeded)
+        assertNull(viewModel.uiState.value.formErrorMessage)
+        coVerify(exactly = 1) { repository.createMenuItem(any()) }
+        coVerify(exactly = 1) { repository.updateMenuItem(51L, any()) }
+        coVerify(exactly = 2) { repository.uploadMenuItemImage(51L, imageBytes, "image/png") }
     }
 }

@@ -194,8 +194,7 @@ class VendorMenuViewModel(
                         isSubmitting = false,
                         isVendorApproved = if (approvalMsg != null) false else it.isVendorApproved,
                         vendorApprovalMessage = approvalMsg ?: it.vendorApprovalMessage,
-                        formErrorMessage = approvalMsg ?: formatMenuError(e, "Failed to save dish")
-                        formErrorMessage = errorMessage
+                        formErrorMessage = approvalMsg ?: errorMessage
                     )
                 }
             }
