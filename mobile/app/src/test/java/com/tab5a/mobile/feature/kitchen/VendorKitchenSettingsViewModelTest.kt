@@ -169,4 +169,66 @@ class VendorKitchenSettingsViewModelTest {
             )
         }
     }
+
+    @Test
+    fun `saveSettings rejects empty acceptedPaymentMethods`() = runTest {
+        coEvery { repository.getSettings() } returns sampleDto()
+        val viewModel = VendorKitchenSettingsViewModel(repository)
+        advanceUntilIdle()
+
+        viewModel.saveSettings(
+            name = "Mama's Kitchen",
+            bio = "",
+            phoneNumber = "01012345678",
+            neighborhoodArea = "Sidi Gaber",
+            imageUrl = "",
+            latitudeText = "31.2156",
+            longitudeText = "29.9553",
+            baseFeeText = "15",
+            perKmFeeText = "5",
+            maxDistanceText = "10",
+            prepTimeText = "30",
+            opensAtText = "",
+            closesAtText = "",
+            acceptedPaymentMethods = emptyList()
+        )
+        advanceUntilIdle()
+
+        assertEquals("Select at least one accepted payment method", viewModel.uiState.value.formErrorMessage)
+        coVerify(exactly = 0) { repository.updateSettings(any()) }
+    }
+
+    @Test
+    fun `saveSettings sends selected acceptedPaymentMethods`() = runTest {
+        val methods = listOf("CASH_ON_DELIVERY", "INSTAPAY")
+        val updated = sampleDto(lat = 31.2156, lng = 29.9553).copy(acceptedPaymentMethods = methods)
+        coEvery { repository.getSettings() } returns sampleDto()
+        coEvery { repository.updateSettings(any()) } returns updated
+
+        val viewModel = VendorKitchenSettingsViewModel(repository)
+        advanceUntilIdle()
+
+        viewModel.saveSettings(
+            name = "Mama's Kitchen",
+            bio = "",
+            phoneNumber = "01012345678",
+            neighborhoodArea = "Sidi Gaber",
+            imageUrl = "",
+            latitudeText = "31.2156",
+            longitudeText = "29.9553",
+            baseFeeText = "15",
+            perKmFeeText = "5",
+            maxDistanceText = "10",
+            prepTimeText = "30",
+            opensAtText = "",
+            closesAtText = "",
+            acceptedPaymentMethods = methods
+        )
+        advanceUntilIdle()
+
+        assertTrue(viewModel.uiState.value.saveSuccess)
+        coVerify(exactly = 1) {
+            repository.updateSettings(match { it.acceptedPaymentMethods == methods })
+        }
+    }
 }
