@@ -49,4 +49,7 @@ object ApiClient {
 
     val kitchenDiscoveryApi: KitchenDiscoveryApi =
         retrofit.create(KitchenDiscoveryApi::class.java)
+
+    val vendorKitchenSettingsApi: VendorKitchenSettingsApi =
+        retrofit.create(VendorKitchenSettingsApi::class.java)
 }
