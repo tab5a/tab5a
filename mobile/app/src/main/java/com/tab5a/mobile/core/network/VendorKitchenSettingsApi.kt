@@ -19,7 +19,8 @@ data class VendorKitchenSettingsDto(
     val maxDeliveryKm: Double,
     val prepTimeMinutes: Int,
     val opensAt: String? = null,
-    val closesAt: String? = null
+    val closesAt: String? = null,
+    val acceptedPaymentMethods: List<String> = listOf("CASH_ON_DELIVERY")
 )
 
 data class UpdateVendorKitchenSettingsRequestDto(
@@ -35,7 +36,8 @@ data class UpdateVendorKitchenSettingsRequestDto(
     val maxDeliveryKm: Double,
     val prepTimeMinutes: Int,
     val opensAt: String? = null,
-    val closesAt: String? = null
+    val closesAt: String? = null,
+    val acceptedPaymentMethods: List<String> = listOf("CASH_ON_DELIVERY")
 )
 
 interface VendorKitchenSettingsApi {

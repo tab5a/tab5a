@@ -49,7 +49,7 @@ fun VendorKitchenSettingsScreen(
     VendorKitchenSettingsContent(
         uiState = uiState,
         onRetry = viewModel::loadSettings,
-        onSave = { name, bio, phone, area, imageUrl, lat, lng, baseFee, perKmFee, maxKm, prepTime, opensAt, closesAt ->
+        onSave = { name, bio, phone, area, imageUrl, lat, lng, baseFee, perKmFee, maxKm, prepTime, opensAt, closesAt, paymentMethods ->
             viewModel.saveSettings(
                 name = name,
                 bio = bio,
@@ -63,7 +63,8 @@ fun VendorKitchenSettingsScreen(
                 maxDistanceText = maxKm,
                 prepTimeText = prepTime,
                 opensAtText = opensAt,
-                closesAtText = closesAt
+                closesAtText = closesAt,
+                acceptedPaymentMethods = paymentMethods
             )
         },
         modifier = modifier
@@ -87,7 +88,8 @@ private fun VendorKitchenSettingsContent(
         maxKm: String,
         prepTime: String,
         opensAt: String,
-        closesAt: String
+        closesAt: String,
+        paymentMethods: List<String>
     ) -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -119,6 +121,9 @@ private fun VendorKitchenSettingsContent(
     }
     var closesAtText by rememberSaveable(settings?.id) {
         mutableStateOf(settings?.closesAt?.take(5) ?: "")
+    }
+    var selectedPaymentMethods by rememberSaveable(settings?.id) {
+        mutableStateOf(settings?.acceptedPaymentMethods?.ifEmpty { listOf("CASH_ON_DELIVERY") } ?: listOf("CASH_ON_DELIVERY"))
     }
     var locationLookupMessage by remember { mutableStateOf<String?>(null) }
 
@@ -407,6 +412,29 @@ private fun VendorKitchenSettingsContent(
                             }
                         }
 
+                        SettingsSectionCard(title = "Accepted Payment Methods") {
+                            PAYMENT_METHOD_OPTIONS.forEach { (code, label) ->
+                                val checked = code in selectedPaymentMethods
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Checkbox(
+                                        checked = checked,
+                                        onCheckedChange = { isChecked ->
+                                            selectedPaymentMethods = if (isChecked) {
+                                                (selectedPaymentMethods + code).distinct()
+                                            } else {
+                                                selectedPaymentMethods - code
+                                            }
+                                        },
+                                        colors = CheckboxDefaults.colors(checkedColor = HarissaRed)
+                                    )
+                                    Text(text = label, fontSize = 14.sp, color = Tab5aTextPrimary)
+                                }
+                            }
+                        }
+
                         Button(
                             onClick = {
                                 onSave(
@@ -422,7 +450,8 @@ private fun VendorKitchenSettingsContent(
                                     maxKmText,
                                     prepTimeText,
                                     opensAtText,
-                                    closesAtText
+                                    closesAtText,
+                                    selectedPaymentMethods
                                 )
                             },
                             enabled = !uiState.isSaving,
@@ -477,6 +506,12 @@ private fun parseHourMinute(value: String, defaultHour: Int, defaultMinute: Int)
     return h.coerceIn(0, 23) to m.coerceIn(0, 59)
 }
 
+private val PAYMENT_METHOD_OPTIONS = listOf(
+    "CASH_ON_DELIVERY" to "Cash on Delivery",
+    "VODAFONE_CASH" to "Vodafone Cash",
+    "INSTAPAY" to "InstaPay"
+)
+
 @Preview(showBackground = true, showSystemUi = true)
 @Composable
 private fun VendorKitchenSettingsScreenPreview() {
@@ -495,10 +530,11 @@ private fun VendorKitchenSettingsScreenPreview() {
                 maxDeliveryKm = 10.0,
                 prepTimeMinutes = 35,
                 opensAt = "18:00",
-                closesAt = "02:00"
+                closesAt = "02:00",
+                acceptedPaymentMethods = listOf("CASH_ON_DELIVERY", "INSTAPAY")
             )
         ),
         onRetry = {},
-        onSave = { _, _, _, _, _, _, _, _, _, _, _, _, _ -> }
+        onSave = { _, _, _, _, _, _, _, _, _, _, _, _, _, _ -> }
     )
 }

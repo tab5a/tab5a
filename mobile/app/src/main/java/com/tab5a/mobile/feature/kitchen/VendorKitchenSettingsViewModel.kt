@@ -86,7 +86,8 @@ class VendorKitchenSettingsViewModel(
         maxDistanceText: String,
         prepTimeText: String,
         opensAtText: String,
-        closesAtText: String
+        closesAtText: String,
+        acceptedPaymentMethods: List<String> = listOf("CASH_ON_DELIVERY")
     ) {
         val cleanName = name.trim()
         if (cleanName.isEmpty()) {
@@ -162,6 +163,14 @@ class VendorKitchenSettingsViewModel(
             return
         }
 
+        val cleanPaymentMethods = acceptedPaymentMethods.map { it.trim() }.filter { it.isNotEmpty() }.distinct()
+        if (cleanPaymentMethods.isEmpty()) {
+            _uiState.update {
+                it.copy(formErrorMessage = "Select at least one accepted payment method", saveSuccess = false)
+            }
+            return
+        }
+
         viewModelScope.launch {
             _uiState.update { it.copy(isSaving = true, formErrorMessage = null, saveSuccess = false) }
             try {
@@ -179,7 +188,8 @@ class VendorKitchenSettingsViewModel(
                         maxDeliveryKm = maxKm,
                         prepTimeMinutes = prepTime,
                         opensAt = cleanOpensAt,
-                        closesAt = cleanClosesAt
+                        closesAt = cleanClosesAt,
+                        acceptedPaymentMethods = cleanPaymentMethods
                     )
                 )
                 _uiState.update {
