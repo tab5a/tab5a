@@ -14,6 +14,10 @@ import org.junit.jupiter.api.assertThrows
 import org.springframework.http.HttpStatus
 import org.springframework.web.server.ResponseStatusException
 import java.math.BigDecimal
+import com.tab5a.backend.discovery.model.KitchenAvailabilityStatus
+import java.time.Clock
+import java.time.Instant
+import java.time.ZoneOffset
 import java.util.Optional
 
 class KitchenDetailsServiceTest {
@@ -93,5 +97,28 @@ class KitchenDetailsServiceTest {
         }
 
         assertEquals(HttpStatus.BAD_REQUEST, error.statusCode)
+    }
+
+    @Test
+    fun `includes the kitchen's availability right now`() {
+        val noonCairo = Instant.parse("2026-12-13T10:00:00Z")
+        val busyUntil = noonCairo.plusSeconds(1800)
+        val busyKitchen = kitchen().apply {
+            availabilityStatus = KitchenAvailabilityStatus.BUSY
+            this.busyUntil = busyUntil
+        }
+        every { kitchenRepository.findByIdAndIsActiveTrue(7L) } returns Optional.of(busyKitchen)
+        every { menuItemRepository.countByVendorIdAndDeletedAtIsNull(107L) } returns 12L
+        val clockedService = KitchenDetailsService(
+            kitchenRepository,
+            menuItemRepository,
+            DeliveryQuoteCalculator(),
+            Clock.fixed(noonCairo, ZoneOffset.UTC)
+        )
+
+        val details = clockedService.getKitchenDetails(7L, customerLat = null, customerLng = null)
+
+        assertEquals(KitchenAvailabilityStatus.BUSY, details.availability.status)
+        assertEquals(busyUntil, details.availability.busyUntil)
     }
 }

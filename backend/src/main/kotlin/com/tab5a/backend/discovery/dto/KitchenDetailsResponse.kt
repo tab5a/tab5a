@@ -16,5 +16,7 @@ data class KitchenDetailsResponse(
     val ratingCount: Int,
     val followerCount: Int,
     val dishCount: Long,
-    val delivery: DeliveryQuoteResponse
+    val delivery: DeliveryQuoteResponse,
+    /** ORD-01: whether the kitchen takes orders right now (the app greys the page out when it doesn't). */
+    val availability: KitchenAvailabilityResponse
 )

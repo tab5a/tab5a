@@ -36,4 +36,6 @@ interface KitchenRepository : JpaRepository<Kitchen, Long> {
     ): Page<Kitchen>
 
     fun findByIdAndIsActiveTrue(id: Long): Optional<Kitchen>
+
+    fun findByOwnerUserId(ownerUserId: Long): Kitchen?
 }
