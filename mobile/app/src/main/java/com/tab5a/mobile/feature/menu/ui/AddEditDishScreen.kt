@@ -13,8 +13,12 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import com.tab5a.mobile.feature.menu.DishImage
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -29,6 +33,8 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.tab5a.mobile.core.network.MenuItemDto
+import com.tab5a.mobile.core.network.VendorOptionDto
+import com.tab5a.mobile.core.network.VendorOptionGroupDto
 import com.tab5a.mobile.ui.theme.*
 import java.util.Locale
 import android.net.Uri
@@ -55,6 +61,8 @@ fun AddEditDishScreen(
     onReloadConflict: () -> Unit = {},
     onBackClick: () -> Unit,
     onAddCategory: (String, (String) -> Unit) -> Unit = { _, _ -> },
+    initialOptionGroups: List<VendorOptionGroupDto> = emptyList(),
+    isLoadingOptions: Boolean = false,
     onSubmit: (
         name: String,
         description: String,
@@ -62,7 +70,8 @@ fun AddEditDishScreen(
         category: String,
         isAvailable: Boolean,
         image: DishImage?,
-        allergens: List<String>
+        allergens: List<String>,
+        optionGroups: List<VendorOptionGroupDto>
     ) -> Unit
 ) {
     AddEditDishContent(
@@ -76,6 +85,8 @@ fun AddEditDishScreen(
         onReloadConflict = onReloadConflict,
         onBackClick = onBackClick,
         onAddCategory = onAddCategory,
+        initialOptionGroups = initialOptionGroups,
+        isLoadingOptions = isLoadingOptions,
         onSubmit = onSubmit
     )
 }
@@ -93,6 +104,8 @@ private fun AddEditDishContent(
     onReloadConflict: () -> Unit = {},
     onBackClick: () -> Unit,
     onAddCategory: (String, (String) -> Unit) -> Unit = { _, _ -> },
+    initialOptionGroups: List<VendorOptionGroupDto> = emptyList(),
+    isLoadingOptions: Boolean = false,
     onSubmit: (
         name: String,
         description: String,
@@ -100,7 +113,8 @@ private fun AddEditDishContent(
         category: String,
         isAvailable: Boolean,
         image: DishImage?,
-        allergens: List<String>
+        allergens: List<String>,
+        optionGroups: List<VendorOptionGroupDto>
     ) -> Unit
 ) {
     val initialPrice = initialItem?.price?.let { price ->
@@ -112,6 +126,10 @@ private fun AddEditDishContent(
     var description by rememberSaveable(initialItem?.id) { mutableStateOf(initialItem?.description ?: "") }
     var priceText by rememberSaveable(initialItem?.id) { mutableStateOf(initialPrice) }
     var isAvailable by rememberSaveable(initialItem?.id) { mutableStateOf(initialItem?.isAvailable ?: true) }
+    var optionGroups by remember(initialItem?.id, initialOptionGroups) {
+        mutableStateOf(initialOptionGroups.map { it.toEditable() })
+    }
+    var showOptionErrors by rememberSaveable(initialItem?.id) { mutableStateOf(false) }
 
     var selectedAllergens by rememberSaveable(initialItem?.id) {
         mutableStateOf(initialItem?.allergens ?: emptyList())
@@ -492,6 +510,17 @@ private fun AddEditDishContent(
                     }
                 }
 
+                DishOptionsSection(
+                    groups = optionGroups,
+                    isLoading = isLoadingOptions,
+                    showErrors = showOptionErrors,
+                    enabled = !isSubmitting,
+                    onGroupsChange = {
+                        optionGroups = it
+                        showOptionErrors = true
+                    }
+                )
+
                 Spacer(modifier = Modifier.height(4.dp))
 
                 Button(
@@ -509,7 +538,20 @@ private fun AddEditDishContent(
                             }
                             image = DishImage(bytes, mimeType)
                         }
-                        onSubmit(name, description, priceText, category, isAvailable, image , selectedAllergens)
+                        if (optionGroups.any { it.validationError() != null }) {
+                            showOptionErrors = true
+                            return@Button
+                        }
+                        onSubmit(
+                            name,
+                            description,
+                            priceText,
+                            category,
+                            isAvailable,
+                            image,
+                            selectedAllergens,
+                            optionGroups.map { it.toDto() }
+                        )
                     },
                     enabled = !isSubmitting,
                     colors = ButtonDefaults.buttonColors(containerColor = Color.Transparent),
@@ -610,6 +652,270 @@ private fun AddEditDishScreenPreview() {
         isSubmitting = false,
         errorMessage = null,
         onBackClick = {},
-        onSubmit = { _, _, _, _, _, _ , _-> }
+        onSubmit = { _, _, _, _, _, _, _, _ -> }
     )
+}
+
+private data class EditableOption(
+    val id: Long = 0,
+    val name: String = "",
+    val extraPriceText: String = "0"
+)
+
+private data class EditableOptionGroup(
+    val id: Long = 0,
+    val name: String = "",
+    val isRequired: Boolean = false,
+    val minSelectText: String = "0",
+    val maxSelectText: String = "1",
+    val options: List<EditableOption> = listOf(EditableOption())
+) {
+    fun validationError(): String? {
+        if (name.trim().isEmpty()) return "Group name is required"
+        if (options.isEmpty()) return "Add at least one option"
+        val min = minSelectText.trim().toIntOrNull() ?: return "Min must be a number"
+        val max = maxSelectText.trim().toIntOrNull() ?: return "Max must be a number"
+        if (min < 0 || max < 1 || min > max) return "Min must be <= Max and Max >= 1"
+        if (isRequired && min < 1) return "Required group needs Min >= 1"
+        if (max > options.size) return "Max cannot exceed ${options.size} options"
+        options.forEach { opt ->
+            if (opt.name.trim().isEmpty()) return "Each option needs a name"
+            val extra = opt.extraPriceText.trim().ifEmpty { "0" }.toDoubleOrNull()
+                ?: return "Invalid extra price"
+            if (extra < 0.0) return "Extra price cannot be negative"
+        }
+        return null
+    }
+
+    fun toDto(): VendorOptionGroupDto = VendorOptionGroupDto(
+        id = id,
+        name = name.trim(),
+        isRequired = isRequired,
+        minSelect = minSelectText.trim().toIntOrNull() ?: 0,
+        maxSelect = maxSelectText.trim().toIntOrNull() ?: 1,
+        options = options.map { opt ->
+            VendorOptionDto(
+                id = opt.id,
+                name = opt.name.trim(),
+                extraPrice = opt.extraPriceText.trim().ifEmpty { "0" }.toDoubleOrNull() ?: 0.0
+            )
+        }
+    )
+}
+
+private fun VendorOptionGroupDto.toEditable(): EditableOptionGroup = EditableOptionGroup(
+    id = id,
+    name = name,
+    isRequired = isRequired,
+    minSelectText = minSelect.toString(),
+    maxSelectText = maxSelect.toString(),
+    options = options.map { opt ->
+        EditableOption(
+            id = opt.id,
+            name = opt.name,
+            extraPriceText = if (opt.extraPrice % 1.0 == 0.0) {
+                opt.extraPrice.toLong().toString()
+            } else {
+                String.format(Locale.US, "%.2f", opt.extraPrice)
+            }
+        )
+    }
+)
+
+@Composable
+private fun DishOptionsSection(
+    groups: List<EditableOptionGroup>,
+    isLoading: Boolean,
+    showErrors: Boolean,
+    enabled: Boolean,
+    onGroupsChange: (List<EditableOptionGroup>) -> Unit
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = "Options (Optional)",
+                fontSize = 14.sp,
+                fontWeight = FontWeight.Bold,
+                color = Tab5aTextPrimary
+            )
+            TextButton(
+                onClick = { onGroupsChange(groups + EditableOptionGroup()) },
+                enabled = enabled
+            ) {
+                Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(16.dp), tint = HarissaRed)
+                Spacer(modifier = Modifier.width(4.dp))
+                Text("Add Group", color = HarissaRed, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+            }
+        }
+
+        if (isLoading) {
+            LinearProgressIndicator(modifier = Modifier.fillMaxWidth(), color = HarissaRed)
+        }
+
+        groups.forEachIndexed { groupIdx, group ->
+            val groupError = if (showErrors) group.validationError() else null
+            Card(
+                colors = CardDefaults.cardColors(containerColor = Color.White),
+                shape = RoundedCornerShape(14.dp),
+                border = BorderStroke(1.dp, if (groupError != null) Tab5aOnError else FormWarmBorder),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(
+                    modifier = Modifier.padding(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        OutlinedTextField(
+                            value = group.name,
+                            onValueChange = { newName ->
+                                onGroupsChange(groups.mapIndexed { i, g -> if (i == groupIdx) g.copy(name = newName) else g })
+                            },
+                            enabled = enabled,
+                            label = { Text("Group Name (e.g. Size)") },
+                            singleLine = true,
+                            modifier = Modifier.weight(1f)
+                        )
+                        IconButton(
+                            onClick = {
+                                if (groupIdx > 0) {
+                                    val mutable = groups.toMutableList()
+                                    val item = mutable.removeAt(groupIdx)
+                                    mutable.add(groupIdx - 1, item)
+                                    onGroupsChange(mutable)
+                                }
+                            },
+                            enabled = enabled && groupIdx > 0
+                        ) {
+                            Icon(Icons.Default.KeyboardArrowUp, contentDescription = "Move group up")
+                        }
+                        IconButton(
+                            onClick = {
+                                if (groupIdx < groups.lastIndex) {
+                                    val mutable = groups.toMutableList()
+                                    val item = mutable.removeAt(groupIdx)
+                                    mutable.add(groupIdx + 1, item)
+                                    onGroupsChange(mutable)
+                                }
+                            },
+                            enabled = enabled && groupIdx < groups.lastIndex
+                        ) {
+                            Icon(Icons.Default.KeyboardArrowDown, contentDescription = "Move group down")
+                        }
+                        IconButton(
+                            onClick = { onGroupsChange(groups.filterIndexed { i, _ -> i != groupIdx }) },
+                            enabled = enabled
+                        ) {
+                            Icon(Icons.Default.Delete, contentDescription = "Remove group", tint = Tab5aTextSecondary)
+                        }
+                    }
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
+                            Checkbox(
+                                checked = group.isRequired,
+                                onCheckedChange = { req ->
+                                    val updatedMin = if (req && (group.minSelectText.toIntOrNull() ?: 0) < 1) "1" else group.minSelectText
+                                    onGroupsChange(groups.mapIndexed { i, g ->
+                                        if (i == groupIdx) g.copy(isRequired = req, minSelectText = updatedMin) else g
+                                    })
+                                },
+                                enabled = enabled
+                            )
+                            Text("Required", fontSize = 13.sp, color = Tab5aTextPrimary)
+                        }
+                        OutlinedTextField(
+                            value = group.minSelectText,
+                            onValueChange = { v ->
+                                onGroupsChange(groups.mapIndexed { i, g -> if (i == groupIdx) g.copy(minSelectText = v) else g })
+                            },
+                            enabled = enabled,
+                            label = { Text("Min") },
+                            singleLine = true,
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                            modifier = Modifier.width(72.dp)
+                        )
+                        OutlinedTextField(
+                            value = group.maxSelectText,
+                            onValueChange = { v ->
+                                onGroupsChange(groups.mapIndexed { i, g -> if (i == groupIdx) g.copy(maxSelectText = v) else g })
+                            },
+                            enabled = enabled,
+                            label = { Text("Max") },
+                            singleLine = true,
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                            modifier = Modifier.width(72.dp)
+                        )
+                    }
+
+                    group.options.forEachIndexed { optIdx, option ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            OutlinedTextField(
+                                value = option.name,
+                                onValueChange = { v ->
+                                    val updatedOpts = group.options.mapIndexed { j, o -> if (j == optIdx) o.copy(name = v) else o }
+                                    onGroupsChange(groups.mapIndexed { i, g -> if (i == groupIdx) g.copy(options = updatedOpts) else g })
+                                },
+                                enabled = enabled,
+                                label = { Text("Option") },
+                                singleLine = true,
+                                modifier = Modifier.weight(1f)
+                            )
+                            OutlinedTextField(
+                                value = option.extraPriceText,
+                                onValueChange = { v ->
+                                    val updatedOpts = group.options.mapIndexed { j, o -> if (j == optIdx) o.copy(extraPriceText = v) else o }
+                                    onGroupsChange(groups.mapIndexed { i, g -> if (i == groupIdx) g.copy(options = updatedOpts) else g })
+                                },
+                                enabled = enabled,
+                                label = { Text("+EGP") },
+                                singleLine = true,
+                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                                modifier = Modifier.width(88.dp)
+                            )
+                            IconButton(
+                                onClick = {
+                                    val updatedOpts = group.options.filterIndexed { j, _ -> j != optIdx }
+                                    onGroupsChange(groups.mapIndexed { i, g -> if (i == groupIdx) g.copy(options = updatedOpts) else g })
+                                },
+                                enabled = enabled
+                            ) {
+                                Icon(Icons.Default.Close, contentDescription = "Remove option", modifier = Modifier.size(18.dp))
+                            }
+                        }
+                    }
+
+                    TextButton(
+                        onClick = {
+                            val updatedOpts = group.options + EditableOption()
+                            onGroupsChange(groups.mapIndexed { i, g -> if (i == groupIdx) g.copy(options = updatedOpts) else g })
+                        },
+                        enabled = enabled,
+                        contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp)
+                    ) {
+                        Text("+ Add Option", color = HarissaRed, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                    }
+
+                    if (groupError != null) {
+                        Text(text = groupError, color = Tab5aOnError, fontSize = 12.sp)
+                    }
+                }
+            }
+        }
+    }
 }

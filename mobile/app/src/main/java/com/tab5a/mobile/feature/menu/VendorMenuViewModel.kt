@@ -6,6 +6,7 @@ import com.tab5a.mobile.core.network.ApiClient
 import com.tab5a.mobile.core.network.CreateMenuItemRequestDto
 import com.tab5a.mobile.core.network.MenuItemDto
 import com.tab5a.mobile.core.network.UpdateMenuItemRequestDto
+import com.tab5a.mobile.core.network.VendorOptionGroupDto
 import com.tab5a.mobile.data.repository.VendorMenuRepository
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -26,7 +27,9 @@ data class VendorMenuUiState(
     val hasEditConflict: Boolean = false,
     val isVendorApproved: Boolean = true,
     val vendorApprovalMessage: String? = null,
-    val selectedCategory: String = ALL_CATEGORIES
+    val selectedCategory: String = ALL_CATEGORIES,
+    val optionGroups: List<VendorOptionGroupDto> = emptyList(),
+    val isLoadingOptions: Boolean = false
 ) {
     companion object {
         const val ALL_CATEGORIES = "All Dishes"
@@ -98,6 +101,30 @@ class VendorMenuViewModel(
         _uiState.update { it.copy(formErrorMessage = null, hasEditConflict = false) }
     }
 
+    // menu-12: load or clear option groups when opening Add/Edit dish screen
+    fun loadMenuItemOptions(itemId: Long) {
+        viewModelScope.launch {
+            _uiState.update { it.copy(isLoadingOptions = true, optionGroups = emptyList()) }
+            try {
+                val groups = repository.getMenuItemOptions(itemId)
+                _uiState.update { it.copy(optionGroups = groups, isLoadingOptions = false) }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _uiState.update {
+                    it.copy(
+                        isLoadingOptions = false,
+                        formErrorMessage = formatMenuError(e, "Failed to load dish options")
+                    )
+                }
+            }
+        }
+    }
+
+    fun clearOptionGroups() {
+        _uiState.update { it.copy(optionGroups = emptyList(), isLoadingOptions = false) }
+    }
+
     // menu-01: validate form fields, create item on backend, and reload menu list
     // remembers a saved dish whose photo upload failed
     private var createdItemId: Long? = null
@@ -110,6 +137,7 @@ class VendorMenuViewModel(
         isAvailable: Boolean,
         allergens: List<String> = emptyList(),
         image: DishImage? = null,
+        optionGroups: List<VendorOptionGroupDto> = emptyList(),
         onSuccess: () -> Unit
     ) {
         val trimmedName = name.trim()
@@ -121,6 +149,12 @@ class VendorMenuViewModel(
         val price = priceText.trim().toDoubleOrNull()
         if (price == null || price <= 0.0) {
             _uiState.update { it.copy(formErrorMessage = "Enter a valid price greater than 0") }
+            return
+        }
+
+        val optionError = validateOptionGroups(optionGroups)
+        if (optionError != null) {
+            _uiState.update { it.copy(formErrorMessage = optionError) }
             return
         }
 
@@ -163,6 +197,11 @@ class VendorMenuViewModel(
                 // 2. upload photo only if the user selected one
                 if (image != null) {
                     repository.uploadMenuItemImage(savedId, image.bytes, image.mimeType)
+                }
+
+                // 3. save option groups when provided
+                if (optionGroups.isNotEmpty()) {
+                    repository.replaceMenuItemOptions(savedId, optionGroups)
                 }
 
                 val updatedItems = repository.getMenuItems()
@@ -212,6 +251,7 @@ class VendorMenuViewModel(
         allergens: List<String> = emptyList(),
         version: Long? = null,
         image: DishImage? = null,
+        optionGroups: List<VendorOptionGroupDto> = emptyList(),
         onSuccess: () -> Unit
     ) {
         val trimmedName = name.trim()
@@ -223,6 +263,12 @@ class VendorMenuViewModel(
         val price = priceText.trim().toDoubleOrNull()
         if (price == null || price <= 0.0) {
             _uiState.update { it.copy(formErrorMessage = "Enter a valid price greater than 0") }
+            return
+        }
+
+        val optionError = validateOptionGroups(optionGroups)
+        if (optionError != null) {
+            _uiState.update { it.copy(formErrorMessage = optionError) }
             return
         }
 
@@ -244,6 +290,10 @@ class VendorMenuViewModel(
 
                 if (image != null) {
                     repository.uploadMenuItemImage(itemId, image.bytes, image.mimeType)
+                }
+
+                if (optionGroups.isNotEmpty() || _uiState.value.optionGroups.isNotEmpty()) {
+                    repository.replaceMenuItemOptions(itemId, optionGroups)
                 }
 
                 val updatedItems = repository.getMenuItems()
@@ -388,6 +438,28 @@ class VendorMenuViewModel(
                 ?: "You don't have permission to modify this menu item"
         }
         return e.message ?: fallback
+    }
+
+    // menu-12: validate option groups and options before saving
+    private fun validateOptionGroups(groups: List<VendorOptionGroupDto>): String? {
+        groups.forEach { group ->
+            if (group.name.trim().isEmpty()) return "Option group name is required"
+            if (group.options.isEmpty()) return "Each option group must have at least one option"
+            if (group.minSelect < 0 || group.maxSelect < 1 || group.minSelect > group.maxSelect) {
+                return "Min choices must be at least 0 and not exceed max choices"
+            }
+            if (group.isRequired && group.minSelect < 1) {
+                return "Required option group must have min choices of at least 1"
+            }
+            if (group.maxSelect > group.options.size) {
+                return "Max choices cannot exceed the number of options"
+            }
+            group.options.forEach { option ->
+                if (option.name.trim().isEmpty()) return "Option name is required"
+                if (option.extraPrice < 0.0) return "Option extra price cannot be negative"
+            }
+        }
+        return null
     }
 
     private fun extractApprovalErrorMessage(e: Exception): String? {
