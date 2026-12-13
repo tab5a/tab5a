@@ -72,12 +72,15 @@ class VendorMenuService(
         if (trimmedCategory.isEmpty()) {
             throw ResponseStatusException(HttpStatus.BAD_REQUEST, "Category is required")
         }
+        validateOffer(request.price, request.offerPrice, request.offerEndsAt)
 
         val item = MenuItem(
             vendorId = vendorId,
             name = trimmedName,
             description = request.description.trim(),
             price = request.price,
+            offerPrice = request.offerPrice,
+            offerEndsAt = request.offerEndsAt,
             category = trimmedCategory,
             maxQuantityPerOrder = request.maxQuantityPerOrder,
             isSoldOut = !request.isAvailable,
@@ -114,10 +117,13 @@ class VendorMenuService(
         if (trimmedCategory.isEmpty()) {
             throw ResponseStatusException(HttpStatus.BAD_REQUEST, "Category is required")
         }
+        validateOffer(request.price, request.offerPrice, request.offerEndsAt)
 
         item.name = trimmedName
         item.description = request.description.trim()
         item.price = request.price
+        item.offerPrice = request.offerPrice
+        item.offerEndsAt = request.offerEndsAt
         item.category = trimmedCategory
         item.maxQuantityPerOrder = request.maxQuantityPerOrder
         item.isAvailable = request.isAvailable
@@ -126,6 +132,25 @@ class VendorMenuService(
         item.updatedAt = Instant.now()
 
         return toResponse(menuItemRepository.save(item))
+    }
+
+    // menu-11: validate optional dish offer price (< regular price, > 0) and future end time
+    private fun validateOffer(price: BigDecimal, offerPrice: BigDecimal?, offerEndsAt: Instant?) {
+        if (offerPrice == null) {
+            if (offerEndsAt != null) {
+                throw ResponseStatusException(HttpStatus.BAD_REQUEST, "Offer end time requires an offer price")
+            }
+            return
+        }
+        if (offerPrice <= BigDecimal.ZERO) {
+            throw ResponseStatusException(HttpStatus.BAD_REQUEST, "Offer price must be greater than zero")
+        }
+        if (offerPrice >= price) {
+            throw ResponseStatusException(HttpStatus.BAD_REQUEST, "Offer price must be lower than regular price")
+        }
+        if (offerEndsAt != null && !offerEndsAt.isAfter(Instant.now())) {
+            throw ResponseStatusException(HttpStatus.BAD_REQUEST, "Offer end time must be in the future")
+        }
     }
 
     @Transactional
