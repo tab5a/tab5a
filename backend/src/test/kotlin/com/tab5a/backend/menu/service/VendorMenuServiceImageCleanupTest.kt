@@ -4,6 +4,8 @@ import com.tab5a.backend.menu.model.MenuItem
 import com.tab5a.backend.menu.model.ProcessedDishImages
 import com.tab5a.backend.menu.model.UploadedImageKeys
 import com.tab5a.backend.menu.repository.MenuCategoryRepository
+import com.tab5a.backend.menu.repository.MenuItemOptionGroupRepository
+import com.tab5a.backend.menu.repository.MenuItemOptionRepository
 import com.tab5a.backend.menu.repository.MenuItemRepository
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertNull
@@ -24,12 +26,16 @@ class VendorMenuServiceImageCleanupTest {
 
     private val menuItemRepository: MenuItemRepository = mock(MenuItemRepository::class.java)
     private val menuCategoryRepository: MenuCategoryRepository = mock(MenuCategoryRepository::class.java)
+    private val menuItemOptionGroupRepository: MenuItemOptionGroupRepository = mock(MenuItemOptionGroupRepository::class.java)
+    private val menuItemOptionRepository: MenuItemOptionRepository = mock(MenuItemOptionRepository::class.java)
     private val imageStorageService: ImageStorageService = mock(ImageStorageService::class.java)
     private val imageProcessingService: ImageProcessingService = mock(ImageProcessingService::class.java)
     private val vendorApplicationRepository: VendorApplicationRepository = mock(VendorApplicationRepository::class.java)
     private val vendorMenuService = VendorMenuService(
         menuItemRepository = menuItemRepository,
         menuCategoryRepository = menuCategoryRepository,
+        menuItemOptionGroupRepository = menuItemOptionGroupRepository,
+        menuItemOptionRepository = menuItemOptionRepository,
         vendorApplicationRepository = vendorApplicationRepository,
         imageStorageService = imageStorageService,
         imageProcessingService = imageProcessingService
