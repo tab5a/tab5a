@@ -35,6 +35,8 @@ import org.mockito.Mockito.verify
 import org.springframework.http.HttpStatus
 import org.springframework.web.server.ResponseStatusException
 import java.math.BigDecimal
+import java.time.Instant
+import java.time.temporal.ChronoUnit
 import java.util.Optional
 
 class VendorMenuServiceTest {
@@ -849,5 +851,112 @@ class VendorMenuServiceTest {
             vendorMenuService.replaceMenuItemOptions(5L, 10L, request)
         }
         assertEquals(HttpStatus.BAD_REQUEST, ex.statusCode)
+    }
+
+    // menu-11 (TAB-330): offer price & end time tests
+    @Test
+    fun `createMenuItem saves valid offerPrice and future offerEndsAt`() {
+        val endsAt = Instant.now().plus(2, ChronoUnit.HOURS)
+        `when`(menuItemRepository.save(any(MenuItem::class.java))).thenAnswer { invocation ->
+            val saved = invocation.getArgument<MenuItem>(0)
+            MenuItem(
+                id = 51L,
+                vendorId = saved.vendorId,
+                name = saved.name,
+                description = saved.description,
+                price = saved.price,
+                offerPrice = saved.offerPrice,
+                offerEndsAt = saved.offerEndsAt,
+                category = saved.category
+            )
+        }
+
+        val request = CreateMenuItemRequest(
+            name = "Koshary",
+            price = BigDecimal("80.00"),
+            offerPrice = BigDecimal("60.00"),
+            offerEndsAt = endsAt
+        )
+        val result = vendorMenuService.createMenuItem(5L, request)
+
+        assertEquals(BigDecimal("60.00"), result.offerPrice)
+        assertEquals(endsAt, result.offerEndsAt)
+    }
+
+    @Test
+    fun `createMenuItem rejects offerPrice not lower than regular price`() {
+        val request = CreateMenuItemRequest(
+            name = "Koshary",
+            price = BigDecimal("80.00"),
+            offerPrice = BigDecimal("80.00")
+        )
+
+        val ex = assertThrows(ResponseStatusException::class.java) {
+            vendorMenuService.createMenuItem(5L, request)
+        }
+
+        assertEquals(HttpStatus.BAD_REQUEST, ex.statusCode)
+        assertEquals("Offer price must be lower than regular price", ex.reason)
+    }
+
+    @Test
+    fun `createMenuItem rejects offerEndsAt in the past`() {
+        val request = CreateMenuItemRequest(
+            name = "Koshary",
+            price = BigDecimal("80.00"),
+            offerPrice = BigDecimal("60.00"),
+            offerEndsAt = Instant.now().minus(1, ChronoUnit.HOURS)
+        )
+
+        val ex = assertThrows(ResponseStatusException::class.java) {
+            vendorMenuService.createMenuItem(5L, request)
+        }
+
+        assertEquals(HttpStatus.BAD_REQUEST, ex.statusCode)
+        assertEquals("Offer end time must be in the future", ex.reason)
+    }
+
+    @Test
+    fun `createMenuItem rejects offerEndsAt without offerPrice`() {
+        val request = CreateMenuItemRequest(
+            name = "Koshary",
+            price = BigDecimal("80.00"),
+            offerPrice = null,
+            offerEndsAt = Instant.now().plus(2, ChronoUnit.HOURS)
+        )
+
+        val ex = assertThrows(ResponseStatusException::class.java) {
+            vendorMenuService.createMenuItem(5L, request)
+        }
+
+        assertEquals(HttpStatus.BAD_REQUEST, ex.statusCode)
+        assertEquals("Offer end time requires an offer price", ex.reason)
+    }
+
+    @Test
+    fun `updateMenuItem clears offer when offerPrice and offerEndsAt are null`() {
+        val existing = MenuItem(
+            id = 52L,
+            vendorId = 5L,
+            name = "Koshary",
+            price = BigDecimal("80.00"),
+            offerPrice = BigDecimal("60.00"),
+            offerEndsAt = Instant.now().plus(3, ChronoUnit.HOURS),
+            category = "Single Portions"
+        )
+        `when`(menuItemRepository.findByIdAndDeletedAtIsNull(52L)).thenReturn(Optional.of(existing))
+        `when`(menuItemRepository.save(any(MenuItem::class.java))).thenAnswer { it.getArgument<MenuItem>(0) }
+
+        val request = UpdateMenuItemRequest(
+            name = "Koshary",
+            price = BigDecimal("80.00"),
+            offerPrice = null,
+            offerEndsAt = null,
+            category = "Single Portions"
+        )
+        val result = vendorMenuService.updateMenuItem(5L, 52L, request)
+
+        assertNull(result.offerPrice)
+        assertNull(result.offerEndsAt)
     }
 }

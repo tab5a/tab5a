@@ -824,4 +824,70 @@ thumbnailUrl = null,
             .andExpect(jsonPath("$[0].id").value(2))
             .andExpect(jsonPath("$[0].options[0].id").value(20))
     }
+
+    // menu-11 (TAB-330): controller tests for dish offer price & end time
+    @Test
+    fun `POST vendor menu items accepts offerPrice and offerEndsAt`() {
+        val endsAt = Instant.parse("2026-12-20T18:00:00Z")
+        val request = CreateMenuItemRequest(
+            name = "Koshary",
+            price = BigDecimal("80.00"),
+            offerPrice = BigDecimal("60.00"),
+            offerEndsAt = endsAt,
+            category = "Single Portions"
+        )
+        val response = MenuItemResponse(
+            id = 51L,
+            name = "Koshary",
+            description = "",
+            price = BigDecimal("80.00"),
+            offerPrice = BigDecimal("60.00"),
+            offerEndsAt = endsAt,
+            category = "Single Portions",
+            imageUrl = null,
+            thumbnailUrl = null,
+            maxQuantityPerOrder = null,
+            isSoldOut = false,
+            isAvailable = true,
+            version = 0L,
+            createdAt = Instant.now(),
+            updatedAt = Instant.now()
+        )
+        `when`(vendorMenuService.createMenuItem(7L, request)).thenReturn(response)
+
+        val principal = AuthenticatedUser(uid = "uid-vendor", email = "vendor@test.com", userId = 7L, role = Role.VENDOR)
+        val auth = UsernamePasswordAuthenticationToken(
+            principal,
+            null,
+            listOf(SimpleGrantedAuthority("ROLE_VENDOR"))
+        )
+
+        mockMvc.perform(
+            post("/api/vendor/menu-items")
+                .with(authentication(auth))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""{"name":"Koshary","price":80.00,"offerPrice":60.00,"offerEndsAt":"2026-12-20T18:00:00Z","category":"Single Portions"}""")
+        )
+            .andExpect(status().isCreated)
+            .andExpect(jsonPath("$.offerPrice").value(60.00))
+            .andExpect(jsonPath("$.offerEndsAt").value("2026-12-20T18:00:00Z"))
+    }
+
+    @Test
+    fun `PUT vendor menu item returns 400 when offerPrice is zero`() {
+        val principal = AuthenticatedUser(uid = "uid-vendor", email = "vendor@test.com", userId = 7L, role = Role.VENDOR)
+        val auth = UsernamePasswordAuthenticationToken(
+            principal,
+            null,
+            listOf(SimpleGrantedAuthority("ROLE_VENDOR"))
+        )
+
+        mockMvc.perform(
+            put("/api/vendor/menu-items/10")
+                .with(authentication(auth))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""{"name":"Koshary","price":80.00,"offerPrice":0,"category":"Single Portions"}""")
+        )
+            .andExpect(status().isBadRequest)
+    }
 }

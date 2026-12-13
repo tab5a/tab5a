@@ -149,7 +149,7 @@ class MainActivity : ComponentActivity() {
                             },
                             initialOptionGroups = menuState.optionGroups,
                             isLoadingOptions = menuState.isLoadingOptions,
-                            onSubmit = { name, description, priceText, category, isAvailable, image, allergens, optionGroups ->
+                            onSubmit = { name, description, priceText, category, isAvailable, image, allergens, offerPriceText, offerEndsAtText, optionGroups ->
                                 if (editingItem == null) {
                                     vendorMenuViewModel.createMenuItem(
                                         name = name,
@@ -159,6 +159,8 @@ class MainActivity : ComponentActivity() {
                                         isAvailable = isAvailable,
                                         allergens = allergens,
                                         image = image,
+                                        offerPriceText = offerPriceText,
+                                        offerEndsAtText = offerEndsAtText,
                                         optionGroups = optionGroups,
                                         onSuccess = leaveDishForm
                                     )
@@ -173,6 +175,8 @@ class MainActivity : ComponentActivity() {
                                         allergens = allergens,
                                         version = editingItem.version,
                                         image = image,
+                                        offerPriceText = offerPriceText,
+                                        offerEndsAtText = offerEndsAtText,
                                         optionGroups = optionGroups,
                                         onSuccess = leaveDishForm
                                     )
