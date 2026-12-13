@@ -31,12 +31,20 @@ import androidx.compose.ui.unit.sp
 import com.tab5a.mobile.core.network.MenuItemDto
 import com.tab5a.mobile.ui.theme.*
 import java.util.Locale
+import android.app.DatePickerDialog
+import android.app.TimePickerDialog
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.ui.platform.LocalContext
 import com.tab5a.mobile.feature.menu.DishImageValidator
 import com.tab5a.mobile.feature.menu.ImageValidationResult
+import java.time.Instant
+import java.time.LocalDate
+import java.time.LocalTime
+import java.time.ZoneId
+import java.time.ZonedDateTime
+import java.time.format.DateTimeFormatter
 
 private val FormWarmBg = Color(0xFFFAF8F5)
 private val FormWarmBorder = Color(0xFFECE6DF)
@@ -62,7 +70,9 @@ fun AddEditDishScreen(
         category: String,
         isAvailable: Boolean,
         image: DishImage?,
-        allergens: List<String>
+        allergens: List<String>,
+        offerPriceText: String,
+        offerEndsAtText: String
     ) -> Unit
 ) {
     AddEditDishContent(
@@ -100,10 +110,15 @@ private fun AddEditDishContent(
         category: String,
         isAvailable: Boolean,
         image: DishImage?,
-        allergens: List<String>
+        allergens: List<String>,
+        offerPriceText: String,
+        offerEndsAtText: String
     ) -> Unit
 ) {
     val initialPrice = initialItem?.price?.let { price ->
+        if (price % 1.0 == 0.0) price.toLong().toString() else String.format(Locale.US, "%.2f", price)
+    } ?: ""
+    val initialOfferPrice = initialItem?.offerPrice?.let { price ->
         if (price % 1.0 == 0.0) price.toLong().toString() else String.format(Locale.US, "%.2f", price)
     } ?: ""
 
@@ -111,6 +126,9 @@ private fun AddEditDishContent(
     var category by rememberSaveable(initialItem?.id) { mutableStateOf(initialItem?.category ?: "Single Portions") }
     var description by rememberSaveable(initialItem?.id) { mutableStateOf(initialItem?.description ?: "") }
     var priceText by rememberSaveable(initialItem?.id) { mutableStateOf(initialPrice) }
+    var offerPriceText by rememberSaveable(initialItem?.id) { mutableStateOf(initialOfferPrice) }
+    var offerEndsAtText by rememberSaveable(initialItem?.id) { mutableStateOf(initialItem?.offerEndsAt ?: "") }
+    var showOfferErrors by rememberSaveable(initialItem?.id) { mutableStateOf(false) }
     var isAvailable by rememberSaveable(initialItem?.id) { mutableStateOf(initialItem?.isAvailable ?: true) }
 
     var selectedAllergens by rememberSaveable(initialItem?.id) {
@@ -374,6 +392,54 @@ private fun AddEditDishContent(
                     )
                 }
 
+                val offerPriceError = computeOfferPriceError(priceText, offerPriceText, offerEndsAtText)
+                val offerEndsAtError = computeOfferEndsAtError(offerEndsAtText)
+
+                OfferSectionCard(
+                    offerPriceText = offerPriceText,
+                    offerEndsAtText = offerEndsAtText,
+                    offerPriceError = if (showOfferErrors) offerPriceError else null,
+                    offerEndsAtError = if (showOfferErrors) offerEndsAtError else null,
+                    enabled = !isSubmitting,
+                    onOfferPriceChange = {
+                        offerPriceText = it
+                        showOfferErrors = true
+                    },
+                    onPickEndDateTime = {
+                        val zone = ZoneId.systemDefault()
+                        val initialZdt = runCatching { Instant.parse(offerEndsAtText).atZone(zone) }
+                            .getOrElse { ZonedDateTime.now(zone).plusHours(2) }
+                        DatePickerDialog(
+                            context,
+                            { _, year, month, day ->
+                                TimePickerDialog(
+                                    context,
+                                    { _, hour, minute ->
+                                        val picked = ZonedDateTime.of(
+                                            LocalDate.of(year, month + 1, day),
+                                            LocalTime.of(hour, minute),
+                                            zone
+                                        )
+                                        offerEndsAtText = picked.toInstant().toString()
+                                        showOfferErrors = true
+                                    },
+                                    initialZdt.hour,
+                                    initialZdt.minute,
+                                    true
+                                ).show()
+                            },
+                            initialZdt.year,
+                            initialZdt.monthValue - 1,
+                            initialZdt.dayOfMonth
+                        ).show()
+                    },
+                    onClearOffer = {
+                        offerPriceText = ""
+                        offerEndsAtText = ""
+                        showOfferErrors = false
+                    }
+                )
+
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -509,7 +575,23 @@ private fun AddEditDishContent(
                             }
                             image = DishImage(bytes, mimeType)
                         }
-                        onSubmit(name, description, priceText, category, isAvailable, image , selectedAllergens)
+                        val offerPriceErr = computeOfferPriceError(priceText, offerPriceText, offerEndsAtText)
+                        val offerEndsErr = computeOfferEndsAtError(offerEndsAtText)
+                        if (offerPriceErr != null || offerEndsErr != null) {
+                            showOfferErrors = true
+                            return@Button
+                        }
+                        onSubmit(
+                            name,
+                            description,
+                            priceText,
+                            category,
+                            isAvailable,
+                            image,
+                            selectedAllergens,
+                            offerPriceText,
+                            offerEndsAtText
+                        )
                     },
                     enabled = !isSubmitting,
                     colors = ButtonDefaults.buttonColors(containerColor = Color.Transparent),
@@ -610,6 +692,156 @@ private fun AddEditDishScreenPreview() {
         isSubmitting = false,
         errorMessage = null,
         onBackClick = {},
-        onSubmit = { _, _, _, _, _, _ , _-> }
+        onSubmit = { _, _, _, _, _, _, _, _, _ -> }
     )
+}
+
+private fun computeOfferPriceError(
+    priceText: String,
+    offerPriceText: String,
+    offerEndsAtText: String
+): String? {
+    val trimmedOffer = offerPriceText.trim()
+    if (trimmedOffer.isEmpty()) {
+        return if (offerEndsAtText.isNotBlank()) "Enter an offer price or clear the end time" else null
+    }
+    val offerPrice = trimmedOffer.toDoubleOrNull()
+        ?: return "Enter a valid offer price greater than 0"
+    if (offerPrice <= 0.0) return "Offer price must be greater than 0"
+    val regularPrice = priceText.trim().toDoubleOrNull()
+    if (regularPrice != null && regularPrice > 0.0 && offerPrice >= regularPrice) {
+        return "Offer price must be lower than regular price"
+    }
+    return null
+}
+
+private fun computeOfferEndsAtError(offerEndsAtText: String): String? {
+    val trimmed = offerEndsAtText.trim()
+    if (trimmed.isEmpty()) return null
+    val parsed = runCatching { Instant.parse(trimmed) }.getOrNull()
+        ?: return "Invalid offer end time"
+    return if (!parsed.isAfter(Instant.now())) "Offer end time must be in the future" else null
+}
+
+private fun formatOfferEndsAtDisplay(offerEndsAtText: String): String {
+    val parsed = runCatching { Instant.parse(offerEndsAtText.trim()) }.getOrNull() ?: return ""
+    val local = parsed.atZone(ZoneId.systemDefault())
+    return local.format(DateTimeFormatter.ofPattern("MMM d, yyyy • HH:mm", Locale.US))
+}
+
+@Composable
+private fun OfferSectionCard(
+    offerPriceText: String,
+    offerEndsAtText: String,
+    offerPriceError: String?,
+    offerEndsAtError: String?,
+    enabled: Boolean,
+    onOfferPriceChange: (String) -> Unit,
+    onPickEndDateTime: () -> Unit,
+    onClearOffer: () -> Unit
+) {
+    Card(
+        colors = CardDefaults.cardColors(containerColor = Color.White),
+        shape = RoundedCornerShape(14.dp),
+        border = BorderStroke(1.dp, FormWarmBorder),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = "Offer (Optional)",
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = Tab5aTextPrimary
+                )
+                if (offerPriceText.isNotBlank() || offerEndsAtText.isNotBlank()) {
+                    TextButton(
+                        onClick = onClearOffer,
+                        enabled = enabled,
+                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp)
+                    ) {
+                        Text(
+                            text = "Clear Offer",
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = HarissaRed
+                        )
+                    }
+                }
+            }
+
+            OutlinedTextField(
+                value = offerPriceText,
+                onValueChange = onOfferPriceChange,
+                enabled = enabled,
+                isError = offerPriceError != null,
+                label = { Text("Offer Price (EGP)") },
+                placeholder = { Text("150") },
+                prefix = {
+                    Text(
+                        text = "EGP ",
+                        color = HarissaRed,
+                        fontWeight = FontWeight.Bold
+                    )
+                },
+                supportingText = offerPriceError?.let { msg -> { Text(msg) } },
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                shape = RoundedCornerShape(12.dp),
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedContainerColor = Color.White,
+                    unfocusedContainerColor = Color.White,
+                    focusedBorderColor = HarissaRed,
+                    unfocusedBorderColor = FormWarmBorder
+                ),
+                modifier = Modifier.fillMaxWidth()
+            )
+
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(
+                    text = "Offer End Date & Time (Optional)",
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = Tab5aTextSecondary
+                )
+                OutlinedButton(
+                    onClick = onPickEndDateTime,
+                    enabled = enabled,
+                    shape = RoundedCornerShape(12.dp),
+                    border = BorderStroke(
+                        1.dp,
+                        if (offerEndsAtError != null) Tab5aOnError else FormWarmBorder
+                    ),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    val label = if (offerEndsAtText.isBlank()) {
+                        "Set end date & time (leave empty for no expiry)"
+                    } else {
+                        "Ends: ${formatOfferEndsAtDisplay(offerEndsAtText)}"
+                    }
+                    Text(
+                        text = label,
+                        fontSize = 13.sp,
+                        color = if (offerEndsAtText.isBlank()) Tab5aTextSecondary else Tab5aTextPrimary
+                    )
+                }
+                if (offerEndsAtError != null) {
+                    Text(
+                        text = offerEndsAtError,
+                        fontSize = 12.sp,
+                        color = Tab5aOnError
+                    )
+                }
+            }
+        }
+    }
 }

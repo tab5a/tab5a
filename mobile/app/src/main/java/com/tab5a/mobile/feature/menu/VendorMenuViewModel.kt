@@ -14,6 +14,8 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import retrofit2.HttpException
+import java.time.Instant
+import java.time.format.DateTimeParseException
 
 data class VendorMenuUiState(
     val items: List<MenuItemDto> = emptyList(),
@@ -38,7 +40,8 @@ class DishImage(val bytes: ByteArray, val mimeType: String)
 
 // viewmodel for vendor menu table and server reload (menu-10)
 class VendorMenuViewModel(
-    private val repository: VendorMenuRepository = VendorMenuRepository(ApiClient.vendorMenuApi)
+    private val repository: VendorMenuRepository = VendorMenuRepository(ApiClient.vendorMenuApi),
+    private val clock: () -> Instant = Instant::now
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(VendorMenuUiState())
@@ -93,6 +96,50 @@ class VendorMenuViewModel(
         _uiState.update { it.copy(selectedCategory = category) }
     }
 
+    // menu-11: validate optional dish offer price (< regular price, > 0) and future UTC end time
+    private fun parseAndValidateOffer(
+        price: Double,
+        offerPriceText: String,
+        offerEndsAtText: String
+    ): Pair<Double?, String?>? {
+        val trimmedOfferPrice = offerPriceText.trim()
+        val trimmedEndsAt = offerEndsAtText.trim()
+
+        if (trimmedOfferPrice.isEmpty()) {
+            if (trimmedEndsAt.isNotEmpty()) {
+                _uiState.update { it.copy(formErrorMessage = "Offer end time requires an offer price") }
+                return null
+            }
+            return null to null
+        }
+
+        val offerPrice = trimmedOfferPrice.toDoubleOrNull()
+        if (offerPrice == null || offerPrice <= 0.0) {
+            _uiState.update { it.copy(formErrorMessage = "Offer price must be greater than 0") }
+            return null
+        }
+        if (offerPrice >= price) {
+            _uiState.update { it.copy(formErrorMessage = "Offer price must be lower than regular price") }
+            return null
+        }
+
+        if (trimmedEndsAt.isEmpty()) {
+            return offerPrice to null
+        }
+
+        val parsedEndsAt = try {
+            Instant.parse(trimmedEndsAt)
+        } catch (_: DateTimeParseException) {
+            _uiState.update { it.copy(formErrorMessage = "Invalid offer end time") }
+            return null
+        }
+        if (!parsedEndsAt.isAfter(clock())) {
+            _uiState.update { it.copy(formErrorMessage = "Offer end time must be in the future") }
+            return null
+        }
+        return offerPrice to parsedEndsAt.toString()
+    }
+
     fun clearFormError() {
         createdItemId = null
         _uiState.update { it.copy(formErrorMessage = null, hasEditConflict = false) }
@@ -110,6 +157,8 @@ class VendorMenuViewModel(
         isAvailable: Boolean,
         allergens: List<String> = emptyList(),
         image: DishImage? = null,
+        offerPriceText: String = "",
+        offerEndsAtText: String = "",
         onSuccess: () -> Unit
     ) {
         val trimmedName = name.trim()
@@ -123,6 +172,8 @@ class VendorMenuViewModel(
             _uiState.update { it.copy(formErrorMessage = "Enter a valid price greater than 0") }
             return
         }
+
+        val offer = parseAndValidateOffer(price, offerPriceText, offerEndsAtText) ?: return
 
         viewModelScope.launch {
             _uiState.update { it.copy(isSubmitting = true, formErrorMessage = null) }
@@ -139,6 +190,8 @@ class VendorMenuViewModel(
                             name = trimmedName,
                             description = cleanDescription,
                             price = price,
+                            offerPrice = offer.first,
+                            offerEndsAt = offer.second,
                             category = cleanCategory,
                             isAvailable = isAvailable,
                             allergens = allergens
@@ -151,6 +204,8 @@ class VendorMenuViewModel(
                             name = trimmedName,
                             description = cleanDescription,
                             price = price,
+                            offerPrice = offer.first,
+                            offerEndsAt = offer.second,
                             category = cleanCategory,
                             isAvailable = isAvailable,
                             allergens = allergens
@@ -212,6 +267,8 @@ class VendorMenuViewModel(
         allergens: List<String> = emptyList(),
         version: Long? = null,
         image: DishImage? = null,
+        offerPriceText: String = "",
+        offerEndsAtText: String = "",
         onSuccess: () -> Unit
     ) {
         val trimmedName = name.trim()
@@ -226,6 +283,8 @@ class VendorMenuViewModel(
             return
         }
 
+        val offer = parseAndValidateOffer(price, offerPriceText, offerEndsAtText) ?: return
+
         viewModelScope.launch {
             _uiState.update { it.copy(isSubmitting = true, formErrorMessage = null, hasEditConflict = false) }
             try {
@@ -235,6 +294,8 @@ class VendorMenuViewModel(
                         name = trimmedName,
                         description = description.trim(),
                         price = price,
+                        offerPrice = offer.first,
+                        offerEndsAt = offer.second,
                         category = category.trim().ifEmpty { "Single Portions" },
                         isAvailable = isAvailable,
                         allergens = allergens,

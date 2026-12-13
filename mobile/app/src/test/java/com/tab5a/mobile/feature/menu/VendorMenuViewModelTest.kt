@@ -23,6 +23,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
+import java.time.Instant
 import com.tab5a.mobile.core.network.ImageValidationResponseDto
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -969,5 +970,146 @@ class VendorMenuViewModelTest {
         coVerify(exactly = 1) { repository.createMenuItem(any()) }
         coVerify(exactly = 1) { repository.updateMenuItem(51L, any()) }
         coVerify(exactly = 2) { repository.uploadMenuItemImage(51L, imageBytes, "image/png") }
+    }
+
+    // menu-11 (TAB-331): offer price & end time validation and save/clear tests
+    @Test
+    fun `createMenuItem rejects offerPrice not lower than regular price`() = runTest {
+        coEvery { repository.getMenuItems() } returns emptyList()
+        val viewModel = VendorMenuViewModel(repository)
+        advanceUntilIdle()
+
+        var succeeded = false
+        viewModel.createMenuItem(
+            name = "Koshary",
+            description = "",
+            priceText = "80",
+            category = "Single Portions",
+            isAvailable = true,
+            offerPriceText = "80",
+            onSuccess = { succeeded = true }
+        )
+        advanceUntilIdle()
+
+        assertFalse(succeeded)
+        assertEquals("Offer price must be lower than regular price", viewModel.uiState.value.formErrorMessage)
+        coVerify(exactly = 0) { repository.createMenuItem(any()) }
+    }
+
+    @Test
+    fun `createMenuItem rejects offerEndsAt in the past`() = runTest {
+        coEvery { repository.getMenuItems() } returns emptyList()
+        val fixedNow = Instant.parse("2026-12-13T12:00:00Z")
+        val viewModel = VendorMenuViewModel(repository, clock = { fixedNow })
+        advanceUntilIdle()
+
+        var succeeded = false
+        viewModel.createMenuItem(
+            name = "Koshary",
+            description = "",
+            priceText = "80",
+            category = "Single Portions",
+            isAvailable = true,
+            offerPriceText = "60",
+            offerEndsAtText = "2026-12-13T11:00:00Z",
+            onSuccess = { succeeded = true }
+        )
+        advanceUntilIdle()
+
+        assertFalse(succeeded)
+        assertEquals("Offer end time must be in the future", viewModel.uiState.value.formErrorMessage)
+        coVerify(exactly = 0) { repository.createMenuItem(any()) }
+    }
+
+    @Test
+    fun `createMenuItem sends offerPrice and offerEndsAt when valid`() = runTest {
+        val fixedNow = Instant.parse("2026-12-13T12:00:00Z")
+        val endsAt = "2026-12-14T18:00:00Z"
+        val created = MenuItemDto(
+            id = 60L,
+            name = "Koshary",
+            description = "",
+            price = 80.0,
+            offerPrice = 60.0,
+            offerEndsAt = endsAt,
+            category = "Single Portions",
+            maxQuantityPerOrder = null,
+            isSoldOut = false,
+            isAvailable = true,
+            version = 0L,
+            createdAt = "2026-12-13T12:00:00Z",
+            updatedAt = "2026-12-13T12:00:00Z"
+        )
+        coEvery { repository.getMenuItems() } returnsMany listOf(emptyList(), listOf(created))
+        coEvery { repository.createMenuItem(any()) } returns created
+
+        val viewModel = VendorMenuViewModel(repository, clock = { fixedNow })
+        advanceUntilIdle()
+
+        var succeeded = false
+        viewModel.createMenuItem(
+            name = "Koshary",
+            description = "",
+            priceText = "80",
+            category = "Single Portions",
+            isAvailable = true,
+            offerPriceText = "60",
+            offerEndsAtText = endsAt,
+            onSuccess = { succeeded = true }
+        )
+        advanceUntilIdle()
+
+        assertTrue(succeeded)
+        coVerify(exactly = 1) {
+            repository.createMenuItem(
+                match { it.offerPrice == 60.0 && it.offerEndsAt == endsAt }
+            )
+        }
+    }
+
+    @Test
+    fun `updateMenuItem clears offer when offerPriceText and offerEndsAtText are blank`() = runTest {
+        val updated = MenuItemDto(
+            id = 61L,
+            name = "Koshary",
+            description = "",
+            price = 80.0,
+            offerPrice = null,
+            offerEndsAt = null,
+            category = "Single Portions",
+            maxQuantityPerOrder = null,
+            isSoldOut = false,
+            isAvailable = true,
+            version = 1L,
+            createdAt = "2026-12-13T12:00:00Z",
+            updatedAt = "2026-12-13T12:05:00Z"
+        )
+        coEvery { repository.getMenuItems() } returnsMany listOf(emptyList(), listOf(updated))
+        coEvery { repository.updateMenuItem(61L, any()) } returns updated
+
+        val viewModel = VendorMenuViewModel(repository)
+        advanceUntilIdle()
+
+        var succeeded = false
+        viewModel.updateMenuItem(
+            itemId = 61L,
+            name = "Koshary",
+            description = "",
+            priceText = "80",
+            category = "Single Portions",
+            isAvailable = true,
+            offerPriceText = "",
+            offerEndsAtText = "",
+            onSuccess = { succeeded = true }
+        )
+        advanceUntilIdle()
+
+        assertTrue(succeeded)
+        coVerify(exactly = 1) {
+            repository.updateMenuItem(
+                61L,
+                match { it.offerPrice == null && it.offerEndsAt == null }
+            )
+        }
     }
 }
