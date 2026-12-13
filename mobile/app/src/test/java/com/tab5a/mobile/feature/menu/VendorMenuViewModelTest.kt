@@ -4,6 +4,8 @@ import com.tab5a.mobile.core.network.CreateMenuItemRequestDto
 import com.tab5a.mobile.core.network.MenuCategoryResponseDto
 import com.tab5a.mobile.core.network.MenuItemDto
 import com.tab5a.mobile.core.network.UpdateMenuItemRequestDto
+import com.tab5a.mobile.core.network.VendorOptionDto
+import com.tab5a.mobile.core.network.VendorOptionGroupDto
 import com.tab5a.mobile.data.repository.VendorMenuRepository
 import io.mockk.coEvery
 import io.mockk.coVerify
@@ -969,5 +971,171 @@ class VendorMenuViewModelTest {
         coVerify(exactly = 1) { repository.createMenuItem(any()) }
         coVerify(exactly = 1) { repository.updateMenuItem(51L, any()) }
         coVerify(exactly = 2) { repository.uploadMenuItemImage(51L, imageBytes, "image/png") }
+    }
+
+    // menu-12 (TAB-285): dish option groups validation, load, and save tests
+    @Test
+    fun `loadMenuItemOptions populates optionGroups in uiState`() = runTest {
+        val groups = listOf(
+            VendorOptionGroupDto(
+                id = 1L,
+                name = "Size",
+                isRequired = true,
+                minSelect = 1,
+                maxSelect = 1,
+                options = listOf(VendorOptionDto(id = 10L, name = "Large", extraPrice = 40.0))
+            )
+        )
+        coEvery { repository.getMenuItems() } returns emptyList()
+        coEvery { repository.getMenuItemOptions(10L) } returns groups
+
+        val viewModel = VendorMenuViewModel(repository)
+        advanceUntilIdle()
+
+        viewModel.loadMenuItemOptions(10L)
+        advanceUntilIdle()
+
+        assertEquals(groups, viewModel.uiState.value.optionGroups)
+        assertFalse(viewModel.uiState.value.isLoadingOptions)
+    }
+
+    @Test
+    fun `createMenuItem rejects option group with blank name`() = runTest {
+        coEvery { repository.getMenuItems() } returns emptyList()
+        val viewModel = VendorMenuViewModel(repository)
+        advanceUntilIdle()
+
+        var succeeded = false
+        viewModel.createMenuItem(
+            name = "Tagine",
+            description = "",
+            priceText = "190",
+            category = "Trays & Feasts",
+            isAvailable = true,
+            optionGroups = listOf(
+                VendorOptionGroupDto(
+                    name = "  ",
+                    options = listOf(VendorOptionDto(name = "Rice", extraPrice = 10.0))
+                )
+            ),
+            onSuccess = { succeeded = true }
+        )
+        advanceUntilIdle()
+
+        assertFalse(succeeded)
+        assertEquals("Option group name is required", viewModel.uiState.value.formErrorMessage)
+        coVerify(exactly = 0) { repository.createMenuItem(any()) }
+    }
+
+    @Test
+    fun `createMenuItem rejects required option group with minSelect less than 1`() = runTest {
+        coEvery { repository.getMenuItems() } returns emptyList()
+        val viewModel = VendorMenuViewModel(repository)
+        advanceUntilIdle()
+
+        var succeeded = false
+        viewModel.createMenuItem(
+            name = "Tagine",
+            description = "",
+            priceText = "190",
+            category = "Trays & Feasts",
+            isAvailable = true,
+            optionGroups = listOf(
+                VendorOptionGroupDto(
+                    name = "Size",
+                    isRequired = true,
+                    minSelect = 0,
+                    maxSelect = 1,
+                    options = listOf(VendorOptionDto(name = "Regular", extraPrice = 0.0))
+                )
+            ),
+            onSuccess = { succeeded = true }
+        )
+        advanceUntilIdle()
+
+        assertFalse(succeeded)
+        assertEquals("Required option group must have min choices of at least 1", viewModel.uiState.value.formErrorMessage)
+        coVerify(exactly = 0) { repository.createMenuItem(any()) }
+    }
+
+    @Test
+    fun `createMenuItem rejects option group when maxSelect exceeds option count`() = runTest {
+        coEvery { repository.getMenuItems() } returns emptyList()
+        val viewModel = VendorMenuViewModel(repository)
+        advanceUntilIdle()
+
+        var succeeded = false
+        viewModel.createMenuItem(
+            name = "Tagine",
+            description = "",
+            priceText = "190",
+            category = "Trays & Feasts",
+            isAvailable = true,
+            optionGroups = listOf(
+                VendorOptionGroupDto(
+                    name = "Extras",
+                    isRequired = false,
+                    minSelect = 0,
+                    maxSelect = 2,
+                    options = listOf(VendorOptionDto(name = "Rice", extraPrice = 15.0))
+                )
+            ),
+            onSuccess = { succeeded = true }
+        )
+        advanceUntilIdle()
+
+        assertFalse(succeeded)
+        assertEquals("Max choices cannot exceed the number of options", viewModel.uiState.value.formErrorMessage)
+        coVerify(exactly = 0) { repository.createMenuItem(any()) }
+    }
+
+    @Test
+    fun `createMenuItem saves dish and replaces option groups when valid`() = runTest {
+        val created = MenuItemDto(
+            id = 70L,
+            name = "Tagine",
+            description = "",
+            price = 190.0,
+            category = "Trays & Feasts",
+            maxQuantityPerOrder = null,
+            isSoldOut = false,
+            isAvailable = true,
+            version = 0L,
+            createdAt = "2026-12-13T12:00:00Z",
+            updatedAt = "2026-12-13T12:00:00Z"
+        )
+        val groups = listOf(
+            VendorOptionGroupDto(
+                name = "Size",
+                isRequired = true,
+                minSelect = 1,
+                maxSelect = 1,
+                options = listOf(
+                    VendorOptionDto(name = "Regular", extraPrice = 0.0),
+                    VendorOptionDto(name = "Large", extraPrice = 40.0)
+                )
+            )
+        )
+        coEvery { repository.getMenuItems() } returnsMany listOf(emptyList(), listOf(created))
+        coEvery { repository.createMenuItem(any()) } returns created
+        coEvery { repository.replaceMenuItemOptions(70L, groups) } returns groups
+
+        val viewModel = VendorMenuViewModel(repository)
+        advanceUntilIdle()
+
+        var succeeded = false
+        viewModel.createMenuItem(
+            name = "Tagine",
+            description = "",
+            priceText = "190",
+            category = "Trays & Feasts",
+            isAvailable = true,
+            optionGroups = groups,
+            onSuccess = { succeeded = true }
+        )
+        advanceUntilIdle()
+
+        assertTrue(succeeded)
+        coVerify(exactly = 1) { repository.replaceMenuItemOptions(70L, groups) }
     }
 }
