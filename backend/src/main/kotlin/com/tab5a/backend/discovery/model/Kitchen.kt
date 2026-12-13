@@ -2,12 +2,15 @@ package com.tab5a.backend.discovery.model
 
 import jakarta.persistence.Column
 import jakarta.persistence.Entity
+import jakarta.persistence.EnumType
+import jakarta.persistence.Enumerated
 import jakarta.persistence.GeneratedValue
 import jakarta.persistence.GenerationType
 import jakarta.persistence.Id
 import jakarta.persistence.Table
 import java.math.BigDecimal
 import java.time.Instant
+import java.time.LocalTime
 
 @Entity
 @Table(name = "kitchens")
@@ -46,6 +49,22 @@ class Kitchen(
 
     @Column(name = "max_delivery_km", nullable = false, precision = 5, scale = 2)
     var maxDeliveryKm: BigDecimal = BigDecimal("10.00"),
+
+    // ORD-01: the vendor's own choice. The status customers see comes from KitchenAvailability.evaluate,
+    // which also applies busyUntil and the opening hours.
+    @Enumerated(EnumType.STRING)
+    @Column(name = "availability_status", nullable = false, length = 10)
+    var availabilityStatus: KitchenAvailabilityStatus = KitchenAvailabilityStatus.OPEN,
+
+    @Column(name = "busy_until")
+    var busyUntil: Instant? = null,
+
+    // Daily opening hours in Cairo time; both null = no fixed hours. closesAt before opensAt = open past midnight.
+    @Column(name = "opens_at")
+    var opensAt: LocalTime? = null,
+
+    @Column(name = "closes_at")
+    var closesAt: LocalTime? = null,
 
     @Column(name = "primary_category", nullable = false, length = 40)
     var primaryCategory: String,

@@ -6,10 +6,13 @@ import com.tab5a.backend.discovery.repository.KitchenRepository
 import org.springframework.data.domain.PageRequest
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
+import java.time.Clock
 
 @Service
 class KitchenDiscoveryService(
-    private val kitchenRepository: KitchenRepository
+    private val kitchenRepository: KitchenRepository,
+    // availability depends on "now"; tests pass a fixed clock
+    private val clock: Clock = Clock.systemUTC()
 ) {
 
     @Transactional(readOnly = true)
@@ -33,8 +36,10 @@ class KitchenDiscoveryService(
             pageable = pageable
         )
 
+        val now = clock.instant()
+        // closed and busy kitchens stay in the list; the app greys them out
         return PopularKitchensPageResponse(
-            content = kitchenPage.content.map(PopularKitchenResponse::from),
+            content = kitchenPage.content.map { PopularKitchenResponse.from(it, KitchenAvailability.evaluate(it, now)) },
             page = kitchenPage.number,
             size = kitchenPage.size,
             totalElements = kitchenPage.totalElements,
