@@ -75,6 +75,12 @@ class VendorKitchenSettingsService(
                 "Set both opening and closing times, or leave both empty"
             )
         }
+        if (request.acceptedPaymentMethods.isEmpty()) {
+            throw ResponseStatusException(
+                HttpStatus.BAD_REQUEST,
+                "Select at least one accepted payment method"
+            )
+        }
 
         kitchen.name = trimmedName
         kitchen.bio = trimmedBio
@@ -89,6 +95,7 @@ class VendorKitchenSettingsService(
         kitchen.prepTimeMinutes = request.prepTimeMinutes
         kitchen.opensAt = request.opensAt
         kitchen.closesAt = request.closesAt
+        kitchen.acceptedPaymentMethods = request.acceptedPaymentMethods.toMutableSet()
         kitchen.updatedAt = Instant.now()
 
         return toResponse(kitchenRepository.save(kitchen))
@@ -132,6 +139,7 @@ class VendorKitchenSettingsService(
         maxDeliveryKm = kitchen.maxDeliveryKm,
         prepTimeMinutes = kitchen.prepTimeMinutes,
         opensAt = kitchen.opensAt,
-        closesAt = kitchen.closesAt
+        closesAt = kitchen.closesAt,
+        acceptedPaymentMethods = kitchen.acceptedPaymentMethods.toSet()
     )
 }

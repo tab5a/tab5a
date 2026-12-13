@@ -1,5 +1,6 @@
 package com.tab5a.backend.discovery.dto
 
+import com.tab5a.backend.discovery.model.PaymentMethod
 import java.math.BigDecimal
 import java.time.LocalTime
 
@@ -18,7 +19,8 @@ data class VendorKitchenSettingsResponse(
     val maxDeliveryKm: BigDecimal,
     val prepTimeMinutes: Int,
     val opensAt: LocalTime?,
-    val closesAt: LocalTime?
+    val closesAt: LocalTime?,
+    val acceptedPaymentMethods: Set<PaymentMethod> = setOf(PaymentMethod.CASH_ON_DELIVERY)
 )
 
 data class UpdateVendorKitchenSettingsRequest(
@@ -34,5 +36,6 @@ data class UpdateVendorKitchenSettingsRequest(
     val maxDeliveryKm: BigDecimal,
     val prepTimeMinutes: Int,
     val opensAt: LocalTime? = null,
-    val closesAt: LocalTime? = null
+    val closesAt: LocalTime? = null,
+    val acceptedPaymentMethods: Set<PaymentMethod> = setOf(PaymentMethod.CASH_ON_DELIVERY)
 )

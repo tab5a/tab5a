@@ -1,12 +1,16 @@
 package com.tab5a.backend.discovery.model
 
+import jakarta.persistence.CollectionTable
 import jakarta.persistence.Column
+import jakarta.persistence.ElementCollection
 import jakarta.persistence.Entity
 import jakarta.persistence.EnumType
 import jakarta.persistence.Enumerated
+import jakarta.persistence.FetchType
 import jakarta.persistence.GeneratedValue
 import jakarta.persistence.GenerationType
 import jakarta.persistence.Id
+import jakarta.persistence.JoinColumn
 import jakarta.persistence.Table
 import java.math.BigDecimal
 import java.time.Instant
@@ -65,6 +69,12 @@ class Kitchen(
 
     @Column(name = "closes_at")
     var closesAt: LocalTime? = null,
+
+    @ElementCollection(fetch = FetchType.EAGER)
+    @CollectionTable(name = "kitchen_payment_methods", joinColumns = [JoinColumn(name = "kitchen_id")])
+    @Enumerated(EnumType.STRING)
+    @Column(name = "payment_method", nullable = false, length = 30)
+    var acceptedPaymentMethods: MutableSet<PaymentMethod> = mutableSetOf(PaymentMethod.CASH_ON_DELIVERY),
 
     @Column(name = "primary_category", nullable = false, length = 40)
     var primaryCategory: String,
