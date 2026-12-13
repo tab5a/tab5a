@@ -5,4 +5,5 @@ import org.springframework.data.jpa.repository.JpaRepository
 
 interface MenuItemOptionRepository : JpaRepository<MenuItemOption, Long> {
     fun findAllByGroupIdInOrderBySortOrderAscIdAsc(groupIds: Collection<Long>): List<MenuItemOption>
+    fun deleteAllByGroupIdIn(groupIds: Collection<Long>)
 }

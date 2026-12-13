@@ -56,6 +56,26 @@ data class MenuCategoryResponseDto(
     val name: String
 )
 
+// menu-12: vendor dish option groups and options DTOs
+data class VendorOptionDto(
+    val id: Long = 0,
+    val name: String,
+    val extraPrice: Double = 0.0
+)
+
+data class VendorOptionGroupDto(
+    val id: Long = 0,
+    val name: String,
+    val isRequired: Boolean = false,
+    val minSelect: Int = 0,
+    val maxSelect: Int = 1,
+    val options: List<VendorOptionDto> = emptyList()
+)
+
+data class ReplaceMenuItemOptionsRequestDto(
+    val groups: List<VendorOptionGroupDto> = emptyList()
+)
+
 // menu-10: item returned by GET /api/vendor/menu-items
 data class MenuItemDto(
     val id: Long,
@@ -118,4 +138,13 @@ interface VendorMenuApi {
         @Path("id") id: Long,
         @Part file: MultipartBody.Part
     ): ImageValidationResponseDto
+
+    @GET("/api/vendor/menu-items/{id}/options")
+    suspend fun getMenuItemOptions(@Path("id") id: Long): List<VendorOptionGroupDto>
+
+    @PUT("/api/vendor/menu-items/{id}/options")
+    suspend fun replaceMenuItemOptions(
+        @Path("id") id: Long,
+        @Body request: ReplaceMenuItemOptionsRequestDto
+    ): List<VendorOptionGroupDto>
 }

@@ -5,8 +5,10 @@ import com.tab5a.backend.menu.dto.CreateMenuItemRequest
 import com.tab5a.backend.menu.dto.MenuCategoryResponse
 import com.tab5a.backend.menu.dto.ImageValidationResponse
 import com.tab5a.backend.menu.dto.MenuItemResponse
+import com.tab5a.backend.menu.dto.ReplaceMenuItemOptionsRequest
 import com.tab5a.backend.menu.dto.UpdateAvailabilityRequest
 import com.tab5a.backend.menu.dto.UpdateMenuItemRequest
+import com.tab5a.backend.menu.dto.VendorOptionGroupDto
 import com.tab5a.backend.menu.service.ImageValidationService
 import com.tab5a.backend.menu.service.VendorMenuService
 import com.tab5a.backend.security.AuthenticatedUser
@@ -145,5 +147,31 @@ class VendorMenuController(
                 thumbnailUrl = urls.thumbnailUrl
             )
         )
+    }
+
+    // menu-12: read and replace option groups on a dish
+    @GetMapping("/menu-items/{id}/options")
+    @PreAuthorize("hasRole('VENDOR')")
+    fun getMenuItemOptions(
+        @PathVariable id: Long,
+        @CurrentUser currentUser: AuthenticatedUser? = null
+    ): ResponseEntity<List<VendorOptionGroupDto>> {
+        val vendorId = currentUser?.userId
+            ?: throw ResponseStatusException(HttpStatus.UNAUTHORIZED, "User not authenticated")
+
+        return ResponseEntity.ok(vendorMenuService.getMenuItemOptions(vendorId, id))
+    }
+
+    @PutMapping("/menu-items/{id}/options")
+    @PreAuthorize("hasRole('VENDOR')")
+    fun replaceMenuItemOptions(
+        @PathVariable id: Long,
+        @RequestBody request: ReplaceMenuItemOptionsRequest,
+        @CurrentUser currentUser: AuthenticatedUser? = null
+    ): ResponseEntity<List<VendorOptionGroupDto>> {
+        val vendorId = currentUser?.userId
+            ?: throw ResponseStatusException(HttpStatus.UNAUTHORIZED, "User not authenticated")
+
+        return ResponseEntity.ok(vendorMenuService.replaceMenuItemOptions(vendorId, id, request))
     }
 }

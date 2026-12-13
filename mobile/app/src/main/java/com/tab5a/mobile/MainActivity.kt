@@ -121,8 +121,16 @@ class MainActivity : ComponentActivity() {
                     if (showDishForm) {
                         val leaveDishForm = {
                             vendorMenuViewModel.clearFormError()
+                            vendorMenuViewModel.clearOptionGroups()
                             showDishForm = false
                             editingItemId = null
+                        }
+                        LaunchedEffect(editingItem?.id) {
+                            if (editingItem != null) {
+                                vendorMenuViewModel.loadMenuItemOptions(editingItem.id)
+                            } else {
+                                vendorMenuViewModel.clearOptionGroups()
+                            }
                         }
                         BackHandler(onBack = leaveDishForm)
                         AddEditDishScreen(
@@ -139,7 +147,9 @@ class MainActivity : ComponentActivity() {
                             onAddCategory = { name, onCreated ->
                                 vendorMenuViewModel.createCategory(name, onSuccess = onCreated)
                             },
-                            onSubmit = { name, description, priceText, category, isAvailable, image, allergens, offerPriceText, offerEndsAtText ->
+                            initialOptionGroups = menuState.optionGroups,
+                            isLoadingOptions = menuState.isLoadingOptions,
+                            onSubmit = { name, description, priceText, category, isAvailable, image, allergens, offerPriceText, offerEndsAtText, optionGroups ->
                                 if (editingItem == null) {
                                     vendorMenuViewModel.createMenuItem(
                                         name = name,
@@ -151,6 +161,7 @@ class MainActivity : ComponentActivity() {
                                         image = image,
                                         offerPriceText = offerPriceText,
                                         offerEndsAtText = offerEndsAtText,
+                                        optionGroups = optionGroups,
                                         onSuccess = leaveDishForm
                                     )
                                 } else {
@@ -166,6 +177,7 @@ class MainActivity : ComponentActivity() {
                                         image = image,
                                         offerPriceText = offerPriceText,
                                         offerEndsAtText = offerEndsAtText,
+                                        optionGroups = optionGroups,
                                         onSuccess = leaveDishForm
                                     )
                                 }

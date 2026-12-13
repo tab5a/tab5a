@@ -4,12 +4,19 @@ import com.tab5a.backend.menu.dto.CreateCategoryRequest
 import com.tab5a.backend.menu.dto.CreateMenuItemRequest
 import com.tab5a.backend.menu.dto.MenuCategoryResponse
 import com.tab5a.backend.menu.dto.MenuItemResponse
+import com.tab5a.backend.menu.dto.ReplaceMenuItemOptionsRequest
 import com.tab5a.backend.menu.dto.UpdateAvailabilityRequest
 import com.tab5a.backend.menu.dto.UpdateMenuItemRequest
 import com.tab5a.backend.menu.dto.UploadedImageUrls
+import com.tab5a.backend.menu.dto.VendorOptionDto
+import com.tab5a.backend.menu.dto.VendorOptionGroupDto
 import com.tab5a.backend.menu.model.MenuCategory
 import com.tab5a.backend.menu.model.MenuItem
+import com.tab5a.backend.menu.model.MenuItemOption
+import com.tab5a.backend.menu.model.MenuItemOptionGroup
 import com.tab5a.backend.menu.repository.MenuCategoryRepository
+import com.tab5a.backend.menu.repository.MenuItemOptionGroupRepository
+import com.tab5a.backend.menu.repository.MenuItemOptionRepository
 import com.tab5a.backend.menu.repository.MenuItemRepository
 import com.tab5a.backend.onboarding.model.VendorApplicationStatus
 import com.tab5a.backend.onboarding.repository.VendorApplicationRepository
@@ -26,6 +33,8 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
 class VendorMenuService(
     private val menuItemRepository: MenuItemRepository,
     private val menuCategoryRepository: MenuCategoryRepository,
+    private val menuItemOptionGroupRepository: MenuItemOptionGroupRepository,
+    private val menuItemOptionRepository: MenuItemOptionRepository,
     private val imageStorageService: ImageStorageService,
     private val imageProcessingService: ImageProcessingService,
     private val vendorApplicationRepository: VendorApplicationRepository
@@ -285,6 +294,129 @@ class VendorMenuService(
             ?: throw ImageStorageException("Failed to resolve thumbnail image URL")
 
         return UploadedImageUrls(imageUrl = imageUrl, thumbnailUrl = thumbnailUrl)
+    }
+
+    // menu-12: read ordered option groups and choices for an owned menu item
+    @Transactional(readOnly = true)
+    fun getMenuItemOptions(vendorId: Long, itemId: Long): List<VendorOptionGroupDto> {
+        requireOwnedItem(vendorId, itemId)
+        val groups = menuItemOptionGroupRepository.findAllByMenuItemIdInOrderBySortOrderAscIdAsc(listOf(itemId))
+        if (groups.isEmpty()) return emptyList()
+
+        val optionsByGroup = menuItemOptionRepository
+            .findAllByGroupIdInOrderBySortOrderAscIdAsc(groups.map { it.id })
+            .groupBy { it.groupId }
+
+        return groups.map { group ->
+            VendorOptionGroupDto(
+                id = group.id,
+                name = group.name,
+                isRequired = group.isRequired,
+                minSelect = group.minSelect,
+                maxSelect = group.maxSelect,
+                options = optionsByGroup[group.id].orEmpty().map { option ->
+                    VendorOptionDto(
+                        id = option.id,
+                        name = option.name,
+                        extraPrice = option.extraPrice
+                    )
+                }
+            )
+        }
+    }
+
+    // menu-12: validate and replace all option groups and options for a menu item in display order
+    @Transactional
+    fun replaceMenuItemOptions(
+        vendorId: Long,
+        itemId: Long,
+        request: ReplaceMenuItemOptionsRequest
+    ): List<VendorOptionGroupDto> {
+        requireOwnedItem(vendorId, itemId)
+        validateOptionGroups(request.groups)
+
+        val existingGroups = menuItemOptionGroupRepository.findAllByMenuItemIdInOrderBySortOrderAscIdAsc(listOf(itemId))
+        if (existingGroups.isNotEmpty()) {
+            menuItemOptionRepository.deleteAllByGroupIdIn(existingGroups.map { it.id })
+            menuItemOptionGroupRepository.deleteAllByMenuItemId(itemId)
+        }
+
+        return request.groups.mapIndexed { groupIndex, groupDto ->
+            val savedGroup = menuItemOptionGroupRepository.save(
+                MenuItemOptionGroup(
+                    menuItemId = itemId,
+                    name = groupDto.name.trim(),
+                    isRequired = groupDto.isRequired,
+                    minSelect = groupDto.minSelect,
+                    maxSelect = groupDto.maxSelect,
+                    sortOrder = groupIndex
+                )
+            )
+            val savedOptions = menuItemOptionRepository.saveAll(
+                groupDto.options.mapIndexed { optionIndex, optionDto ->
+                    MenuItemOption(
+                        groupId = savedGroup.id,
+                        name = optionDto.name.trim(),
+                        extraPrice = optionDto.extraPrice,
+                        sortOrder = optionIndex
+                    )
+                }
+            )
+            VendorOptionGroupDto(
+                id = savedGroup.id,
+                name = savedGroup.name,
+                isRequired = savedGroup.isRequired,
+                minSelect = savedGroup.minSelect,
+                maxSelect = savedGroup.maxSelect,
+                options = savedOptions.map { option ->
+                    VendorOptionDto(
+                        id = option.id,
+                        name = option.name,
+                        extraPrice = option.extraPrice
+                    )
+                }
+            )
+        }
+    }
+
+    private fun requireOwnedItem(vendorId: Long, itemId: Long): MenuItem {
+        requireApprovedVendor(vendorId)
+        val item = menuItemRepository.findByIdAndDeletedAtIsNull(itemId)
+            .orElseThrow { ResponseStatusException(HttpStatus.NOT_FOUND, "Menu item not found") }
+        if (item.vendorId != vendorId) {
+            throw ResponseStatusException(HttpStatus.FORBIDDEN, "You do not own this menu item")
+        }
+        return item
+    }
+
+    private fun validateOptionGroups(groups: List<VendorOptionGroupDto>) {
+        groups.forEach { group ->
+            val groupName = group.name.trim()
+            if (groupName.isEmpty() || groupName.length > 60) {
+                throw ResponseStatusException(HttpStatus.BAD_REQUEST, "Option group name must be 1 to 60 characters")
+            }
+            if (group.options.isEmpty()) {
+                throw ResponseStatusException(HttpStatus.BAD_REQUEST, "Each option group must have at least one option")
+            }
+            if (group.minSelect < 0 || group.maxSelect < 1 || group.minSelect > group.maxSelect) {
+                throw ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid min/max selection range")
+            }
+            if (group.isRequired && group.minSelect < 1) {
+                throw ResponseStatusException(HttpStatus.BAD_REQUEST, "Required option group must have minSelect of at least 1")
+            }
+            if (group.maxSelect > group.options.size) {
+                throw ResponseStatusException(HttpStatus.BAD_REQUEST, "maxSelect cannot exceed the number of options")
+            }
+            group.options.forEach { option ->
+                val optionName = option.name.trim()
+                if (optionName.isEmpty() || optionName.length > 60) {
+                    throw ResponseStatusException(HttpStatus.BAD_REQUEST, "Option name must be 1 to 60 characters")
+                }
+                if (option.extraPrice < BigDecimal.ZERO) {
+                    throw ResponseStatusException(HttpStatus.BAD_REQUEST, "Option extra price cannot be negative")
+                }
+            }
+        }
     }
 
     private fun toResponse(item: MenuItem): MenuItemResponse {
