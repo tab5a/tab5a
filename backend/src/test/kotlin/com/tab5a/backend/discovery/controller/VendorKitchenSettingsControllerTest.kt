@@ -3,6 +3,7 @@ package com.tab5a.backend.discovery.controller
 import com.google.firebase.auth.FirebaseAuth
 import com.tab5a.backend.discovery.dto.UpdateVendorKitchenSettingsRequest
 import com.tab5a.backend.discovery.dto.VendorKitchenSettingsResponse
+import com.tab5a.backend.discovery.model.PaymentMethod
 import com.tab5a.backend.discovery.service.VendorKitchenSettingsService
 import com.tab5a.backend.identity.model.Role
 import com.tab5a.backend.identity.repository.UserRepository
@@ -104,7 +105,8 @@ class VendorKitchenSettingsControllerTest {
             maxDeliveryKm = BigDecimal("12.00"),
             prepTimeMinutes = 40,
             opensAt = LocalTime.of(18, 0),
-            closesAt = LocalTime.of(2, 0)
+            closesAt = LocalTime.of(2, 0),
+            acceptedPaymentMethods = setOf(PaymentMethod.CASH_ON_DELIVERY, PaymentMethod.INSTAPAY)
         )
         val response = VendorKitchenSettingsResponse(
             id = 10L,
@@ -120,7 +122,8 @@ class VendorKitchenSettingsControllerTest {
             maxDeliveryKm = BigDecimal("12.00"),
             prepTimeMinutes = 40,
             opensAt = LocalTime.of(18, 0),
-            closesAt = LocalTime.of(2, 0)
+            closesAt = LocalTime.of(2, 0),
+            acceptedPaymentMethods = setOf(PaymentMethod.CASH_ON_DELIVERY, PaymentMethod.INSTAPAY)
         )
         `when`(settingsService.updateSettings(7L, request)).thenReturn(response)
 
@@ -129,11 +132,12 @@ class VendorKitchenSettingsControllerTest {
                 .with(authentication(authAs(Role.VENDOR)))
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(
-                    """{"name":"Nadia's Kitchen","bio":"Fresh trays","phoneNumber":"01012345678","neighborhoodArea":"Smouha","latitude":31.215600,"longitude":29.955300,"baseDeliveryFee":20.00,"deliveryFeePerKm":6.00,"maxDeliveryKm":12.00,"prepTimeMinutes":40,"opensAt":"18:00","closesAt":"02:00"}"""
+                    """{"name":"Nadia's Kitchen","bio":"Fresh trays","phoneNumber":"01012345678","neighborhoodArea":"Smouha","latitude":31.215600,"longitude":29.955300,"baseDeliveryFee":20.00,"deliveryFeePerKm":6.00,"maxDeliveryKm":12.00,"prepTimeMinutes":40,"opensAt":"18:00","closesAt":"02:00","acceptedPaymentMethods":["CASH_ON_DELIVERY","INSTAPAY"]}"""
                 )
         )
             .andExpect(status().isOk)
             .andExpect(jsonPath("$.name").value("Nadia's Kitchen"))
             .andExpect(jsonPath("$.opensAt").value("18:00:00"))
+            .andExpect(jsonPath("$.acceptedPaymentMethods.length()").value(2))
     }
 }

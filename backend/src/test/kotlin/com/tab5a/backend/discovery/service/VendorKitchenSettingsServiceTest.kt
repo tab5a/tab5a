@@ -2,6 +2,7 @@ package com.tab5a.backend.discovery.service
 
 import com.tab5a.backend.discovery.dto.UpdateVendorKitchenSettingsRequest
 import com.tab5a.backend.discovery.model.Kitchen
+import com.tab5a.backend.discovery.model.PaymentMethod
 import com.tab5a.backend.discovery.repository.KitchenRepository
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNull
@@ -179,6 +180,29 @@ class VendorKitchenSettingsServiceTest {
 
         val ex = assertThrows(ResponseStatusException::class.java) {
             service.updateSettings(5L, validRequest().copy(opensAt = LocalTime.of(9, 0), closesAt = null))
+        }
+
+        assertEquals(HttpStatus.BAD_REQUEST, ex.statusCode)
+    }
+
+    @Test
+    fun `updateSettings saves accepted payment methods`() {
+        val kitchen = sampleKitchen()
+        `when`(kitchenRepository.findByOwnerUserId(5L)).thenReturn(kitchen)
+        `when`(kitchenRepository.save(any(Kitchen::class.java))).thenAnswer { it.getArgument<Kitchen>(0) }
+
+        val methods = setOf(PaymentMethod.CASH_ON_DELIVERY, PaymentMethod.VODAFONE_CASH)
+        val result = service.updateSettings(5L, validRequest().copy(acceptedPaymentMethods = methods))
+
+        assertEquals(methods, result.acceptedPaymentMethods)
+    }
+
+    @Test
+    fun `updateSettings rejects empty acceptedPaymentMethods`() {
+        `when`(kitchenRepository.findByOwnerUserId(5L)).thenReturn(sampleKitchen())
+
+        val ex = assertThrows(ResponseStatusException::class.java) {
+            service.updateSettings(5L, validRequest().copy(acceptedPaymentMethods = emptySet()))
         }
 
         assertEquals(HttpStatus.BAD_REQUEST, ex.statusCode)
