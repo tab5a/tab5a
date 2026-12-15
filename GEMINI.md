@@ -8,7 +8,7 @@
 - **Mobile (`mobile/`):** Android Kotlin + Jetpack Compose (`com.tab5a.mobile.feature.{auth,menu}`).
   - **No web frontend exists in this repo** — all UI work (Customer, Vendor, Admin) targets Android mobile.
 - **Docs (`docs/`):** `docs/specifications/` (SRS `.tex`/PDFs) & `docs/design_phase/` (ERD, class/component/sequence `.drawio`).
-- **Security baseline:** Never commit credentials, API keys, or `.env` secrets (`NFR-SEC-03`).
+- **Security baseline:** Never commit credentials, API keys, or `backend/.env` secrets (`NFR-SEC-03`).
 
 ## 2. Permanent Tool IDs & Links
 - **GitHub:** `https://github.com/tab5a/tab5a` | Primary integration branch: **`develop`**.

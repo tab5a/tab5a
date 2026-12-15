@@ -41,10 +41,10 @@ Thumbs.db
 *.tmp
 
 # Sensitive & Secret Files (NFR-SEC-03)
-.env
+backend/.env
 *.env
 secrets/
-firebase-key.json
+secrets/firebase-key.json
 google-services.json
 *.pem
 *.key
