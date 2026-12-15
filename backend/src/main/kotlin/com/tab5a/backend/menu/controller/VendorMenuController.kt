@@ -3,19 +3,22 @@ package com.tab5a.backend.menu.controller
 import com.tab5a.backend.menu.dto.CreateCategoryRequest
 import com.tab5a.backend.menu.dto.CreateMenuItemRequest
 import com.tab5a.backend.menu.dto.MenuCategoryResponse
+import com.tab5a.backend.menu.dto.ImageValidationResponse
 import com.tab5a.backend.menu.dto.MenuItemResponse
+import com.tab5a.backend.menu.dto.ReplaceMenuItemOptionsRequest
 import com.tab5a.backend.menu.dto.UpdateAvailabilityRequest
 import com.tab5a.backend.menu.dto.UpdateMenuItemRequest
+import com.tab5a.backend.menu.dto.VendorOptionGroupDto
+import com.tab5a.backend.menu.service.ImageValidationService
 import com.tab5a.backend.menu.service.VendorMenuService
 import com.tab5a.backend.security.AuthenticatedUser
 import com.tab5a.backend.security.CurrentUser
 import jakarta.validation.Valid
 import org.springframework.http.HttpStatus
+import org.springframework.http.MediaType
 import org.springframework.http.ResponseEntity
-import org.springframework.orm.ObjectOptimisticLockingFailureException
 import org.springframework.security.access.prepost.PreAuthorize
 import org.springframework.web.bind.annotation.DeleteMapping
-import org.springframework.web.bind.annotation.ExceptionHandler
 import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.PatchMapping
 import org.springframework.web.bind.annotation.PathVariable
@@ -25,11 +28,14 @@ import org.springframework.web.bind.annotation.RequestBody
 import org.springframework.web.bind.annotation.RequestMapping
 import org.springframework.web.bind.annotation.RestController
 import org.springframework.web.server.ResponseStatusException
+import org.springframework.web.bind.annotation.RequestParam
+import org.springframework.web.multipart.MultipartFile
 
 @RestController
 @RequestMapping("/api/vendor")
 class VendorMenuController(
-    private val vendorMenuService: VendorMenuService
+    private val vendorMenuService: VendorMenuService,
+    private val imageValidationService: ImageValidationService
 ) {
 
     @GetMapping("/menu-items")
@@ -119,9 +125,53 @@ class VendorMenuController(
         return ResponseEntity.status(HttpStatus.CREATED).body(created)
     }
 
-    @ExceptionHandler(ObjectOptimisticLockingFailureException::class)
-    fun handleOptimisticLockConflict(): ResponseEntity<Map<String, String>> {
-        return ResponseEntity.status(HttpStatus.CONFLICT)
-            .body(mapOf("message" to "Menu item was modified elsewhere, please reload"))
+    @PostMapping("/menu-items/{id}/image", consumes = [MediaType.MULTIPART_FORM_DATA_VALUE])
+    @PreAuthorize("hasRole('VENDOR')")
+    fun uploadMenuItemImage(
+        @PathVariable id: Long,
+        @RequestParam("file") file: MultipartFile,
+        @CurrentUser currentUser: AuthenticatedUser? = null
+    ): ResponseEntity<ImageValidationResponse> {
+        val vendorId = currentUser?.userId
+            ?: throw ResponseStatusException(HttpStatus.UNAUTHORIZED, "User not authenticated")
+
+        vendorMenuService.verifyItemOwnership(vendorId, id)
+
+        val validated = imageValidationService.validate(file)
+        val urls = vendorMenuService.uploadMenuItemImage(vendorId, id, validated)
+
+        return ResponseEntity.ok(
+            ImageValidationResponse(
+                message = "Image uploaded successfully",
+                imageUrl = urls.imageUrl,
+                thumbnailUrl = urls.thumbnailUrl
+            )
+        )
+    }
+
+    // menu-12: read and replace option groups on a dish
+    @GetMapping("/menu-items/{id}/options")
+    @PreAuthorize("hasRole('VENDOR')")
+    fun getMenuItemOptions(
+        @PathVariable id: Long,
+        @CurrentUser currentUser: AuthenticatedUser? = null
+    ): ResponseEntity<List<VendorOptionGroupDto>> {
+        val vendorId = currentUser?.userId
+            ?: throw ResponseStatusException(HttpStatus.UNAUTHORIZED, "User not authenticated")
+
+        return ResponseEntity.ok(vendorMenuService.getMenuItemOptions(vendorId, id))
+    }
+
+    @PutMapping("/menu-items/{id}/options")
+    @PreAuthorize("hasRole('VENDOR')")
+    fun replaceMenuItemOptions(
+        @PathVariable id: Long,
+        @RequestBody request: ReplaceMenuItemOptionsRequest,
+        @CurrentUser currentUser: AuthenticatedUser? = null
+    ): ResponseEntity<List<VendorOptionGroupDto>> {
+        val vendorId = currentUser?.userId
+            ?: throw ResponseStatusException(HttpStatus.UNAUTHORIZED, "User not authenticated")
+
+        return ResponseEntity.ok(vendorMenuService.replaceMenuItemOptions(vendorId, id, request))
     }
 }

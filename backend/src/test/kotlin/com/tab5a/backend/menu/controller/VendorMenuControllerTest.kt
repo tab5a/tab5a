@@ -7,9 +7,13 @@ import com.tab5a.backend.menu.dto.CreateCategoryRequest
 import com.tab5a.backend.menu.dto.CreateMenuItemRequest
 import com.tab5a.backend.menu.dto.MenuCategoryResponse
 import com.tab5a.backend.menu.dto.MenuItemResponse
+import com.tab5a.backend.menu.dto.ReplaceMenuItemOptionsRequest
 import com.tab5a.backend.menu.dto.UpdateAvailabilityRequest
 import com.tab5a.backend.menu.dto.UpdateMenuItemRequest
+import com.tab5a.backend.menu.dto.VendorOptionDto
+import com.tab5a.backend.menu.dto.VendorOptionGroupDto
 import com.tab5a.backend.menu.model.AllergenTag
+import com.tab5a.backend.menu.service.ImageValidationService
 import com.tab5a.backend.menu.service.VendorMenuService
 import com.tab5a.backend.security.AuthenticatedUser
 import com.tab5a.backend.security.SecurityConfig
@@ -49,6 +53,9 @@ class VendorMenuControllerTest {
     private lateinit var vendorMenuService: VendorMenuService
 
     @MockBean
+    private lateinit var imageValidationService: ImageValidationService
+
+    @MockBean
     private lateinit var firebaseAuth: FirebaseAuth
 
     @MockBean
@@ -64,7 +71,8 @@ class VendorMenuControllerTest {
                 description = "Herbed Egyptian spiced rice",
                 price = BigDecimal("130.00"),
                 category = "Single Portions",
-                imageKey = null,
+                imageUrl = null,
+thumbnailUrl = null,
                 maxQuantityPerOrder = null,
                 isSoldOut = false,
                 isAvailable = true,
@@ -120,7 +128,8 @@ class VendorMenuControllerTest {
             description = "Slow-cooked Baladi beef",
             price = BigDecimal("190.00"),
             category = "Trays & Feasts",
-            imageKey = null,
+            imageUrl = null,
+thumbnailUrl = null,
             maxQuantityPerOrder = null,
             isSoldOut = false,
             isAvailable = true,
@@ -232,7 +241,8 @@ class VendorMenuControllerTest {
             description = "Slow-cooked Baladi beef",
             price = BigDecimal("210.00"),
             category = "Trays & Feasts",
-            imageKey = null,
+            imageUrl = null,
+thumbnailUrl = null,
             maxQuantityPerOrder = null,
             isSoldOut = false,
             isAvailable = true,
@@ -411,7 +421,8 @@ class VendorMenuControllerTest {
             description = "Family tray",
             price = BigDecimal("150.00"),
             category = "Trays & Feasts",
-            imageKey = null,
+            imageUrl = null,
+            thumbnailUrl = null,
             maxQuantityPerOrder = null,
             isSoldOut = true,
             isAvailable = false,
@@ -500,7 +511,8 @@ class VendorMenuControllerTest {
             description = "Dessert",
             price = BigDecimal("75.00"),
             category = "Desserts",
-            imageKey = null,
+            imageUrl = null,
+            thumbnailUrl = null,
             maxQuantityPerOrder = null,
             isSoldOut = false,
             isAvailable = true,
@@ -740,5 +752,142 @@ class VendorMenuControllerTest {
                 .content("""{"name":"Koshary","price":80.00,"category":"Single Portions"}""")
         )
             .andExpect(status().isForbidden)
+    }
+
+    // menu-12 (TAB-284): controller tests for vendor option groups
+    @Test
+    fun `GET vendor menu item options returns ordered groups`() {
+        val groups = listOf(
+            VendorOptionGroupDto(
+                id = 1L,
+                name = "Size",
+                isRequired = true,
+                minSelect = 1,
+                maxSelect = 1,
+                options = listOf(VendorOptionDto(id = 10L, name = "Large", extraPrice = BigDecimal("40.00")))
+            )
+        )
+        `when`(vendorMenuService.getMenuItemOptions(7L, 10L)).thenReturn(groups)
+
+        val principal = AuthenticatedUser(uid = "uid-vendor", email = "vendor@test.com", userId = 7L, role = Role.VENDOR)
+        val auth = UsernamePasswordAuthenticationToken(
+            principal,
+            null,
+            listOf(SimpleGrantedAuthority("ROLE_VENDOR"))
+        )
+
+        mockMvc.perform(get("/api/vendor/menu-items/10/options").with(authentication(auth)))
+            .andExpect(status().isOk)
+            .andExpect(jsonPath("$[0].name").value("Size"))
+            .andExpect(jsonPath("$[0].options[0].name").value("Large"))
+    }
+
+    @Test
+    fun `PUT vendor menu item options replaces groups and returns 200`() {
+        val request = ReplaceMenuItemOptionsRequest(
+            groups = listOf(
+                VendorOptionGroupDto(
+                    name = "Size",
+                    isRequired = true,
+                    minSelect = 1,
+                    maxSelect = 1,
+                    options = listOf(VendorOptionDto(name = "Large", extraPrice = BigDecimal("40.00")))
+                )
+            )
+        )
+        val saved = listOf(
+            VendorOptionGroupDto(
+                id = 2L,
+                name = "Size",
+                isRequired = true,
+                minSelect = 1,
+                maxSelect = 1,
+                options = listOf(VendorOptionDto(id = 20L, name = "Large", extraPrice = BigDecimal("40.00")))
+            )
+        )
+        `when`(vendorMenuService.replaceMenuItemOptions(7L, 10L, request)).thenReturn(saved)
+
+        val principal = AuthenticatedUser(uid = "uid-vendor", email = "vendor@test.com", userId = 7L, role = Role.VENDOR)
+        val auth = UsernamePasswordAuthenticationToken(
+            principal,
+            null,
+            listOf(SimpleGrantedAuthority("ROLE_VENDOR"))
+        )
+
+        mockMvc.perform(
+            put("/api/vendor/menu-items/10/options")
+                .with(authentication(auth))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""{"groups":[{"name":"Size","isRequired":true,"minSelect":1,"maxSelect":1,"options":[{"name":"Large","extraPrice":40.00}]}]}""")
+        )
+            .andExpect(status().isOk)
+            .andExpect(jsonPath("$[0].id").value(2))
+            .andExpect(jsonPath("$[0].options[0].id").value(20))
+    }
+
+    // menu-11 (TAB-330): controller tests for dish offer price & end time
+    @Test
+    fun `POST vendor menu items accepts offerPrice and offerEndsAt`() {
+        val endsAt = Instant.parse("2026-12-20T18:00:00Z")
+        val request = CreateMenuItemRequest(
+            name = "Koshary",
+            price = BigDecimal("80.00"),
+            offerPrice = BigDecimal("60.00"),
+            offerEndsAt = endsAt,
+            category = "Single Portions"
+        )
+        val response = MenuItemResponse(
+            id = 51L,
+            name = "Koshary",
+            description = "",
+            price = BigDecimal("80.00"),
+            offerPrice = BigDecimal("60.00"),
+            offerEndsAt = endsAt,
+            category = "Single Portions",
+            imageUrl = null,
+            thumbnailUrl = null,
+            maxQuantityPerOrder = null,
+            isSoldOut = false,
+            isAvailable = true,
+            version = 0L,
+            createdAt = Instant.now(),
+            updatedAt = Instant.now()
+        )
+        `when`(vendorMenuService.createMenuItem(7L, request)).thenReturn(response)
+
+        val principal = AuthenticatedUser(uid = "uid-vendor", email = "vendor@test.com", userId = 7L, role = Role.VENDOR)
+        val auth = UsernamePasswordAuthenticationToken(
+            principal,
+            null,
+            listOf(SimpleGrantedAuthority("ROLE_VENDOR"))
+        )
+
+        mockMvc.perform(
+            post("/api/vendor/menu-items")
+                .with(authentication(auth))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""{"name":"Koshary","price":80.00,"offerPrice":60.00,"offerEndsAt":"2026-12-20T18:00:00Z","category":"Single Portions"}""")
+        )
+            .andExpect(status().isCreated)
+            .andExpect(jsonPath("$.offerPrice").value(60.00))
+            .andExpect(jsonPath("$.offerEndsAt").value("2026-12-20T18:00:00Z"))
+    }
+
+    @Test
+    fun `PUT vendor menu item returns 400 when offerPrice is zero`() {
+        val principal = AuthenticatedUser(uid = "uid-vendor", email = "vendor@test.com", userId = 7L, role = Role.VENDOR)
+        val auth = UsernamePasswordAuthenticationToken(
+            principal,
+            null,
+            listOf(SimpleGrantedAuthority("ROLE_VENDOR"))
+        )
+
+        mockMvc.perform(
+            put("/api/vendor/menu-items/10")
+                .with(authentication(auth))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""{"name":"Koshary","price":80.00,"offerPrice":0,"category":"Single Portions"}""")
+        )
+            .andExpect(status().isBadRequest)
     }
 }

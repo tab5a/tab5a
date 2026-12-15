@@ -31,15 +31,21 @@ import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.tab5a.mobile.core.network.MenuItemDto
+import com.tab5a.mobile.feature.kitchen.MenuOffers
 import com.tab5a.mobile.feature.menu.VendorMenuUiState
 import com.tab5a.mobile.feature.menu.VendorMenuViewModel
 import com.tab5a.mobile.ui.theme.*
+import java.time.Instant
 import java.util.Locale
+import androidx.compose.ui.layout.ContentScale
+import coil.compose.AsyncImage
+import com.tab5a.mobile.ui.components.DishImage
 
 private val WarmBackground = Color(0xFFFAF8F5)
 private val WarmBorder = Color(0xFFECE6DF)
@@ -460,7 +466,6 @@ private fun MenuItemCard(
                 .padding(12.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            // TODO(menu-images): render item.imageKey thumbnail or default placeholder (TAB-17 / TAB-19)
             Box(
                 modifier = Modifier
                     .size(80.dp)
@@ -468,11 +473,11 @@ private fun MenuItemCard(
                     .background(TahiniIvory),
                 contentAlignment = Alignment.Center
             ) {
-                Text(
-                    text = item.name.take(2).uppercase(Locale.getDefault()),
-                    color = PotBrown,
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 20.sp
+                val displayThumb = item.thumbnailUrl?.takeIf { it.isNotBlank() } ?: item.imageUrl
+                DishImage(
+                    imageUrl = displayThumb,
+                    contentDescription = item.name,
+                    modifier = Modifier.fillMaxSize()
                 )
                 if (isUnavailable) {
                     Box(
@@ -563,22 +568,72 @@ private fun MenuItemCard(
 
                 Spacer(modifier = Modifier.height(8.dp))
 
+                val now = Instant.now()
+                val endsAt = MenuOffers.parseEndsAt(item.offerEndsAt)
+                val hasValidOfferPrice = item.offerPrice != null && item.offerPrice > 0.0 && item.offerPrice < item.price
+                val isOfferExpired = hasValidOfferPrice && endsAt != null && !endsAt.isAfter(now)
+                val isOfferActive = hasValidOfferPrice && !isOfferExpired
+                val endsInText = if (isOfferActive) MenuOffers.endsInLabel(endsAt, now) else null
+
+                if (isOfferActive || isOfferExpired) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        modifier = Modifier.padding(bottom = 6.dp)
+                    ) {
+                        Surface(
+                            color = if (isOfferActive) HarissaRed else Color(0xFFE5E7EB),
+                            shape = RoundedCornerShape(6.dp)
+                        ) {
+                            Text(
+                                text = if (isOfferActive) "OFFER" else "OFFER ENDED",
+                                fontSize = 10.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = if (isOfferActive) Color.White else Tab5aTextSecondary,
+                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                            )
+                        }
+                        if (endsInText != null) {
+                            Text(
+                                text = endsInText,
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = HarissaRedDark
+                            )
+                        }
+                    }
+                }
+
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
-                    Surface(
-                        color = if (isUnavailable) Color(0xFFE5E7EB) else WarmPriceBg,
-                        shape = RoundedCornerShape(8.dp)
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
-                        Text(
-                            text = String.format(Locale.US, "%.0f EGP", item.price),
-                            fontSize = 13.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = if (isUnavailable) Tab5aTextSecondary else HarissaRed,
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
-                        )
+                        val displayPrice = if (isOfferActive) item.offerPrice!! else item.price
+                        Surface(
+                            color = if (isUnavailable) Color(0xFFE5E7EB) else WarmPriceBg,
+                            shape = RoundedCornerShape(8.dp)
+                        ) {
+                            Text(
+                                text = String.format(Locale.US, "%.0f EGP", displayPrice),
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = if (isUnavailable) Tab5aTextSecondary else HarissaRed,
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                            )
+                        }
+                        if (isOfferActive) {
+                            Text(
+                                text = String.format(Locale.US, "%.0f EGP", item.price),
+                                fontSize = 12.sp,
+                                color = Tab5aTextSecondary,
+                                textDecoration = TextDecoration.LineThrough
+                            )
+                        }
                     }
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(
@@ -682,7 +737,8 @@ private fun VendorMenuScreenPreview() {
             description = "Savory earthenware braised beef with onions",
             price = 190.0,
             category = "Single Portions",
-            imageKey = null,
+            imageUrl = null,
+            thumbnailUrl = null,
             maxQuantityPerOrder = 4,
             isSoldOut = false,
             isAvailable = true,
@@ -696,7 +752,8 @@ private fun VendorMenuScreenPreview() {
             description = "Serves 5-6 • Kofta, Rice & Dips",
             price = 480.0,
             category = "Trays & Feasts",
-            imageKey = null,
+            imageUrl = null,
+            thumbnailUrl = null,
             maxQuantityPerOrder = 2,
             isSoldOut = false,
             isAvailable = true,
@@ -710,7 +767,8 @@ private fun VendorMenuScreenPreview() {
             description = "Family tray with baladi bread",
             price = 150.0,
             category = "Trays & Feasts",
-            imageKey = null,
+            imageUrl = null,
+            thumbnailUrl = null,
             maxQuantityPerOrder = 2,
             isSoldOut = true,
             isAvailable = false,

@@ -23,12 +23,22 @@ spring:
       pageable:
         max-page-size: 100
       page-serialization-mode: via-dto
+  servlet:
+    multipart:
+      max-file-size: 6MB
+      max-request-size: 6MB
 firebase:
   credentials-path: ${FIREBASE_CREDENTIALS_PATH:./secrets/firebase-key.json}
 
 app:
   admin:
     seed-email: ${INITIAL_ADMIN_EMAIL:}
+  s3:
+    bucket: ${S3_BUCKET:tab5a-menu-images}
+    region: ${S3_REGION:us-east-1}
+    endpoint: ${S3_ENDPOINT:}
+    access-key: ${AWS_ACCESS_KEY_ID:}
+    secret-key: ${AWS_SECRET_ACCESS_KEY:}
   discovery:
     seed-kitchens: ${SEED_KITCHENS:false}
 

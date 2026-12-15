@@ -27,7 +27,12 @@ import org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPat
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.status
 import org.springframework.http.HttpStatus
 import org.springframework.web.server.ResponseStatusException
+import com.tab5a.backend.discovery.dto.KitchenAvailabilityResponse
+import com.tab5a.backend.discovery.model.KitchenAvailabilityStatus
+import com.tab5a.backend.discovery.service.ClosedReason
 import java.math.BigDecimal
+import java.time.Instant
+import java.time.LocalTime
 
 @WebMvcTest(KitchenDiscoveryController::class)
 @Import(SecurityConfig::class)
@@ -62,7 +67,13 @@ class KitchenDiscoveryControllerTest {
             imageUrl = null,
             rating = 4.9,
             ratingCount = 210,
-            followerCount = 480
+            followerCount = 480,
+            availability = KitchenAvailabilityResponse(
+                status = KitchenAvailabilityStatus.BUSY,
+                closedReason = null,
+                opensAt = null,
+                busyUntil = Instant.parse("2026-12-13T18:30:00Z")
+            )
         )
 
         val pageResponse = PopularKitchensPageResponse(
@@ -96,6 +107,8 @@ class KitchenDiscoveryControllerTest {
             .andExpect(jsonPath("$.content[0].primaryCategory").value("SAVORY_HOME_FEASTS"))
             .andExpect(jsonPath("$.content[0].followerCount").value(480))
             .andExpect(jsonPath("$.content[0].rating").value(4.9))
+            .andExpect(jsonPath("$.content[0].availability.status").value("BUSY"))
+            .andExpect(jsonPath("$.content[0].availability.busyUntil").value("2026-12-13T18:30:00Z"))
             .andExpect(jsonPath("$.page").value(0))
             .andExpect(jsonPath("$.size").value(6))
             .andExpect(jsonPath("$.totalElements").value(1))
@@ -125,6 +138,12 @@ class KitchenDiscoveryControllerTest {
                 baseFee = BigDecimal("15.00"),
                 etaMinMinutes = 35,
                 etaMaxMinutes = 45
+            ),
+            availability = KitchenAvailabilityResponse(
+                status = KitchenAvailabilityStatus.CLOSED,
+                closedReason = ClosedReason.OUTSIDE_HOURS,
+                opensAt = LocalTime.of(9, 0),
+                busyUntil = null
             )
         )
         `when`(kitchenDetailsService.getKitchenDetails(1L, 31.01, 30.0)).thenReturn(details)
@@ -141,6 +160,9 @@ class KitchenDiscoveryControllerTest {
             .andExpect(jsonPath("$.delivery.distanceKm").value(1.4))
             .andExpect(jsonPath("$.delivery.fee").value(22.0))
             .andExpect(jsonPath("$.delivery.etaMinMinutes").value(35))
+            .andExpect(jsonPath("$.availability.status").value("CLOSED"))
+            .andExpect(jsonPath("$.availability.closedReason").value("OUTSIDE_HOURS"))
+            .andExpect(jsonPath("$.availability.opensAt").value("09:00"))
             .andExpect(jsonPath("$.latitude").doesNotExist())
             .andExpect(jsonPath("$.longitude").doesNotExist())
     }

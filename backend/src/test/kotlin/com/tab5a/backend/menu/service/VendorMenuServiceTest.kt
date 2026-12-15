@@ -2,12 +2,19 @@ package com.tab5a.backend.menu.service
 
 import com.tab5a.backend.menu.dto.CreateCategoryRequest
 import com.tab5a.backend.menu.dto.CreateMenuItemRequest
+import com.tab5a.backend.menu.dto.ReplaceMenuItemOptionsRequest
 import com.tab5a.backend.menu.dto.UpdateAvailabilityRequest
 import com.tab5a.backend.menu.dto.UpdateMenuItemRequest
+import com.tab5a.backend.menu.dto.VendorOptionDto
+import com.tab5a.backend.menu.dto.VendorOptionGroupDto
 import com.tab5a.backend.menu.model.AllergenTag
 import com.tab5a.backend.menu.model.MenuCategory
 import com.tab5a.backend.menu.model.MenuItem
+import com.tab5a.backend.menu.model.MenuItemOption
+import com.tab5a.backend.menu.model.MenuItemOptionGroup
 import com.tab5a.backend.menu.repository.MenuCategoryRepository
+import com.tab5a.backend.menu.repository.MenuItemOptionGroupRepository
+import com.tab5a.backend.menu.repository.MenuItemOptionRepository
 import com.tab5a.backend.menu.repository.MenuItemRepository
 import com.tab5a.backend.onboarding.model.CulinaryCategory
 import com.tab5a.backend.onboarding.model.VendorApplication
@@ -16,6 +23,7 @@ import com.tab5a.backend.onboarding.repository.VendorApplicationRepository
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNotNull
+import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach
@@ -27,17 +35,27 @@ import org.mockito.Mockito.verify
 import org.springframework.http.HttpStatus
 import org.springframework.web.server.ResponseStatusException
 import java.math.BigDecimal
+import java.time.Instant
+import java.time.temporal.ChronoUnit
 import java.util.Optional
 
 class VendorMenuServiceTest {
 
     private val menuItemRepository: MenuItemRepository = mock(MenuItemRepository::class.java)
     private val menuCategoryRepository: MenuCategoryRepository = mock(MenuCategoryRepository::class.java)
+    private val menuItemOptionGroupRepository: MenuItemOptionGroupRepository = mock(MenuItemOptionGroupRepository::class.java)
+    private val menuItemOptionRepository: MenuItemOptionRepository = mock(MenuItemOptionRepository::class.java)
     private val vendorApplicationRepository: VendorApplicationRepository = mock(VendorApplicationRepository::class.java)
+    private val imageStorageService: ImageStorageService = mock(ImageStorageService::class.java)
+    private val imageProcessingService: ImageProcessingService = mock(ImageProcessingService::class.java)
     private val vendorMenuService = VendorMenuService(
-        menuItemRepository,
-        menuCategoryRepository,
-        vendorApplicationRepository
+        menuItemRepository = menuItemRepository,
+        menuCategoryRepository = menuCategoryRepository,
+        menuItemOptionGroupRepository = menuItemOptionGroupRepository,
+        menuItemOptionRepository = menuItemOptionRepository,
+        vendorApplicationRepository = vendorApplicationRepository,
+        imageStorageService = imageStorageService,
+        imageProcessingService = imageProcessingService
     )
 
     @BeforeEach
@@ -117,7 +135,8 @@ class VendorMenuServiceTest {
         assertEquals("Stuffed Vine Leaves", result.name)
         assertEquals(BigDecimal("130.00"), result.price)
         assertEquals("Single Portions", result.category)
-        assertEquals("dishes/vine-leaves.jpg", result.imageKey)
+        assertNull(result.imageUrl)
+        assertNull(result.thumbnailUrl)
         assertEquals(5, result.maxQuantityPerOrder)
         assertTrue(result.isAvailable)
         verify(menuItemRepository).save(any(MenuItem::class.java))
@@ -587,5 +606,357 @@ class VendorMenuServiceTest {
 
         assertEquals(HttpStatus.FORBIDDEN, ex.statusCode)
         assertEquals("Only approved vendors can manage menu items", ex.reason)
+    }
+
+    // menu-12 (TAB-284): option groups & options tests
+    @Test
+    fun `getMenuItemOptions returns ordered groups and options for owner`() {
+        val item = MenuItem(id = 10L, vendorId = 5L, name = "Tagine", price = BigDecimal("190.00"))
+        val group = MenuItemOptionGroup(
+            id = 100L,
+            menuItemId = 10L,
+            name = "Size",
+            isRequired = true,
+            minSelect = 1,
+            maxSelect = 1,
+            sortOrder = 0
+        )
+        val option = MenuItemOption(
+            id = 200L,
+            groupId = 100L,
+            name = "Large",
+            extraPrice = BigDecimal("40.00"),
+            sortOrder = 0
+        )
+        `when`(menuItemRepository.findByIdAndDeletedAtIsNull(10L)).thenReturn(Optional.of(item))
+        `when`(menuItemOptionGroupRepository.findAllByMenuItemIdInOrderBySortOrderAscIdAsc(listOf(10L)))
+            .thenReturn(listOf(group))
+        `when`(menuItemOptionRepository.findAllByGroupIdInOrderBySortOrderAscIdAsc(listOf(100L)))
+            .thenReturn(listOf(option))
+
+        val result = vendorMenuService.getMenuItemOptions(5L, 10L)
+
+        assertEquals(1, result.size)
+        assertEquals("Size", result[0].name)
+        assertTrue(result[0].isRequired)
+        assertEquals(1, result[0].options.size)
+        assertEquals("Large", result[0].options[0].name)
+        assertEquals(BigDecimal("40.00"), result[0].options[0].extraPrice)
+    }
+
+    @Test
+    fun `getMenuItemOptions throws 403 for non-owner`() {
+        val item = MenuItem(id = 10L, vendorId = 99L, name = "Tagine", price = BigDecimal("190.00"))
+        `when`(menuItemRepository.findByIdAndDeletedAtIsNull(10L)).thenReturn(Optional.of(item))
+
+        val ex = assertThrows(ResponseStatusException::class.java) {
+            vendorMenuService.getMenuItemOptions(5L, 10L)
+        }
+
+        assertEquals(HttpStatus.FORBIDDEN, ex.statusCode)
+    }
+
+    @Test
+    fun `getMenuItemOptions throws 404 for unknown or deleted dish`() {
+        `when`(menuItemRepository.findByIdAndDeletedAtIsNull(999L)).thenReturn(Optional.empty())
+
+        val ex = assertThrows(ResponseStatusException::class.java) {
+            vendorMenuService.getMenuItemOptions(5L, 999L)
+        }
+
+        assertEquals(HttpStatus.NOT_FOUND, ex.statusCode)
+    }
+
+    @Test
+    fun `replaceMenuItemOptions removes old groups and saves new groups in order`() {
+        val item = MenuItem(id = 10L, vendorId = 5L, name = "Tagine", price = BigDecimal("190.00"))
+        val oldGroup = MenuItemOptionGroup(id = 1L, menuItemId = 10L, name = "Old", isRequired = false, minSelect = 0, maxSelect = 1)
+        `when`(menuItemRepository.findByIdAndDeletedAtIsNull(10L)).thenReturn(Optional.of(item))
+        `when`(menuItemOptionGroupRepository.findAllByMenuItemIdInOrderBySortOrderAscIdAsc(listOf(10L)))
+            .thenReturn(listOf(oldGroup))
+        `when`(menuItemOptionGroupRepository.save(any(MenuItemOptionGroup::class.java))).thenAnswer { invocation ->
+            val g = invocation.getArgument<MenuItemOptionGroup>(0)
+            MenuItemOptionGroup(
+                id = 50L,
+                menuItemId = g.menuItemId,
+                name = g.name,
+                isRequired = g.isRequired,
+                minSelect = g.minSelect,
+                maxSelect = g.maxSelect,
+                sortOrder = g.sortOrder
+            )
+        }
+        `when`(menuItemOptionRepository.saveAll(any<List<MenuItemOption>>())).thenAnswer { invocation ->
+            val list = invocation.getArgument<List<MenuItemOption>>(0)
+            list.mapIndexed { idx, o ->
+                MenuItemOption(id = 60L + idx, groupId = o.groupId, name = o.name, extraPrice = o.extraPrice, sortOrder = o.sortOrder)
+            }
+        }
+
+        val request = ReplaceMenuItemOptionsRequest(
+            groups = listOf(
+                VendorOptionGroupDto(
+                    name = "Size",
+                    isRequired = true,
+                    minSelect = 1,
+                    maxSelect = 1,
+                    options = listOf(
+                        VendorOptionDto(name = "Regular", extraPrice = BigDecimal.ZERO),
+                        VendorOptionDto(name = "Large", extraPrice = BigDecimal("35.00"))
+                    )
+                )
+            )
+        )
+
+        val result = vendorMenuService.replaceMenuItemOptions(5L, 10L, request)
+
+        verify(menuItemOptionRepository).deleteAllByGroupIdIn(listOf(1L))
+        verify(menuItemOptionGroupRepository).deleteAllByMenuItemId(10L)
+        assertEquals(1, result.size)
+        assertEquals("Size", result[0].name)
+        assertEquals(2, result[0].options.size)
+        assertEquals("Large", result[0].options[1].name)
+    }
+
+    @Test
+    fun `replaceMenuItemOptions rejects blank group name`() {
+        val item = MenuItem(id = 10L, vendorId = 5L, name = "Tagine", price = BigDecimal("190.00"))
+        `when`(menuItemRepository.findByIdAndDeletedAtIsNull(10L)).thenReturn(Optional.of(item))
+
+        val request = ReplaceMenuItemOptionsRequest(
+            groups = listOf(
+                VendorOptionGroupDto(
+                    name = "   ",
+                    isRequired = false,
+                    minSelect = 0,
+                    maxSelect = 1,
+                    options = listOf(VendorOptionDto(name = "Extra sauce", extraPrice = BigDecimal.ZERO))
+                )
+            )
+        )
+
+        val ex = assertThrows(ResponseStatusException::class.java) {
+            vendorMenuService.replaceMenuItemOptions(5L, 10L, request)
+        }
+        assertEquals(HttpStatus.BAD_REQUEST, ex.statusCode)
+    }
+
+    @Test
+    fun `replaceMenuItemOptions rejects group with no options`() {
+        val item = MenuItem(id = 10L, vendorId = 5L, name = "Tagine", price = BigDecimal("190.00"))
+        `when`(menuItemRepository.findByIdAndDeletedAtIsNull(10L)).thenReturn(Optional.of(item))
+
+        val request = ReplaceMenuItemOptionsRequest(
+            groups = listOf(
+                VendorOptionGroupDto(name = "Extras", isRequired = false, minSelect = 0, maxSelect = 1, options = emptyList())
+            )
+        )
+
+        val ex = assertThrows(ResponseStatusException::class.java) {
+            vendorMenuService.replaceMenuItemOptions(5L, 10L, request)
+        }
+        assertEquals(HttpStatus.BAD_REQUEST, ex.statusCode)
+    }
+
+    @Test
+    fun `replaceMenuItemOptions rejects minSelect greater than maxSelect`() {
+        val item = MenuItem(id = 10L, vendorId = 5L, name = "Tagine", price = BigDecimal("190.00"))
+        `when`(menuItemRepository.findByIdAndDeletedAtIsNull(10L)).thenReturn(Optional.of(item))
+
+        val request = ReplaceMenuItemOptionsRequest(
+            groups = listOf(
+                VendorOptionGroupDto(
+                    name = "Extras",
+                    isRequired = false,
+                    minSelect = 2,
+                    maxSelect = 1,
+                    options = listOf(
+                        VendorOptionDto(name = "A", extraPrice = BigDecimal.ZERO),
+                        VendorOptionDto(name = "B", extraPrice = BigDecimal("5.00"))
+                    )
+                )
+            )
+        )
+
+        val ex = assertThrows(ResponseStatusException::class.java) {
+            vendorMenuService.replaceMenuItemOptions(5L, 10L, request)
+        }
+        assertEquals(HttpStatus.BAD_REQUEST, ex.statusCode)
+    }
+
+    @Test
+    fun `replaceMenuItemOptions rejects required group with minSelect less than 1`() {
+        val item = MenuItem(id = 10L, vendorId = 5L, name = "Tagine", price = BigDecimal("190.00"))
+        `when`(menuItemRepository.findByIdAndDeletedAtIsNull(10L)).thenReturn(Optional.of(item))
+
+        val request = ReplaceMenuItemOptionsRequest(
+            groups = listOf(
+                VendorOptionGroupDto(
+                    name = "Size",
+                    isRequired = true,
+                    minSelect = 0,
+                    maxSelect = 1,
+                    options = listOf(VendorOptionDto(name = "Regular", extraPrice = BigDecimal.ZERO))
+                )
+            )
+        )
+
+        val ex = assertThrows(ResponseStatusException::class.java) {
+            vendorMenuService.replaceMenuItemOptions(5L, 10L, request)
+        }
+        assertEquals(HttpStatus.BAD_REQUEST, ex.statusCode)
+    }
+
+    @Test
+    fun `replaceMenuItemOptions rejects maxSelect greater than number of options`() {
+        val item = MenuItem(id = 10L, vendorId = 5L, name = "Tagine", price = BigDecimal("190.00"))
+        `when`(menuItemRepository.findByIdAndDeletedAtIsNull(10L)).thenReturn(Optional.of(item))
+
+        val request = ReplaceMenuItemOptionsRequest(
+            groups = listOf(
+                VendorOptionGroupDto(
+                    name = "Extras",
+                    isRequired = false,
+                    minSelect = 0,
+                    maxSelect = 2,
+                    options = listOf(VendorOptionDto(name = "Rice", extraPrice = BigDecimal("10.00")))
+                )
+            )
+        )
+
+        val ex = assertThrows(ResponseStatusException::class.java) {
+            vendorMenuService.replaceMenuItemOptions(5L, 10L, request)
+        }
+        assertEquals(HttpStatus.BAD_REQUEST, ex.statusCode)
+    }
+
+    @Test
+    fun `replaceMenuItemOptions rejects negative extraPrice`() {
+        val item = MenuItem(id = 10L, vendorId = 5L, name = "Tagine", price = BigDecimal("190.00"))
+        `when`(menuItemRepository.findByIdAndDeletedAtIsNull(10L)).thenReturn(Optional.of(item))
+
+        val request = ReplaceMenuItemOptionsRequest(
+            groups = listOf(
+                VendorOptionGroupDto(
+                    name = "Extras",
+                    isRequired = false,
+                    minSelect = 0,
+                    maxSelect = 1,
+                    options = listOf(VendorOptionDto(name = "Rice", extraPrice = BigDecimal("-5.00")))
+                )
+            )
+        )
+
+        val ex = assertThrows(ResponseStatusException::class.java) {
+            vendorMenuService.replaceMenuItemOptions(5L, 10L, request)
+        }
+        assertEquals(HttpStatus.BAD_REQUEST, ex.statusCode)
+    }
+
+    // menu-11 (TAB-330): offer price & end time tests
+    @Test
+    fun `createMenuItem saves valid offerPrice and future offerEndsAt`() {
+        val endsAt = Instant.now().plus(2, ChronoUnit.HOURS)
+        `when`(menuItemRepository.save(any(MenuItem::class.java))).thenAnswer { invocation ->
+            val saved = invocation.getArgument<MenuItem>(0)
+            MenuItem(
+                id = 51L,
+                vendorId = saved.vendorId,
+                name = saved.name,
+                description = saved.description,
+                price = saved.price,
+                offerPrice = saved.offerPrice,
+                offerEndsAt = saved.offerEndsAt,
+                category = saved.category
+            )
+        }
+
+        val request = CreateMenuItemRequest(
+            name = "Koshary",
+            price = BigDecimal("80.00"),
+            offerPrice = BigDecimal("60.00"),
+            offerEndsAt = endsAt
+        )
+        val result = vendorMenuService.createMenuItem(5L, request)
+
+        assertEquals(BigDecimal("60.00"), result.offerPrice)
+        assertEquals(endsAt, result.offerEndsAt)
+    }
+
+    @Test
+    fun `createMenuItem rejects offerPrice not lower than regular price`() {
+        val request = CreateMenuItemRequest(
+            name = "Koshary",
+            price = BigDecimal("80.00"),
+            offerPrice = BigDecimal("80.00")
+        )
+
+        val ex = assertThrows(ResponseStatusException::class.java) {
+            vendorMenuService.createMenuItem(5L, request)
+        }
+
+        assertEquals(HttpStatus.BAD_REQUEST, ex.statusCode)
+        assertEquals("Offer price must be lower than regular price", ex.reason)
+    }
+
+    @Test
+    fun `createMenuItem rejects offerEndsAt in the past`() {
+        val request = CreateMenuItemRequest(
+            name = "Koshary",
+            price = BigDecimal("80.00"),
+            offerPrice = BigDecimal("60.00"),
+            offerEndsAt = Instant.now().minus(1, ChronoUnit.HOURS)
+        )
+
+        val ex = assertThrows(ResponseStatusException::class.java) {
+            vendorMenuService.createMenuItem(5L, request)
+        }
+
+        assertEquals(HttpStatus.BAD_REQUEST, ex.statusCode)
+        assertEquals("Offer end time must be in the future", ex.reason)
+    }
+
+    @Test
+    fun `createMenuItem rejects offerEndsAt without offerPrice`() {
+        val request = CreateMenuItemRequest(
+            name = "Koshary",
+            price = BigDecimal("80.00"),
+            offerPrice = null,
+            offerEndsAt = Instant.now().plus(2, ChronoUnit.HOURS)
+        )
+
+        val ex = assertThrows(ResponseStatusException::class.java) {
+            vendorMenuService.createMenuItem(5L, request)
+        }
+
+        assertEquals(HttpStatus.BAD_REQUEST, ex.statusCode)
+        assertEquals("Offer end time requires an offer price", ex.reason)
+    }
+
+    @Test
+    fun `updateMenuItem clears offer when offerPrice and offerEndsAt are null`() {
+        val existing = MenuItem(
+            id = 52L,
+            vendorId = 5L,
+            name = "Koshary",
+            price = BigDecimal("80.00"),
+            offerPrice = BigDecimal("60.00"),
+            offerEndsAt = Instant.now().plus(3, ChronoUnit.HOURS),
+            category = "Single Portions"
+        )
+        `when`(menuItemRepository.findByIdAndDeletedAtIsNull(52L)).thenReturn(Optional.of(existing))
+        `when`(menuItemRepository.save(any(MenuItem::class.java))).thenAnswer { it.getArgument<MenuItem>(0) }
+
+        val request = UpdateMenuItemRequest(
+            name = "Koshary",
+            price = BigDecimal("80.00"),
+            offerPrice = null,
+            offerEndsAt = null,
+            category = "Single Portions"
+        )
+        val result = vendorMenuService.updateMenuItem(5L, 52L, request)
+
+        assertNull(result.offerPrice)
+        assertNull(result.offerEndsAt)
     }
 }

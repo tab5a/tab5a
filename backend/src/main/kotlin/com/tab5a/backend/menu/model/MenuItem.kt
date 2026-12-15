@@ -37,6 +37,9 @@ class MenuItem(
     @Column(name = "image_key", length = 512)
     var imageKey: String? = null,
 
+    @Column(name = "thumbnail_key", length = 512)
+    var thumbnailKey: String? = null,
+
     @Column(name = "max_quantity_per_order")
     var maxQuantityPerOrder: Int? = null,
 

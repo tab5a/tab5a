@@ -6,6 +6,7 @@ import jakarta.validation.constraints.Min
 import jakarta.validation.constraints.NotBlank
 import jakarta.validation.constraints.Size
 import java.math.BigDecimal
+import java.time.Instant
 
 // menu-02: request payload for updating an existing vendor menu item
 data class UpdateMenuItemRequest(
@@ -18,6 +19,11 @@ data class UpdateMenuItemRequest(
 
     @field:DecimalMin(value = "0.01", message = "Price must be greater than zero")
     val price: BigDecimal,
+
+    @field:DecimalMin(value = "0.01", message = "Offer price must be greater than zero")
+    val offerPrice: BigDecimal? = null,
+
+    val offerEndsAt: Instant? = null,
 
     @field:NotBlank(message = "Category is required")
     @field:Size(max = 60, message = "Category must be at most 60 characters")

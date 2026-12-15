@@ -8,14 +8,18 @@ import retrofit2.http.PATCH
 import retrofit2.http.POST
 import retrofit2.http.PUT
 import retrofit2.http.Path
+import okhttp3.MultipartBody
+import retrofit2.http.Multipart
+import retrofit2.http.Part
 
 // menu-01: request payload for POST /api/vendor/menu-items
 data class CreateMenuItemRequestDto(
     val name: String,
     val description: String = "",
     val price: Double,
+    val offerPrice: Double? = null,
+    val offerEndsAt: String? = null,
     val category: String = "Single Portions",
-    val imageKey: String? = null,
     val maxQuantityPerOrder: Int? = null,
     val isAvailable: Boolean = true,
     val allergens: List<String> = emptyList()
@@ -26,8 +30,9 @@ data class UpdateMenuItemRequestDto(
     val name: String,
     val description: String = "",
     val price: Double,
+    val offerPrice: Double? = null,
+    val offerEndsAt: String? = null,
     val category: String = "Single Portions",
-    val imageKey: String? = null,
     val maxQuantityPerOrder: Int? = null,
     val isAvailable: Boolean = true,
     val allergens: List<String> = emptyList(),
@@ -51,15 +56,38 @@ data class MenuCategoryResponseDto(
     val name: String
 )
 
+// menu-12: vendor dish option groups and options DTOs
+data class VendorOptionDto(
+    val id: Long = 0,
+    val name: String,
+    val extraPrice: Double = 0.0
+)
+
+data class VendorOptionGroupDto(
+    val id: Long = 0,
+    val name: String,
+    val isRequired: Boolean = false,
+    val minSelect: Int = 0,
+    val maxSelect: Int = 1,
+    val options: List<VendorOptionDto> = emptyList()
+)
+
+data class ReplaceMenuItemOptionsRequestDto(
+    val groups: List<VendorOptionGroupDto> = emptyList()
+)
+
 // menu-10: item returned by GET /api/vendor/menu-items
 data class MenuItemDto(
     val id: Long,
     val name: String,
     val description: String,
     val price: Double,
+    val offerPrice: Double? = null,
+    val offerEndsAt: String? = null,
     val category: String,
     // populated by menu images epic (TAB-16)
-    val imageKey: String?,
+    val imageUrl: String? = null,
+    val thumbnailUrl: String? = null,
     val maxQuantityPerOrder: Int?,
     val isSoldOut: Boolean,
     val isAvailable: Boolean,
@@ -67,6 +95,13 @@ data class MenuItemDto(
     val version: Long,
     val createdAt: String,
     val updatedAt: String
+)
+
+// IMG-01 Validate uploaded image
+data class ImageValidationResponseDto(
+    val message: String,
+    val imageUrl: String?,
+    val thumbnailUrl: String?
 )
 
 interface VendorMenuApi {
@@ -96,4 +131,20 @@ interface VendorMenuApi {
 
     @POST("/api/vendor/categories")
     suspend fun createCategory(@Body request: CreateCategoryRequestDto): MenuCategoryResponseDto
+
+    @Multipart
+    @POST("/api/vendor/menu-items/{id}/image")
+    suspend fun uploadMenuItemImage(
+        @Path("id") id: Long,
+        @Part file: MultipartBody.Part
+    ): ImageValidationResponseDto
+
+    @GET("/api/vendor/menu-items/{id}/options")
+    suspend fun getMenuItemOptions(@Path("id") id: Long): List<VendorOptionGroupDto>
+
+    @PUT("/api/vendor/menu-items/{id}/options")
+    suspend fun replaceMenuItemOptions(
+        @Path("id") id: Long,
+        @Body request: ReplaceMenuItemOptionsRequestDto
+    ): List<VendorOptionGroupDto>
 }

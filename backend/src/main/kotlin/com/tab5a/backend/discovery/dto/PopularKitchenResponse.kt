@@ -1,6 +1,7 @@
 package com.tab5a.backend.discovery.dto
 
 import com.tab5a.backend.discovery.model.Kitchen
+import com.tab5a.backend.discovery.service.AvailabilityResult
 
 data class PopularKitchenResponse(
     val id: Long,
@@ -11,10 +12,11 @@ data class PopularKitchenResponse(
     val imageUrl: String?,
     val rating: Double,
     val ratingCount: Int,
-    val followerCount: Int
+    val followerCount: Int,
+    val availability: KitchenAvailabilityResponse
 ) {
     companion object {
-        fun from(kitchen: Kitchen): PopularKitchenResponse {
+        fun from(kitchen: Kitchen, availability: AvailabilityResult): PopularKitchenResponse {
             return PopularKitchenResponse(
                 id = kitchen.id,
                 name = kitchen.name,
@@ -24,7 +26,8 @@ data class PopularKitchenResponse(
                 imageUrl = kitchen.imageUrl,
                 rating = kitchen.rating.toDouble(),
                 ratingCount = kitchen.ratingCount,
-                followerCount = kitchen.followerCount
+                followerCount = kitchen.followerCount,
+                availability = KitchenAvailabilityResponse.from(availability)
             )
         }
     }

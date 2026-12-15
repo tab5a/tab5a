@@ -2,6 +2,7 @@ package com.tab5a.backend.security
 
 import jakarta.servlet.http.HttpServletResponse
 import org.springframework.beans.factory.annotation.Value
+import org.springframework.boot.web.servlet.FilterRegistrationBean
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
 import org.springframework.http.HttpMethod
@@ -68,12 +69,14 @@ class SecurityConfig(
                     // Spring forwards errors (e.g. a 404 from a public endpoint) to /error; without this
                     // the forward is blocked and the client gets 401 instead of the real status.
                     .requestMatchers("/error").permitAll()
+                    .requestMatchers("/actuator/health", "/actuator/info", "/error").permitAll()
                     .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
                     .requestMatchers(HttpMethod.GET, "/api/recipes/**", "/api/kitchens/**").permitAll()
                     // Unified idempotent auth sync (accessible to both unsynced and synced Firebase users)
                     .requestMatchers(HttpMethod.POST, "/api/auth/sync").authenticated()
                     // Admin-only routes
                     .requestMatchers("/api/admin/**").hasRole("ADMIN")
+                    .requestMatchers("/api/vendor/applications/**", "/api/vendor/application/**").hasAnyRole("CUSTOMER", "VENDOR", "ADMIN")
                     .requestMatchers("/api/vendor/**").hasRole("VENDOR")
                     // All other domain endpoints require an active synced role
                     .anyRequest().hasAnyRole("CUSTOMER", "VENDOR", "ADMIN")
@@ -81,5 +84,12 @@ class SecurityConfig(
             .addFilterBefore(firebaseTokenFilter, UsernamePasswordAuthenticationFilter::class.java)
 
         return http.build()
+    }
+
+    @Bean
+    fun firebaseTokenFilterRegistration(filter: FirebaseTokenFilter): FilterRegistrationBean<FirebaseTokenFilter> {
+        return FilterRegistrationBean(filter).apply {
+            isEnabled = false
+        }
     }
 }

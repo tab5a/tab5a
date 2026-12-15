@@ -21,12 +21,15 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import coil.compose.AsyncImage
 import com.tab5a.mobile.core.network.MenuItemDto
+import com.tab5a.mobile.ui.components.DishImage
 import com.tab5a.mobile.ui.theme.*
 import java.util.Locale
 
@@ -337,11 +340,11 @@ private fun SelectableDishRow(
                     .background(TahiniIvory),
                 contentAlignment = Alignment.Center
             ) {
-                Text(
-                    text = item.name.take(2).uppercase(Locale.getDefault()),
-                    color = PotBrown,
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 16.sp
+                val thumbUrl = item.thumbnailUrl?.takeIf { it.isNotBlank() } ?: item.imageUrl
+                DishImage(
+                    imageUrl = thumbUrl,
+                    contentDescription = item.name,
+                    modifier = Modifier.fillMaxSize()
                 )
             }
 
@@ -391,13 +394,15 @@ private fun CreateCategoryScreenPreview() {
             description = "Slow-cooked Baladi beef",
             price = 190.0,
             category = "Single Portions",
-            imageKey = null,
             maxQuantityPerOrder = null,
             isSoldOut = false,
             isAvailable = true,
             version = 0L,
             createdAt = "",
-            updatedAt = ""
+            updatedAt = "",
+            imageUrl = null,
+            thumbnailUrl = null,
+            allergens = emptyList()
         ),
         MenuItemDto(
             id = 2L,
@@ -405,13 +410,15 @@ private fun CreateCategoryScreenPreview() {
             description = "Serves 4-5",
             price = 380.0,
             category = "Trays & Feasts",
-            imageKey = null,
             maxQuantityPerOrder = null,
             isSoldOut = false,
             isAvailable = true,
             version = 0L,
             createdAt = "",
-            updatedAt = ""
+            updatedAt = "",
+            imageUrl = null,
+            thumbnailUrl = null,
+            allergens = emptyList()
         ),
         MenuItemDto(
             id = 3L,
@@ -419,13 +426,15 @@ private fun CreateCategoryScreenPreview() {
             description = "Dessert",
             price = 75.0,
             category = "Desserts",
-            imageKey = null,
             maxQuantityPerOrder = null,
             isSoldOut = false,
             isAvailable = true,
             version = 0L,
             createdAt = "",
-            updatedAt = ""
+            updatedAt = "",
+            imageUrl = null,
+            thumbnailUrl = null,
+            allergens = emptyList()
         )
     )
     CreateCategoryScreen(

@@ -4,6 +4,8 @@ import com.tab5a.mobile.core.network.CreateMenuItemRequestDto
 import com.tab5a.mobile.core.network.MenuCategoryResponseDto
 import com.tab5a.mobile.core.network.MenuItemDto
 import com.tab5a.mobile.core.network.UpdateMenuItemRequestDto
+import com.tab5a.mobile.core.network.VendorOptionDto
+import com.tab5a.mobile.core.network.VendorOptionGroupDto
 import com.tab5a.mobile.data.repository.VendorMenuRepository
 import io.mockk.coEvery
 import io.mockk.coVerify
@@ -23,6 +25,8 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
+import java.time.Instant
+import com.tab5a.mobile.core.network.ImageValidationResponseDto
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class VendorMenuViewModelTest {
@@ -51,7 +55,8 @@ class VendorMenuViewModelTest {
                 description = "With garlic ta'leya",
                 price = 175.0,
                 category = "Single Portions",
-                imageKey = null,
+                imageUrl = null,
+                thumbnailUrl = null,
                 maxQuantityPerOrder = null,
                 isSoldOut = false,
                 isAvailable = true,
@@ -82,7 +87,8 @@ class VendorMenuViewModelTest {
                 description = "Serves 5-6",
                 price = 480.0,
                 category = "Trays & Feasts",
-                imageKey = null,
+                imageUrl = null,
+                thumbnailUrl = null,
                 maxQuantityPerOrder = 2,
                 isSoldOut = false,
                 isAvailable = true,
@@ -172,7 +178,8 @@ class VendorMenuViewModelTest {
             description = "Herbed rice",
             price = 130.0,
             category = "Single Portions",
-            imageKey = null,
+            imageUrl = null,
+            thumbnailUrl = null,
             maxQuantityPerOrder = null,
             isSoldOut = false,
             isAvailable = true,
@@ -292,7 +299,8 @@ class VendorMenuViewModelTest {
             description = "Old",
             price = 190.0,
             category = "Trays & Feasts",
-            imageKey = null,
+            imageUrl = null,
+            thumbnailUrl = null,
             maxQuantityPerOrder = null,
             isSoldOut = false,
             isAvailable = true,
@@ -371,7 +379,8 @@ class VendorMenuViewModelTest {
             description = "With garlic",
             price = 175.0,
             category = "Single Portions",
-            imageKey = null,
+            imageUrl = null,
+            thumbnailUrl = null,
             maxQuantityPerOrder = null,
             isSoldOut = false,
             isAvailable = true,
@@ -422,7 +431,8 @@ class VendorMenuViewModelTest {
             description = "Family tray",
             price = 150.0,
             category = "Trays & Feasts",
-            imageKey = null,
+            imageUrl = null,
+            thumbnailUrl = null,
             maxQuantityPerOrder = null,
             isSoldOut = false,
             isAvailable = true,
@@ -472,7 +482,8 @@ class VendorMenuViewModelTest {
             description = "Warm dessert",
             price = 75.0,
             category = "Desserts",
-            imageKey = null,
+            imageUrl = null,
+            thumbnailUrl = null,
             maxQuantityPerOrder = null,
             isSoldOut = false,
             isAvailable = true,
@@ -523,7 +534,8 @@ class VendorMenuViewModelTest {
             description = "Warm dessert",
             price = 75.0,
             category = "Desserts",
-            imageKey = null,
+            imageUrl = null,
+            thumbnailUrl = null,
             maxQuantityPerOrder = null,
             isSoldOut = false,
             isAvailable = true,
@@ -837,5 +849,435 @@ class VendorMenuViewModelTest {
             "Your vendor application was rejected",
             viewModel.uiState.value.formErrorMessage
         )
+    }
+
+    // TAB-16: tests for dish image upload and partial-save retry behavior
+    @Test
+    fun `createMenuItem uploads image when image is provided`() = runTest {
+        val created = MenuItemDto(
+            id = 50L,
+            name = "Koshary",
+            description = "Classic bowl",
+            price = 80.0,
+            category = "Single Portions",
+            imageUrl = null,
+            thumbnailUrl = null,
+            maxQuantityPerOrder = null,
+            isSoldOut = false,
+            isAvailable = true,
+            version = 0L,
+            createdAt = "2026-11-29T12:00:00Z",
+            updatedAt = "2026-11-29T12:00:00Z"
+        )
+        val imageBytes = byteArrayOf(1, 2, 3)
+        val dishImage = DishImage(bytes = imageBytes, mimeType = "image/jpeg")
+
+        coEvery { repository.getMenuItems() } returnsMany listOf(emptyList(), listOf(created))
+        coEvery { repository.createMenuItem(any()) } returns created
+        coEvery { repository.uploadMenuItemImage(50L, imageBytes, "image/jpeg") } returns
+                ImageValidationResponseDto(
+                    message = "Image uploaded",
+                    imageUrl = "https://cdn.tab5a.com/50.jpg",
+                    thumbnailUrl = "https://cdn.tab5a.com/50_thumb.jpg"
+                )
+
+        val viewModel = VendorMenuViewModel(repository)
+        advanceUntilIdle()
+
+        var succeeded = false
+        viewModel.createMenuItem(
+            name = "Koshary",
+            description = "Classic bowl",
+            priceText = "80",
+            category = "Single Portions",
+            isAvailable = true,
+            image = dishImage,
+            onSuccess = { succeeded = true }
+        )
+        advanceUntilIdle()
+
+        assertTrue(succeeded)
+        assertNull(viewModel.uiState.value.formErrorMessage)
+        coVerify(exactly = 1) { repository.createMenuItem(any()) }
+        coVerify(exactly = 1) { repository.uploadMenuItemImage(50L, imageBytes, "image/jpeg") }
+    }
+
+    @Test
+    fun `createMenuItem keeps partial-save prefix on photo failure and retries with updateMenuItem`() = runTest {
+        val created = MenuItemDto(
+            id = 51L,
+            name = "Hawawshi",
+            description = "Crispy baladi bread",
+            price = 110.0,
+            category = "Single Portions",
+            imageUrl = null,
+            thumbnailUrl = null,
+            maxQuantityPerOrder = null,
+            isSoldOut = false,
+            isAvailable = true,
+            version = 0L,
+            createdAt = "2026-11-29T12:00:00Z",
+            updatedAt = "2026-11-29T12:00:00Z"
+        )
+        val imageBytes = byteArrayOf(4, 5, 6)
+        val dishImage = DishImage(bytes = imageBytes, mimeType = "image/png")
+
+        coEvery { repository.getMenuItems() } returnsMany listOf(emptyList(), listOf(created))
+        coEvery { repository.createMenuItem(any()) } returns created
+        coEvery { repository.updateMenuItem(51L, any()) } returns created
+        coEvery { repository.uploadMenuItemImage(51L, imageBytes, "image/png") } throws
+                RuntimeException("S3 unavailable") andThen
+                ImageValidationResponseDto(
+                    message = "Image uploaded",
+                    imageUrl = "https://cdn.tab5a.com/51.png",
+                    thumbnailUrl = "https://cdn.tab5a.com/51_thumb.png"
+                )
+
+        val viewModel = VendorMenuViewModel(repository)
+        advanceUntilIdle()
+
+        var succeeded = false
+        // First attempt: dish saves, photo upload fails
+        viewModel.createMenuItem(
+            name = "Hawawshi",
+            description = "Crispy baladi bread",
+            priceText = "110",
+            category = "Single Portions",
+            isAvailable = true,
+            image = dishImage,
+            onSuccess = { succeeded = true }
+        )
+        advanceUntilIdle()
+
+        assertFalse(succeeded)
+        assertEquals(
+            "Dish saved, but photo failed: S3 unavailable",
+            viewModel.uiState.value.formErrorMessage
+        )
+
+        // Retry: should update existing dish instead of creating a duplicate, then upload photo
+        viewModel.createMenuItem(
+            name = "Hawawshi",
+            description = "Crispy baladi bread",
+            priceText = "110",
+            category = "Single Portions",
+            isAvailable = true,
+            image = dishImage,
+            onSuccess = { succeeded = true }
+        )
+        advanceUntilIdle()
+
+        assertTrue(succeeded)
+        assertNull(viewModel.uiState.value.formErrorMessage)
+        coVerify(exactly = 1) { repository.createMenuItem(any()) }
+        coVerify(exactly = 1) { repository.updateMenuItem(51L, any()) }
+        coVerify(exactly = 2) { repository.uploadMenuItemImage(51L, imageBytes, "image/png") }
+    }
+
+    // menu-12 (TAB-285): dish option groups validation, load, and save tests
+    @Test
+    fun `loadMenuItemOptions populates optionGroups in uiState`() = runTest {
+        val groups = listOf(
+            VendorOptionGroupDto(
+                id = 1L,
+                name = "Size",
+                isRequired = true,
+                minSelect = 1,
+                maxSelect = 1,
+                options = listOf(VendorOptionDto(id = 10L, name = "Large", extraPrice = 40.0))
+            )
+        )
+        coEvery { repository.getMenuItems() } returns emptyList()
+        coEvery { repository.getMenuItemOptions(10L) } returns groups
+
+        val viewModel = VendorMenuViewModel(repository)
+        advanceUntilIdle()
+
+        viewModel.loadMenuItemOptions(10L)
+        advanceUntilIdle()
+
+        assertEquals(groups, viewModel.uiState.value.optionGroups)
+        assertFalse(viewModel.uiState.value.isLoadingOptions)
+    }
+
+    @Test
+    fun `createMenuItem rejects option group with blank name`() = runTest {
+        coEvery { repository.getMenuItems() } returns emptyList()
+        val viewModel = VendorMenuViewModel(repository)
+        advanceUntilIdle()
+
+        var succeeded = false
+        viewModel.createMenuItem(
+            name = "Tagine",
+            description = "",
+            priceText = "190",
+            category = "Trays & Feasts",
+            isAvailable = true,
+            optionGroups = listOf(
+                VendorOptionGroupDto(
+                    name = "  ",
+                    options = listOf(VendorOptionDto(name = "Rice", extraPrice = 10.0))
+                )
+            ),
+            onSuccess = { succeeded = true }
+        )
+        advanceUntilIdle()
+
+        assertFalse(succeeded)
+        assertEquals("Option group name is required", viewModel.uiState.value.formErrorMessage)
+        coVerify(exactly = 0) { repository.createMenuItem(any()) }
+    }
+
+    @Test
+    fun `createMenuItem rejects required option group with minSelect less than 1`() = runTest {
+        coEvery { repository.getMenuItems() } returns emptyList()
+        val viewModel = VendorMenuViewModel(repository)
+        advanceUntilIdle()
+
+        var succeeded = false
+        viewModel.createMenuItem(
+            name = "Tagine",
+            description = "",
+            priceText = "190",
+            category = "Trays & Feasts",
+            isAvailable = true,
+            optionGroups = listOf(
+                VendorOptionGroupDto(
+                    name = "Size",
+                    isRequired = true,
+                    minSelect = 0,
+                    maxSelect = 1,
+                    options = listOf(VendorOptionDto(name = "Regular", extraPrice = 0.0))
+                )
+            ),
+            onSuccess = { succeeded = true }
+        )
+        advanceUntilIdle()
+
+        assertFalse(succeeded)
+        assertEquals("Required option group must have min choices of at least 1", viewModel.uiState.value.formErrorMessage)
+        coVerify(exactly = 0) { repository.createMenuItem(any()) }
+    }
+
+    @Test
+    fun `createMenuItem rejects option group when maxSelect exceeds option count`() = runTest {
+        coEvery { repository.getMenuItems() } returns emptyList()
+        val viewModel = VendorMenuViewModel(repository)
+        advanceUntilIdle()
+
+        var succeeded = false
+        viewModel.createMenuItem(
+            name = "Tagine",
+            description = "",
+            priceText = "190",
+            category = "Trays & Feasts",
+            isAvailable = true,
+            optionGroups = listOf(
+                VendorOptionGroupDto(
+                    name = "Extras",
+                    isRequired = false,
+                    minSelect = 0,
+                    maxSelect = 2,
+                    options = listOf(VendorOptionDto(name = "Rice", extraPrice = 15.0))
+                )
+            ),
+            onSuccess = { succeeded = true }
+        )
+        advanceUntilIdle()
+
+        assertFalse(succeeded)
+        assertEquals("Max choices cannot exceed the number of options", viewModel.uiState.value.formErrorMessage)
+        coVerify(exactly = 0) { repository.createMenuItem(any()) }
+    }
+
+    @Test
+    fun `createMenuItem saves dish and replaces option groups when valid`() = runTest {
+        val created = MenuItemDto(
+            id = 70L,
+            name = "Tagine",
+            description = "",
+            price = 190.0,
+            category = "Trays & Feasts",
+            maxQuantityPerOrder = null,
+            isSoldOut = false,
+            isAvailable = true,
+            version = 0L,
+            createdAt = "2026-12-13T12:00:00Z",
+            updatedAt = "2026-12-13T12:00:00Z"
+        )
+        val groups = listOf(
+            VendorOptionGroupDto(
+                name = "Size",
+                isRequired = true,
+                minSelect = 1,
+                maxSelect = 1,
+                options = listOf(
+                    VendorOptionDto(name = "Regular", extraPrice = 0.0),
+                    VendorOptionDto(name = "Large", extraPrice = 40.0)
+                )
+            )
+        )
+        coEvery { repository.getMenuItems() } returnsMany listOf(emptyList(), listOf(created))
+        coEvery { repository.createMenuItem(any()) } returns created
+        coEvery { repository.replaceMenuItemOptions(70L, groups) } returns groups
+
+        val viewModel = VendorMenuViewModel(repository)
+        advanceUntilIdle()
+
+        var succeeded = false
+        viewModel.createMenuItem(
+            name = "Tagine",
+            description = "",
+            priceText = "190",
+            category = "Trays & Feasts",
+            isAvailable = true,
+            optionGroups = groups,
+            onSuccess = { succeeded = true }
+        )
+        advanceUntilIdle()
+
+        assertTrue(succeeded)
+        coVerify(exactly = 1) { repository.replaceMenuItemOptions(70L, groups) }
+    }
+
+    // menu-11 (TAB-331): offer price & end time validation and save/clear tests
+    @Test
+    fun `createMenuItem rejects offerPrice not lower than regular price`() = runTest {
+        coEvery { repository.getMenuItems() } returns emptyList()
+        val viewModel = VendorMenuViewModel(repository)
+        advanceUntilIdle()
+
+        var succeeded = false
+        viewModel.createMenuItem(
+            name = "Koshary",
+            description = "",
+            priceText = "80",
+            category = "Single Portions",
+            isAvailable = true,
+            offerPriceText = "80",
+            onSuccess = { succeeded = true }
+        )
+        advanceUntilIdle()
+
+        assertFalse(succeeded)
+        assertEquals("Offer price must be lower than regular price", viewModel.uiState.value.formErrorMessage)
+        coVerify(exactly = 0) { repository.createMenuItem(any()) }
+    }
+
+    @Test
+    fun `createMenuItem rejects offerEndsAt in the past`() = runTest {
+        coEvery { repository.getMenuItems() } returns emptyList()
+        val fixedNow = Instant.parse("2026-12-13T12:00:00Z")
+        val viewModel = VendorMenuViewModel(repository, clock = { fixedNow })
+        advanceUntilIdle()
+
+        var succeeded = false
+        viewModel.createMenuItem(
+            name = "Koshary",
+            description = "",
+            priceText = "80",
+            category = "Single Portions",
+            isAvailable = true,
+            offerPriceText = "60",
+            offerEndsAtText = "2026-12-13T11:00:00Z",
+            onSuccess = { succeeded = true }
+        )
+        advanceUntilIdle()
+
+        assertFalse(succeeded)
+        assertEquals("Offer end time must be in the future", viewModel.uiState.value.formErrorMessage)
+        coVerify(exactly = 0) { repository.createMenuItem(any()) }
+    }
+
+    @Test
+    fun `createMenuItem sends offerPrice and offerEndsAt when valid`() = runTest {
+        val fixedNow = Instant.parse("2026-12-13T12:00:00Z")
+        val endsAt = "2026-12-14T18:00:00Z"
+        val created = MenuItemDto(
+            id = 60L,
+            name = "Koshary",
+            description = "",
+            price = 80.0,
+            offerPrice = 60.0,
+            offerEndsAt = endsAt,
+            category = "Single Portions",
+            maxQuantityPerOrder = null,
+            isSoldOut = false,
+            isAvailable = true,
+            version = 0L,
+            createdAt = "2026-12-13T12:00:00Z",
+            updatedAt = "2026-12-13T12:00:00Z"
+        )
+        coEvery { repository.getMenuItems() } returnsMany listOf(emptyList(), listOf(created))
+        coEvery { repository.createMenuItem(any()) } returns created
+
+        val viewModel = VendorMenuViewModel(repository, clock = { fixedNow })
+        advanceUntilIdle()
+
+        var succeeded = false
+        viewModel.createMenuItem(
+            name = "Koshary",
+            description = "",
+            priceText = "80",
+            category = "Single Portions",
+            isAvailable = true,
+            offerPriceText = "60",
+            offerEndsAtText = endsAt,
+            onSuccess = { succeeded = true }
+        )
+        advanceUntilIdle()
+
+        assertTrue(succeeded)
+        coVerify(exactly = 1) {
+            repository.createMenuItem(
+                match { it.offerPrice == 60.0 && it.offerEndsAt == endsAt }
+            )
+        }
+    }
+
+    @Test
+    fun `updateMenuItem clears offer when offerPriceText and offerEndsAtText are blank`() = runTest {
+        val updated = MenuItemDto(
+            id = 61L,
+            name = "Koshary",
+            description = "",
+            price = 80.0,
+            offerPrice = null,
+            offerEndsAt = null,
+            category = "Single Portions",
+            maxQuantityPerOrder = null,
+            isSoldOut = false,
+            isAvailable = true,
+            version = 1L,
+            createdAt = "2026-12-13T12:00:00Z",
+            updatedAt = "2026-12-13T12:05:00Z"
+        )
+        coEvery { repository.getMenuItems() } returnsMany listOf(emptyList(), listOf(updated))
+        coEvery { repository.updateMenuItem(61L, any()) } returns updated
+
+        val viewModel = VendorMenuViewModel(repository)
+        advanceUntilIdle()
+
+        var succeeded = false
+        viewModel.updateMenuItem(
+            itemId = 61L,
+            name = "Koshary",
+            description = "",
+            priceText = "80",
+            category = "Single Portions",
+            isAvailable = true,
+            offerPriceText = "",
+            offerEndsAtText = "",
+            onSuccess = { succeeded = true }
+        )
+        advanceUntilIdle()
+
+        assertTrue(succeeded)
+        coVerify(exactly = 1) {
+            repository.updateMenuItem(
+                61L,
+                match { it.offerPrice == null && it.offerEndsAt == null }
+            )
+        }
     }
 }

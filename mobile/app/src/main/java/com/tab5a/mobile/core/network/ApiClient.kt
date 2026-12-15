@@ -52,4 +52,7 @@ object ApiClient {
 
     val checkoutApi: CheckoutApi =
         retrofit.create(CheckoutApi::class.java)
+
+    val vendorKitchenSettingsApi: VendorKitchenSettingsApi =
+        retrofit.create(VendorKitchenSettingsApi::class.java)
 }

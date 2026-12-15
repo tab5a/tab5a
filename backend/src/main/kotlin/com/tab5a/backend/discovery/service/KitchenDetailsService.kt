@@ -1,5 +1,6 @@
 package com.tab5a.backend.discovery.service
 
+import com.tab5a.backend.discovery.dto.KitchenAvailabilityResponse
 import com.tab5a.backend.discovery.dto.KitchenDetailsResponse
 import com.tab5a.backend.discovery.repository.KitchenRepository
 import com.tab5a.backend.menu.repository.MenuItemRepository
@@ -7,12 +8,15 @@ import org.springframework.http.HttpStatus
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 import org.springframework.web.server.ResponseStatusException
+import java.time.Clock
 
 @Service
 class KitchenDetailsService(
     private val kitchenRepository: KitchenRepository,
     private val menuItemRepository: MenuItemRepository,
-    private val deliveryQuoteCalculator: DeliveryQuoteCalculator
+    private val deliveryQuoteCalculator: DeliveryQuoteCalculator,
+    // availability depends on "now"; tests pass a fixed clock
+    private val clock: Clock = Clock.systemUTC()
 ) {
 
     @Transactional(readOnly = true)
@@ -39,7 +43,8 @@ class KitchenDetailsService(
             ratingCount = kitchen.ratingCount,
             followerCount = kitchen.followerCount,
             dishCount = menuItemRepository.countByVendorIdAndDeletedAtIsNull(kitchen.ownerUserId),
-            delivery = deliveryQuoteCalculator.quote(kitchen, customerLat, customerLng)
+            delivery = deliveryQuoteCalculator.quote(kitchen, customerLat, customerLng),
+            availability = KitchenAvailabilityResponse.from(KitchenAvailability.evaluate(kitchen, clock.instant()))
         )
     }
 }
