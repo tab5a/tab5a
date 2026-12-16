@@ -1,5 +1,6 @@
 package com.tab5a.backend.onboarding.service
 
+import com.tab5a.backend.discovery.repository.KitchenRepository
 import com.tab5a.backend.identity.model.AuditAction
 import com.tab5a.backend.identity.model.Role
 import com.tab5a.backend.identity.model.User
@@ -44,6 +45,7 @@ class AdminVendorApplicationServiceTest {
 
     private lateinit var vendorApplicationRepository: VendorApplicationRepository
     private lateinit var userRepository: UserRepository
+    private lateinit var kitchenRepository: KitchenRepository
     private lateinit var auditLogService: AuditLogService
     private lateinit var eventPublisher: ApplicationEventPublisher
     private lateinit var adminVendorApplicationService: AdminVendorApplicationService
@@ -52,11 +54,14 @@ class AdminVendorApplicationServiceTest {
     fun setUp() {
         vendorApplicationRepository = mockk()
         userRepository = mockk()
+        kitchenRepository = mockk(relaxed = true)
+        every { kitchenRepository.findByOwnerUserId(any()) } returns null
         auditLogService = mockk(relaxed = true)
         eventPublisher = mockk(relaxed = true)
         adminVendorApplicationService = AdminVendorApplicationService(
             vendorApplicationRepository,
             userRepository,
+            kitchenRepository,
             auditLogService,
             eventPublisher
         )
