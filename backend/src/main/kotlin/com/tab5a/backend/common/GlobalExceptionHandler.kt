@@ -1,8 +1,9 @@
 package com.tab5a.backend.common
 
-import com.tab5a.backend.menu.service.ImageTooLargeException
-import com.tab5a.backend.menu.service.ImageStorageException
-import com.tab5a.backend.menu.service.InvalidImageException
+import com.tab5a.backend.community.exception.CommunityException
+import com.tab5a.backend.image.service.ImageTooLargeException
+import com.tab5a.backend.image.service.ImageStorageException
+import com.tab5a.backend.image.service.InvalidImageException
 import org.springframework.http.HttpStatus
 import org.springframework.http.ResponseEntity
 import org.springframework.orm.ObjectOptimisticLockingFailureException
@@ -10,6 +11,18 @@ import org.springframework.web.bind.MethodArgumentNotValidException
 import org.springframework.web.bind.annotation.ExceptionHandler
 import org.springframework.web.bind.annotation.RestControllerAdvice
 import org.springframework.web.multipart.MaxUploadSizeExceededException
+import jakarta.servlet.http.HttpServletRequest
+import java.time.Instant
+
+data class ApiErrorResponse(
+    val status: Int,
+    val error: String,
+    val code: String,
+    val message: String,
+    val path: String,
+    val timestamp: Instant = Instant.now()
+)
+
 
 // Structured 400 payload returned for @Valid request-body binding errors (TAB-160)
 data class ValidationErrorResponse(
@@ -73,4 +86,19 @@ class GlobalExceptionHandler {
         return ResponseEntity.status(HttpStatus.CONFLICT)
             .body(mapOf("message" to "Resource was modified elsewhere, please reload"))
     }
+
+    @ExceptionHandler(CommunityException::class)
+    fun handleCommunityException(
+        ex: CommunityException,
+        request: HttpServletRequest
+    ): ResponseEntity<ApiErrorResponse> =
+        ResponseEntity.status(ex.status).body(
+            ApiErrorResponse(
+                status = ex.status.value(),
+                error = ex.status.reasonPhrase,
+                code = ex.code,
+                message = ex.message,
+                path = request.requestURI
+            )
+        )
 }

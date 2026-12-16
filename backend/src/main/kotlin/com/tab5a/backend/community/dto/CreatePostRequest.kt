@@ -1,0 +1,30 @@
+package com.tab5a.backend.community.dto
+
+import com.tab5a.backend.community.model.PostCategory
+import jakarta.validation.Valid
+import jakarta.validation.constraints.NotNull
+import jakarta.validation.constraints.Size
+
+
+data class CreatePostRequest(
+    @field:NotNull(message = "Category is required")
+    val category: PostCategory,
+
+    @field:Size(max = 1000, message = "Caption cannot exceed 1000 characters")
+    val caption: String? = null,
+
+    val isPublic: Boolean? = null,
+
+    @field:Size(max = 64, message = "Prep time badge cannot exceed 64 characters")
+    val prepTimeBadge: String? = null,
+
+    val kitchenId: Long? = null,
+    val isRecommended: Boolean? = null,
+
+    @field:Valid
+    @field:Size(max = 5, message = "A post can have at most 5 images")
+    val images: List<PostImageRequest> = emptyList(),
+
+    val mentionedUserIds: List<Long> = emptyList(),
+    val mentionedKitchenIds: List<Long> = emptyList()
+)

@@ -1,5 +1,7 @@
 package com.tab5a.backend.menu.service
 
+import com.tab5a.backend.image.service.ImageProcessingService
+import com.tab5a.backend.image.service.ImageStorageService
 import com.tab5a.backend.menu.dto.CreateCategoryRequest
 import com.tab5a.backend.menu.dto.CreateMenuItemRequest
 import com.tab5a.backend.menu.dto.ReplaceMenuItemOptionsRequest
