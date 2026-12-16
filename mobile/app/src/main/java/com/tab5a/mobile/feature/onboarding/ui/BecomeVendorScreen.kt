@@ -77,26 +77,34 @@ import com.tab5a.mobile.feature.onboarding.VendorOnboardingViewModel
 import com.tab5a.mobile.ui.theme.Tab5aErrorContainer
 import com.tab5a.mobile.ui.theme.Tab5aOnError
 import com.tab5a.mobile.ui.theme.Tab5aTextPrimary
+import com.tab5a.mobile.ui.theme.PistachioWash
+import com.tab5a.mobile.ui.theme.PomegranateLight
+import com.tab5a.mobile.ui.theme.PomegranateRuby
+import com.tab5a.mobile.ui.theme.RosewaterWash
+import com.tab5a.mobile.ui.theme.Tab5aBackground
+import com.tab5a.mobile.ui.theme.Tab5aBorder
+import com.tab5a.mobile.ui.theme.Tab5aFieldBackground
 import com.tab5a.mobile.ui.theme.Tab5aTextSecondary
 import com.tab5a.mobile.ui.theme.Tab5aTheme
+import com.tab5a.mobile.ui.theme.ToastedPistachio
 
 // Exact Stitch palette tokens extracted from TAB-53_become-a-vendor.png
-private val StitchWarmBg = Color(0xFFFAF8F5)
-private val StitchBurntOrange = Color(0xFFB83B00)
-private val StitchDotOrange = Color(0xFFFF5A00)
-private val StitchHeroTop = Color(0xFFFFF0E4)
-private val StitchHeroBottom = Color(0xFFFAF6F2)
-private val StitchPillPeach = Color(0xFFFDE4D6)
-private val StitchCardBorder = Color(0xFFECE6DF)
-private val StitchInputFill = Color(0xFFF4F1EE)
-private val StitchPhonePrefixBg = Color(0xFFE8E5E2)
+private val StitchWarmBg = Tab5aBackground
+private val StitchBurntOrange = PomegranateRuby
+private val StitchDotOrange = PomegranateRuby
+private val StitchHeroTop = RosewaterWash
+private val StitchHeroBottom = Tab5aBackground
+private val StitchPillPeach = RosewaterWash
+private val StitchCardBorder = Tab5aBorder
+private val StitchInputFill = Tab5aFieldBackground
+private val StitchPhonePrefixBg = Tab5aFieldBackground
 private val StitchPrivacyBg = Color(0xFFFEF3D8)
 private val StitchPrivacyIcon = Color(0xFF92600A)
-private val StitchSelectedCategoryBg = Color(0xFFFDF1EA)
-private val StitchSelectedCategoryBorder = Color(0xFFE7B296)
-private val StitchVerifyMintBg = Color(0xFFD1FAE5)
-private val StitchVerifyEmerald = Color(0xFF047857)
-private val StitchStepPillBg = Color(0xFFF1EEEA)
+private val StitchSelectedCategoryBg = RosewaterWash
+private val StitchSelectedCategoryBorder = PomegranateLight
+private val StitchVerifyMintBg = PistachioWash
+private val StitchVerifyEmerald = ToastedPistachio
+private val StitchStepPillBg = Tab5aFieldBackground
 
 val ALEXANDRIA_NEIGHBORHOODS = listOf(
     "Sidi Gaber, Alexandria",

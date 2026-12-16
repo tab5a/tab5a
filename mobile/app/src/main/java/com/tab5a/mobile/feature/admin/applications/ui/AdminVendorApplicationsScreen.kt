@@ -80,22 +80,29 @@ import com.tab5a.mobile.feature.admin.applications.AdminVendorApplicationsUiStat
 import com.tab5a.mobile.feature.admin.applications.AdminVendorApplicationsViewModel
 import com.tab5a.mobile.feature.onboarding.ui.ALEXANDRIA_NEIGHBORHOODS
 import com.tab5a.mobile.feature.onboarding.ui.formatApplicationDate
+import com.tab5a.mobile.ui.theme.PistachioWash
+import com.tab5a.mobile.ui.theme.PomegranateRuby
+import com.tab5a.mobile.ui.theme.RosewaterWash
+import com.tab5a.mobile.ui.theme.Tab5aBackground
+import com.tab5a.mobile.ui.theme.Tab5aBorder
 import com.tab5a.mobile.ui.theme.Tab5aErrorContainer
+import com.tab5a.mobile.ui.theme.Tab5aFieldBackground
 import com.tab5a.mobile.ui.theme.Tab5aOnError
 import com.tab5a.mobile.ui.theme.Tab5aTextPrimary
 import com.tab5a.mobile.ui.theme.Tab5aTextSecondary
 import com.tab5a.mobile.ui.theme.Tab5aTheme
+import com.tab5a.mobile.ui.theme.ToastedPistachio
 
 // Stitch Admin Mobile palette extracted from TAB-56_admin-vendor-applications-mobile.png
-private val AdminWarmBg = Color(0xFFFAF8F5)
-private val AdminBurntOrange = Color(0xFFB83B00)
-private val AdminPortalPillBg = Color(0xFFFCE7DC)
-private val AdminLiveGreen = Color(0xFF10B981)
-private val AdminApproveGreen = Color(0xFF047857)
-private val AdminEmeraldSoft = Color(0xFFD1FAE5)
-private val AdminPillUnselected = Color(0xFFEFECE8)
-private val AdminBorder = Color(0xFFECE6DF)
-private val AdminCardInnerBg = Color(0xFFF7F5F2)
+private val AdminWarmBg = Tab5aBackground
+private val AdminBurntOrange = PomegranateRuby
+private val AdminPortalPillBg = RosewaterWash
+private val AdminLiveGreen = ToastedPistachio
+private val AdminApproveGreen = ToastedPistachio
+private val AdminEmeraldSoft = PistachioWash
+private val AdminPillUnselected = Tab5aFieldBackground
+private val AdminBorder = Tab5aBorder
+private val AdminCardInnerBg = Tab5aFieldBackground
 private val AdminDeclineBg = Color(0xFFFEE2E2)
 private val AdminPendingAmberBg = Color(0xFFFEF3C7)
 private val AdminPendingAmberText = Color(0xFFB45309)
@@ -822,7 +829,7 @@ private fun AdminPortalTopBar(
                                 .align(Alignment.TopEnd)
                                 .size(18.dp)
                                 .clip(CircleShape)
-                                .background(Color(0xFFFF5A00)),
+                                .background(PomegranateRuby),
                             contentAlignment = Alignment.Center
                         ) {
                             Text(
@@ -1024,7 +1031,7 @@ private fun AdminApplicationQueueCard(
                         modifier = Modifier
                             .fillMaxSize()
                             .clip(RoundedCornerShape(14.dp))
-                            .background(Color(0xFFFDF1EA)),
+                            .background(RosewaterWash),
                         contentAlignment = Alignment.Center
                     ) {
                         Text(text = category.emoji, fontSize = 24.sp)

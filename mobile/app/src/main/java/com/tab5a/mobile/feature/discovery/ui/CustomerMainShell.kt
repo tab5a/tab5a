@@ -1,6 +1,15 @@
 package com.tab5a.mobile.feature.discovery.ui
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -74,12 +83,14 @@ import com.tab5a.mobile.feature.checkout.DeliveryDetailsViewModel
 import com.tab5a.mobile.feature.checkout.PaymentMethodScreen
 import com.tab5a.mobile.feature.checkout.PaymentMethodViewModel
 import com.tab5a.mobile.feature.discovery.CustomerHomeViewModel
+import com.tab5a.mobile.ui.components.AnimatedTab5aLogo
 import com.tab5a.mobile.feature.kitchen.KitchenDetailsViewModel
 import com.tab5a.mobile.feature.kitchen.ui.KitchenDetailsScreen
 import com.tab5a.mobile.feature.onboarding.VendorOnboardingViewModel
 import com.tab5a.mobile.ui.theme.HarissaRed
 import com.tab5a.mobile.ui.theme.SteamCream
 import com.tab5a.mobile.ui.theme.Tab5aBackground
+import com.tab5a.mobile.ui.theme.Tab5aSurface
 import com.tab5a.mobile.ui.theme.Tab5aBorder
 import com.tab5a.mobile.ui.theme.Tab5aFieldBackground
 import com.tab5a.mobile.ui.theme.Tab5aTextPrimary
@@ -397,9 +408,23 @@ fun CustomerMainShell(
                     .fillMaxSize()
                     .padding(innerPadding)
             ) {
-                when {
-                    // Cart screen
-                    checkoutStep == CheckoutStep.CART -> {
+                AnimatedContent(
+                    targetState = checkoutStep,
+                    transitionSpec = {
+                        val forward = targetState.ordinal > initialState.ordinal
+                        if (forward) {
+                            (slideInHorizontally(animationSpec = tween(260)) { it / 3 } + fadeIn(tween(260))) togetherWith
+                                (slideOutHorizontally(animationSpec = tween(260)) { -it / 3 } + fadeOut(tween(200)))
+                        } else {
+                            (slideInHorizontally(animationSpec = tween(260)) { -it / 3 } + fadeIn(tween(260))) togetherWith
+                                (slideOutHorizontally(animationSpec = tween(260)) { it / 3 } + fadeOut(tween(200)))
+                        }
+                    },
+                    label = "CheckoutStepTransition"
+                ) { step ->
+                    when (step) {
+                        // Cart screen
+                        CheckoutStep.CART -> {
                         CartScreen(
                             viewModel = cartViewModel,
                             onBackClick = { checkoutStep = CheckoutStep.NONE },
@@ -412,7 +437,7 @@ fun CustomerMainShell(
                         )
                     }
                     // Checkout flow: Delivery Details
-                    checkoutStep == CheckoutStep.DELIVERY_DETAILS -> {
+                    CheckoutStep.DELIVERY_DETAILS -> {
                         checkoutCart?.let { cart ->
                             DeliveryDetailsScreen(
                                 viewModel = deliveryDetailsViewModel,
@@ -425,7 +450,7 @@ fun CustomerMainShell(
                         }
                     }
                     // Checkout flow: Payment Method
-                    checkoutStep == CheckoutStep.PAYMENT_METHOD -> {
+                    CheckoutStep.PAYMENT_METHOD -> {
                         if (isAwaitingBrowserReturn && pendingDigitalOrderId != null) {
                             val awaitingOrderId = pendingDigitalOrderId!!
                             Box(
@@ -528,35 +553,53 @@ fun CustomerMainShell(
                         }
                     }
                     // Normal navigation
-                    else -> {
+                    CheckoutStep.NONE -> {
                         when (selectedTab) {
                             CustomerBottomTab.HOME -> {
-                                val kitchenId = openKitchenId
-                                if (kitchenId != null) {
-                                    BackHandler { openKitchenId = null }
-                                    KitchenDetailsScreen(
-                                        kitchenId = kitchenId,
-                                        viewModel = kitchenDetailsViewModel,
-                                        onBack = { openKitchenId = null },
-                                        onAddToCart = { selection, onAdded ->
-                                            cartViewModel.addItem(
-                                                menuItemId = selection.menuItemId,
-                                                quantity = selection.quantity,
-                                                optionIds = selection.optionIds,
-                                                onAdded = {
-                                                    onAdded()
-                                                    Toast.makeText(context, "Added to cart", Toast.LENGTH_SHORT).show()
-                                                }
-                                            )
-                                        },
-                                        isAddingToCart = cartState.isMutating,
-                                        showTopBar = false
-                                    )
-                                } else {
-                                    CustomerHomeScreen(
-                                        viewModel = customerHomeViewModel,
-                                        onKitchenClick = { kitchen -> openKitchenId = kitchen.id }
-                                    )
+                                AnimatedContent(
+                                    targetState = openKitchenId,
+                                    transitionSpec = {
+                                        val opening = targetState != null
+                                        if (opening) {
+                                            (slideInHorizontally(tween(260)) { it / 4 } +
+                                                scaleIn(tween(260), initialScale = 0.96f) +
+                                                fadeIn(tween(260))) togetherWith
+                                                (slideOutHorizontally(tween(220)) { -it / 6 } + fadeOut(tween(200)))
+                                        } else {
+                                            (slideInHorizontally(tween(240)) { -it / 6 } + fadeIn(tween(240))) togetherWith
+                                                (slideOutHorizontally(tween(240)) { it / 4 } +
+                                                    scaleOut(tween(240), targetScale = 0.96f) +
+                                                    fadeOut(tween(200)))
+                                        }
+                                    },
+                                    label = "KitchenNavigationTransition"
+                                ) { kitchenId ->
+                                    if (kitchenId != null) {
+                                        BackHandler { openKitchenId = null }
+                                        KitchenDetailsScreen(
+                                            kitchenId = kitchenId,
+                                            viewModel = kitchenDetailsViewModel,
+                                            onBack = { openKitchenId = null },
+                                            onAddToCart = { selection, onAdded ->
+                                                cartViewModel.addItem(
+                                                    menuItemId = selection.menuItemId,
+                                                    quantity = selection.quantity,
+                                                    optionIds = selection.optionIds,
+                                                    onAdded = {
+                                                        onAdded()
+                                                        Toast.makeText(context, "Added to cart", Toast.LENGTH_SHORT).show()
+                                                    }
+                                                )
+                                            },
+                                            isAddingToCart = cartState.isMutating,
+                                            showTopBar = false
+                                        )
+                                    } else {
+                                        CustomerHomeScreen(
+                                            viewModel = customerHomeViewModel,
+                                            onKitchenClick = { kitchen -> openKitchenId = kitchen.id }
+                                        )
+                                    }
                                 }
                             }
                             CustomerBottomTab.COMMUNITY -> {
@@ -573,6 +616,7 @@ fun CustomerMainShell(
                             }
                         }
                     }
+                }
                 }
             }
         }
@@ -603,8 +647,9 @@ private fun CustomerShellTopBar(
     // Get kitchen name when kitchen is open
     val kitchenState by kitchenDetailsViewModel.uiState.collectAsState()
     val kitchenName = (kitchenState as? com.tab5a.mobile.feature.kitchen.KitchenDetailsUiState)?.takeIf { it.kitchenId == openKitchenId }?.details?.name.orEmpty() ?: ""
+    val homeUiState by customerHomeViewModel.uiState.collectAsState()
 
-    Surface(color = Color.White, shadowElevation = 1.dp) {
+    Surface(color = Tab5aSurface, shadowElevation = 1.dp) {
         when {
             // Cart screen
             checkoutStep == CheckoutStep.CART -> {
@@ -757,12 +802,22 @@ private fun CustomerShellTopBar(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
-                        Text(
-                            text = "Tab5a",
-                            fontSize = 22.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = HarissaRed
-                        )
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            AnimatedTab5aLogo(
+                                size = 34.dp,
+                                isAnimating = false,
+                                showCardFrame = false
+                            )
+                            Text(
+                                text = "Tab5a",
+                                fontSize = 22.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = HarissaRed
+                            )
+                        }
                         // Cart icon
                         IconButton(onClick = onOpenCartClick) {
                             BadgedBox(
@@ -785,7 +840,7 @@ private fun CustomerShellTopBar(
 
                     // Search bar
                     OutlinedTextField(
-                        value = customerHomeViewModel.uiState.value.searchQuery,
+                        value = homeUiState.searchQuery,
                         onValueChange = customerHomeViewModel::onSearchQueryChange,
                         placeholder = {
                             Text(
@@ -802,7 +857,7 @@ private fun CustomerShellTopBar(
                             )
                         },
                         trailingIcon = {
-                            if (customerHomeViewModel.uiState.value.searchQuery.isNotEmpty()) {
+                            if (homeUiState.searchQuery.isNotEmpty()) {
                                 IconButton(onClick = { customerHomeViewModel.onSearchQueryChange("") }) {
                                     Icon(
                                         imageVector = Icons.Default.Clear,
@@ -815,8 +870,8 @@ private fun CustomerShellTopBar(
                         singleLine = true,
                         shape = RoundedCornerShape(16.dp),
                         colors = OutlinedTextFieldDefaults.colors(
-                            focusedContainerColor = Color(0xFFF9FAFB),
-                            unfocusedContainerColor = Color(0xFFF9FAFB),
+                            focusedContainerColor = Tab5aSurface,
+                            unfocusedContainerColor = Tab5aFieldBackground,
                             focusedBorderColor = HarissaRed,
                             unfocusedBorderColor = Tab5aBorder
                         ),

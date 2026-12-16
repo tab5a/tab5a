@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -470,13 +471,20 @@ private fun ContactActions(details: KitchenDetailsDto) {
             },
             colors = ButtonDefaults.buttonColors(containerColor = HarissaRed, contentColor = Color.White),
             shape = RoundedCornerShape(50),
+            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp),
             modifier = Modifier
                 .weight(1f)
                 .height(48.dp)
         ) {
-            Icon(imageVector = Icons.Default.Call, contentDescription = null, modifier = Modifier.size(18.dp))
-            Spacer(modifier = Modifier.width(6.dp))
-            Text(text = "Call to Order", fontWeight = FontWeight.Bold)
+            Icon(imageVector = Icons.Default.Call, contentDescription = null, modifier = Modifier.size(16.dp))
+            Spacer(modifier = Modifier.width(5.dp))
+            Text(
+                text = "Call to Order",
+                fontWeight = FontWeight.Bold,
+                fontSize = 13.5.sp,
+                maxLines = 1,
+                softWrap = false
+            )
         }
 
         // Follow and chat arrive with the community feature; shown muted until then.
@@ -485,13 +493,14 @@ private fun ContactActions(details: KitchenDetailsDto) {
             shape = RoundedCornerShape(50),
             border = BorderStroke(1.dp, Tab5aBorder),
             colors = ButtonDefaults.outlinedButtonColors(contentColor = Tab5aTextSecondary),
+            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp),
             modifier = Modifier
                 .weight(1f)
                 .height(48.dp)
         ) {
-            Icon(imageVector = Icons.Default.Add, contentDescription = null, modifier = Modifier.size(18.dp))
+            Icon(imageVector = Icons.Default.Add, contentDescription = null, modifier = Modifier.size(16.dp))
             Spacer(modifier = Modifier.width(4.dp))
-            Text(text = "Follow", fontWeight = FontWeight.SemiBold)
+            Text(text = "Follow", fontWeight = FontWeight.SemiBold, fontSize = 13.5.sp, maxLines = 1, softWrap = false)
         }
 
         Surface(

@@ -49,6 +49,8 @@ import com.tab5a.mobile.core.network.AdminVendorApplicationDetailDto
 import com.tab5a.mobile.core.network.CulinaryCategoryOption
 import com.tab5a.mobile.core.network.VendorApplicationStatuses
 import com.tab5a.mobile.feature.onboarding.ui.formatApplicationDate
+import com.tab5a.mobile.ui.theme.PomegranateRuby
+import com.tab5a.mobile.ui.theme.RosewaterWash
 import com.tab5a.mobile.ui.theme.Tab5aErrorContainer
 import com.tab5a.mobile.ui.theme.Tab5aOnError
 import com.tab5a.mobile.ui.theme.Tab5aTextPrimary
@@ -97,7 +99,7 @@ fun VendorApplicationDetailSheet(
                         .padding(vertical = 48.dp),
                     contentAlignment = Alignment.Center
                 ) {
-                    CircularProgressIndicator(color = Color(0xFFB83B00))
+                    CircularProgressIndicator(color = PomegranateRuby)
                 }
             } else if (errorMessage != null && detail == null) {
                 Card(
@@ -171,7 +173,7 @@ fun VendorApplicationDetailSheet(
 
                 // Category chip row
                 Surface(
-                    color = Color(0xFFFDF1EA),
+                    color = RosewaterWash,
                     shape = RoundedCornerShape(12.dp),
                     modifier = Modifier.fillMaxWidth()
                 ) {
@@ -271,7 +273,7 @@ fun VendorApplicationDetailSheet(
                             Icon(
                                 imageVector = Icons.Default.LocationOn,
                                 contentDescription = null,
-                                tint = Color(0xFFB83B00),
+                                tint = PomegranateRuby,
                                 modifier = Modifier
                                     .size(18.dp)
                                     .padding(top = 1.dp)
