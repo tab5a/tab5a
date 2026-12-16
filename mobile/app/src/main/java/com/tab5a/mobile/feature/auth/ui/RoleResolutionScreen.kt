@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Button
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -18,6 +17,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.tab5a.mobile.ui.components.AnimatedTab5aLogo
 import com.tab5a.mobile.ui.theme.HarissaRed
 import com.tab5a.mobile.ui.theme.Tab5aTextPrimary
 import com.tab5a.mobile.ui.theme.Tab5aTextSecondary
@@ -40,18 +40,21 @@ fun RoleResolutionScreen(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center
             ) {
+                AnimatedTab5aLogo(
+                    size = 104.dp,
+                    isAnimating = isLoading
+                )
+                Spacer(Modifier.height(14.dp))
                 Text(
                     text = "Tab5a",
                     color = HarissaRed,
                     fontSize = 24.sp,
                     fontWeight = FontWeight.Bold
                 )
-                Spacer(Modifier.height(18.dp))
+                Spacer(Modifier.height(14.dp))
                 if (isLoading) {
-                    CircularProgressIndicator(color = HarissaRed)
-                    Spacer(Modifier.height(16.dp))
                     Text(
-                        text = "Checking your account…",
+                        text = "Verifying your account…",
                         color = Tab5aTextPrimary,
                         fontWeight = FontWeight.SemiBold
                     )

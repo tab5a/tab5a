@@ -69,17 +69,22 @@ import com.tab5a.mobile.ui.theme.Tab5aBorder
 import com.tab5a.mobile.ui.theme.Tab5aErrorContainer
 import com.tab5a.mobile.ui.theme.Tab5aOnError
 import com.tab5a.mobile.ui.theme.Tab5aTextPrimary
+import com.tab5a.mobile.ui.theme.PistachioWash
+import com.tab5a.mobile.ui.theme.PomegranateRuby
+import com.tab5a.mobile.ui.theme.RosewaterWash
+import com.tab5a.mobile.ui.theme.Tab5aBackground
 import com.tab5a.mobile.ui.theme.Tab5aTextSecondary
 import com.tab5a.mobile.ui.theme.Tab5aTheme
+import com.tab5a.mobile.ui.theme.ToastedPistachio
 import kotlinx.coroutines.launch
 import java.util.Locale
 
-private val CartWarmBg = Color(0xFFFAF8F5)
-private val CartOrange = Color(0xFFFF5A00)
-private val CartOrangeSoft = Color(0xFFFFEFE3)
-private val CartVerifiedGreen = Color(0xFF10B981)
-private val CartFreshBg = Color(0xFFD1FAE5)
-private val CartFreshText = Color(0xFF047857)
+private val CartWarmBg = Tab5aBackground
+private val CartOrange = PomegranateRuby
+private val CartOrangeSoft = RosewaterWash
+private val CartVerifiedGreen = ToastedPistachio
+private val CartFreshBg = PistachioWash
+private val CartFreshText = ToastedPistachio
 
 /** Format price with exactly 2 decimal places (e.g., 12.50 EGP) */
 fun formatPrice(price: Double): String {
