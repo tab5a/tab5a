@@ -1,0 +1,94 @@
+package com.tab5a.mobile.core.network
+
+import retrofit2.http.Body
+import retrofit2.http.GET
+import retrofit2.http.POST
+import retrofit2.http.PUT
+import retrofit2.http.Path
+
+/**
+ * Checkout flow APIs (CART-02 / TAB-186, CART-03 / TAB-187).
+ */
+data class DeliveryDetailsRequestDto(
+    val phone: String,           // Egyptian format: +20xxxxxxxxxx
+    val address: String,         // Selected area/neighborhood
+    val buildingFloor: String?,  // Optional: building, floor, apartment
+    val notes: String? = null    // Optional special instructions
+)
+
+data class DeliveryDetailsResponseDto(
+    val orderId: Long,
+    val deliveryFee: Double,
+    val estimatedDeliveryMinutes: Int,
+    val subtotal: Double,
+    val total: Double
+)
+
+data class PaymentMethodDto(
+    val id: String,              // "cod" | "instapay" | "vf"
+    val label: String,           // Display name
+    val description: String,     // Brief description
+    val icon: String?,           // Icon identifier
+    val isDigital: Boolean       // True for InstaPay/VF, false for COD
+)
+
+data class PaymentMethodsResponseDto(
+    val methods: List<PaymentMethodDto>,
+    val defaultMethodId: String
+)
+
+data class SelectPaymentMethodRequestDto(
+    val paymentMethodId: String
+)
+
+data class SelectPaymentMethodResponseDto(
+    val paymentMethodId: String,
+    val redirectUrl: String? = null,  // Non-null for digital payments
+    val orderId: Long
+)
+
+data class ProcessSimulatedPaymentRequestDto(
+    val outcome: String
+)
+
+data class ProcessSimulatedPaymentResponseDto(
+    val orderId: Long,
+    val status: String,
+    val gatewayReference: String? = null,
+    val message: String
+)
+
+data class CheckoutOrderDto(
+    val id: Long,
+    val status: String,          // "PENDING" | "CONFIRMED" | "PAID" | "CANCELLED"
+    val subtotal: Double,
+    val deliveryFee: Double,
+    val total: Double,
+    val paymentMethodId: String,
+    val deliveryDetails: DeliveryDetailsRequestDto,
+    val createdAt: String
+)
+
+interface CheckoutApi {
+    // CART-02: Delivery Details
+    @POST("/api/checkout/delivery-details")
+    suspend fun submitDeliveryDetails(@Body request: DeliveryDetailsRequestDto): DeliveryDetailsResponseDto
+
+    // CART-03: Payment Methods
+    @GET("/api/checkout/payment-methods")
+    suspend fun getPaymentMethods(): PaymentMethodsResponseDto
+
+    @POST("/api/checkout/select-payment")
+    suspend fun selectPaymentMethod(@Body request: SelectPaymentMethodRequestDto): SelectPaymentMethodResponseDto
+
+    // Optional: Get order summary after payment
+    @GET("/api/checkout/order/{orderId}")
+    suspend fun getOrder(@Path("orderId") orderId: Long): CheckoutOrderDto
+
+    // CART-03: Simulated payment gateway callback (SUCCESS | FAIL)
+    @POST("/api/orders/{orderId}/payment")
+    suspend fun processSimulatedPayment(
+        @Path("orderId") orderId: Long,
+        @Body request: ProcessSimulatedPaymentRequestDto
+    ): ProcessSimulatedPaymentResponseDto
+}

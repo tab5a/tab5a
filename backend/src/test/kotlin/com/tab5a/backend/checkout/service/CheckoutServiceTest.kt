@@ -1,0 +1,200 @@
+package com.tab5a.backend.checkout.service
+
+import com.tab5a.backend.cart.model.Cart
+import com.tab5a.backend.cart.model.CartItem
+import com.tab5a.backend.cart.repository.CartRepository
+import com.tab5a.backend.checkout.dto.DeliveryDetailsRequest
+import com.tab5a.backend.checkout.dto.SelectPaymentMethodRequest
+import com.tab5a.backend.checkout.gateway.PaymentGateway
+import com.tab5a.backend.checkout.gateway.PaymentGatewayResult
+import com.tab5a.backend.checkout.model.Order
+import com.tab5a.backend.checkout.model.OrderStatus
+import com.tab5a.backend.checkout.repository.OrderRepository
+import com.tab5a.backend.discovery.model.Kitchen
+import com.tab5a.backend.discovery.model.PaymentMethod
+import com.tab5a.backend.discovery.repository.KitchenRepository
+import com.tab5a.backend.menu.model.MenuItem
+import com.tab5a.backend.menu.repository.MenuItemRepository
+import io.mockk.every
+import io.mockk.just
+import io.mockk.mockk
+import io.mockk.runs
+import io.mockk.verify
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Assertions.assertThrows
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
+import org.springframework.http.HttpStatus
+import org.springframework.web.server.ResponseStatusException
+import java.math.BigDecimal
+
+class CheckoutServiceTest {
+
+    private lateinit var cartRepository: CartRepository
+    private lateinit var orderRepository: OrderRepository
+    private lateinit var kitchenRepository: KitchenRepository
+    private lateinit var menuItemRepository: MenuItemRepository
+    private lateinit var paymentGateway: PaymentGateway
+    private lateinit var checkoutService: CheckoutService
+
+    @BeforeEach
+    fun setUp() {
+        cartRepository = mockk()
+        orderRepository = mockk()
+        kitchenRepository = mockk()
+        menuItemRepository = mockk()
+        paymentGateway = mockk()
+        checkoutService = CheckoutService(
+            cartRepository,
+            orderRepository,
+            kitchenRepository,
+            menuItemRepository,
+            paymentGateway
+        )
+    }
+
+    private fun sampleKitchen(
+        methods: MutableSet<PaymentMethod> = mutableSetOf(PaymentMethod.CASH_ON_DELIVERY, PaymentMethod.INSTAPAY)
+    ) = Kitchen(
+        id = 1L,
+        ownerUserId = 20L,
+        name = "Mama's Kitchen",
+        phoneNumber = "+201001112233",
+        neighborhoodArea = "Sidi Gaber",
+        primaryCategory = "SAVORY_HOME_FEASTS",
+        baseDeliveryFee = BigDecimal("25.00"),
+        prepTimeMinutes = 30,
+        acceptedPaymentMethods = methods
+    )
+
+    private fun sampleOrder(status: OrderStatus = OrderStatus.PENDING) = Order(
+        id = 55L,
+        userId = 1L,
+        vendorId = 20L,
+        status = status,
+        subtotal = BigDecimal("380.00"),
+        deliveryFee = BigDecimal("25.00"),
+        total = BigDecimal("405.00"),
+        paymentMethodId = "cod",
+        phone = "+201065894432",
+        address = "Sidi Gaber, Alexandria",
+        estimatedDeliveryMinutes = 45
+    )
+
+    @Test
+    fun `submitDeliveryDetails creates PENDING order from cart and computes total`() {
+        val cart = Cart(id = 5L, userId = 1L, vendorId = 20L)
+        cart.items.add(
+            CartItem(
+                id = 100L,
+                cart = cart,
+                menuItemId = 10L,
+                quantity = 2,
+                unitPrice = BigDecimal("190.00")
+            )
+        )
+        val menuItem = MenuItem(id = 10L, vendorId = 20L, name = "Mahshi Tray", price = BigDecimal("190.00"))
+
+        every { cartRepository.findByUserId(1L) } returns cart
+        every { kitchenRepository.findByOwnerUserId(20L) } returns sampleKitchen()
+        every { menuItemRepository.findAllById(listOf(10L)) } returns listOf(menuItem)
+        every { orderRepository.save(any()) } answers {
+            val o = firstArg<Order>()
+            Order(
+                id = 55L,
+                userId = o.userId,
+                vendorId = o.vendorId,
+                status = o.status,
+                subtotal = o.subtotal,
+                deliveryFee = o.deliveryFee,
+                total = o.total,
+                paymentMethodId = o.paymentMethodId,
+                phone = o.phone,
+                address = o.address,
+                estimatedDeliveryMinutes = o.estimatedDeliveryMinutes
+            )
+        }
+
+        val response = checkoutService.submitDeliveryDetails(
+            1L,
+            DeliveryDetailsRequest(phone = "+201065894432", address = "Sidi Gaber, Alexandria")
+        )
+
+        assertEquals(55L, response.orderId)
+        assertEquals(BigDecimal("380.00"), response.subtotal)
+        assertEquals(BigDecimal("25.00"), response.deliveryFee)
+        assertEquals(BigDecimal("405.00"), response.total)
+        assertEquals(45, response.estimatedDeliveryMinutes)
+    }
+
+    @Test
+    fun `getPaymentMethods returns only methods accepted by the cart kitchen`() {
+        val cart = Cart(id = 5L, userId = 1L, vendorId = 20L)
+        every { cartRepository.findByUserId(1L) } returns cart
+        every { kitchenRepository.findByOwnerUserId(20L) } returns
+            sampleKitchen(mutableSetOf(PaymentMethod.CASH_ON_DELIVERY, PaymentMethod.VODAFONE_CASH))
+
+        val response = checkoutService.getPaymentMethods(1L)
+
+        assertEquals(listOf("cod", "vf"), response.methods.map { it.id })
+        assertEquals("cod", response.defaultMethodId)
+    }
+
+    @Test
+    fun `selectPaymentMethod with COD confirms order and clears cart`() {
+        val order = sampleOrder()
+        every { orderRepository.findFirstByUserIdAndStatusOrderByCreatedAtDesc(1L, OrderStatus.PENDING) } returns order
+        every { kitchenRepository.findByOwnerUserId(20L) } returns sampleKitchen()
+        every { orderRepository.save(any()) } answers { firstArg() }
+        every { cartRepository.deleteByUserId(1L) } just runs
+
+        val result = checkoutService.selectPaymentMethod(1L, SelectPaymentMethodRequest("cod"))
+
+        assertEquals(OrderStatus.CONFIRMED, order.status)
+        assertNull(result.redirectUrl)
+        verify(exactly = 1) { cartRepository.deleteByUserId(1L) }
+    }
+
+    @Test
+    fun `selectPaymentMethod rejects method not accepted by kitchen`() {
+        val order = sampleOrder()
+        every { orderRepository.findFirstByUserIdAndStatusOrderByCreatedAtDesc(1L, OrderStatus.PENDING) } returns order
+        every { kitchenRepository.findByOwnerUserId(20L) } returns
+            sampleKitchen(mutableSetOf(PaymentMethod.CASH_ON_DELIVERY))
+
+        val ex = assertThrows(ResponseStatusException::class.java) {
+            checkoutService.selectPaymentMethod(1L, SelectPaymentMethodRequest("instapay"))
+        }
+
+        assertEquals(HttpStatus.BAD_REQUEST, ex.statusCode)
+    }
+
+    @Test
+    fun `processSimulatedPayment SUCCESS charges gateway, marks PAID, and clears cart`() {
+        val order = sampleOrder()
+        every { orderRepository.findByIdAndUserId(55L, 1L) } returns order
+        every { paymentGateway.charge(55L, BigDecimal("405.00")) } returns
+            PaymentGatewayResult(true, "SIM-PAY-55", "Paid")
+        every { orderRepository.save(any()) } answers { firstArg() }
+        every { cartRepository.deleteByUserId(1L) } just runs
+
+        val result = checkoutService.processSimulatedPayment(1L, 55L, "SUCCESS")
+
+        assertEquals("PAID", result.status)
+        assertEquals("SIM-PAY-55", result.gatewayReference)
+        verify(exactly = 1) { cartRepository.deleteByUserId(1L) }
+    }
+
+    @Test
+    fun `processSimulatedPayment FAIL keeps order PENDING and preserves cart`() {
+        val order = sampleOrder()
+        every { orderRepository.findByIdAndUserId(55L, 1L) } returns order
+
+        val result = checkoutService.processSimulatedPayment(1L, 55L, "FAIL")
+
+        assertEquals("PENDING", result.status)
+        assertNull(result.gatewayReference)
+        verify(exactly = 0) { cartRepository.deleteByUserId(any()) }
+    }
+}

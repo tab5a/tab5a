@@ -1,6 +1,7 @@
 package com.tab5a.backend.config
 
 import com.tab5a.backend.discovery.model.Kitchen
+import com.tab5a.backend.discovery.model.PaymentMethod
 import com.tab5a.backend.discovery.repository.KitchenRepository
 import com.tab5a.backend.identity.model.Role
 import com.tab5a.backend.identity.model.User
@@ -252,6 +253,16 @@ class KitchenSeedRunner(
                     existing.longitude = coordinates.second
                     changed = true
                 }
+                // Ensure all standard payment methods are accepted (kit-06 / TAB-283)
+                val expectedMethods = setOf(
+                    PaymentMethod.CASH_ON_DELIVERY,
+                    PaymentMethod.VODAFONE_CASH,
+                    PaymentMethod.INSTAPAY
+                )
+                if (existing.acceptedPaymentMethods != expectedMethods) {
+                    existing.acceptedPaymentMethods = expectedMethods.toMutableSet()
+                    changed = true
+                }
                 if (changed) {
                     updatedKitchens.add(existing)
                 }
@@ -272,7 +283,12 @@ class KitchenSeedRunner(
                     rating = spec.rating,
                     ratingCount = spec.ratingCount,
                     followerCount = spec.followerCount,
-                    isActive = true
+                    isActive = true,
+                    acceptedPaymentMethods = mutableSetOf(
+                        PaymentMethod.CASH_ON_DELIVERY,
+                        PaymentMethod.VODAFONE_CASH,
+                        PaymentMethod.INSTAPAY
+                    )
                 )
             )
 

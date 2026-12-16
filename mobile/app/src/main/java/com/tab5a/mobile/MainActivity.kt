@@ -109,7 +109,6 @@ class MainActivity : ComponentActivity() {
             var showSignUp by rememberSaveable { mutableStateOf(false) }
             var showForgotPassword by rememberSaveable { mutableStateOf(false) }
             var showBecomeVendor by rememberSaveable { mutableStateOf(false) }
-            var showCart by rememberSaveable { mutableStateOf(false) }
             var showCreateCategory by rememberSaveable { mutableStateOf(false) }
 
             LaunchedEffect(state.isLoggedIn, state.userRole) {
@@ -121,7 +120,6 @@ class MainActivity : ComponentActivity() {
                     }
                 } else {
                     showBecomeVendor = false
-                    showCart = false
                     showCreateCategory = false
                     vendorOnboardingViewModel.reset()
                     cartViewModel.reset()
@@ -321,20 +319,15 @@ class MainActivity : ComponentActivity() {
                             authViewModel.refreshUserRole()
                         }
                     )
-                } else if (showCart) {
-                    BackHandler(onBack = { showCart = false })
-                    CartScreen(
-                        viewModel = cartViewModel,
-                        onBackClick = { showCart = false }
-                    )
                 } else {
+                    val cartState by cartViewModel.uiState.collectAsState()
                     CustomerMainShell(
                         authViewModel = authViewModel,
                         onboardingViewModel = vendorOnboardingViewModel,
                         customerHomeViewModel = customerHomeViewModel,
                         kitchenDetailsViewModel = kitchenDetailsViewModel,
                         cartViewModel = cartViewModel,
-                        onOpenCartClick = { showCart = true },
+                        cartItemCount = cartState.cart.itemCount,
                         onBecomeVendorClick = {
                             vendorOnboardingViewModel.clearMessages()
                             showBecomeVendor = true
