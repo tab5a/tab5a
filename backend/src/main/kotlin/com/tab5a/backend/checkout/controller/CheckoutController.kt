@@ -6,6 +6,7 @@ import com.tab5a.backend.checkout.dto.DeliveryDetailsResponse
 import com.tab5a.backend.checkout.dto.PaymentMethodsResponse
 import com.tab5a.backend.checkout.dto.ProcessSimulatedPaymentRequest
 import com.tab5a.backend.checkout.dto.ProcessSimulatedPaymentResponse
+import com.tab5a.backend.checkout.dto.SavedAddressResponse
 import com.tab5a.backend.checkout.dto.SelectPaymentMethodRequest
 import com.tab5a.backend.checkout.dto.SelectPaymentMethodResponse
 import com.tab5a.backend.checkout.service.CheckoutService
@@ -29,6 +30,14 @@ import org.springframework.web.server.ResponseStatusException
 class CheckoutController(
     private val checkoutService: CheckoutService
 ) {
+
+    @GetMapping("/saved-addresses")
+    fun getSavedAddresses(
+        @CurrentUser currentUser: AuthenticatedUser? = null
+    ): ResponseEntity<List<SavedAddressResponse>> {
+        val userId = requireUserId(currentUser)
+        return ResponseEntity.ok(checkoutService.getSavedAddresses(userId))
+    }
 
     @PostMapping("/delivery-details")
     fun submitDeliveryDetails(

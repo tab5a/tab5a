@@ -34,6 +34,15 @@ firebase:
 app:
   admin:
     seed-email: ${INITIAL_ADMIN_EMAIL:}
+
+paymob:
+  base-url: ${PAYMOB_BASE_URL:https://accept.paymob.com}
+  public-base-url: ${PAYMOB_PUBLIC_BASE_URL:}
+  public-key: ${PAYMOB_PUBLIC_KEY:}
+  secret-key: ${PAYMOB_SECRET_KEY:}
+  hmac-secret: ${PAYMOB_HMAC_SECRET:}
+  card-integration-id: ${PAYMOB_CARD_INTEGRATION_ID:0}
+  wallet-integration-id: ${PAYMOB_WALLET_INTEGRATION_ID:0}
   s3:
     bucket: ${S3_BUCKET:tab5a-menu-images}
     region: ${S3_REGION:us-east-1}

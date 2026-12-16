@@ -71,6 +71,8 @@ class SecurityConfig(
                     .requestMatchers("/error").permitAll()
                     .requestMatchers("/actuator/health", "/actuator/info", "/error").permitAll()
                     .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
+                    .requestMatchers(HttpMethod.POST, "/api/webhooks/paymob").permitAll()
+                    .requestMatchers(HttpMethod.GET, "/api/webhooks/paymob/return").permitAll()
                     .requestMatchers(HttpMethod.GET, "/api/recipes/**", "/api/kitchens/**").permitAll()
                     // Unified idempotent auth sync (accessible to both unsynced and synced Firebase users)
                     .requestMatchers(HttpMethod.POST, "/api/auth/sync").authenticated()

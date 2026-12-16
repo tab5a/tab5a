@@ -1,5 +1,8 @@
 package com.tab5a.mobile.feature.checkout
 
+import android.location.Geocoder
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
@@ -42,6 +45,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -55,7 +59,13 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.tab5a.mobile.core.network.DeliveryDetailsResponseDto
+import com.tab5a.mobile.core.network.SavedAddressDto
+import com.tab5a.mobile.feature.kitchen.CustomerLocationProvider
 import com.tab5a.mobile.ui.theme.HarissaRed
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.util.Locale
 import com.tab5a.mobile.ui.theme.SteamCream
 import com.tab5a.mobile.ui.theme.Tab5aBackground
 import com.tab5a.mobile.ui.theme.Tab5aBorder
@@ -81,9 +91,49 @@ fun DeliveryDetailsScreen(
 ) {
     val uiState by viewModel.uiState.collectAsState()
     val context = LocalContext.current
+    val coroutineScope = rememberCoroutineScope()
     var showAreaPicker by remember { mutableStateOf(false) }
     var showErrorDialog by remember { mutableStateOf(false) }
     var errorMessage by remember { mutableStateOf("") }
+
+    LaunchedEffect(Unit) {
+        viewModel.loadSavedAddresses()
+    }
+
+    val fetchCurrentLocation: () -> Unit = {
+        coroutineScope.launch {
+            viewModel.setFetchingLocation(true)
+            val loc = CustomerLocationProvider.currentLocation(context)
+            if (loc == null) {
+                viewModel.setFetchingLocation(false)
+                errorMessage = "Could not get your GPS location. Please enable location or enter your address."
+                showErrorDialog = true
+            } else {
+                val resolved = withContext(Dispatchers.IO) {
+                    runCatching {
+                        @Suppress("DEPRECATION")
+                        Geocoder(context, Locale.getDefault())
+                            .getFromLocation(loc.latitude, loc.longitude, 1)
+                            ?.firstOrNull()
+                            ?.let(::formatReadableAddress)
+                    }.getOrNull()
+                } ?: String.format(Locale.US, "Current Location (%.4f, %.4f)", loc.latitude, loc.longitude)
+                viewModel.setGpsLocation(loc.latitude, loc.longitude, resolved)
+                showAreaPicker = false
+            }
+        }
+    }
+
+    val locationPermissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestMultiplePermissions()
+    ) { perms ->
+        if (perms.values.any { it }) {
+            fetchCurrentLocation()
+        } else {
+            errorMessage = "Location permission is required to use your current GPS location."
+            showErrorDialog = true
+        }
+    }
 
     // Initialize callbacks
     androidx.compose.runtime.DisposableEffect(Unit) {
@@ -215,11 +265,20 @@ fun DeliveryDetailsScreen(
         }
     }
 
-    // Area picker dialog
+    // Location picker dialog: Open GPS Location + Saved Previous Locations + Custom Address
     if (showAreaPicker) {
-        AreaPickerDialog(
-            onAreaSelected = { area ->
-                viewModel.onAddressChange(area)
+        LocationPickerDialog(
+            savedAddresses = uiState.savedAddresses,
+            isFetchingLocation = uiState.isFetchingLocation,
+            onUseCurrentLocation = {
+                if (CustomerLocationProvider.hasPermission(context)) {
+                    fetchCurrentLocation()
+                } else {
+                    locationPermissionLauncher.launch(CustomerLocationProvider.permissions)
+                }
+            },
+            onAddressSelected = { saved ->
+                viewModel.selectSavedAddress(saved)
                 showAreaPicker = false
             },
             onDismiss = { showAreaPicker = false }
@@ -390,52 +449,115 @@ private fun AddressInputField(
 }
 
 @Composable
-private fun AreaPickerDialog(
-    onAreaSelected: (String) -> Unit,
+private fun LocationPickerDialog(
+    savedAddresses: List<SavedAddressDto>,
+    isFetchingLocation: Boolean,
+    onUseCurrentLocation: () -> Unit,
+    onAddressSelected: (SavedAddressDto) -> Unit,
     onDismiss: () -> Unit
 ) {
-    val areas = listOf(
-        "Sidi Gaber", "Smouha", "Rushdy", "Miami", "San Stefano",
-        "Gleem", "Camp Caesar", "Stanley", "Mandara", "Abu Qir",
-        "Kafr Abdu", "Zizinia", "Ras El Tin", "Anfoushi", "El Max",
-        "Dekheila", "Agami", "Borg El Arab", "New Borg El Arab", "King Mariout"
-    )
+    var selectedSavedAddress by remember { mutableStateOf<SavedAddressDto?>(null) }
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Select Delivery Area", fontWeight = FontWeight.Bold) },
+        title = { Text("Choose Delivery Location", fontWeight = FontWeight.Bold) },
         text = {
             Column(
-                modifier = Modifier.padding(vertical = 8.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
+                modifier = Modifier.padding(vertical = 4.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                areas.forEach { area ->
+                Button(
+                    onClick = onUseCurrentLocation,
+                    enabled = !isFetchingLocation,
+                    colors = ButtonDefaults.buttonColors(containerColor = DeliveryOrange),
+                    shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    if (isFetchingLocation) {
+                        CircularProgressIndicator(color = Color.White, modifier = Modifier.size(18.dp))
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text("Getting GPS location...")
+                    } else {
+                        Icon(
+                            imageVector = Icons.Default.LocationOn,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text("Open Location (Use Current GPS)", fontWeight = FontWeight.Bold)
+                    }
+                }
+
+                if (savedAddresses.isNotEmpty()) {
                     Text(
-                        text = area,
-                        fontSize = 15.sp,
-                        color = Tab5aTextPrimary,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(vertical = 12.dp)
-                            .clickable { onAreaSelected(area) }
-                            .background(
-                                color = SteamCream.copy(alpha = 0.1f),
-                                shape = RoundedCornerShape(12.dp)
-                            )
+                        text = "Previous Locations",
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = Tab5aTextSecondary
                     )
+                    savedAddresses.forEach { saved ->
+                        val isSelected = selectedSavedAddress == saved
+                        Surface(
+                            shape = RoundedCornerShape(10.dp),
+                            color = if (isSelected) DeliveryOrange.copy(alpha = 0.14f) else SteamCream.copy(alpha = 0.25f),
+                            border = if (isSelected) androidx.compose.foundation.BorderStroke(1.5.dp, DeliveryOrange) else null,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable { selectedSavedAddress = saved }
+                        ) {
+                            Text(
+                                text = saved.address,
+                                fontSize = 14.sp,
+                                fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
+                                color = Tab5aTextPrimary,
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp)
+                            )
+                        }
+                    }
                 }
             }
         },
         confirmButton = {
-            TextButton(onClick = onDismiss) {
-                Text("Done", fontWeight = FontWeight.Bold, color = HarissaRed)
+            TextButton(
+                enabled = selectedSavedAddress != null,
+                onClick = {
+                    selectedSavedAddress?.let(onAddressSelected)
+                }
+            ) {
+                Text(
+                    "Use Address",
+                    fontWeight = FontWeight.Bold,
+                    color = if (selectedSavedAddress != null) HarissaRed else Tab5aTextSecondary.copy(alpha = 0.4f)
+                )
             }
         },
         dismissButton = {
             TextButton(onClick = onDismiss) {
-                Text("Cancel", fontWeight = FontWeight.Bold, color = HarissaRed)
+                Text("Cancel", fontWeight = FontWeight.Bold, color = Tab5aTextSecondary)
             }
         }
     )
+}
+
+private val PLUS_CODE_TOKEN_REGEX = Regex("^[A-Z0-9]{2,8}\\+[A-Z0-9]{2,4}$", RegexOption.IGNORE_CASE)
+private val LEADING_PLUS_CODE_REGEX = Regex("^[A-Z0-9]{2,8}\\+[A-Z0-9]{2,4},?\\s*", RegexOption.IGNORE_CASE)
+
+private fun formatReadableAddress(address: android.location.Address?): String? {
+    if (address == null) return null
+    val parts = listOfNotNull(
+        address.thoroughfare,
+        address.subLocality,
+        address.locality ?: address.subAdminArea ?: address.adminArea
+    )
+        .map { it.trim() }
+        .filter { it.isNotBlank() && !PLUS_CODE_TOKEN_REGEX.matches(it) }
+        .distinct()
+    if (parts.isNotEmpty()) {
+        return parts.joinToString(", ")
+    }
+    val line = address.getAddressLine(0)
+        ?.replace(LEADING_PLUS_CODE_REGEX, "")
+        ?.trim()
+    return line?.takeIf { it.isNotBlank() }
 }
 

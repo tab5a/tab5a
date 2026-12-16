@@ -50,6 +50,12 @@ class Order(
     @Column(name = "address", nullable = false, length = 500)
     val address: String,
 
+    @Column(name = "delivery_lat")
+    val deliveryLat: Double? = null,
+
+    @Column(name = "delivery_lng")
+    val deliveryLng: Double? = null,
+
     @Column(name = "building_floor", length = 200)
     val buildingFloor: String? = null,
 

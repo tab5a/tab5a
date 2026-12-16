@@ -10,10 +10,12 @@ import retrofit2.http.Path
  * Checkout flow APIs (CART-02 / TAB-186, CART-03 / TAB-187).
  */
 data class DeliveryDetailsRequestDto(
-    val phone: String,           // Egyptian format: +20xxxxxxxxxx
-    val address: String,         // Selected area/neighborhood
+    val phone: String,           // Egyptian format: 010xxxxxxxx or +20xxxxxxxxxx
+    val address: String,         // Selected/GPS delivery address
     val buildingFloor: String?,  // Optional: building, floor, apartment
-    val notes: String? = null    // Optional special instructions
+    val notes: String? = null,   // Optional special instructions
+    val deliveryLat: Double? = null,
+    val deliveryLng: Double? = null
 )
 
 data class DeliveryDetailsResponseDto(
@@ -32,9 +34,17 @@ data class PaymentMethodDto(
     val isDigital: Boolean       // True for InstaPay/VF, false for COD
 )
 
+data class SavedPaymentMethodDto(
+    val id: Long,
+    val methodId: String,
+    val displayLabel: String,
+    val isVerified: Boolean
+)
+
 data class PaymentMethodsResponseDto(
     val methods: List<PaymentMethodDto>,
-    val defaultMethodId: String
+    val defaultMethodId: String,
+    val savedMethods: List<SavedPaymentMethodDto> = emptyList()
 )
 
 data class SelectPaymentMethodRequestDto(
@@ -44,6 +54,7 @@ data class SelectPaymentMethodRequestDto(
 data class SelectPaymentMethodResponseDto(
     val paymentMethodId: String,
     val redirectUrl: String? = null,  // Non-null for digital payments
+    val clientSecret: String? = null,
     val orderId: Long
 )
 
@@ -69,8 +80,17 @@ data class CheckoutOrderDto(
     val createdAt: String
 )
 
+data class SavedAddressDto(
+    val address: String,
+    val latitude: Double? = null,
+    val longitude: Double? = null
+)
+
 interface CheckoutApi {
-    // CART-02: Delivery Details
+    // CART-02: Delivery Details & Saved Addresses
+    @GET("/api/checkout/saved-addresses")
+    suspend fun getSavedAddresses(): List<SavedAddressDto>
+
     @POST("/api/checkout/delivery-details")
     suspend fun submitDeliveryDetails(@Body request: DeliveryDetailsRequestDto): DeliveryDetailsResponseDto
 

@@ -50,9 +50,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.tab5a.mobile.core.network.DeliveryDetailsResponseDto
 import com.tab5a.mobile.core.network.PaymentMethodDto
 import com.tab5a.mobile.core.network.SelectPaymentMethodResponseDto
 import com.tab5a.mobile.ui.theme.HarissaRed
+import java.util.Locale
 import com.tab5a.mobile.ui.theme.SteamCream
 import com.tab5a.mobile.ui.theme.Tab5aBackground
 import com.tab5a.mobile.ui.theme.Tab5aBorder
@@ -74,6 +76,7 @@ private val PaymentOrange = Color(0xFFFF5A00)
 @Composable
 fun PaymentMethodScreen(
     viewModel: PaymentMethodViewModel,
+    deliverySummary: DeliveryDetailsResponseDto? = null,
     onBackClick: () -> Unit,
     onPaymentConfirmed: (SelectPaymentMethodResponseDto) -> Unit
 ) {
@@ -166,6 +169,64 @@ fun PaymentMethodScreen(
                                     fontSize = 13.sp,
                                     fontWeight = FontWeight.Medium
                                 )
+                            }
+                        }
+                    }
+
+                    if (deliverySummary != null) {
+                        Card(
+                            shape = RoundedCornerShape(16.dp),
+                            colors = CardDefaults.cardColors(containerColor = Color.White),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(16.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Text(
+                                    text = "Order Summary",
+                                    fontSize = 15.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = Tab5aTextPrimary
+                                )
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween
+                                ) {
+                                    Text("Subtotal", fontSize = 13.5.sp, color = Tab5aTextSecondary)
+                                    Text(
+                                        String.format(Locale.US, "%.2f EGP", deliverySummary.subtotal),
+                                        fontSize = 13.5.sp,
+                                        fontWeight = FontWeight.Medium,
+                                        color = Tab5aTextPrimary
+                                    )
+                                }
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween
+                                ) {
+                                    Text("Delivery Fee", fontSize = 13.5.sp, color = Tab5aTextSecondary)
+                                    Text(
+                                        String.format(Locale.US, "%.2f EGP", deliverySummary.deliveryFee),
+                                        fontSize = 13.5.sp,
+                                        fontWeight = FontWeight.Medium,
+                                        color = Tab5aTextPrimary
+                                    )
+                                }
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween
+                                ) {
+                                    Text("Total", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Tab5aTextPrimary)
+                                    Text(
+                                        String.format(Locale.US, "%.2f EGP", deliverySummary.total),
+                                        fontSize = 16.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = PaymentOrange
+                                    )
+                                }
                             }
                         }
                     }
