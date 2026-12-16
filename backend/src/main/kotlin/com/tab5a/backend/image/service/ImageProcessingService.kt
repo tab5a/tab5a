@@ -1,6 +1,6 @@
-package com.tab5a.backend.menu.service
+package com.tab5a.backend.image.service
 
-import com.tab5a.backend.menu.model.ProcessedDishImages
+import com.tab5a.backend.image.model.ProcessedImage
 import org.springframework.http.HttpStatus
 import org.springframework.stereotype.Service
 import org.springframework.web.server.ResponseStatusException
@@ -13,8 +13,6 @@ import javax.imageio.IIOImage
 import javax.imageio.ImageIO
 import javax.imageio.ImageWriteParam
 
-
-
 @Service
 class ImageProcessingService {
 
@@ -23,14 +21,14 @@ class ImageProcessingService {
         const val THUMBNAIL_MAX_DIMENSION = 240
     }
 
-    fun processDishImage(rawBytes: ByteArray): ProcessedDishImages {
+    fun processImage(rawBytes: ByteArray): ProcessedImage {
         val original = ByteArrayInputStream(rawBytes).use { ImageIO.read(it) }
             ?: throw ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid image file")
 
         val displayBytes = createDisplayVariant(original)
         val thumbnailBytes = createThumbnailVariant(original)
 
-        return ProcessedDishImages(
+        return ProcessedImage(
             displayBytes = displayBytes,
             thumbnailBytes = thumbnailBytes
         )

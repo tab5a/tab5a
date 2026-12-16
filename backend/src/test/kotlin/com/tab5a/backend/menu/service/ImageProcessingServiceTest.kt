@@ -1,5 +1,6 @@
 package com.tab5a.backend.menu.service
 
+import com.tab5a.backend.image.service.ImageProcessingService
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test

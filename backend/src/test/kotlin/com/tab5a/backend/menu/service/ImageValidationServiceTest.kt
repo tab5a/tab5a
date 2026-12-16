@@ -1,5 +1,8 @@
 package com.tab5a.backend.menu.service
 
+import com.tab5a.backend.image.service.ImageTooLargeException
+import com.tab5a.backend.image.service.ImageValidationService
+import com.tab5a.backend.image.service.InvalidImageException
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
