@@ -2,12 +2,14 @@ package com.tab5a.mobile.data.repository
 
 import com.google.gson.JsonSyntaxException
 import com.tab5a.mobile.core.network.CheckoutApi
+import com.tab5a.mobile.core.network.CheckoutOrderDto
 import com.tab5a.mobile.core.network.DeliveryDetailsRequestDto
 import com.tab5a.mobile.core.network.DeliveryDetailsResponseDto
 import com.tab5a.mobile.core.network.PaymentMethodDto
 import com.tab5a.mobile.core.network.PaymentMethodsResponseDto
 import com.tab5a.mobile.core.network.ProcessSimulatedPaymentRequestDto
 import com.tab5a.mobile.core.network.ProcessSimulatedPaymentResponseDto
+import com.tab5a.mobile.core.network.SavedAddressDto
 import com.tab5a.mobile.core.network.SelectPaymentMethodRequestDto
 import com.tab5a.mobile.core.network.SelectPaymentMethodResponseDto
 import retrofit2.HttpException
@@ -18,6 +20,14 @@ import retrofit2.HttpException
 class CheckoutRepository(
     private val checkoutApi: CheckoutApi
 ) {
+    suspend fun getSavedAddresses(): List<SavedAddressDto> {
+        return try {
+            checkoutApi.getSavedAddresses()
+        } catch (e: Exception) {
+            emptyList()
+        }
+    }
+
     suspend fun submitDeliveryDetails(
         request: DeliveryDetailsRequestDto
     ): DeliveryDetailsResponseDto {
@@ -65,6 +75,16 @@ class CheckoutRepository(
             throw RuntimeException("Server error ${e.code()}: ${e.message()}")
         } catch (e: JsonSyntaxException) {
             throw RuntimeException("Failed to parse payment result: ${e.message}")
+        }
+    }
+
+    suspend fun getOrder(orderId: Long): CheckoutOrderDto {
+        return try {
+            checkoutApi.getOrder(orderId)
+        } catch (e: HttpException) {
+            throw RuntimeException("Server error ${e.code()}: ${e.message()}")
+        } catch (e: JsonSyntaxException) {
+            throw RuntimeException("Failed to parse order: ${e.message}")
         }
     }
 }

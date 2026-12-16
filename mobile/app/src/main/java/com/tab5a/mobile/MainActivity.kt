@@ -2,6 +2,7 @@
 
 package com.tab5a.mobile
 
+import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
@@ -58,6 +59,7 @@ import com.tab5a.mobile.feature.kitchen.KitchenDetailsViewModel
 import com.tab5a.mobile.feature.kitchen.VendorKitchenSettingsViewModel
 import com.tab5a.mobile.feature.kitchen.ui.VendorKitchenSettingsScreen
 import com.tab5a.mobile.feature.discovery.ui.CustomerMainShell
+import com.tab5a.mobile.feature.discovery.ui.PaymentReturnEvent
 import com.tab5a.mobile.feature.menu.VendorMenuViewModel
 import com.tab5a.mobile.feature.menu.ui.AddEditDishScreen
 import com.tab5a.mobile.feature.menu.ui.CreateCategoryScreen
@@ -102,8 +104,26 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    private var paymentReturnEventState by mutableStateOf<PaymentReturnEvent?>(null)
+
+    private fun handlePaymentReturnIntent(intent: Intent?) {
+        val uri = intent?.data ?: return
+        if (uri.scheme == "tab5a" && uri.host == "payment-return") {
+            val success = uri.getQueryParameter("success")?.equals("true", ignoreCase = true) == true
+            val orderId = uri.getQueryParameter("orderId")?.toLongOrNull()
+            paymentReturnEventState = PaymentReturnEvent(success = success, orderId = orderId)
+        }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        handlePaymentReturnIntent(intent)
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        handlePaymentReturnIntent(intent)
         setContent {
             val state by authViewModel.uiState.collectAsState()
             var showSignUp by rememberSaveable { mutableStateOf(false) }
@@ -328,6 +348,8 @@ class MainActivity : ComponentActivity() {
                         kitchenDetailsViewModel = kitchenDetailsViewModel,
                         cartViewModel = cartViewModel,
                         cartItemCount = cartState.cart.itemCount,
+                        paymentReturnEvent = paymentReturnEventState,
+                        onPaymentReturnConsumed = { paymentReturnEventState = null },
                         onBecomeVendorClick = {
                             vendorOnboardingViewModel.clearMessages()
                             showBecomeVendor = true

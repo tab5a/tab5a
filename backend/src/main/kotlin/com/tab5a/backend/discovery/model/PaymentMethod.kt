@@ -4,5 +4,6 @@ package com.tab5a.backend.discovery.model
 enum class PaymentMethod {
     CASH_ON_DELIVERY,
     VODAFONE_CASH,
-    INSTAPAY
+    INSTAPAY,
+    CARD
 }
