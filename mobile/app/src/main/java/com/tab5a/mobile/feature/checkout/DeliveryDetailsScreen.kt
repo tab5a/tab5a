@@ -263,29 +263,35 @@ private fun PhoneInputField(
     OutlinedTextField(
         value = formattedValue,
         onValueChange = { newValue ->
-            val digitsOnly = newValue.replace("\\D".toRegex(), "")
-            var formatted = ""
-            if (digitsOnly.isNotEmpty()) {
-                if (digitsOnly.startsWith("20")) {
-                    formatted = "+$digitsOnly"
-                } else if (digitsOnly.startsWith("0")) {
-                    formatted = "+2$digitsOnly"
-                } else {
-                    formatted = "+20$digitsOnly"
+            // Allow empty value (user can clear the field)
+            if (newValue.isBlank()) {
+                formattedValue = ""
+                onValueChange("")
+            } else {
+                // Keep only digits
+                val digitsOnly = newValue.replace("\\D".toRegex(), "")
+
+                // Format for display: local Egyptian format (010 xxx xxx xxx)
+                var formatted = ""
+                if (digitsOnly.isNotEmpty()) {
+                    if (digitsOnly.startsWith("20")) {
+                        // Convert +20 format to local format for display
+                        val localNumber = "0${digitsOnly.substring(2)}"
+                        formatted = formatLocalEgyptianPhone(localNumber)
+                    } else if (digitsOnly.startsWith("0")) {
+                        formatted = formatLocalEgyptianPhone(digitsOnly)
+                    } else {
+                        // Assume local format without leading 0
+                        formatted = formatLocalEgyptianPhone("0$digitsOnly")
+                    }
                 }
-                // Format as +20 xxx xxx xxxx for display
-                if (formatted.length > 3) {
-                    val prefix = formatted.substring(0, 3)
-                    val rest = formatted.substring(3)
-                    val grouped = rest.chunked(3).joinToString(" ")
-                    formatted = "$prefix $grouped"
-                }
+                formattedValue = formatted
+                // Send the raw digits to ViewModel for validation (will convert to +20 for backend)
+                onValueChange(digitsOnly)
             }
-            formattedValue = formatted
-            onValueChange(formatted.replace(" ", ""))
         },
         label = { Text("Phone Number", fontSize = 13.sp, color = Tab5aTextSecondary) },
-        placeholder = { Text("+20 xxx xxx xxxx", fontSize = 13.sp, color = Tab5aTextSecondary.copy(alpha = 0.6f)) },
+        placeholder = { Text("010 xxx xxx xxx", fontSize = 13.sp, color = Tab5aTextSecondary.copy(alpha = 0.6f)) },
         singleLine = true,
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
         leadingIcon = {
@@ -326,6 +332,17 @@ private fun PhoneInputField(
             modifier = Modifier.padding(start = 12.dp, top = 4.dp)
         )
     }
+}
+
+/**
+ * Formats a local Egyptian phone number (010xxxxxxxx) as "010 xxx xxx xxx" for display.
+ */
+private fun formatLocalEgyptianPhone(digits: String): String {
+    if (digits.length <= 3) return digits
+    val prefix = digits.substring(0, 3)
+    val rest = digits.substring(3)
+    val grouped = rest.chunked(3).joinToString(" ")
+    return "$prefix $grouped"
 }
 
 @Composable

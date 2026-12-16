@@ -6,6 +6,8 @@ import com.tab5a.mobile.core.network.DeliveryDetailsRequestDto
 import com.tab5a.mobile.core.network.DeliveryDetailsResponseDto
 import com.tab5a.mobile.core.network.PaymentMethodDto
 import com.tab5a.mobile.core.network.PaymentMethodsResponseDto
+import com.tab5a.mobile.core.network.ProcessSimulatedPaymentRequestDto
+import com.tab5a.mobile.core.network.ProcessSimulatedPaymentResponseDto
 import com.tab5a.mobile.core.network.SelectPaymentMethodRequestDto
 import com.tab5a.mobile.core.network.SelectPaymentMethodResponseDto
 import retrofit2.HttpException
@@ -47,6 +49,22 @@ class CheckoutRepository(
             throw RuntimeException("Server error ${e.code()}: ${e.message()}")
         } catch (e: JsonSyntaxException) {
             throw RuntimeException("Failed to parse payment selection: ${e.message}")
+        }
+    }
+
+    suspend fun processSimulatedPayment(
+        orderId: Long,
+        outcome: String
+    ): ProcessSimulatedPaymentResponseDto {
+        return try {
+            checkoutApi.processSimulatedPayment(
+                orderId = orderId,
+                request = ProcessSimulatedPaymentRequestDto(outcome = outcome)
+            )
+        } catch (e: HttpException) {
+            throw RuntimeException("Server error ${e.code()}: ${e.message()}")
+        } catch (e: JsonSyntaxException) {
+            throw RuntimeException("Failed to parse payment result: ${e.message}")
         }
     }
 }

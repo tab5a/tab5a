@@ -118,4 +118,32 @@ class PaymentMethodViewModel(
             }
         }
     }
+
+    fun processSimulatedPayment(
+        orderId: Long,
+        outcome: String,
+        onResult: (success: Boolean, message: String) -> Unit
+    ) {
+        viewModelScope.launch {
+            _uiState.update { it.copy(isSelecting = true, errorMessage = null) }
+            try {
+                val response = repository.processSimulatedPayment(orderId, outcome)
+                val succeeded = response.status.equals("PAID", ignoreCase = true)
+                _uiState.update {
+                    it.copy(
+                        isSelecting = false,
+                        redirectUrl = if (succeeded) null else it.redirectUrl,
+                        errorMessage = if (succeeded) null else response.message
+                    )
+                }
+                onResult(succeeded, response.message)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                val msg = e.message ?: "Payment processing failed"
+                _uiState.update { it.copy(isSelecting = false, errorMessage = msg) }
+                onResult(false, msg)
+            }
+        }
+    }
 }

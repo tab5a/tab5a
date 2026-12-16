@@ -320,13 +320,12 @@ class MainActivity : ComponentActivity() {
                         }
                     )
                 } else {
+                    val cartState by cartViewModel.uiState.collectAsState()
                     CustomerMainShell(
                         authViewModel = authViewModel,
                         onboardingViewModel = vendorOnboardingViewModel,
                         customerHomeViewModel = customerHomeViewModel,
                         kitchenDetailsViewModel = kitchenDetailsViewModel,
-                        cartViewModel = cartViewModel,
-                        onOpenCartClick = { showCart = true },
                         cartViewModel = cartViewModel,
                         cartItemCount = cartState.cart.itemCount,
                         onBecomeVendorClick = {

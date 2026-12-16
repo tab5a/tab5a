@@ -22,7 +22,10 @@ import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.ShoppingCart
 import androidx.compose.material3.Badge
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.BadgedBox
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.NavigationBar
@@ -33,6 +36,7 @@ import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import android.widget.Toast
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -57,13 +61,12 @@ import com.tab5a.mobile.feature.auth.AuthViewModel
 import com.tab5a.mobile.feature.auth.ui.RoleHomeScreen
 import com.tab5a.mobile.feature.cart.CartViewModel
 import com.tab5a.mobile.feature.cart.ui.CartScreen
+import com.tab5a.mobile.feature.cart.ui.SingleKitchenWarningDialog
 import com.tab5a.mobile.feature.checkout.DeliveryDetailsScreen
 import com.tab5a.mobile.feature.checkout.DeliveryDetailsViewModel
 import com.tab5a.mobile.feature.checkout.PaymentMethodScreen
 import com.tab5a.mobile.feature.checkout.PaymentMethodViewModel
 import com.tab5a.mobile.feature.discovery.CustomerHomeViewModel
-import com.tab5a.mobile.feature.cart.CartViewModel
-import com.tab5a.mobile.feature.cart.ui.SingleKitchenWarningDialog
 import com.tab5a.mobile.feature.kitchen.KitchenDetailsViewModel
 import com.tab5a.mobile.feature.kitchen.ui.KitchenDetailsScreen
 import com.tab5a.mobile.feature.onboarding.VendorOnboardingViewModel
@@ -104,8 +107,6 @@ fun CustomerMainShell(
     customerHomeViewModel: CustomerHomeViewModel,
     kitchenDetailsViewModel: KitchenDetailsViewModel,
     cartViewModel: CartViewModel,
-    onOpenCartClick: () -> Unit = {},
-    cartViewModel: CartViewModel,
     cartItemCount: Int = 0,
     onBecomeVendorClick: () -> Unit,
     onEnterVendorMode: () -> Unit,
@@ -118,6 +119,7 @@ fun CustomerMainShell(
     var checkoutStep by remember { mutableStateOf(CheckoutStep.NONE) }
     var checkoutCart by remember { mutableStateOf<CartDto?>(null) }
     var deliveryDetailsResponse by remember { mutableStateOf<DeliveryDetailsResponseDto?>(null) }
+    var pendingDigitalOrderId by remember { mutableStateOf<Long?>(null) }
 
     val deliveryDetailsViewModel = remember { DeliveryDetailsViewModel() }
     val paymentMethodViewModel = remember { PaymentMethodViewModel() }
@@ -140,6 +142,52 @@ fun CustomerMainShell(
             Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
             cartViewModel.clearBatchLimitError()
         }
+    }
+
+    pendingDigitalOrderId?.let { digitalOrderId ->
+        AlertDialog(
+            onDismissRequest = { pendingDigitalOrderId = null },
+            title = { Text("Simulated Digital Payment", fontWeight = FontWeight.Bold) },
+            text = {
+                Text(
+                    "Order #$digitalOrderId is awaiting payment. " +
+                        "Simulate a gateway callback to test success or failure (your cart is preserved on failure)."
+                )
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        paymentMethodViewModel.processSimulatedPayment(digitalOrderId, "SUCCESS") { success, msg ->
+                            pendingDigitalOrderId = null
+                            if (success) {
+                                checkoutStep = CheckoutStep.NONE
+                                checkoutCart = null
+                                deliveryDetailsResponse = null
+                                cartViewModel.loadCart()
+                                Toast.makeText(context, "Payment successful! Order #$digitalOrderId", Toast.LENGTH_LONG).show()
+                            } else {
+                                Toast.makeText(context, msg, Toast.LENGTH_LONG).show()
+                            }
+                        }
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = HarissaRed)
+                ) {
+                    Text("Pay Successfully")
+                }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = {
+                        paymentMethodViewModel.processSimulatedPayment(digitalOrderId, "FAIL") { _, msg ->
+                            pendingDigitalOrderId = null
+                            Toast.makeText(context, msg, Toast.LENGTH_LONG).show()
+                        }
+                    }
+                ) {
+                    Text("Fail Payment")
+                }
+            }
+        )
     }
 
     Tab5aTheme {
@@ -271,12 +319,19 @@ fun CustomerMainShell(
                                 viewModel = paymentMethodViewModel,
                                 onBackClick = { checkoutStep = CheckoutStep.DELIVERY_DETAILS },
                                 onPaymentConfirmed = { paymentResponse ->
-                                    // TODO: Navigate to order confirmation screen (CART-04 / TAB-188)
-                                    // For now, clear checkout and show success
-                                    checkoutStep = CheckoutStep.NONE
-                                    checkoutCart = null
-                                    deliveryDetailsResponse = null
-                                    cartViewModel.clearCart()
+                                    if (!paymentResponse.redirectUrl.isNullOrBlank()) {
+                                        pendingDigitalOrderId = paymentResponse.orderId
+                                    } else {
+                                        checkoutStep = CheckoutStep.NONE
+                                        checkoutCart = null
+                                        deliveryDetailsResponse = null
+                                        cartViewModel.loadCart()
+                                        Toast.makeText(
+                                            context,
+                                            "Order #${paymentResponse.orderId} confirmed (Cash on Delivery)",
+                                            Toast.LENGTH_LONG
+                                        ).show()
+                                    }
                                 }
                             )
                         }
@@ -292,6 +347,18 @@ fun CustomerMainShell(
                                         kitchenId = kitchenId,
                                         viewModel = kitchenDetailsViewModel,
                                         onBack = { openKitchenId = null },
+                                        onAddToCart = { selection, onAdded ->
+                                            cartViewModel.addItem(
+                                                menuItemId = selection.menuItemId,
+                                                quantity = selection.quantity,
+                                                optionIds = selection.optionIds,
+                                                onAdded = {
+                                                    onAdded()
+                                                    Toast.makeText(context, "Added to cart", Toast.LENGTH_SHORT).show()
+                                                }
+                                            )
+                                        },
+                                        isAddingToCart = cartState.isMutating,
                                         showTopBar = false
                                     )
                                 } else {
@@ -301,37 +368,6 @@ fun CustomerMainShell(
                                     )
                                 }
                             }
-                when (selectedTab) {
-                    CustomerBottomTab.HOME -> {
-                        val kitchenId = openKitchenId
-                        if (kitchenId != null) {
-                            BackHandler { openKitchenId = null }
-                            KitchenDetailsScreen(
-                                kitchenId = kitchenId,
-                                viewModel = kitchenDetailsViewModel,
-                                onBack = { openKitchenId = null },
-                                onAddToCart = { selection, onAdded ->
-                                    cartViewModel.addItem(
-                                        menuItemId = selection.menuItemId,
-                                        quantity = selection.quantity,
-                                        optionIds = selection.optionIds,
-                                        onAdded = {
-                                            onAdded()
-                                            Toast.makeText(context, "Added to cart", Toast.LENGTH_SHORT).show()
-                                        }
-                                    )
-                                },
-                                isAddingToCart = cartState.isMutating,
-                                showTopBar = false
-                            )
-                        } else {
-                            CustomerHomeScreen(
-                                viewModel = customerHomeViewModel,
-                                onKitchenClick = { kitchen -> openKitchenId = kitchen.id }
-                            )
-                        }
-                    }
-
                             CustomerBottomTab.COMMUNITY -> {
                                 CommunityPlaceholderScreen()
                             }

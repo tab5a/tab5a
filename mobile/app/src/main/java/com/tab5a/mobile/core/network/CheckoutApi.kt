@@ -47,6 +47,17 @@ data class SelectPaymentMethodResponseDto(
     val orderId: Long
 )
 
+data class ProcessSimulatedPaymentRequestDto(
+    val outcome: String
+)
+
+data class ProcessSimulatedPaymentResponseDto(
+    val orderId: Long,
+    val status: String,
+    val gatewayReference: String? = null,
+    val message: String
+)
+
 data class CheckoutOrderDto(
     val id: Long,
     val status: String,          // "PENDING" | "CONFIRMED" | "PAID" | "CANCELLED"
@@ -73,4 +84,11 @@ interface CheckoutApi {
     // Optional: Get order summary after payment
     @GET("/api/checkout/order/{orderId}")
     suspend fun getOrder(@Path("orderId") orderId: Long): CheckoutOrderDto
+
+    // CART-03: Simulated payment gateway callback (SUCCESS | FAIL)
+    @POST("/api/orders/{orderId}/payment")
+    suspend fun processSimulatedPayment(
+        @Path("orderId") orderId: Long,
+        @Body request: ProcessSimulatedPaymentRequestDto
+    ): ProcessSimulatedPaymentResponseDto
 }
