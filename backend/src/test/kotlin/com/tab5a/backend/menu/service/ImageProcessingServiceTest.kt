@@ -34,7 +34,7 @@ class ImageProcessingServiceTest {
     fun `process resizes large landscape image to display and thumbnail variants with smaller thumbnail size`() {
         val originalBytes = createTestImageBytes(width = 2400, height = 1600, format = "jpg")
 
-        val result = imageProcessingService.processDishImage(originalBytes)
+        val result = imageProcessingService.processImage(originalBytes)
 
         val displayImg = ImageIO.read(ByteArrayInputStream(result.displayBytes))
         val thumbImg = ImageIO.read(ByteArrayInputStream(result.thumbnailBytes))
@@ -58,7 +58,7 @@ class ImageProcessingServiceTest {
     fun `process handles portrait PNG and converts both variants to valid images within bounds`() {
         val originalBytes = createTestImageBytes(width = 1200, height = 2400, format = "png")
 
-        val result = imageProcessingService.processDishImage(originalBytes)
+        val result = imageProcessingService.processImage(originalBytes)
 
         val displayImg = ImageIO.read(ByteArrayInputStream(result.displayBytes))
         val thumbImg = ImageIO.read(ByteArrayInputStream(result.thumbnailBytes))
@@ -75,7 +75,7 @@ class ImageProcessingServiceTest {
     fun `process does not upscale images smaller than target bounds`() {
         val smallBytes = createTestImageBytes(width = 200, height = 150, format = "jpg")
 
-        val result = imageProcessingService.processDishImage(smallBytes)
+        val result = imageProcessingService.processImage(smallBytes)
 
         val displayImg = ImageIO.read(ByteArrayInputStream(result.displayBytes))
         val thumbImg = ImageIO.read(ByteArrayInputStream(result.thumbnailBytes))
