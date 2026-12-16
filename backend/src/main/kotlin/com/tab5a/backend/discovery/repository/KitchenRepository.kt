@@ -38,4 +38,6 @@ interface KitchenRepository : JpaRepository<Kitchen, Long> {
     fun findByIdAndIsActiveTrue(id: Long): Optional<Kitchen>
 
     fun findByOwnerUserId(ownerUserId: Long): Kitchen?
+
+    fun findAllByOwnerUserIdIn(ownerUserIds: Collection<Long>): List<Kitchen>
 }
