@@ -87,6 +87,17 @@ class OrderPaymentController(
     private val checkoutService: CheckoutService
 ) {
 
+    @PostMapping("/{orderId}/cancel")
+    fun cancelOrder(
+        @PathVariable orderId: Long,
+        @CurrentUser currentUser: AuthenticatedUser? = null
+    ): ResponseEntity<Void> {
+        val userId = currentUser?.userId
+            ?: throw ResponseStatusException(HttpStatus.UNAUTHORIZED, "User not authenticated")
+        checkoutService.cancelOrder(userId, orderId)
+        return ResponseEntity.noContent().build()
+    }
+
     @PostMapping("/{orderId}/payment")
     fun processSimulatedPayment(
         @PathVariable orderId: Long,

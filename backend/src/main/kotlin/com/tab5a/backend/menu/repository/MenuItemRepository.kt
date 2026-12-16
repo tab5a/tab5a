@@ -66,4 +66,8 @@ interface MenuItemRepository : JpaRepository<MenuItem, Long> {
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("SELECT m FROM MenuItem m WHERE m.id = :id AND m.deletedAt IS NULL")
     fun findActiveByIdForUpdate(@Param("id") id: Long): Optional<MenuItem>
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT m FROM MenuItem m WHERE m.id IN :ids ORDER BY m.id")
+    fun findAllByIdsForUpdate(@Param("ids") ids: Collection<Long>): List<MenuItem>
 }

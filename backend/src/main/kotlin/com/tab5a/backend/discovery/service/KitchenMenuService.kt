@@ -10,6 +10,7 @@ import com.tab5a.backend.menu.model.MenuItem
 import com.tab5a.backend.menu.repository.MenuItemOptionGroupRepository
 import com.tab5a.backend.menu.repository.MenuItemOptionRepository
 import com.tab5a.backend.menu.repository.MenuItemRepository
+import com.tab5a.backend.menu.service.DailyBatchService
 import com.tab5a.backend.menu.service.VendorMenuService
 import org.springframework.http.HttpStatus
 import org.springframework.stereotype.Service
@@ -30,11 +31,12 @@ class KitchenMenuService(
     private val menuItemRepository: MenuItemRepository,
     private val optionGroupRepository: MenuItemOptionGroupRepository,
     private val optionRepository: MenuItemOptionRepository,
+    private val dailyBatchService: DailyBatchService,
     // offers are checked against UTC "now"; tests pass a fixed clock
     private val clock: Clock = Clock.systemUTC()
 ) {
 
-    @Transactional(readOnly = true)
+    @Transactional
     fun getKitchenMenu(kitchenId: Long): KitchenMenuResponse {
         val kitchen = kitchenRepository.findByIdAndIsActiveTrue(kitchenId)
             .orElseThrow { ResponseStatusException(HttpStatus.NOT_FOUND, "Kitchen not found") }
@@ -43,6 +45,8 @@ class KitchenMenuService(
         if (items.isEmpty()) {
             return KitchenMenuResponse(kitchenId = kitchen.id, sections = emptyList())
         }
+
+        val dailyBatches = dailyBatchService.getCurrentStates(items, Instant.now(clock))
 
         val groups = optionGroupRepository.findAllByMenuItemIdInOrderBySortOrderAscIdAsc(items.map { it.id })
         val optionsByGroup = if (groups.isEmpty()) {
@@ -68,7 +72,9 @@ class KitchenMenuService(
             .groupBy({ it.first }, { it.second })
 
         val now = Instant.now(clock)
-        val responses = items.associate { it.id to toResponse(it, groupsByItem[it.id].orEmpty(), now) }
+        val responses = items.associate {
+            it.id to toResponse(it, groupsByItem[it.id].orEmpty(), now, dailyBatches[it.id])
+        }
 
         val categorySections = items
             .groupBy { it.category.trim() }
@@ -105,7 +111,12 @@ class KitchenMenuService(
         return if (index >= 0) index else VendorMenuService.DEFAULT_CATEGORIES.size
     }
 
-    private fun toResponse(item: MenuItem, groups: List<OptionGroupResponse>, now: Instant): CustomerMenuItemResponse {
+    private fun toResponse(
+        item: MenuItem,
+        groups: List<OptionGroupResponse>,
+        now: Instant,
+        dailyBatch: com.tab5a.backend.menu.model.DailyBatchSnapshot?
+    ): CustomerMenuItemResponse {
         val offer = MenuOffers.activeOffer(item, now)
         return CustomerMenuItemResponse(
             id = item.id,
@@ -116,8 +127,11 @@ class KitchenMenuService(
             price = item.price,
             offerPrice = offer?.price,
             offerEndsAt = offer?.endsAt,
-            isSoldOut = item.isSoldOut || !item.isAvailable,
+            isSoldOut = item.isSoldOut || !item.isAvailable || dailyBatch?.isDailyLimitReached == true,
             maxQuantityPerOrder = item.maxQuantityPerOrder,
+            dailyBatchLimit = dailyBatch?.dailyBatchLimit ?: item.dailyBatchLimit,
+            portionsOrderedToday = dailyBatch?.portionsOrderedToday ?: 0,
+            remainingDailyPortions = dailyBatch?.remainingDailyPortions,
             allergens = item.allergens.sortedBy { it.name },
             hasOptions = groups.isNotEmpty(),
             optionGroups = groups

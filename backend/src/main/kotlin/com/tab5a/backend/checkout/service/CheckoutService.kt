@@ -26,6 +26,7 @@ import com.tab5a.backend.discovery.model.PaymentMethod
 import com.tab5a.backend.discovery.repository.KitchenRepository
 import com.tab5a.backend.identity.repository.UserRepository
 import com.tab5a.backend.menu.repository.MenuItemRepository
+import com.tab5a.backend.menu.service.DailyBatchService
 import org.springframework.http.HttpStatus
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
@@ -45,6 +46,7 @@ class CheckoutService(
     private val orderRepository: OrderRepository,
     private val kitchenRepository: KitchenRepository,
     private val menuItemRepository: MenuItemRepository,
+    private val dailyBatchService: DailyBatchService,
     private val userRepository: UserRepository,
     private val savedPaymentMethodRepository: CustomerSavedPaymentMethodRepository,
     private val paymentTransactionRepository: PaymentTransactionRepository,
@@ -67,15 +69,23 @@ class CheckoutService(
             ?: setOf(PaymentMethod.CASH_ON_DELIVERY)
         val defaultMethodId = pickDefaultMethodId(acceptedMethods)
 
-        val menuItemsById = menuItemRepository.findAllById(cart.items.map { it.menuItemId })
-            .associateBy { it.id }
+        val itemIds = cart.items.map { it.menuItemId }.distinct().sorted()
+        val lockedMenuItems = menuItemRepository.findAllByIdsForUpdate(itemIds)
+        val menuItemsById = lockedMenuItems.associateBy { it.id }
+        if (menuItemsById.size != itemIds.size || lockedMenuItems.any { it.deletedAt != null }) {
+            throw ResponseStatusException(HttpStatus.CONFLICT, "A dish in your cart is no longer available")
+        }
+        val portionsByMenuItemId = cart.items.groupBy { it.menuItemId }
+            .mapValues { (_, lines) -> lines.sumOf { it.quantity } }
+
+        val now = Instant.now()
+        dailyBatchService.reserveForCheckout(lockedMenuItems, portionsByMenuItemId, now)
 
         val subtotal = cart.items.fold(BigDecimal.ZERO) { acc, item ->
             acc.add(item.unitPrice.multiply(BigDecimal(item.quantity)))
         }
         val total = subtotal.add(deliveryFee)
 
-        val now = Instant.now()
         val order = Order(
             userId = userId,
             vendorId = cart.vendorId,
@@ -96,13 +106,13 @@ class CheckoutService(
         )
 
         cart.items.forEach { cartItem ->
-            val menuItem = menuItemsById[cartItem.menuItemId]
+            val menuItem = menuItemsById.getValue(cartItem.menuItemId)
             val lineTotal = cartItem.unitPrice.multiply(BigDecimal(cartItem.quantity))
             order.items.add(
                 OrderItem(
                     order = order,
                     menuItemId = cartItem.menuItemId,
-                    menuItemName = menuItem?.name ?: "Menu Item #${cartItem.menuItemId}",
+                    menuItemName = menuItem.name,
                     optionIds = cartItem.optionIds.toMutableSet(),
                     quantity = cartItem.quantity,
                     unitPrice = cartItem.unitPrice,
@@ -139,7 +149,7 @@ class CheckoutService(
 
     @Transactional
     fun selectPaymentMethod(userId: Long, request: SelectPaymentMethodRequest): SelectPaymentMethodResponse {
-        val order = orderRepository.findFirstByUserIdAndStatusOrderByCreatedAtDesc(userId, OrderStatus.PENDING)
+        val order = orderRepository.findFirstByUserIdAndStatusForUpdate(userId, OrderStatus.PENDING)
             ?: throw ResponseStatusException(HttpStatus.NOT_FOUND, "No pending order found for checkout")
 
         val requestedEnum = parseMethodId(request.paymentMethodId)
@@ -208,7 +218,7 @@ class CheckoutService(
         orderId: Long,
         outcome: String
     ): ProcessSimulatedPaymentResponse {
-        val order = orderRepository.findByIdAndUserId(orderId, userId)
+        val order = orderRepository.findByIdAndUserIdForUpdate(orderId, userId)
             ?: throw ResponseStatusException(HttpStatus.NOT_FOUND, "Order not found")
 
         if (order.status != OrderStatus.PENDING) {
@@ -248,6 +258,25 @@ class CheckoutService(
                 "Outcome must be SUCCESS or FAIL"
             )
         }
+    }
+
+    @Transactional
+    fun cancelOrder(userId: Long, orderId: Long) {
+        val order = orderRepository.findByIdAndUserIdForUpdate(orderId, userId)
+            ?: throw ResponseStatusException(HttpStatus.NOT_FOUND, "Order not found")
+        if (order.status == OrderStatus.CANCELLED) return
+        if (order.status != OrderStatus.PENDING && order.status != OrderStatus.CONFIRMED) {
+            throw ResponseStatusException(
+                HttpStatus.CONFLICT,
+                "Order $orderId cannot be cancelled while it is ${order.status}"
+            )
+        }
+
+        val now = Instant.now()
+        order.status = OrderStatus.CANCELLED
+        order.updatedAt = now
+        orderRepository.saveAndFlush(order)
+        dailyBatchService.reconcileCancelledOrder(order, now)
     }
 
     @Transactional(readOnly = true)

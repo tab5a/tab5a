@@ -27,6 +27,9 @@ data class CustomerMenuItemResponse(
     val offerEndsAt: Instant?,
     val isSoldOut: Boolean,
     val maxQuantityPerOrder: Int?,
+    val dailyBatchLimit: Int?,
+    val portionsOrderedToday: Int,
+    val remainingDailyPortions: Int?,
     val allergens: List<AllergenTag>,
     val hasOptions: Boolean,
     val optionGroups: List<OptionGroupResponse>
