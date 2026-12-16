@@ -24,10 +24,11 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import com.tab5a.mobile.ui.components.DishImage
+import com.tab5a.mobile.ui.theme.PomegranateRuby
 
 // Exact Stitch colors
 private val StitchDropzoneBg = Color(0xFFF8F5F4)
-private val StitchPrimaryContainer = Color(0xFFFF5A00)
+private val StitchPrimaryContainer = PomegranateRuby
 private val StitchPrimaryFixed = Color(0xFFFFDBCF)
 private val StitchOnSurface = Color(0xFF1B1B1C)
 private val StitchOnSurfaceVariant = Color(0xFF5B4137)

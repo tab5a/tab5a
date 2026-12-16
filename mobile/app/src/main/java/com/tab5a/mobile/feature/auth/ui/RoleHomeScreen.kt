@@ -49,13 +49,17 @@ import com.tab5a.mobile.ui.theme.HarissaRed
 import com.tab5a.mobile.ui.theme.PotBrown
 import com.tab5a.mobile.ui.theme.SteamCream
 import com.tab5a.mobile.ui.theme.Tab5aTextPrimary
+import com.tab5a.mobile.ui.theme.PomegranateRuby
+import com.tab5a.mobile.ui.theme.RosewaterWash
+import com.tab5a.mobile.ui.theme.Tab5aBackground
+import com.tab5a.mobile.ui.theme.Tab5aBorder
 import com.tab5a.mobile.ui.theme.Tab5aTextSecondary
 import com.tab5a.mobile.ui.theme.Tab5aTheme
 import java.util.Locale
 
-private val ProfileWarmBg = Color(0xFFFAF8F5)
-private val ProfileBorder = Color(0xFFECE6DF)
-private val ProfileBurntOrange = Color(0xFFB83B00)
+private val ProfileWarmBg = Tab5aBackground
+private val ProfileBorder = Tab5aBorder
+private val ProfileBurntOrange = PomegranateRuby
 private val ProfileBadgeAmberBg = Color(0xFFFEF3C7)
 private val ProfileBadgeAmberText = Color(0xFF92400E)
 
@@ -149,7 +153,7 @@ fun RoleHomeScreen(
                             modifier = Modifier
                                 .size(60.dp)
                                 .clip(CircleShape)
-                                .background(Color(0xFFFDF1EA)),
+                                .background(RosewaterWash),
                             contentAlignment = Alignment.Center
                         ) {
                             Text(

@@ -71,13 +71,15 @@ import com.tab5a.mobile.ui.theme.Tab5aBackground
 import com.tab5a.mobile.ui.theme.Tab5aBorder
 import com.tab5a.mobile.ui.theme.Tab5aErrorContainer
 import com.tab5a.mobile.ui.theme.Tab5aOnError
+import com.tab5a.mobile.ui.theme.PomegranateRuby
+import com.tab5a.mobile.ui.theme.Tab5aBackground
 import com.tab5a.mobile.ui.theme.Tab5aTextPrimary
 import com.tab5a.mobile.ui.theme.Tab5aTextSecondary
 import com.tab5a.mobile.ui.theme.Tab5aTheme
 import kotlinx.coroutines.launch
 
-private val DeliveryScreenBg = Color(0xFFFAF8F5)
-private val DeliveryOrange = Color(0xFFFF5A00)
+private val DeliveryScreenBg = Tab5aBackground
+private val DeliveryOrange = PomegranateRuby
 
 /**
  * Delivery Details Screen (CART-02 / TAB-186).

@@ -28,6 +28,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.tab5a.mobile.R
+import com.tab5a.mobile.ui.components.AnimatedTab5aLogo
 import com.tab5a.mobile.feature.auth.AuthUiState
 import com.tab5a.mobile.feature.auth.AuthViewModel
 import com.tab5a.mobile.ui.theme.*
@@ -91,11 +92,11 @@ fun LoginContent(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center
         ) {
-            // brand logo seamlessly floating on screen background
-            Image(
-                painter = painterResource(id = R.drawable.ic_tabkha_logo),
-                contentDescription = "Tabkha Logo",
-                modifier = Modifier.size(100.dp)
+            // brand logo (animates smoothly while signing in / verifying)
+            AnimatedTab5aLogo(
+                size = 104.dp,
+                isAnimating = uiState.isLoading,
+                ringColor = Color.White
             )
 
             Spacer(modifier = Modifier.height(20.dp))

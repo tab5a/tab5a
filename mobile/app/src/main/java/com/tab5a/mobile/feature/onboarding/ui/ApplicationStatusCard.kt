@@ -43,6 +43,7 @@ import com.tab5a.mobile.core.network.CulinaryCategoryOption
 import com.tab5a.mobile.core.network.VendorApplicationResponseDto
 import com.tab5a.mobile.core.network.VendorApplicationStatuses
 import com.tab5a.mobile.ui.theme.HarissaRed
+import com.tab5a.mobile.ui.theme.RosewaterWash
 import com.tab5a.mobile.ui.theme.Tab5aOnError
 import com.tab5a.mobile.ui.theme.Tab5aTextPrimary
 import com.tab5a.mobile.ui.theme.Tab5aTextSecondary
@@ -154,7 +155,7 @@ fun ApplicationStatusCard(
                     modifier = Modifier
                         .size(48.dp)
                         .clip(RoundedCornerShape(14.dp))
-                        .background(Color(0xFFFDF1EA)),
+                        .background(RosewaterWash),
                     contentAlignment = Alignment.Center
                 ) {
                     Text(text = category.emoji, fontSize = 22.sp)
