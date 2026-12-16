@@ -43,6 +43,7 @@ import com.google.android.gms.auth.api.signin.GoogleSignInStatusCodes
 import com.google.android.gms.common.api.ApiException
 import com.tab5a.mobile.feature.admin.applications.AdminVendorApplicationsViewModel
 import com.tab5a.mobile.feature.admin.applications.ui.AdminVendorApplicationsScreen
+import com.tab5a.mobile.feature.admin.content.AdminContentModerationViewModel
 import com.tab5a.mobile.feature.admin.identity.AdminIdentityViewModel
 import com.tab5a.mobile.feature.admin.ui.AdminHomeScreen
 import com.tab5a.mobile.feature.admin.users.AdminUsersViewModel
@@ -66,6 +67,8 @@ import com.tab5a.mobile.feature.menu.ui.CreateCategoryScreen
 import com.tab5a.mobile.feature.menu.ui.VendorMenuScreen
 import com.tab5a.mobile.feature.onboarding.VendorOnboardingViewModel
 import com.tab5a.mobile.feature.onboarding.ui.BecomeVendorScreen
+import com.tab5a.mobile.feature.notifications.VendorNotificationsViewModel
+import com.tab5a.mobile.feature.notifications.VendorRemovalNotificationsCard
 
 class MainActivity : ComponentActivity() {
     private val authViewModel: AuthViewModel by viewModels()
@@ -74,6 +77,8 @@ class MainActivity : ComponentActivity() {
     private val adminIdentityViewModel: AdminIdentityViewModel by viewModels()
     private val adminUsersViewModel: AdminUsersViewModel by viewModels()
     private val adminVendorApplicationsViewModel: AdminVendorApplicationsViewModel by viewModels()
+    private val adminContentModerationViewModel: AdminContentModerationViewModel by viewModels()
+    private val vendorNotificationsViewModel: VendorNotificationsViewModel by viewModels()
     private val cartViewModel: CartViewModel by viewModels()
     private val customerHomeViewModel: CustomerHomeViewModel by viewModels()
     private val kitchenDetailsViewModel: KitchenDetailsViewModel by viewModels()
@@ -138,11 +143,17 @@ class MainActivity : ComponentActivity() {
                     if (state.userRole.equals("CUSTOMER", ignoreCase = true)) {
                         cartViewModel.loadCart()
                     }
+                    if (state.userRole.equals("VENDOR", ignoreCase = true)) {
+                        vendorNotificationsViewModel.loadNotifications()
+                    } else {
+                        vendorNotificationsViewModel.clear()
+                    }
                 } else {
                     showBecomeVendor = false
                     showCreateCategory = false
                     vendorOnboardingViewModel.reset()
                     cartViewModel.reset()
+                    vendorNotificationsViewModel.clear()
                 }
             }
 
@@ -162,6 +173,7 @@ class MainActivity : ComponentActivity() {
                     var showDishForm by rememberSaveable { mutableStateOf(false) }
                     var editingItemId by rememberSaveable { mutableStateOf<Long?>(null) }
                     val menuState by vendorMenuViewModel.uiState.collectAsState()
+                    val notificationState by vendorNotificationsViewModel.uiState.collectAsState()
                     val editingItem = editingItemId?.let { id -> menuState.items.find { it.id == id } }
 
                     if (showDishForm) {
@@ -259,6 +271,11 @@ class MainActivity : ComponentActivity() {
                                     .fillMaxSize()
                                     .padding(innerPadding)
                             ) {
+                                VendorRemovalNotificationsCard(
+                                    state = notificationState,
+                                    onRefresh = vendorNotificationsViewModel::loadNotifications,
+                                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
+                                )
                                 if (settingsState.needsLocationReminder && vendorTab != "SETTINGS") {
                                     Surface(
                                         color = Color(0xFFFFF3CD),
@@ -319,9 +336,12 @@ class MainActivity : ComponentActivity() {
                         identityViewModel = adminIdentityViewModel,
                         usersViewModel = adminUsersViewModel,
                         applicationsViewModel = adminVendorApplicationsViewModel,
+                        contentModerationViewModel = adminContentModerationViewModel,
                         onLogoutClick = {
                             adminIdentityViewModel.clearIdentity()
                             adminUsersViewModel.clear()
+                            adminContentModerationViewModel.clear()
+                            vendorNotificationsViewModel.clear()
                             authViewModel.logout()
                         }
                     )
