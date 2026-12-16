@@ -26,6 +26,7 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.NavigationBar
@@ -37,10 +38,16 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import android.content.Intent
+import android.net.Uri
 import android.widget.Toast
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -95,6 +102,12 @@ enum class CheckoutStep {
     PAYMENT_METHOD
 }
 
+data class PaymentReturnEvent(
+    val success: Boolean,
+    val orderId: Long?,
+    val timestamp: Long = System.currentTimeMillis()
+)
+
 /**
  * Persistent bottom navigation shell for logged-in CUSTOMER users:
  * Home (Discovery, with the kitchen page opened from it), Community (placeholder for upcoming feature), and Profile (RoleHomeScreen).
@@ -108,6 +121,8 @@ fun CustomerMainShell(
     kitchenDetailsViewModel: KitchenDetailsViewModel,
     cartViewModel: CartViewModel,
     cartItemCount: Int = 0,
+    paymentReturnEvent: PaymentReturnEvent? = null,
+    onPaymentReturnConsumed: () -> Unit = {},
     onBecomeVendorClick: () -> Unit,
     onEnterVendorMode: () -> Unit,
     onLogout: () -> Unit
@@ -119,11 +134,77 @@ fun CustomerMainShell(
     var checkoutStep by remember { mutableStateOf(CheckoutStep.NONE) }
     var checkoutCart by remember { mutableStateOf<CartDto?>(null) }
     var deliveryDetailsResponse by remember { mutableStateOf<DeliveryDetailsResponseDto?>(null) }
-    var pendingDigitalOrderId by remember { mutableStateOf<Long?>(null) }
+    var pendingDigitalOrderId by rememberSaveable { mutableStateOf<Long?>(null) }
+    var isAwaitingBrowserReturn by rememberSaveable { mutableStateOf(false) }
 
     val deliveryDetailsViewModel = remember { DeliveryDetailsViewModel() }
     val paymentMethodViewModel = remember { PaymentMethodViewModel() }
     val context = LocalContext.current
+    val lifecycleOwner = LocalLifecycleOwner.current
+
+    // Handle direct deep-link return from Paymob (tab5a://payment-return?success=...&orderId=...)
+    LaunchedEffect(paymentReturnEvent?.timestamp) {
+        val event = paymentReturnEvent ?: return@LaunchedEffect
+        onPaymentReturnConsumed()
+        isAwaitingBrowserReturn = false
+        pendingDigitalOrderId = null
+        if (event.success) {
+            checkoutStep = CheckoutStep.NONE
+            checkoutCart = null
+            deliveryDetailsResponse = null
+            selectedTab = CustomerBottomTab.HOME
+            openKitchenId = null
+            cartViewModel.reset()
+            cartViewModel.loadCart()
+            Toast.makeText(
+                context,
+                "Payment confirmed! Your order is on its way.",
+                Toast.LENGTH_LONG
+            ).show()
+        } else {
+            Toast.makeText(
+                context,
+                "Payment was not completed. You can retry or choose another method.",
+                Toast.LENGTH_LONG
+            ).show()
+        }
+    }
+
+    // Single check on ON_RESUME in case user manually switched back after paying in browser
+    DisposableEffect(pendingDigitalOrderId, isAwaitingBrowserReturn, lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                cartViewModel.loadCart()
+                val digitalOrderId = pendingDigitalOrderId
+                if (digitalOrderId != null && isAwaitingBrowserReturn) {
+                    paymentMethodViewModel.checkOrderStatusOnce(digitalOrderId) { status, _ ->
+                        if (status.equals("PAID", ignoreCase = true) ||
+                            status.equals("CONFIRMED", ignoreCase = true)
+                        ) {
+                            isAwaitingBrowserReturn = false
+                            pendingDigitalOrderId = null
+                            checkoutStep = CheckoutStep.NONE
+                            checkoutCart = null
+                            deliveryDetailsResponse = null
+                            selectedTab = CustomerBottomTab.HOME
+                            openKitchenId = null
+                            cartViewModel.reset()
+                            cartViewModel.loadCart()
+                            Toast.makeText(
+                                context,
+                                "Payment confirmed! Your order is on its way.",
+                                Toast.LENGTH_LONG
+                            ).show()
+                        }
+                    }
+                }
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose {
+            lifecycleOwner.lifecycle.removeObserver(observer)
+        }
+    }
     val cartState by cartViewModel.uiState.collectAsState()
     val cartItemCount = cartState.cart.itemCount
 
@@ -144,50 +225,81 @@ fun CustomerMainShell(
         }
     }
 
-    pendingDigitalOrderId?.let { digitalOrderId ->
-        AlertDialog(
-            onDismissRequest = { pendingDigitalOrderId = null },
-            title = { Text("Simulated Digital Payment", fontWeight = FontWeight.Bold) },
-            text = {
-                Text(
-                    "Order #$digitalOrderId is awaiting payment. " +
-                        "Simulate a gateway callback to test success or failure (your cart is preserved on failure)."
-                )
-            },
-            confirmButton = {
-                Button(
-                    onClick = {
-                        paymentMethodViewModel.processSimulatedPayment(digitalOrderId, "SUCCESS") { success, msg ->
-                            pendingDigitalOrderId = null
-                            if (success) {
-                                checkoutStep = CheckoutStep.NONE
-                                checkoutCart = null
-                                deliveryDetailsResponse = null
-                                cartViewModel.loadCart()
-                                Toast.makeText(context, "Payment successful! Order #$digitalOrderId", Toast.LENGTH_LONG).show()
-                            } else {
-                                Toast.makeText(context, msg, Toast.LENGTH_LONG).show()
+    if (!isAwaitingBrowserReturn) {
+        pendingDigitalOrderId?.let { digitalOrderId ->
+            var instaPayHandle by remember(digitalOrderId) { mutableStateOf("") }
+            var isAuthorizing by remember(digitalOrderId) { mutableStateOf(false) }
+
+            AlertDialog(
+                onDismissRequest = { if (!isAuthorizing) pendingDigitalOrderId = null },
+                title = { Text("InstaPay Transfer", fontWeight = FontWeight.Bold) },
+                text = {
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Text(
+                            text = deliveryDetailsResponse?.let {
+                                String.format(
+                                    java.util.Locale.US,
+                                    "Send %.2f EGP to Tab5a (tab5a@instapay) to complete your order.",
+                                    it.total
+                                )
+                            } ?: "Send payment to Tab5a (tab5a@instapay) to complete your order."
+                        )
+                        OutlinedTextField(
+                            value = instaPayHandle,
+                            onValueChange = { instaPayHandle = it },
+                            label = { Text("Your InstaPay Address or Mobile") },
+                            placeholder = { Text("name@instapay or 010xxxxxxxx") },
+                            singleLine = true,
+                            enabled = !isAuthorizing,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    }
+                },
+                confirmButton = {
+                    Button(
+                        enabled = instaPayHandle.isNotBlank() && !isAuthorizing,
+                        onClick = {
+                            isAuthorizing = true
+                            paymentMethodViewModel.processSimulatedPayment(digitalOrderId, "SUCCESS") { success, msg ->
+                                isAuthorizing = false
+                                pendingDigitalOrderId = null
+                                if (success) {
+                                    checkoutStep = CheckoutStep.NONE
+                                    checkoutCart = null
+                                    deliveryDetailsResponse = null
+                                    cartViewModel.reset()
+                                    cartViewModel.loadCart()
+                                    Toast.makeText(context, "Payment confirmed! Your order is on its way.", Toast.LENGTH_LONG).show()
+                                } else {
+                                    Toast.makeText(context, msg, Toast.LENGTH_LONG).show()
+                                }
                             }
-                        }
-                    },
-                    colors = ButtonDefaults.buttonColors(containerColor = HarissaRed)
-                ) {
-                    Text("Pay Successfully")
-                }
-            },
-            dismissButton = {
-                TextButton(
-                    onClick = {
-                        paymentMethodViewModel.processSimulatedPayment(digitalOrderId, "FAIL") { _, msg ->
-                            pendingDigitalOrderId = null
-                            Toast.makeText(context, msg, Toast.LENGTH_LONG).show()
+                        },
+                        colors = ButtonDefaults.buttonColors(containerColor = HarissaRed)
+                    ) {
+                        if (isAuthorizing) {
+                            CircularProgressIndicator(
+                                color = Color.White,
+                                modifier = Modifier.size(16.dp),
+                                strokeWidth = 2.dp
+                            )
+                            Spacer(modifier = Modifier.size(8.dp))
+                            Text("Verifying...")
+                        } else {
+                            Text("Authorize & Pay")
                         }
                     }
-                ) {
-                    Text("Fail Payment")
+                },
+                dismissButton = {
+                    TextButton(
+                        enabled = !isAuthorizing,
+                        onClick = { pendingDigitalOrderId = null }
+                    ) {
+                        Text("Cancel")
+                    }
                 }
-            }
-        )
+            )
+        }
     }
 
     Tab5aTheme {
@@ -314,26 +426,105 @@ fun CustomerMainShell(
                     }
                     // Checkout flow: Payment Method
                     checkoutStep == CheckoutStep.PAYMENT_METHOD -> {
-                        deliveryDetailsResponse?.let { response ->
-                            PaymentMethodScreen(
-                                viewModel = paymentMethodViewModel,
-                                onBackClick = { checkoutStep = CheckoutStep.DELIVERY_DETAILS },
-                                onPaymentConfirmed = { paymentResponse ->
-                                    if (!paymentResponse.redirectUrl.isNullOrBlank()) {
-                                        pendingDigitalOrderId = paymentResponse.orderId
-                                    } else {
-                                        checkoutStep = CheckoutStep.NONE
-                                        checkoutCart = null
-                                        deliveryDetailsResponse = null
-                                        cartViewModel.loadCart()
-                                        Toast.makeText(
-                                            context,
-                                            "Order #${paymentResponse.orderId} confirmed (Cash on Delivery)",
-                                            Toast.LENGTH_LONG
-                                        ).show()
+                        if (isAwaitingBrowserReturn && pendingDigitalOrderId != null) {
+                            val awaitingOrderId = pendingDigitalOrderId!!
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .padding(horizontal = 24.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Column(
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.spacedBy(14.dp)
+                                ) {
+                                    CircularProgressIndicator(color = HarissaRed)
+                                    Text(
+                                        text = "Waiting for Payment Confirmation",
+                                        fontSize = 17.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = Tab5aTextPrimary
+                                    )
+                                    Text(
+                                        text = "Complete your payment in the browser. You will be taken to the home screen automatically once Paymob confirms it.",
+                                        fontSize = 13.sp,
+                                        color = Tab5aTextSecondary
+                                    )
+                                    Button(
+                                        onClick = {
+                                            paymentMethodViewModel.checkOrderStatusOnce(awaitingOrderId) { status, _ ->
+                                                if (status.equals("PAID", ignoreCase = true) ||
+                                                    status.equals("CONFIRMED", ignoreCase = true)
+                                                ) {
+                                                    isAwaitingBrowserReturn = false
+                                                    pendingDigitalOrderId = null
+                                                    checkoutStep = CheckoutStep.NONE
+                                                    checkoutCart = null
+                                                    deliveryDetailsResponse = null
+                                                    selectedTab = CustomerBottomTab.HOME
+                                                    openKitchenId = null
+                                                    cartViewModel.reset()
+                                                    cartViewModel.loadCart()
+                                                    Toast.makeText(
+                                                        context,
+                                                        "Payment confirmed! Your order is on its way.",
+                                                        Toast.LENGTH_LONG
+                                                    ).show()
+                                                } else {
+                                                    Toast.makeText(
+                                                        context,
+                                                        "Still awaiting confirmation from Paymob.",
+                                                        Toast.LENGTH_SHORT
+                                                    ).show()
+                                                }
+                                            }
+                                        },
+                                        colors = ButtonDefaults.buttonColors(containerColor = HarissaRed)
+                                    ) {
+                                        Text("Check Payment Status")
+                                    }
+                                    TextButton(
+                                        onClick = {
+                                            isAwaitingBrowserReturn = false
+                                            pendingDigitalOrderId = null
+                                        }
+                                    ) {
+                                        Text("Choose Another Method", color = Tab5aTextSecondary)
                                     }
                                 }
-                            )
+                            }
+                        } else {
+                            deliveryDetailsResponse?.let { response ->
+                                PaymentMethodScreen(
+                                    viewModel = paymentMethodViewModel,
+                                    deliverySummary = response,
+                                    onBackClick = { checkoutStep = CheckoutStep.DELIVERY_DETAILS },
+                                    onPaymentConfirmed = { paymentResponse ->
+                                        val url = paymentResponse.redirectUrl
+                                        if (!url.isNullOrBlank()) {
+                                            pendingDigitalOrderId = paymentResponse.orderId
+                                            if (url.startsWith("http", ignoreCase = true)) {
+                                                isAwaitingBrowserReturn = true
+                                                context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+                                            } else {
+                                                isAwaitingBrowserReturn = false
+                                            }
+                                        } else {
+                                            checkoutStep = CheckoutStep.NONE
+                                            checkoutCart = null
+                                            deliveryDetailsResponse = null
+                                            selectedTab = CustomerBottomTab.HOME
+                                            openKitchenId = null
+                                            cartViewModel.loadCart()
+                                            Toast.makeText(
+                                                context,
+                                                "Order confirmed! Pay cash on delivery.",
+                                                Toast.LENGTH_LONG
+                                            ).show()
+                                        }
+                                    }
+                                )
+                            }
                         }
                     }
                     // Normal navigation
