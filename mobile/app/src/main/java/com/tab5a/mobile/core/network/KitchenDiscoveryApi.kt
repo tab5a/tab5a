@@ -74,6 +74,9 @@ data class CustomerMenuItemDto(
     val offerEndsAt: String? = null,
     val isSoldOut: Boolean = false,
     val maxQuantityPerOrder: Int? = null,
+    val dailyBatchLimit: Int? = null,
+    val portionsOrderedToday: Int = 0,
+    val remainingDailyPortions: Int? = null,
     val allergens: List<String> = emptyList(),
     val hasOptions: Boolean = false,
     val optionGroups: List<MenuOptionGroupDto> = emptyList()

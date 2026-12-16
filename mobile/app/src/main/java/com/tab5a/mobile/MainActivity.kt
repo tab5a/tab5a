@@ -207,7 +207,7 @@ class MainActivity : ComponentActivity() {
                             },
                             initialOptionGroups = menuState.optionGroups,
                             isLoadingOptions = menuState.isLoadingOptions,
-                            onSubmit = { name, description, priceText, category, isAvailable, image, allergens, offerPriceText, offerEndsAtText, optionGroups ->
+                            onSubmit = { name, description, priceText, category, isAvailable, image, allergens, offerPriceText, offerEndsAtText, dailyBatchLimitText, optionGroups ->
                                 if (editingItem == null) {
                                     vendorMenuViewModel.createMenuItem(
                                         name = name,
@@ -219,6 +219,7 @@ class MainActivity : ComponentActivity() {
                                         image = image,
                                         offerPriceText = offerPriceText,
                                         offerEndsAtText = offerEndsAtText,
+                                        dailyBatchLimitText = dailyBatchLimitText,
                                         optionGroups = optionGroups,
                                         onSuccess = leaveDishForm
                                     )
@@ -235,6 +236,7 @@ class MainActivity : ComponentActivity() {
                                         image = image,
                                         offerPriceText = offerPriceText,
                                         offerEndsAtText = offerEndsAtText,
+                                        dailyBatchLimitText = dailyBatchLimitText,
                                         optionGroups = optionGroups,
                                         onSuccess = leaveDishForm
                                     )

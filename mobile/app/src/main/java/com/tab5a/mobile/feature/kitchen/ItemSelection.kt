@@ -23,7 +23,12 @@ data class ItemSelection(
     val chosen: Map<Long, List<Long>> = emptyMap(),
     val quantity: Int = 1
 ) {
-    val maxQuantity: Int = (item.maxQuantityPerOrder ?: DEFAULT_MAX_QUANTITY).coerceAtLeast(1)
+    val isSoldOut: Boolean = item.isSoldOut || (item.remainingDailyPortions != null && item.remainingDailyPortions <= 0)
+    val maxQuantity: Int = run {
+        val perOrderMax = (item.maxQuantityPerOrder ?: DEFAULT_MAX_QUANTITY).coerceAtLeast(1)
+        val remaining = item.remainingDailyPortions
+        if (remaining != null && remaining > 0) minOf(perOrderMax, remaining) else perOrderMax
+    }
 
     /** Taps an option: replaces the choice in a single-choice group, toggles in a multi-choice one. */
     fun toggle(groupId: Long, optionId: Long): ItemSelection {

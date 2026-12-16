@@ -566,6 +566,28 @@ private fun MenuItemCard(
                     )
                 }
 
+                if (item.dailyBatchLimit != null) {
+                    val remaining = (item.remainingDailyPortions ?: (item.dailyBatchLimit - item.portionsOrderedToday)).coerceAtLeast(0)
+                    val batchReached = remaining == 0
+                    Spacer(modifier = Modifier.height(6.dp))
+                    Surface(
+                        color = if (batchReached) Color(0xFFFEE2E2) else Color(0xFFFEF3C7),
+                        shape = RoundedCornerShape(8.dp)
+                    ) {
+                        Text(
+                            text = if (batchReached) {
+                                "Daily batch: Sold out (${item.portionsOrderedToday}/${item.dailyBatchLimit} ordered)"
+                            } else {
+                                "Daily batch: $remaining/${item.dailyBatchLimit} left (${item.portionsOrderedToday} ordered)"
+                            },
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = if (batchReached) SoldOutRed else Color(0xFF92400E),
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                        )
+                    }
+                }
+
                 Spacer(modifier = Modifier.height(8.dp))
 
                 val now = Instant.now()
