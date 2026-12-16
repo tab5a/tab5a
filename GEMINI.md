@@ -34,3 +34,4 @@
   - Pure backend/infra issues explicitly state `UI Reference: N/A (Backend/Infra only)`.
 - **Dependencies:** Create actual Jira `Blocks` links (`inward_issue_key = blocker`, `outward_issue_key = blocked`) for cross-story and `[BE]`/`[Infra]` → `[FE]` dependencies.
 - **Sprint Context:** For PM/Jira/sprint sessions, also read [`docs/sprint-context.md`](docs/sprint-context.md).
+- **Jira Conventions Cache:** Before creating or updating any Jira issues, read [`docs/jira-conventions.md`](docs/jira-conventions.md) first instead of querying Jira for historical tickets. Only call Jira search tools when checking for specific duplicate tickets or live sprint status, and append any newly created Epic to the Known Epics Index in `docs/jira-conventions.md`.
