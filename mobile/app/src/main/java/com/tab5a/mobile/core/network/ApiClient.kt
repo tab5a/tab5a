@@ -11,8 +11,8 @@ import retrofit2.converter.gson.GsonConverterFactory
  */
 object ApiClient {
     // 10.0.2.2 points to host machine localhost:8080 from the Android emulator
-private const val BASE_URL = "http://127.0.0.1:8080"   
- private val loggingInterceptor = HttpLoggingInterceptor { message ->
+    private const val BASE_URL = "http://10.0.2.2:8080"
+     private val loggingInterceptor = HttpLoggingInterceptor { message ->
         Log.d("OkHttp", message)
     }.apply {
         level = HttpLoggingInterceptor.Level.BODY
