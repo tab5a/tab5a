@@ -1,9 +1,9 @@
 package com.tab5a.mobile.feature.profile.ui
 
-import android.content.Intent
 import android.widget.Toast
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -27,8 +28,10 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -46,6 +49,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -59,15 +65,17 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.tab5a.mobile.R
-import com.tab5a.mobile.core.network.UserProfileDto
+import com.tab5a.mobile.core.network.OwnedKitchenSummaryDto
 import com.tab5a.mobile.core.network.VendorApplicationStatuses
 import com.tab5a.mobile.feature.onboarding.VendorOnboardingUiState
 import com.tab5a.mobile.feature.onboarding.VendorOnboardingViewModel
 import com.tab5a.mobile.feature.onboarding.ui.VendorDecisionBanner
+import com.tab5a.mobile.feature.profile.FollowListTab
 import com.tab5a.mobile.feature.profile.ProfileFormatters
 import com.tab5a.mobile.feature.profile.ProfileSegment
 import com.tab5a.mobile.feature.profile.ProfileUiState
 import com.tab5a.mobile.feature.profile.ProfileViewModel
+import com.tab5a.mobile.feature.profile.VendorEarningsViewModel
 import com.tab5a.mobile.ui.theme.PistachioWash
 import com.tab5a.mobile.ui.theme.PomegranateRuby
 import com.tab5a.mobile.ui.theme.PotBrown
@@ -91,6 +99,7 @@ fun ProfileScreen(
     authWarningMessage: String?,
     onboardingViewModel: VendorOnboardingViewModel?,
     showSettingsSheet: Boolean,
+    onOpenSettingsSheet: () -> Unit = {},
     onDismissSettingsSheet: () -> Unit,
     onBecomeVendorClick: () -> Unit,
     onEnterVendorMode: () -> Unit,
@@ -99,12 +108,27 @@ fun ProfileScreen(
     onOpenKitchenDetails: (Long) -> Unit,
     onLogout: () -> Unit,
     onEditProfileClick: () -> Unit = {},
+    onOpenFollowList: (FollowListTab) -> Unit = {},
     onNewPostClick: () -> Unit = {}
 ) {
     val context = LocalContext.current
     val uiState by profileViewModel.uiState.collectAsState()
     val onboardingState = onboardingViewModel?.uiState?.collectAsState()?.value
         ?: VendorOnboardingUiState()
+    var showAvatarDialog by remember { mutableStateOf(false) }
+    var pendingAvatar by remember { mutableStateOf<PickedAvatarData?>(null) }
+    var showEarningsSheet by remember { mutableStateOf(false) }
+    val earningsViewModel = remember { VendorEarningsViewModel() }
+
+    val launchAvatarPicker = rememberGalleryAvatarPicker(
+        onPicked = { picked ->
+            pendingAvatar = picked
+            showAvatarDialog = true
+        },
+        onError = { message ->
+            Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
+        }
+    )
 
     LaunchedEffect(Unit) {
         profileViewModel.loadIfNeeded()
@@ -272,33 +296,92 @@ fun ProfileScreen(
                             }
                         }
 
+                        val effectiveIsVendor = isVendor || profile?.role.equals("VENDOR", ignoreCase = true)
+
                         item(key = "profile_subheader") {
                             ProfileSubHeaderRow(
-                                isVendor = isVendor || profile?.role.equals("VENDOR", ignoreCase = true),
-                                hasOwnedKitchen = profile?.ownedKitchen != null
+                                isVendor = effectiveIsVendor,
+                                hasOwnedKitchen = profile?.ownedKitchen != null,
+                                canShare = profile != null,
+                                onShareClick = {
+                                    profile?.let {
+                                        context.startActivity(ProfileFormatters.buildShareProfileIntent(it))
+                                    }
+                                },
+                                onSettingsClick = onOpenSettingsSheet
                             )
                         }
 
                         if (profile != null) {
+                            val displayName = profile.name.ifBlank { fallbackName.ifBlank { "Tab5a Foodie" } }
                             item(key = "profile_identity_card") {
                                 ProfileIdentityCard(
-                                    profile = profile,
-                                    fallbackName = fallbackName,
-                                    onOwnKitchenClick = onOpenOwnKitchen,
-                                    onFollowersClick = { showComingSoon("Followers list") },
-                                    onFollowingClick = { showComingSoon("Following list") },
-                                    onEditProfileClick = {
-                                        onEditProfileClick()
-                                        showComingSoon("Edit Profile")
-                                    },
-                                    onShareClick = {
-                                        val shareIntent = Intent(Intent.ACTION_SEND).apply {
-                                            type = "text/plain"
-                                            putExtra(Intent.EXTRA_TEXT, ProfileFormatters.buildShareProfileText(profile))
+                                    displayName = displayName,
+                                    handle = profile.handle,
+                                    role = profile.role,
+                                    bio = profile.bio,
+                                    location = profile.location,
+                                    profileImageUrl = profile.profileImageUrl,
+                                    isVerified = profile.isVerified,
+                                    postsCount = profile.postsCount,
+                                    followersCount = profile.followersCount,
+                                    followingCount = profile.followingCount,
+                                    ownedKitchen = profile.ownedKitchen,
+                                    showAddPhotoBadge = profile.profileImageUrl.isNullOrBlank(),
+                                    onAvatarClick = {
+                                        if (profile.profileImageUrl.isNullOrBlank()) {
+                                            launchAvatarPicker()
+                                        } else {
+                                            showAvatarDialog = true
                                         }
-                                        context.startActivity(Intent.createChooser(shareIntent, "Share profile"))
+                                    },
+                                    onOwnKitchenClick = onOpenOwnKitchen,
+                                    onFollowersClick = { onOpenFollowList(FollowListTab.FOLLOWERS) },
+                                    onFollowingClick = { onOpenFollowList(FollowListTab.FOLLOWING) }
+                                ) {
+                                    Surface(
+                                        color = Tab5aFieldBackground,
+                                        shape = CircleShape,
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .height(44.dp)
+                                            .clip(CircleShape)
+                                            .clickable(onClick = onEditProfileClick)
+                                    ) {
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.Center,
+                                            modifier = Modifier.padding(horizontal = 16.dp)
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Default.Edit,
+                                                contentDescription = null,
+                                                tint = Tab5aTextPrimary,
+                                                modifier = Modifier.size(17.dp)
+                                            )
+                                            Spacer(modifier = Modifier.width(6.dp))
+                                            Text(
+                                                text = "Edit Profile",
+                                                fontSize = 13.5.sp,
+                                                fontWeight = FontWeight.SemiBold,
+                                                color = Tab5aTextPrimary,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                        }
                                     }
-                                )
+
+                                    ProfileSecondaryCta(
+                                        isVendor = effectiveIsVendor,
+                                        applicationStatus = latestApp?.status,
+                                        onEarnWithUsClick = onBecomeVendorClick,
+                                        onReapplyClick = {
+                                            onboardingViewModel?.startReapply()
+                                            onBecomeVendorClick()
+                                        },
+                                        onMyEarningsClick = { showEarningsSheet = true }
+                                    )
+                                }
                             }
                         }
 
@@ -330,7 +413,7 @@ fun ProfileScreen(
                                     ProfileEmptyCard(
                                         iconRes = R.drawable.ic_storefront,
                                         title = "Saved kitchens coming soon",
-                                        subtitle = "Bookmark your favorite Alexandria home kitchens here once saved kitchens launch."
+                                        subtitle = "Bookmark your favorite home kitchens here once saved kitchens launch."
                                     )
                                 }
                             }
@@ -437,15 +520,7 @@ fun ProfileScreen(
                         }
 
                         item(key = "profile_footnote") {
-                            Text(
-                                text = "tab5a Alexandria · Made for Egyptian Home Chefs",
-                                fontSize = 11.sp,
-                                color = Tab5aTextSecondary.copy(alpha = 0.7f),
-                                textAlign = TextAlign.Center,
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(top = 6.dp, bottom = 8.dp)
-                            )
+                            ProfileBrandFooter()
                         }
                     }
                 }
@@ -498,12 +573,63 @@ fun ProfileScreen(
             onDismiss = onDismissSettingsSheet
         )
     }
+
+    if (showEarningsSheet) {
+        VendorEarningsSheet(
+            viewModel = earningsViewModel,
+            onDismiss = { showEarningsSheet = false }
+        )
+    }
+
+    val currentProfile = uiState.profile
+    if (showAvatarDialog && currentProfile != null) {
+        AvatarViewerDialog(
+            displayName = currentProfile.name.ifBlank { fallbackName.ifBlank { "Tab5a Foodie" } },
+            imageUrl = currentProfile.profileImageUrl,
+            pendingAvatar = pendingAvatar,
+            isOwnProfile = true,
+            isUploading = uiState.isUploadingAvatar,
+            onDismiss = {
+                pendingAvatar = null
+                showAvatarDialog = false
+            },
+            onChangePhotoClick = launchAvatarPicker,
+            onConfirmPending = { picked ->
+                profileViewModel.uploadAvatar(
+                    bytes = picked.bytes,
+                    fileName = picked.fileName,
+                    mimeType = picked.mimeType,
+                    onSuccess = {
+                        pendingAvatar = null
+                        showAvatarDialog = false
+                    }
+                )
+            },
+            onCancelPending = {
+                pendingAvatar = null
+                if (currentProfile.profileImageUrl.isNullOrBlank()) {
+                    showAvatarDialog = false
+                }
+            },
+            onRemovePhotoClick = {
+                profileViewModel.removeAvatar(
+                    onSuccess = {
+                        pendingAvatar = null
+                        showAvatarDialog = false
+                    }
+                )
+            }
+        )
+    }
 }
 
 @Composable
 private fun ProfileSubHeaderRow(
     isVendor: Boolean,
-    hasOwnedKitchen: Boolean
+    hasOwnedKitchen: Boolean,
+    canShare: Boolean,
+    onShareClick: () -> Unit,
+    onSettingsClick: () -> Unit
 ) {
     val (badgeLabel, badgeBg, badgeFg) = when {
         hasOwnedKitchen -> Triple("Kitchen Owner", PistachioWash, ToastedPistachio)
@@ -514,41 +640,184 @@ private fun ProfileSubHeaderRow(
     Row(
         modifier = Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp)
+        horizontalArrangement = Arrangement.SpaceBetween
     ) {
-        Text(
-            text = "My Profile",
-            fontSize = 22.sp,
-            fontWeight = FontWeight.Bold,
-            color = Tab5aTextPrimary
-        )
-        Surface(color = badgeBg, shape = RoundedCornerShape(50)) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            modifier = Modifier.weight(1f)
+        ) {
             Text(
-                text = badgeLabel,
-                fontSize = 11.sp,
+                text = "My Profile",
+                fontSize = 22.sp,
                 fontWeight = FontWeight.Bold,
-                color = badgeFg,
-                modifier = Modifier.padding(horizontal = 10.dp, vertical = 3.dp)
+                color = Tab5aTextPrimary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
             )
+            Surface(color = badgeBg, shape = RoundedCornerShape(50)) {
+                Text(
+                    text = badgeLabel,
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = badgeFg,
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 3.dp)
+                )
+            }
+        }
+
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Surface(
+                color = Tab5aFieldBackground,
+                shape = CircleShape,
+                modifier = Modifier
+                    .size(40.dp)
+                    .clip(CircleShape)
+                    .clickable(enabled = canShare, onClick = onShareClick)
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(
+                        painter = painterResource(id = R.drawable.ic_share),
+                        contentDescription = "Share profile",
+                        tint = if (canShare) Tab5aTextPrimary else Tab5aTextSecondary.copy(alpha = 0.45f),
+                        modifier = Modifier.size(19.dp)
+                    )
+                }
+            }
+            Surface(
+                color = Tab5aFieldBackground,
+                shape = CircleShape,
+                modifier = Modifier
+                    .size(40.dp)
+                    .clip(CircleShape)
+                    .clickable(onClick = onSettingsClick)
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(
+                        imageVector = Icons.Default.Settings,
+                        contentDescription = "Settings",
+                        tint = Tab5aTextPrimary,
+                        modifier = Modifier.size(20.dp)
+                    )
+                }
+            }
         }
     }
 }
 
 @Composable
-private fun ProfileIdentityCard(
-    profile: UserProfileDto,
-    fallbackName: String,
+private fun ProfileSecondaryCta(
+    isVendor: Boolean,
+    applicationStatus: String?,
+    onEarnWithUsClick: () -> Unit,
+    onReapplyClick: () -> Unit,
+    onMyEarningsClick: () -> Unit
+) {
+    val isPending = !isVendor && applicationStatus.equals(VendorApplicationStatuses.PENDING, ignoreCase = true)
+    val isRejected = !isVendor && applicationStatus.equals(VendorApplicationStatuses.REJECTED, ignoreCase = true)
+
+    val (bg, fg, iconRes, label, onClick) = when {
+        isVendor -> CtaSpec(PistachioWash, ToastedPistachio, R.drawable.ic_trending_up, "My earnings", onMyEarningsClick)
+        isPending -> CtaSpec(TahiniIvory, PotBrown, R.drawable.ic_schedule, "Pending", onEarnWithUsClick)
+        isRejected -> CtaSpec(RosewaterWash, PomegranateRuby, R.drawable.ic_storefront, "Reapply", onReapplyClick)
+        else -> CtaSpec(RosewaterWash, PomegranateRuby, R.drawable.ic_storefront, "Earn with us", onEarnWithUsClick)
+    }
+
+    Surface(
+        color = bg,
+        shape = CircleShape,
+        modifier = Modifier
+            .height(44.dp)
+            .clip(CircleShape)
+            .clickable(onClick = onClick)
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.Center,
+            modifier = Modifier.padding(horizontal = 16.dp)
+        ) {
+            Icon(
+                painter = painterResource(id = iconRes),
+                contentDescription = null,
+                tint = fg,
+                modifier = Modifier.size(17.dp)
+            )
+            Spacer(modifier = Modifier.width(6.dp))
+            Text(
+                text = label,
+                fontSize = 13.5.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = fg,
+                maxLines = 1
+            )
+        }
+    }
+}
+
+private data class CtaSpec(
+    val bg: Color,
+    val fg: Color,
+    val iconRes: Int,
+    val label: String,
+    val onClick: () -> Unit
+)
+
+@Composable
+internal fun ProfileBrandFooter(modifier: Modifier = Modifier) {
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(top = 6.dp, bottom = 8.dp),
+        horizontalArrangement = Arrangement.Center,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(
+            text = "tab5a. made with ",
+            fontSize = 11.5.sp,
+            color = Tab5aTextSecondary.copy(alpha = 0.78f)
+        )
+        Icon(
+            imageVector = Icons.Default.Favorite,
+            contentDescription = "love",
+            tint = PomegranateRuby,
+            modifier = Modifier.size(12.dp)
+        )
+        Text(
+            text = " for home chefs",
+            fontSize = 11.5.sp,
+            color = Tab5aTextSecondary.copy(alpha = 0.78f)
+        )
+    }
+}
+
+@Composable
+internal fun ProfileIdentityCard(
+    displayName: String,
+    handle: String?,
+    role: String,
+    bio: String?,
+    location: String?,
+    profileImageUrl: String?,
+    isVerified: Boolean,
+    postsCount: Long,
+    followersCount: Int,
+    followingCount: Int,
+    ownedKitchen: OwnedKitchenSummaryDto?,
+    showAddPhotoBadge: Boolean,
+    followsYouBadge: Boolean = false,
+    onAvatarClick: (() -> Unit)?,
     onOwnKitchenClick: () -> Unit,
     onFollowersClick: () -> Unit,
     onFollowingClick: () -> Unit,
-    onEditProfileClick: () -> Unit,
-    onShareClick: () -> Unit
+    actions: @Composable RowScope.() -> Unit
 ) {
-    val displayName = profile.name.ifBlank { fallbackName.ifBlank { "Tab5a Foodie" } }
-    val handle = profile.handle?.trim()?.takeIf { it.isNotEmpty() }
-    val ownedKitchen = profile.ownedKitchen
-    val locationText = profile.location?.trim()?.takeIf { it.isNotEmpty() }
-    val bioText = profile.bio?.trim()?.takeIf { it.isNotEmpty() }
+    val cleanHandle = handle?.trim()?.takeIf { it.isNotEmpty() }
+    val locationText = location?.trim()?.takeIf { it.isNotEmpty() }
+    val bioText = bio?.trim()?.takeIf { it.isNotEmpty() }
+    val hasVendorBadge = ownedKitchen != null || role.equals("VENDOR", ignoreCase = true)
 
     Card(
         colors = CardDefaults.cardColors(containerColor = Tab5aSurface),
@@ -586,13 +855,37 @@ private fun ProfileIdentityCard(
                     verticalAlignment = Alignment.Top,
                     horizontalArrangement = Arrangement.spacedBy(14.dp)
                 ) {
-                    UserAvatar(
-                        name = displayName,
-                        imageUrl = profile.profileImageUrl,
-                        size = 80.dp,
-                        ringPadding = 3.dp,
-                        showVendorBadge = ownedKitchen != null || profile.role.equals("VENDOR", ignoreCase = true)
-                    )
+                    Box(
+                        modifier = Modifier
+                            .size(80.dp)
+                            .then(if (onAvatarClick != null) Modifier.clickable(onClick = onAvatarClick) else Modifier)
+                    ) {
+                        UserAvatar(
+                            name = displayName,
+                            imageUrl = profileImageUrl,
+                            size = 80.dp,
+                            ringPadding = 3.dp,
+                            showVendorBadge = hasVendorBadge
+                        )
+                        if (showAddPhotoBadge) {
+                            Box(
+                                modifier = Modifier
+                                    .align(if (hasVendorBadge) Alignment.BottomStart else Alignment.BottomEnd)
+                                    .size(24.dp)
+                                    .clip(CircleShape)
+                                    .background(PomegranateRuby)
+                                    .border(2.dp, Tab5aSurface, CircleShape),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    painter = painterResource(id = R.drawable.ic_camera_alt),
+                                    contentDescription = "Add profile photo",
+                                    tint = Tab5aSurface,
+                                    modifier = Modifier.size(13.dp)
+                                )
+                            }
+                        }
+                    }
 
                     Column(
                         modifier = Modifier.weight(1f),
@@ -611,7 +904,7 @@ private fun ProfileIdentityCard(
                                 overflow = TextOverflow.Ellipsis,
                                 modifier = Modifier.weight(1f, fill = false)
                             )
-                            if (profile.isVerified) {
+                            if (isVerified) {
                                 Icon(
                                     painter = painterResource(id = R.drawable.ic_verified),
                                     contentDescription = "Verified",
@@ -621,15 +914,36 @@ private fun ProfileIdentityCard(
                             }
                         }
 
-                        if (handle != null) {
-                            Text(
-                                text = "@$handle",
-                                fontSize = 12.5.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                color = PomegranateRuby,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
+                        if (cleanHandle != null || followsYouBadge) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                if (cleanHandle != null) {
+                                    Text(
+                                        text = "@$cleanHandle",
+                                        fontSize = 12.5.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = PomegranateRuby,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                                if (followsYouBadge) {
+                                    Surface(
+                                        color = Tab5aFieldBackground,
+                                        shape = RoundedCornerShape(6.dp)
+                                    ) {
+                                        Text(
+                                            text = "Follows you",
+                                            fontSize = 10.sp,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = Tab5aTextSecondary,
+                                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                        )
+                                    }
+                                }
+                            }
                         }
 
                         if (ownedKitchen != null) {
@@ -688,21 +1002,21 @@ private fun ProfileIdentityCard(
                         horizontalArrangement = Arrangement.SpaceEvenly
                     ) {
                         ProfileStatTile(
-                            value = ProfileFormatters.formatCompactCount(profile.postsCount),
+                            value = ProfileFormatters.formatCompactCount(postsCount),
                             label = "POSTS",
                             showChevron = false,
                             onClick = null,
                             modifier = Modifier.weight(1f)
                         )
                         ProfileStatTile(
-                            value = ProfileFormatters.formatCompactCount(profile.followersCount.toLong()),
+                            value = ProfileFormatters.formatCompactCount(followersCount.toLong()),
                             label = "FOLLOWERS",
                             showChevron = true,
                             onClick = onFollowersClick,
                             modifier = Modifier.weight(1f)
                         )
                         ProfileStatTile(
-                            value = ProfileFormatters.formatCompactCount(profile.followingCount.toLong()),
+                            value = ProfileFormatters.formatCompactCount(followingCount.toLong()),
                             label = "FOLLOWING",
                             showChevron = true,
                             onClick = onFollowingClick,
@@ -711,71 +1025,13 @@ private fun ProfileIdentityCard(
                     }
                 }
 
-                // Action CTAs: Edit Profile + single Share pill
+                // Action CTAs
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Surface(
-                        color = Tab5aFieldBackground,
-                        shape = CircleShape,
-                        modifier = Modifier
-                            .weight(1f)
-                            .height(44.dp)
-                            .clip(CircleShape)
-                            .clickable(onClick = onEditProfileClick)
-                    ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.Center,
-                            modifier = Modifier.padding(horizontal = 16.dp)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.Edit,
-                                contentDescription = null,
-                                tint = Tab5aTextPrimary,
-                                modifier = Modifier.size(17.dp)
-                            )
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text(
-                                text = "Edit Profile",
-                                fontSize = 13.5.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                color = Tab5aTextPrimary
-                            )
-                        }
-                    }
-
-                    Surface(
-                        color = RosewaterWash,
-                        shape = CircleShape,
-                        modifier = Modifier
-                            .height(44.dp)
-                            .clip(CircleShape)
-                            .clickable(onClick = onShareClick)
-                    ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.Center,
-                            modifier = Modifier.padding(horizontal = 18.dp)
-                        ) {
-                            Icon(
-                                painter = painterResource(id = R.drawable.ic_qr_code),
-                                contentDescription = null,
-                                tint = PomegranateRuby,
-                                modifier = Modifier.size(17.dp)
-                            )
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text(
-                                text = "Share",
-                                fontSize = 13.5.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                color = PomegranateRuby
-                            )
-                        }
-                    }
-                }
+                    verticalAlignment = Alignment.CenterVertically,
+                    content = actions
+                )
             }
         }
     }
@@ -901,7 +1157,7 @@ private fun SegmentPill(
 }
 
 @Composable
-private fun ProfileEmptyCard(
+internal fun ProfileEmptyCard(
     iconRes: Int,
     title: String,
     subtitle: String
@@ -950,7 +1206,7 @@ private fun ProfileEmptyCard(
 }
 
 @Composable
-private fun PostsInlineError(
+internal fun PostsInlineError(
     message: String,
     onRetry: () -> Unit
 ) {
@@ -1091,7 +1347,7 @@ private fun ProfileLoadingSkeleton() {
 }
 
 @Composable
-private fun PostCardSkeleton() {
+internal fun PostCardSkeleton() {
     Card(
         colors = CardDefaults.cardColors(containerColor = Tab5aSurface),
         shape = RoundedCornerShape(16.dp),

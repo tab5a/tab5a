@@ -189,7 +189,11 @@ class AdminVendorApplicationService(
         }
 
         neighborhood?.trim()?.takeIf { it.isNotEmpty() }?.let { area ->
-            predicates += cb.equal(cb.lower(root.get("neighborhoodArea")), area.lowercase())
+            val escaped = area.lowercase()
+                .replace("!", "!!")
+                .replace("%", "!%")
+                .replace("_", "!_")
+            predicates += cb.like(cb.lower(root.get("neighborhoodArea")), "%$escaped%", '!')
         }
 
         category?.let {

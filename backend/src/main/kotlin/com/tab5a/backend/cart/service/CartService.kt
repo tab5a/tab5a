@@ -313,7 +313,7 @@ class CartService(
             return approvedApp.kitchenName to approvedApp.neighborhoodArea
         }
         val userName = userRepository.findById(vendorId).map { it.name }.orElse(null)
-        return (userName?.takeIf { it.isNotBlank() } ?: "Home Kitchen") to "Alexandria"
+        return (userName?.takeIf { it.isNotBlank() } ?: "Home Kitchen") to ""
     }
 
     companion object {

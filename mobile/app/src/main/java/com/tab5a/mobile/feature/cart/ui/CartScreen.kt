@@ -389,21 +389,24 @@ private fun CartKitchenHeaderCard(
                                 modifier = Modifier.size(15.dp)
                             )
                         }
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(3.dp)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.LocationOn,
-                                contentDescription = null,
-                                tint = Tab5aTextSecondary,
-                                modifier = Modifier.size(13.dp)
-                            )
-                            Text(
-                                text = "${cart.neighborhoodArea ?: "Alexandria"}, Alexandria",
-                                fontSize = 12.sp,
-                                color = Tab5aTextSecondary
-                            )
+                        val displayArea = cart.neighborhoodArea?.trim().orEmpty()
+                        if (displayArea.isNotEmpty()) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(3.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.LocationOn,
+                                    contentDescription = null,
+                                    tint = Tab5aTextSecondary,
+                                    modifier = Modifier.size(13.dp)
+                                )
+                                Text(
+                                    text = displayArea,
+                                    fontSize = 12.sp,
+                                    color = Tab5aTextSecondary
+                                )
+                            }
                         }
                     }
                 }
@@ -658,7 +661,7 @@ private fun EmptyCartState(
                 color = Tab5aTextPrimary
             )
             Text(
-                text = "Explore homemade Alexandria dishes and add your favorites to get started.",
+                text = "Explore homemade dishes near you and add your favorites to get started.",
                 fontSize = 13.5.sp,
                 color = Tab5aTextSecondary,
                 textAlign = TextAlign.Center

@@ -360,7 +360,9 @@ if (-not (Test-Path -LiteralPath $MvnwCmd)) {
     exit 1
 }
 
-$mavenArgs = if ($Clean) { @('clean', 'spring-boot:run') } else { @('spring-boot:run') }
+# Wrap in @(...) so a single-element result stays an array; otherwise PowerShell unrolls it
+# to a [string], and splatting a string passes each character as a separate argument.
+$mavenArgs = @(if ($Clean) { 'clean', 'spring-boot:run' } else { 'spring-boot:run' })
 Write-Step "Starting Tab5a Spring Boot backend (.\mvnw.cmd $($mavenArgs -join ' '))..."
 Write-Info "Press Ctrl+C to stop the backend."
 

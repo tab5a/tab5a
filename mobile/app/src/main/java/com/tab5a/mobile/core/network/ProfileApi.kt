@@ -1,8 +1,14 @@
 package com.tab5a.mobile.core.network
 
+import okhttp3.MultipartBody
 import retrofit2.http.Body
+import retrofit2.http.DELETE
 import retrofit2.http.GET
+import retrofit2.http.Multipart
 import retrofit2.http.PATCH
+import retrofit2.http.PUT
+import retrofit2.http.Part
+import retrofit2.http.Path
 import retrofit2.http.Query
 
 data class OwnedKitchenSummaryDto(
@@ -40,6 +46,40 @@ data class UserProfileDto(
     val followingCount: Int = 0,
     val ownedKitchen: OwnedKitchenSummaryDto? = null,
     val createdAt: String = ""
+)
+
+data class PublicProfileDto(
+    val id: Long = 0,
+    val name: String = "",
+    val handle: String? = null,
+    val role: String = "CUSTOMER",
+    val bio: String? = null,
+    val location: String? = null,
+    val profileImageUrl: String? = null,
+    val isPrivate: Boolean = false,
+    val isVerified: Boolean = false,
+    val postsCount: Long = 0,
+    val followersCount: Int = 0,
+    val followingCount: Int = 0,
+    val ownedKitchen: OwnedKitchenSummaryDto? = null,
+    val createdAt: String = "",
+    val isMe: Boolean = false,
+    val followStatusByMe: String? = null,
+    val followsMe: Boolean = false,
+    val canViewContent: Boolean = true
+)
+
+data class UpdateProfileRequestDto(
+    val name: String? = null,
+    val handle: String? = null,
+    val bio: String? = null,
+    val location: String? = null
+)
+
+data class HandleAvailabilityDto(
+    val handle: String = "",
+    val available: Boolean = false,
+    val reason: String? = null
 )
 
 data class PostImageDto(
@@ -98,6 +138,25 @@ interface ProfileApi {
     @GET("/api/profiles/me")
     suspend fun getMyProfile(): UserProfileDto
 
+    @PATCH("/api/profiles/me")
+    suspend fun updateMyProfile(
+        @Body request: UpdateProfileRequestDto
+    ): UserProfileDto
+
+    @GET("/api/profiles/handle-availability")
+    suspend fun checkHandleAvailability(
+        @Query("handle") handle: String
+    ): HandleAvailabilityDto
+
+    @Multipart
+    @PUT("/api/profiles/me/avatar")
+    suspend fun uploadAvatar(
+        @Part file: MultipartBody.Part
+    ): UserProfileDto
+
+    @DELETE("/api/profiles/me/avatar")
+    suspend fun removeAvatar(): UserProfileDto
+
     @GET("/api/profiles/me/posts")
     suspend fun getMyPosts(
         @Query("page") page: Int = 0,
@@ -114,4 +173,16 @@ interface ProfileApi {
     suspend fun updatePrivacy(
         @Body request: UpdateProfilePrivacyRequestDto
     ): UserProfileDto
+
+    @GET("/api/profiles/{userId}")
+    suspend fun getPublicProfile(
+        @Path("userId") userId: Long
+    ): PublicProfileDto
+
+    @GET("/api/profiles/{userId}/posts")
+    suspend fun getUserPosts(
+        @Path("userId") userId: Long,
+        @Query("page") page: Int = 0,
+        @Query("size") size: Int = 10
+    ): PostsPageResponseDto
 }

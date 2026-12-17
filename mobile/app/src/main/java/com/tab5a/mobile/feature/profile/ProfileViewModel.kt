@@ -40,7 +40,9 @@ data class ProfileUiState(
     val savedPostsLoaded: Boolean = false,
     val savedPostsError: String? = null,
     val isUpdatingPrivacy: Boolean = false,
-    val privacyError: String? = null
+    val privacyError: String? = null,
+    val isUploadingAvatar: Boolean = false,
+    val avatarError: String? = null
 )
 
 class ProfileViewModel(
@@ -193,6 +195,82 @@ class ProfileViewModel(
 
     fun clearPrivacyError() {
         _uiState.update { it.copy(privacyError = null) }
+    }
+
+    fun clearAvatarError() {
+        _uiState.update { it.copy(avatarError = null) }
+    }
+
+    fun applyUpdatedProfile(updated: UserProfileDto) {
+        _uiState.update { it.copy(profile = updated, profileError = null) }
+    }
+
+    fun refreshProfileSilently() {
+        val token = generation
+        viewModelScope.launch {
+            try {
+                val refreshed = repository.getMyProfile()
+                if (token != generation) return@launch
+                _uiState.update { it.copy(profile = refreshed) }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                // Silent refresh keeps existing UI intact on transient failure
+            }
+        }
+    }
+
+    fun uploadAvatar(
+        bytes: ByteArray,
+        fileName: String,
+        mimeType: String,
+        onSuccess: (UserProfileDto) -> Unit = {}
+    ) {
+        if (_uiState.value.isUploadingAvatar) return
+        val token = generation
+        viewModelScope.launch {
+            _uiState.update { it.copy(isUploadingAvatar = true, avatarError = null) }
+            try {
+                val updated = repository.uploadAvatar(bytes = bytes, fileName = fileName, mimeType = mimeType)
+                if (token != generation) return@launch
+                _uiState.update { it.copy(profile = updated, isUploadingAvatar = false, avatarError = null) }
+                onSuccess(updated)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                if (token != generation) return@launch
+                _uiState.update {
+                    it.copy(
+                        isUploadingAvatar = false,
+                        avatarError = "Couldn't upload your photo. Please try a JPEG or PNG under 5 MB."
+                    )
+                }
+            }
+        }
+    }
+
+    fun removeAvatar(onSuccess: (UserProfileDto) -> Unit = {}) {
+        if (_uiState.value.isUploadingAvatar) return
+        val token = generation
+        viewModelScope.launch {
+            _uiState.update { it.copy(isUploadingAvatar = true, avatarError = null) }
+            try {
+                val updated = repository.removeAvatar()
+                if (token != generation) return@launch
+                _uiState.update { it.copy(profile = updated, isUploadingAvatar = false, avatarError = null) }
+                onSuccess(updated)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                if (token != generation) return@launch
+                _uiState.update {
+                    it.copy(
+                        isUploadingAvatar = false,
+                        avatarError = "Couldn't remove your photo. Please try again."
+                    )
+                }
+            }
+        }
     }
 
     fun reset() {

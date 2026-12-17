@@ -61,4 +61,10 @@ object ApiClient {
 
     val profileApi: ProfileApi =
         retrofit.create(ProfileApi::class.java)
+
+    val followApi: FollowApi =
+        retrofit.create(FollowApi::class.java)
+
+    val vendorEarningsApi: VendorEarningsApi =
+        retrofit.create(VendorEarningsApi::class.java)
 }

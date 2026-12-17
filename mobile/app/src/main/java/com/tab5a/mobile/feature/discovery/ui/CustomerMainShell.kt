@@ -94,7 +94,7 @@ import com.tab5a.mobile.feature.kitchen.KitchenDetailsViewModel
 import com.tab5a.mobile.feature.kitchen.ui.KitchenDetailsScreen
 import com.tab5a.mobile.feature.onboarding.VendorOnboardingViewModel
 import com.tab5a.mobile.feature.profile.ProfileViewModel
-import com.tab5a.mobile.feature.profile.ui.ProfileScreen
+import com.tab5a.mobile.feature.profile.ui.ProfileFlow
 import com.tab5a.mobile.ui.theme.HarissaRed
 import com.tab5a.mobile.ui.theme.RosewaterWash
 import com.tab5a.mobile.ui.theme.Tab5aBackground
@@ -153,6 +153,7 @@ fun CustomerMainShell(
     }
     var openVendorSettings by rememberSaveable { mutableStateOf(false) }
     var showProfileSettingsSheet by rememberSaveable { mutableStateOf(false) }
+    var isProfileSubRouteOpen by rememberSaveable { mutableStateOf(false) }
     // Kitchen page opened from Home (KIT-01); null shows the Home list.
     var openKitchenId by rememberSaveable { mutableStateOf<Long?>(null) }
     // Checkout flow state
@@ -360,7 +361,9 @@ fun CustomerMainShell(
         Scaffold(
             containerColor = Tab5aBackground,
             topBar = {
-                if (!(checkoutStep == CheckoutStep.NONE && selectedTab == MainShellTab.MY_KITCHEN)) {
+                val hideTopBar = (checkoutStep == CheckoutStep.NONE && selectedTab == MainShellTab.MY_KITCHEN) ||
+                    (checkoutStep == CheckoutStep.NONE && selectedTab == MainShellTab.PROFILE && isProfileSubRouteOpen)
+                if (!hideTopBar) {
                     CustomerShellTopBar(
                         selectedTab = selectedTab,
                         isVendor = isVendor,
@@ -371,7 +374,6 @@ fun CustomerMainShell(
                         profileLocation = profileUiState.profile?.location.orEmpty(),
                         cartItemCount = effectiveCartItemCount,
                         onOpenCartClick = { if (!isVendor) checkoutStep = CheckoutStep.CART },
-                        onOpenProfileSettings = { showProfileSettingsSheet = true },
                         onLocationClick = {
                             Toast.makeText(context, "Delivery location picker is coming soon.", Toast.LENGTH_SHORT).show()
                         },
@@ -689,13 +691,14 @@ fun CustomerMainShell(
                                 val fallbackName = authUiState.userName.ifBlank {
                                     authUiState.userEmail.substringBefore("@").ifBlank { "Tab5a Foodie" }
                                 }
-                                ProfileScreen(
+                                ProfileFlow(
                                     profileViewModel = profileViewModel,
                                     isVendor = isVendor,
                                     fallbackName = fallbackName,
                                     authWarningMessage = authUiState.warningMessage,
                                     onboardingViewModel = if (isVendor) null else onboardingViewModel,
                                     showSettingsSheet = showProfileSettingsSheet,
+                                    onOpenSettingsSheet = { showProfileSettingsSheet = true },
                                     onDismissSettingsSheet = { showProfileSettingsSheet = false },
                                     onBecomeVendorClick = onBecomeVendorClick,
                                     onEnterVendorMode = onEnterVendorMode,
@@ -719,7 +722,8 @@ fun CustomerMainShell(
                                         showProfileSettingsSheet = false
                                         authViewModel.logout()
                                         onLogout()
-                                    }
+                                    },
+                                    onSubRouteChanged = { isProfileSubRouteOpen = it }
                                 )
                             }
                         }
@@ -742,7 +746,6 @@ private fun CustomerShellTopBar(
     profileLocation: String,
     cartItemCount: Int,
     onOpenCartClick: () -> Unit,
-    onOpenProfileSettings: () -> Unit,
     onLocationClick: () -> Unit,
     onNotificationsClick: () -> Unit,
     onBack: () -> Unit
@@ -1007,7 +1010,7 @@ private fun CustomerShellTopBar(
                 }
             }
 
-            // Profile tab — Stitch header with Settings gear replacing duplicate avatar
+            // Profile tab — Settings gear lives in ProfileScreen's header row beside Share
             selectedTab == MainShellTab.PROFILE -> {
                 Row(
                     modifier = Modifier
@@ -1062,7 +1065,7 @@ private fun CustomerShellTopBar(
                                 maxLines = 1
                             )
                             Text(
-                                text = profileLocation.ifBlank { "Alexandria, Egypt" },
+                                text = profileLocation.ifBlank { "Set delivery location" },
                                 fontSize = 12.sp,
                                 lineHeight = 15.sp,
                                 fontWeight = FontWeight.SemiBold,
@@ -1084,14 +1087,6 @@ private fun CustomerShellTopBar(
                             Icon(
                                 imageVector = Icons.Default.Notifications,
                                 contentDescription = "Notifications",
-                                tint = Tab5aTextPrimary,
-                                modifier = Modifier.size(22.dp)
-                            )
-                        }
-                        IconButton(onClick = onOpenProfileSettings) {
-                            Icon(
-                                imageVector = Icons.Default.Settings,
-                                contentDescription = "Settings",
                                 tint = Tab5aTextPrimary,
                                 modifier = Modifier.size(22.dp)
                             )
@@ -1186,7 +1181,7 @@ private fun CommunityPlaceholderScreen() {
                 color = Tab5aTextPrimary
             )
             Text(
-                text = "Follow your favorite Alexandria home kitchens and explore updates here soon.",
+                text = "Follow your favorite home kitchens and explore updates here soon.",
                 fontSize = 13.5.sp,
                 color = Tab5aTextSecondary
             )

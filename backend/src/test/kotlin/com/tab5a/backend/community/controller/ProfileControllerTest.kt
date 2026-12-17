@@ -2,9 +2,13 @@ package com.tab5a.backend.community.controller
 
 import com.google.firebase.auth.FirebaseAuth
 import com.tab5a.backend.common.GlobalExceptionHandler
+import com.tab5a.backend.community.dto.HandleAvailabilityResponse
 import com.tab5a.backend.community.dto.OwnedKitchenSummaryDto
 import com.tab5a.backend.community.dto.PostsPageResponse
+import com.tab5a.backend.community.dto.PublicProfileResponse
+import com.tab5a.backend.community.dto.UpdateProfileRequest
 import com.tab5a.backend.community.dto.UserProfileResponse
+import com.tab5a.backend.community.exception.CommunityException
 import com.tab5a.backend.community.service.ProfileService
 import com.tab5a.backend.identity.model.Role
 import com.tab5a.backend.identity.repository.UserRepository
@@ -16,12 +20,16 @@ import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest
 import org.springframework.boot.test.mock.mockito.MockBean
 import org.springframework.context.annotation.Import
+import org.springframework.http.HttpStatus
 import org.springframework.http.MediaType
+import org.springframework.mock.web.MockMultipartFile
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken
 import org.springframework.security.core.authority.SimpleGrantedAuthority
 import org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.authentication
 import org.springframework.test.web.servlet.MockMvc
+import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get
+import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.status
@@ -138,5 +146,73 @@ class ProfileControllerTest {
         )
             .andExpect(status().isOk)
             .andExpect(jsonPath("$.isPrivate").value(true))
+    }
+
+    @Test
+    fun `PATCH api profiles me updates profile and rejects bio over 160 chars`() {
+        val req = UpdateProfileRequest(name = "Salma M.", bio = "Baker")
+        `when`(profileService.updateProfile(1L, req)).thenReturn(sampleProfile(Role.CUSTOMER).copy(name = "Salma M."))
+
+        mockMvc.perform(
+            patch("/api/profiles/me")
+                .with(authentication(authAs(1L, Role.CUSTOMER)))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""{"name":"Salma M.","bio":"Baker"}""")
+        )
+            .andExpect(status().isOk)
+            .andExpect(jsonPath("$.name").value("Salma M."))
+
+        val longBio = "a".repeat(161)
+        mockMvc.perform(
+            patch("/api/profiles/me")
+                .with(authentication(authAs(1L, Role.CUSTOMER)))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""{"bio":"$longBio"}""")
+        )
+            .andExpect(status().isBadRequest)
+            .andExpect(jsonPath("$.fieldErrors.bio").exists())
+    }
+
+    @Test
+    fun `GET handle-availability avatar upload remove and public profile routes work`() {
+        `when`(profileService.checkHandleAvailability(1L, "salma"))
+            .thenReturn(HandleAvailabilityResponse("salma", true, null))
+
+        mockMvc.perform(get("/api/profiles/handle-availability?handle=salma").with(authentication(authAs(1L, Role.CUSTOMER))))
+            .andExpect(status().isOk)
+            .andExpect(jsonPath("$.available").value(true))
+
+        val file = MockMultipartFile("file", "avatar.jpg", "image/jpeg", byteArrayOf(1, 2, 3))
+        `when`(profileService.updateAvatar(1L, file))
+            .thenReturn(sampleProfile(Role.CUSTOMER).copy(profileImageUrl = "https://cdn/a.jpg"))
+        mockMvc.perform(
+            multipart("/api/profiles/me/avatar").file(file).with {
+                it.method = "PUT"
+                it
+            }.with(authentication(authAs(1L, Role.CUSTOMER)))
+        )
+            .andExpect(status().isOk)
+            .andExpect(jsonPath("$.profileImageUrl").value("https://cdn/a.jpg"))
+
+        `when`(profileService.removeAvatar(1L)).thenReturn(sampleProfile(Role.CUSTOMER))
+        mockMvc.perform(delete("/api/profiles/me/avatar").with(authentication(authAs(1L, Role.CUSTOMER))))
+            .andExpect(status().isOk)
+
+        val pub = PublicProfileResponse(
+            id = 2L, name = "Omar", handle = "omar", role = Role.CUSTOMER, bio = null, location = "Cairo",
+            profileImageUrl = null, isPrivate = true, isVerified = false, postsCount = 1, followersCount = 5,
+            followingCount = 2, ownedKitchen = null, createdAt = Instant.parse("2026-12-01T10:00:00Z"),
+            isMe = false, followStatusByMe = null, followsMe = false, canViewContent = false
+        )
+        `when`(profileService.getPublicProfile(1L, 2L)).thenReturn(pub)
+        mockMvc.perform(get("/api/profiles/2").with(authentication(authAs(1L, Role.CUSTOMER))))
+            .andExpect(status().isOk)
+            .andExpect(jsonPath("$.canViewContent").value(false))
+
+        `when`(profileService.getUserPosts(1L, 2L, 0, 10))
+            .thenThrow(CommunityException(HttpStatus.FORBIDDEN, "PROFILE_PRIVATE", "This account is private"))
+        mockMvc.perform(get("/api/profiles/2/posts").with(authentication(authAs(1L, Role.CUSTOMER))))
+            .andExpect(status().isForbidden)
+            .andExpect(jsonPath("$.code").value("PROFILE_PRIVATE"))
     }
 }

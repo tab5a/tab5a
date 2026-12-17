@@ -193,7 +193,7 @@ fun RoleHomeScreen(
                                     modifier = Modifier.size(14.dp)
                                 )
                                 Text(
-                                    text = "Alexandria, Egypt",
+                                    text = "Egypt",
                                     fontSize = 12.sp,
                                     color = Tab5aTextSecondary
                                 )
@@ -270,7 +270,7 @@ fun RoleHomeScreen(
 
                         Text(
                             text = if (latestApp == null) {
-                                "Share your homemade Egyptian dishes with Alexandria neighbors and keep 88% of your earnings."
+                                "Share your homemade Egyptian dishes with neighbors across Egypt and keep 88% of your earnings."
                             } else {
                                 "Tap to view your application status, review timeline, or manage your submission."
                             },

@@ -238,7 +238,7 @@ class AdminVendorApplicationServiceTest {
         every { root.get<String>("kitchenName") } returns stringPath
         every { cb.lower(stringPath) } returns lowerExpr
         every { cb.equal(statusPath, VendorApplicationStatus.PENDING) } returns predicate
-        every { cb.equal(lowerExpr, "smouha") } returns predicate
+        every { cb.like(lowerExpr, "%smouha%", '!') } returns predicate
         every { cb.equal(categoryPath, CulinaryCategory.CLOUD_KITCHEN) } returns predicate
         every { cb.like(lowerExpr, "%tagine%") } returns predicate
         every { cb.or(predicate, predicate) } returns predicate
@@ -248,7 +248,7 @@ class AdminVendorApplicationServiceTest {
 
         assertNotNull(built)
         verify(exactly = 1) { cb.equal(statusPath, VendorApplicationStatus.PENDING) }
-        verify(exactly = 1) { cb.equal(lowerExpr, "smouha") }
+        verify(exactly = 1) { cb.like(lowerExpr, "%smouha%", '!') }
         verify(exactly = 1) { cb.equal(categoryPath, CulinaryCategory.CLOUD_KITCHEN) }
         verify(exactly = 2) { cb.like(lowerExpr, "%tagine%") }
     }

@@ -34,6 +34,9 @@ firebase:
 app:
   admin:
     seed-email: ${INITIAL_ADMIN_EMAIL:}
+  community:
+    seed-follows: ${SEED_FOLLOWS:false}
+    seed-follows-target-email: ${SEED_FOLLOWS_TARGET_EMAIL:}
 
 paymob:
   base-url: ${PAYMOB_BASE_URL:https://accept.paymob.com}

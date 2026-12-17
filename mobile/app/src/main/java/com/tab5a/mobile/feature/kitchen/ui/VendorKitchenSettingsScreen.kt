@@ -520,9 +520,9 @@ private fun VendorKitchenSettingsScreenPreview() {
             settings = VendorKitchenSettingsDto(
                 id = 1L,
                 name = "Mama's Homemade Kitchen",
-                bio = "Authentic Alexandrian dishes prepared fresh daily.",
+                bio = "Authentic Egyptian dishes prepared fresh daily.",
                 phoneNumber = "01012345678",
-                neighborhoodArea = "Sidi Gaber",
+                neighborhoodArea = "Maadi, Cairo",
                 latitude = 31.2156,
                 longitude = 29.9553,
                 baseDeliveryFee = 15.0,

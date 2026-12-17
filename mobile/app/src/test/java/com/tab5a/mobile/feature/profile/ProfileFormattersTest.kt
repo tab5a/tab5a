@@ -1,6 +1,7 @@
 package com.tab5a.mobile.feature.profile
 
 import com.tab5a.mobile.core.network.OwnedKitchenSummaryDto
+import com.tab5a.mobile.core.network.PublicProfileDto
 import com.tab5a.mobile.core.network.UserProfileDto
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -69,22 +70,38 @@ class ProfileFormattersTest {
     }
 
     @Test
-    fun `buildShareProfileText includes handle and owned kitchen when present`() {
+    fun `buildShareProfileText includes handle kitchen bio location and tagline`() {
         val vendorProfile = UserProfileDto(
             id = 7L,
             name = "Salma",
             handle = "salma_eats",
+            bio = "Home baker\nSecond line ignored",
+            location = "Maadi, Cairo",
             ownedKitchen = OwnedKitchenSummaryDto(id = 3L, name = "Salma's Oven")
         )
         assertEquals(
-            "Check out Salma (@salma_eats) — Owner of Salma's Oven on Tab5a!\ntab5a://profile/7",
+            "Salma (@salma_eats) · Salma's Oven on tab5a\nHome baker\nMaadi, Cairo\ntab5a://profile/7\ntab5a. made with love for home chefs",
             ProfileFormatters.buildShareProfileText(vendorProfile)
         )
 
         val customerProfile = UserProfileDto(id = 8L, name = "Omar")
         assertEquals(
-            "Check out Omar on Tab5a!\ntab5a://profile/8",
+            "Omar on tab5a\ntab5a://profile/8\ntab5a. made with love for home chefs",
             ProfileFormatters.buildShareProfileText(customerProfile)
         )
+
+        val publicProfile = PublicProfileDto(id = 9L, name = "Nada", handle = "nada_k", location = "Giza")
+        assertEquals(
+            "Nada (@nada_k) on tab5a\nGiza\ntab5a://profile/9\ntab5a. made with love for home chefs",
+            ProfileFormatters.buildShareProfileText(publicProfile)
+        )
+    }
+
+    @Test
+    fun `formatEgp and formatMonthYear format earnings summary values`() {
+        assertEquals("EGP 12,450", ProfileFormatters.formatEgp(12450.0))
+        assertEquals("EGP 420.50", ProfileFormatters.formatEgp(420.5))
+        assertEquals("Oct 2026", ProfileFormatters.formatMonthYear("2026-10-15T10:00:00Z", ZoneOffset.UTC))
+        assertEquals("—", ProfileFormatters.formatMonthYear(null, ZoneOffset.UTC))
     }
 }

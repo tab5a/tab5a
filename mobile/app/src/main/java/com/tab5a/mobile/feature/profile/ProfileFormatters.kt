@@ -1,6 +1,9 @@
 package com.tab5a.mobile.feature.profile
 
+import android.content.Intent
+import com.tab5a.mobile.core.network.PublicProfileDto
 import com.tab5a.mobile.core.network.UserProfileDto
+import java.text.NumberFormat
 import java.time.Duration
 import java.time.Instant
 import java.time.ZoneId
@@ -9,6 +12,8 @@ import java.time.format.DateTimeFormatter
 import java.util.Locale
 
 object ProfileFormatters {
+
+    const val BRAND_TAGLINE = "tab5a. made with love for home chefs"
 
     fun formatCompactCount(count: Long): String {
         if (count <= 0L) return "0"
@@ -55,6 +60,27 @@ object ProfileFormatters {
         }
     }
 
+    fun formatMonthYear(
+        isoTimestamp: String?,
+        zoneId: ZoneId = ZoneId.of("Africa/Cairo")
+    ): String {
+        val trimmed = isoTimestamp?.trim().orEmpty()
+        if (trimmed.isEmpty()) return "—"
+        val parsed = runCatching { Instant.parse(trimmed) }.getOrNull() ?: return "—"
+        return DateTimeFormatter.ofPattern("MMM yyyy", Locale.US)
+            .withZone(zoneId)
+            .format(parsed)
+    }
+
+    fun formatEgp(amount: Double, currency: String = "EGP"): String {
+        val formatter = NumberFormat.getNumberInstance(Locale.US).apply {
+            val isWhole = amount % 1.0 == 0.0
+            minimumFractionDigits = if (isWhole) 0 else 2
+            maximumFractionDigits = 2
+        }
+        return "$currency ${formatter.format(amount)}"
+    }
+
     fun categoryLabel(category: String): String = when (category.trim().uppercase(Locale.US)) {
         "RECIPES" -> "Recipe"
         "KITCHEN_HACKS" -> "Kitchen Hack"
@@ -85,12 +111,78 @@ object ProfileFormatters {
         return null to cleanCaption
     }
 
-    fun buildShareProfileText(profile: UserProfileDto): String {
-        val handlePart = profile.handle?.trim()?.takeIf { it.isNotEmpty() }?.let { " (@$it)" }.orEmpty()
-        val kitchenPart = profile.ownedKitchen?.name?.trim()?.takeIf { it.isNotEmpty() }
-            ?.let { " — Owner of $it" }
+    fun buildShareProfileText(profile: UserProfileDto): String = buildShareProfileText(
+        id = profile.id,
+        name = profile.name,
+        handle = profile.handle,
+        bio = profile.bio,
+        location = profile.location,
+        kitchenName = profile.ownedKitchen?.name
+    )
+
+    fun buildShareProfileText(profile: PublicProfileDto): String = buildShareProfileText(
+        id = profile.id,
+        name = profile.name,
+        handle = profile.handle,
+        bio = profile.bio,
+        location = profile.location,
+        kitchenName = profile.ownedKitchen?.name
+    )
+
+    fun buildShareProfileText(
+        id: Long,
+        name: String,
+        handle: String?,
+        bio: String?,
+        location: String?,
+        kitchenName: String?
+    ): String {
+        val displayName = name.trim().ifEmpty { "a tab5a member" }
+        val handlePart = handle?.trim()?.removePrefix("@")?.takeIf { it.isNotEmpty() }
+            ?.let { " (@$it)" }
             .orEmpty()
-        val name = profile.name.ifBlank { "a Tab5a member" }
-        return "Check out $name$handlePart$kitchenPart on Tab5a!\ntab5a://profile/${profile.id}"
+        val kitchenPart = kitchenName?.trim()?.takeIf { it.isNotEmpty() }
+            ?.let { " · $it" }
+            .orEmpty()
+
+        return buildString {
+            append("$displayName$handlePart$kitchenPart on tab5a")
+            val firstBioLine = bio?.lineSequence()?.map { it.trim() }?.firstOrNull { it.isNotEmpty() }
+            if (firstBioLine != null) {
+                append('\n')
+                append(firstBioLine)
+            }
+            val cleanLocation = location?.trim()?.takeIf { it.isNotEmpty() }
+            if (cleanLocation != null) {
+                append('\n')
+                append(cleanLocation)
+            }
+            append('\n')
+            append("tab5a://profile/$id")
+            append('\n')
+            append(BRAND_TAGLINE)
+        }
+    }
+
+    fun buildShareProfileIntent(profile: UserProfileDto): Intent =
+        buildShareIntent(
+            displayName = profile.name.trim().ifEmpty { "tab5a member" },
+            text = buildShareProfileText(profile)
+        )
+
+    fun buildShareProfileIntent(profile: PublicProfileDto): Intent =
+        buildShareIntent(
+            displayName = profile.name.trim().ifEmpty { "tab5a member" },
+            text = buildShareProfileText(profile)
+        )
+
+    private fun buildShareIntent(displayName: String, text: String): Intent {
+        val sendIntent = Intent(Intent.ACTION_SEND).apply {
+            type = "text/plain"
+            putExtra(Intent.EXTRA_SUBJECT, "$displayName on tab5a")
+            putExtra(Intent.EXTRA_TITLE, "Share $displayName's profile")
+            putExtra(Intent.EXTRA_TEXT, text)
+        }
+        return Intent.createChooser(sendIntent, "Share profile")
     }
 }

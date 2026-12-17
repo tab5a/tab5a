@@ -2,11 +2,15 @@ package com.tab5a.backend.community.service
 
 import com.tab5a.backend.community.dto.AuthorSummaryDto
 import com.tab5a.backend.community.dto.OwnedKitchenSummaryDto
+import com.tab5a.backend.community.dto.UpdateProfileRequest
 import com.tab5a.backend.community.exception.CommunityException
+import com.tab5a.backend.community.model.FollowStatus
 import com.tab5a.backend.community.model.Post
 import com.tab5a.backend.community.model.PostCategory
 import com.tab5a.backend.community.model.PostImage
 import com.tab5a.backend.community.model.PostMention
+import com.tab5a.backend.community.model.UserFollow
+import com.tab5a.backend.community.repository.FollowGraphRepository
 import com.tab5a.backend.community.repository.PostBookmarkRepository
 import com.tab5a.backend.community.repository.PostImageRepository
 import com.tab5a.backend.community.repository.PostLikeRepository
@@ -15,21 +19,32 @@ import com.tab5a.backend.community.repository.PostRepository
 import com.tab5a.backend.identity.model.Role
 import com.tab5a.backend.identity.model.User
 import com.tab5a.backend.identity.repository.UserRepository
+import com.tab5a.backend.image.model.ProcessedImage
+import com.tab5a.backend.image.service.ImageProcessingService
 import com.tab5a.backend.image.service.ImageStorageService
+import com.tab5a.backend.image.service.ImageValidationService
+import com.tab5a.backend.image.service.ValidatedImage
 import io.mockk.every
+import io.mockk.just
 import io.mockk.mockk
+import io.mockk.runs
 import io.mockk.slot
 import io.mockk.verify
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
+import org.springframework.dao.DataIntegrityViolationException
 import org.springframework.data.domain.PageImpl
 import org.springframework.data.domain.PageRequest
 import org.springframework.data.domain.Pageable
 import org.springframework.http.HttpStatus
+import org.springframework.mock.web.MockMultipartFile
+import org.springframework.transaction.support.TransactionSynchronization
+import org.springframework.transaction.support.TransactionSynchronizationManager
 import java.time.Instant
 import java.util.Optional
 
@@ -43,6 +58,9 @@ class ProfileServiceTest {
     private lateinit var postBookmarkRepository: PostBookmarkRepository
     private lateinit var authorSummaryResolver: AuthorSummaryResolver
     private lateinit var imageStorageService: ImageStorageService
+    private lateinit var imageValidationService: ImageValidationService
+    private lateinit var imageProcessingService: ImageProcessingService
+    private lateinit var followGraphRepository: FollowGraphRepository
     private lateinit var profileService: ProfileService
 
     @BeforeEach
@@ -55,9 +73,13 @@ class ProfileServiceTest {
         postBookmarkRepository = mockk()
         authorSummaryResolver = mockk()
         imageStorageService = mockk()
+        imageValidationService = mockk()
+        imageProcessingService = mockk()
+        followGraphRepository = mockk()
         every { imageStorageService.resolveUrl(any()) } answers {
             firstArg<String?>()?.let { "https://cdn.tab5a/$it" }
         }
+        every { imageStorageService.deleteImagesSafely(*anyVararg()) } just runs
         profileService = ProfileService(
             userRepository,
             postRepository,
@@ -66,7 +88,10 @@ class ProfileServiceTest {
             postLikeRepository,
             postBookmarkRepository,
             authorSummaryResolver,
-            imageStorageService
+            imageStorageService,
+            imageValidationService,
+            imageProcessingService,
+            followGraphRepository
         )
     }
 
@@ -237,5 +262,155 @@ class ProfileServiceTest {
         assertTrue(updated.isPrivate)
         assertTrue(user.isPrivate)
         verify(exactly = 1) { userRepository.save(user) }
+    }
+
+    @Test
+    fun `updateProfile normalizes handle trims fields and clears blank bio and location`() {
+        val user = activeUser()
+        every { userRepository.findById(1L) } returns Optional.of(user)
+        every { userRepository.existsByHandleAndIdNot("new_salma", 1L) } returns false
+        every { userRepository.saveAndFlush(user) } returns user
+        every { postRepository.countByAuthorIdAndDeletedAtIsNull(1L) } returns 0L
+        every { postBookmarkRepository.countVisibleByUserId(1L) } returns 0L
+        every { authorSummaryResolver.resolveOwnedKitchen(user) } returns null
+
+        val updated = profileService.updateProfile(
+            1L,
+            UpdateProfileRequest(
+                name = "  Salma M.  ",
+                handle = " @New_Salma ",
+                bio = "   ",
+                location = ""
+            )
+        )
+
+        assertEquals("Salma M.", updated.name)
+        assertEquals("new_salma", updated.handle)
+        assertNull(updated.bio)
+        assertNull(updated.location)
+    }
+
+    @Test
+    fun `updateProfile rejects whitespace name reserved handle and conflict`() {
+        val user = activeUser()
+        every { userRepository.findById(1L) } returns Optional.of(user)
+
+        val badName = assertThrows(CommunityException::class.java) {
+            profileService.updateProfile(1L, UpdateProfileRequest(name = "   "))
+        }
+        assertEquals(HttpStatus.BAD_REQUEST, badName.status)
+        assertEquals("PROFILE_INVALID_NAME", badName.code)
+
+        val reserved = assertThrows(CommunityException::class.java) {
+            profileService.updateProfile(1L, UpdateProfileRequest(handle = "admin"))
+        }
+        assertEquals(HttpStatus.BAD_REQUEST, reserved.status)
+        assertEquals("PROFILE_HANDLE_RESERVED", reserved.code)
+
+        every { userRepository.existsByHandleAndIdNot("taken_user", 1L) } returns true
+        val taken = assertThrows(CommunityException::class.java) {
+            profileService.updateProfile(1L, UpdateProfileRequest(handle = "taken_user"))
+        }
+        assertEquals(HttpStatus.CONFLICT, taken.status)
+        assertEquals("PROFILE_HANDLE_TAKEN", taken.code)
+
+        every { userRepository.existsByHandleAndIdNot("race_user", 1L) } returns false
+        every { userRepository.saveAndFlush(user) } throws DataIntegrityViolationException("uq_users_handle")
+        val race = assertThrows(CommunityException::class.java) {
+            profileService.updateProfile(1L, UpdateProfileRequest(handle = "race_user"))
+        }
+        assertEquals(HttpStatus.CONFLICT, race.status)
+        assertEquals("PROFILE_HANDLE_TAKEN", race.code)
+    }
+
+    @Test
+    fun `checkHandleAvailability reports syntax reserved taken and available`() {
+        assertFalse(profileService.checkHandleAvailability(1L, ".bad").available)
+        assertFalse(profileService.checkHandleAvailability(1L, "tab5a").available)
+        every { userRepository.existsByHandleAndIdNot("taken", 1L) } returns true
+        assertFalse(profileService.checkHandleAvailability(1L, "taken").available)
+        every { userRepository.existsByHandleAndIdNot("fresh_1", 1L) } returns false
+        val ok = profileService.checkHandleAvailability(1L, "@Fresh_1")
+        assertTrue(ok.available)
+        assertEquals("fresh_1", ok.handle)
+    }
+
+    @Test
+    fun `updateAvatar deletes old key only after commit and deletes new key on rollback`() {
+        val user = activeUser()
+        val file = MockMultipartFile("file", "a.jpg", "image/jpeg", byteArrayOf(1, 2, 3))
+        val processed = ProcessedImage(byteArrayOf(4), byteArrayOf(5))
+        every { userRepository.findById(1L) } returns Optional.of(user)
+        every { imageValidationService.validate(file) } returns ValidatedImage(byteArrayOf(1), "image/jpeg", 500, 500)
+        every { imageProcessingService.processAvatar(any()) } returns processed
+        every { imageStorageService.uploadProfileImage(1L, processed) } returns "profile-images/1/new.jpg"
+        every { userRepository.save(user) } returns user
+        every { postRepository.countByAuthorIdAndDeletedAtIsNull(1L) } returns 0L
+        every { postBookmarkRepository.countVisibleByUserId(1L) } returns 0L
+        every { authorSummaryResolver.resolveOwnedKitchen(user) } returns null
+
+        TransactionSynchronizationManager.initSynchronization()
+        try {
+            val response = profileService.updateAvatar(1L, file)
+            assertEquals("https://cdn.tab5a/profile-images/1/new.jpg", response.profileImageUrl)
+            verify(exactly = 0) { imageStorageService.deleteImagesSafely(any()) }
+            val syncs = TransactionSynchronizationManager.getSynchronizations()
+            syncs.forEach { it.afterCommit() }
+            syncs.forEach { it.afterCompletion(TransactionSynchronization.STATUS_COMMITTED) }
+            verify(exactly = 1) { imageStorageService.deleteImagesSafely("avatars/1.jpg") }
+            verify(exactly = 0) { imageStorageService.deleteImagesSafely("profile-images/1/new.jpg") }
+        } finally {
+            TransactionSynchronizationManager.clearSynchronization()
+        }
+
+        val rollbackUser = activeUser(id = 2L)
+        every { userRepository.findById(2L) } returns Optional.of(rollbackUser)
+        every { imageStorageService.uploadProfileImage(2L, processed) } returns "profile-images/2/rb.jpg"
+        every { userRepository.save(rollbackUser) } throws RuntimeException("DB fail")
+
+        assertThrows(RuntimeException::class.java) {
+            profileService.updateAvatar(2L, file)
+        }
+        verify(exactly = 1) { imageStorageService.deleteImagesSafely("profile-images/2/rb.jpg") }
+    }
+
+    @Test
+    fun `removeAvatar clears key and deletes previous object`() {
+        val user = activeUser()
+        every { userRepository.findById(1L) } returns Optional.of(user)
+        every { userRepository.save(user) } returns user
+        every { postRepository.countByAuthorIdAndDeletedAtIsNull(1L) } returns 0L
+        every { postBookmarkRepository.countVisibleByUserId(1L) } returns 0L
+        every { authorSummaryResolver.resolveOwnedKitchen(user) } returns null
+
+        val response = profileService.removeAvatar(1L)
+        assertNull(response.profileImageUrl)
+        assertNull(user.profileImageKey)
+        verify(exactly = 1) { imageStorageService.deleteImagesSafely("avatars/1.jpg") }
+    }
+
+    @Test
+    fun `getPublicProfile and getUserPosts enforce private visibility`() {
+        val privateOwner = activeUser(id = 2L, isPrivate = true)
+        every { userRepository.findById(2L) } returns Optional.of(privateOwner)
+        every { followGraphRepository.findByFollowerIdAndFollowingId(1L, 2L) } returns UserFollow(
+            followerId = 1L, followingId = 2L, status = FollowStatus.PENDING
+        )
+        every { followGraphRepository.existsByFollowerIdAndFollowingIdAndStatus(2L, 1L, FollowStatus.ACCEPTED) } returns true
+        every { postRepository.countByAuthorIdAndDeletedAtIsNull(2L) } returns 3L
+        every { authorSummaryResolver.resolveOwnedKitchen(privateOwner) } returns null
+
+        val pub = profileService.getPublicProfile(viewerId = 1L, targetUserId = 2L)
+        assertFalse(pub.isMe)
+        assertEquals("PENDING", pub.followStatusByMe)
+        assertTrue(pub.followsMe)
+        assertFalse(pub.canViewContent)
+
+        every { followGraphRepository.existsByFollowerIdAndFollowingIdAndStatus(1L, 2L, FollowStatus.ACCEPTED) } returns false
+        val ex = assertThrows(CommunityException::class.java) {
+            profileService.getUserPosts(viewerId = 1L, targetUserId = 2L)
+        }
+        assertEquals(HttpStatus.FORBIDDEN, ex.status)
+        assertEquals("PROFILE_PRIVATE", ex.code)
     }
 }

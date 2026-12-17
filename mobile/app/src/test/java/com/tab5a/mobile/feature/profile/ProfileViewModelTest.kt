@@ -185,4 +185,30 @@ class ProfileViewModelTest {
         viewModel.reset()
         assertEquals(ProfileUiState(), viewModel.uiState.value)
     }
+
+    @Test
+    fun `uploadAvatar and removeAvatar update profile and expose errors`() = runTest {
+        val withAvatar = sampleProfile().copy(profileImageUrl = "https://cdn/a.jpg")
+        val withoutAvatar = sampleProfile().copy(profileImageUrl = null)
+        coEvery { repository.uploadAvatar(any(), "a.jpg", "image/jpeg") } returns withAvatar
+        coEvery { repository.removeAvatar() } returns withoutAvatar
+
+        var uploaded = false
+        viewModel.uploadAvatar(byteArrayOf(1, 2), "a.jpg", "image/jpeg") { uploaded = true }
+        advanceUntilIdle()
+        assertTrue(uploaded)
+        assertEquals("https://cdn/a.jpg", viewModel.uiState.value.profile?.profileImageUrl)
+        assertFalse(viewModel.uiState.value.isUploadingAvatar)
+        assertNull(viewModel.uiState.value.avatarError)
+
+        viewModel.removeAvatar()
+        advanceUntilIdle()
+        assertNull(viewModel.uiState.value.profile?.profileImageUrl)
+
+        coEvery { repository.uploadAvatar(any(), "bad.jpg", "image/jpeg") } throws RuntimeException("fail")
+        viewModel.uploadAvatar(byteArrayOf(1), "bad.jpg", "image/jpeg")
+        advanceUntilIdle()
+        assertNotNull(viewModel.uiState.value.avatarError)
+        assertFalse(viewModel.uiState.value.isUploadingAvatar)
+    }
 }
