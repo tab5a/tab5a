@@ -56,6 +56,19 @@ class VendorApplication(
     @Column(name = "rejection_reason", length = 500)
     var rejectionReason: String? = null,
 
+    @Column(name = "phone_verified_at")
+    var phoneVerifiedAt: Instant? = null,
+
+    // Private MinIO/S3 object keys inside app.s3.kyc-bucket (never exposed directly in API responses)
+    @Column(name = "national_id_front_key", length = 255)
+    var nationalIdFrontKey: String? = null,
+
+    @Column(name = "national_id_back_key", length = 255)
+    var nationalIdBackKey: String? = null,
+
+    @Column(name = "selfie_key", length = 255)
+    var selfieKey: String? = null,
+
     @Column(name = "created_at", nullable = false, updatable = false)
     val createdAt: Instant = Instant.now(),
 

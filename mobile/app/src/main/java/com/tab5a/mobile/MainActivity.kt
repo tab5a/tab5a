@@ -137,12 +137,15 @@ class MainActivity : ComponentActivity() {
                     showForgotPassword = false
                     if (state.userRole.equals("CUSTOMER", ignoreCase = true)) {
                         cartViewModel.loadCart()
+                    } else if (state.userRole.equals("VENDOR", ignoreCase = true)) {
+                        vendorKitchenSettingsViewModel.loadSettings()
                     }
                 } else {
                     showBecomeVendor = false
                     showCreateCategory = false
                     vendorOnboardingViewModel.reset()
                     cartViewModel.reset()
+                    vendorKitchenSettingsViewModel.reset()
                 }
             }
 
@@ -288,7 +291,15 @@ class MainActivity : ComponentActivity() {
 
                                 Box(modifier = Modifier.weight(1f)) {
                                     if (vendorTab == "SETTINGS") {
-                                        VendorKitchenSettingsScreen(viewModel = vendorKitchenSettingsViewModel)
+                                        VendorKitchenSettingsScreen(
+                                            viewModel = vendorKitchenSettingsViewModel,
+                                            onLogout = {
+                                                adminIdentityViewModel.clearIdentity()
+                                                adminUsersViewModel.clear()
+                                                vendorKitchenSettingsViewModel.reset()
+                                                authViewModel.logout(googleSignInClient)
+                                            }
+                                        )
                                     } else {
                                         VendorMenuScreen(
                                             viewModel = vendorMenuViewModel,

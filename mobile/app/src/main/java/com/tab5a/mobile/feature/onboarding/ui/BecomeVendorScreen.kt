@@ -1,5 +1,19 @@
 package com.tab5a.mobile.feature.onboarding.ui
 
+import android.Manifest
+import android.app.Activity
+import android.content.ActivityNotFoundException
+import android.content.ClipData
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.net.Uri
+import android.provider.MediaStore
+import android.widget.Toast
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContract
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -48,11 +62,14 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -60,6 +77,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
@@ -70,8 +88,15 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.content.ContextCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.tab5a.mobile.core.network.CulinaryCategoryOption
+import com.tab5a.mobile.core.network.KycDocumentTypes
 import com.tab5a.mobile.core.network.VendorApplicationStatuses
+import com.tab5a.mobile.feature.onboarding.KycImagePreparer
+import com.tab5a.mobile.feature.onboarding.PreparedKycImage
 import com.tab5a.mobile.feature.onboarding.VendorOnboardingUiState
 import com.tab5a.mobile.feature.onboarding.VendorOnboardingViewModel
 import com.tab5a.mobile.ui.theme.Tab5aErrorContainer
@@ -87,6 +112,44 @@ import com.tab5a.mobile.ui.theme.Tab5aFieldBackground
 import com.tab5a.mobile.ui.theme.Tab5aTextSecondary
 import com.tab5a.mobile.ui.theme.Tab5aTheme
 import com.tab5a.mobile.ui.theme.ToastedPistachio
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+private val EGYPT_PHONE_DISPLAY_REGEX = Regex("^\\+201[0125][0-9]{8}$")
+private val STEP_1_ERROR_KEYS = setOf(
+    "kitchenName",
+    "phoneNumber",
+    "phoneVerificationId",
+    "neighborhoodArea",
+    "exactAddress",
+    "kitchenBio"
+)
+private val STEP_2_ERROR_KEYS = setOf(
+    "nationalIdFrontId",
+    "nationalIdBackId",
+    "selfieId",
+    "acceptedTerms"
+)
+
+private class TakePictureWithFacingContract : ActivityResultContract<Pair<Uri, Boolean>, Boolean>() {
+    override fun createIntent(context: Context, input: Pair<Uri, Boolean>): Intent {
+        val (uri, preferFront) = input
+        return Intent(MediaStore.ACTION_IMAGE_CAPTURE).apply {
+            putExtra(MediaStore.EXTRA_OUTPUT, uri)
+            clipData = ClipData.newRawUri("output", uri)
+            addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION or Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            if (preferFront) {
+                putExtra("android.intent.extras.CAMERA_FACING", 1)
+                putExtra("android.intent.extras.LENS_FACING_FRONT", 1)
+                putExtra("android.intent.extra.USE_FRONT_CAMERA", true)
+            }
+        }
+    }
+
+    override fun parseResult(resultCode: Int, intent: Intent?): Boolean = resultCode == Activity.RESULT_OK
+}
 
 // Exact Stitch palette tokens extracted from TAB-53_become-a-vendor.png
 private val StitchWarmBg = Tab5aBackground
@@ -155,6 +218,14 @@ fun BecomeVendorScreen(
         onStartReapply = { viewModel.startReapply() },
         onCancelReapply = { viewModel.cancelReapply() },
         onClearFieldError = viewModel::clearFieldError,
+        onPhoneChanged = viewModel::onPhoneInputChanged,
+        onStartPhoneVerification = viewModel::startPhoneVerification,
+        onCheckPhoneVerification = viewModel::checkPhoneVerificationStatus,
+        onSimulatePhoneVerification = viewModel::simulatePhoneVerification,
+        onValidateStep1 = viewModel::validateStep1,
+        onKycDocumentPreparing = viewModel::markKycDocumentPreparing,
+        onUploadKycDocument = viewModel::uploadKycDocument,
+        onKycDocumentError = viewModel::setKycDocumentError,
         onEnterVendorMode = onEnterVendorMode
     )
 }
@@ -178,12 +249,33 @@ fun BecomeVendorContent(
     onStartReapply: () -> Unit = {},
     onCancelReapply: () -> Unit = {},
     onClearFieldError: (String) -> Unit = {},
+    onPhoneChanged: (String) -> Unit = {},
+    onStartPhoneVerification: (String) -> Unit = {},
+    onCheckPhoneVerification: (Boolean) -> Unit = {},
+    onSimulatePhoneVerification: () -> Unit = {},
+    onValidateStep1: (
+        kitchenName: String,
+        phoneInput: String,
+        neighborhoodArea: String,
+        exactAddress: String,
+        kitchenBio: String
+    ) -> Boolean = { _, _, _, _, _ -> true },
+    onKycDocumentPreparing: (documentType: String, localPreviewUri: String?) -> Unit = { _, _ -> },
+    onUploadKycDocument: (documentType: String, jpegBytes: ByteArray, localPreviewUri: String?) -> Unit = { _, _, _ -> },
+    onKycDocumentError: (documentType: String, message: String) -> Unit = { _, _ -> },
     onEnterVendorMode: () -> Unit = {}
 ) {
+    val context = LocalContext.current
+    val lifecycleOwner = LocalLifecycleOwner.current
+    val scope = rememberCoroutineScope()
+    val scrollState = rememberScrollState()
     var showWithdrawDialog by remember { mutableStateOf(false) }
 
     // Form state (pre-filled when reapplying from a rejected/withdrawn application)
     val seedApp = if (uiState.isReapplying) uiState.latestApplication else null
+    var currentStep by rememberSaveable(uiState.isReapplying, uiState.latestApplication?.applicationId) {
+        mutableIntStateOf(1)
+    }
     var kitchenName by rememberSaveable(uiState.isReapplying) {
         mutableStateOf(seedApp?.kitchenName ?: "")
     }
@@ -209,6 +301,149 @@ fun BecomeVendorContent(
 
     val selectedCategory = CulinaryCategoryOption.fromApiValue(selectedCategoryName)
     val showForm = uiState.latestApplication == null || uiState.isReapplying
+    val normalizedPhone = VendorOnboardingViewModel.normalizeEgyptianPhone(phoneInput)
+    val isPhoneFormatValid = EGYPT_PHONE_DISPLAY_REGEX.matches(normalizedPhone)
+
+    // Scroll back to top smoothly when moving between Step 1 and Step 2
+    LaunchedEffect(currentStep) {
+        scrollState.animateScrollTo(0)
+    }
+
+    // If a validation or backend error belongs to Step 1 while viewing Step 2, navigate back to Step 1
+    // so the highlighted field / WhatsApp verification card is visible, and scroll to the error banner.
+    var submitErrorTick by remember { mutableIntStateOf(0) }
+    LaunchedEffect(showForm, uiState.formErrorMessage, uiState.fieldErrors, submitErrorTick) {
+        if (showForm && !uiState.formErrorMessage.isNullOrBlank()) {
+            val hasStep1Error = uiState.fieldErrors.keys.any { it in STEP_1_ERROR_KEYS }
+            val hasStep2Error = uiState.fieldErrors.keys.any { it in STEP_2_ERROR_KEYS }
+            if (currentStep == 2 && hasStep1Error && !hasStep2Error) {
+                currentStep = 1
+            }
+            scrollState.animateScrollTo(0)
+        }
+    }
+
+    // Back gesture from Step 2 returns to Step 1 without losing entered fields
+    BackHandler(enabled = showForm && currentStep == 2 && !uiState.isSubmitting) {
+        currentStep = 1
+    }
+
+    val openWhatsApp: (String) -> Unit = { url ->
+        try {
+            val intent = Intent(Intent.ACTION_VIEW, Uri.parse(url))
+            context.startActivity(intent)
+        } catch (_: ActivityNotFoundException) {
+            Toast.makeText(
+                context,
+                "WhatsApp is not installed. Please send the code from WhatsApp on your phone.",
+                Toast.LENGTH_LONG
+            ).show()
+        }
+    }
+
+    // Automatically launch WhatsApp once when a new live Reverse OTP challenge starts
+    var lastOpenedChallengeId by rememberSaveable { mutableStateOf<String?>(null) }
+    LaunchedEffect(uiState.phoneVerification.challengeId, uiState.phoneVerification.whatsappUrl) {
+        val pv = uiState.phoneVerification
+        if (pv.isPending && !pv.isSimulated && !pv.whatsappUrl.isNullOrBlank() && pv.challengeId != lastOpenedChallengeId) {
+            lastOpenedChallengeId = pv.challengeId
+            openWhatsApp(pv.whatsappUrl)
+        }
+    }
+
+    // Poll every 3 seconds while waiting for Meta webhook (plus immediate check on ON_RESUME)
+    LaunchedEffect(showForm, uiState.phoneVerification.challengeId, uiState.phoneVerification.status, uiState.phoneVerification.isSimulated) {
+        if (showForm && uiState.phoneVerification.isPending && !uiState.phoneVerification.isSimulated) {
+            while (true) {
+                delay(3000L)
+                onCheckPhoneVerification(true)
+            }
+        }
+    }
+    DisposableEffect(lifecycleOwner, showForm, uiState.phoneVerification.challengeId, uiState.phoneVerification.isPending) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME && showForm && uiState.phoneVerification.isPending && !uiState.phoneVerification.isSimulated) {
+                onCheckPhoneVerification(true)
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+
+    // Camera / gallery launchers for Step 2 KYC photos
+    var pendingCaptureType by rememberSaveable { mutableStateOf<String?>(null) }
+    var pendingCaptureUriString by rememberSaveable { mutableStateOf<String?>(null) }
+    var pendingPermissionType by rememberSaveable { mutableStateOf<String?>(null) }
+    var pendingGalleryType by rememberSaveable { mutableStateOf<String?>(null) }
+
+    val handleSelectedImage: (String, Uri) -> Unit = { docType, uri ->
+        onKycDocumentPreparing(docType, uri.toString())
+        scope.launch {
+            val prepared = withContext(Dispatchers.IO) { KycImagePreparer.prepare(context, uri) }
+            when (prepared) {
+                is PreparedKycImage.Ready -> onUploadKycDocument(docType, prepared.bytes, uri.toString())
+                is PreparedKycImage.Error -> onKycDocumentError(docType, prepared.message)
+            }
+        }
+    }
+
+    val takePictureLauncher = rememberLauncherForActivityResult(TakePictureWithFacingContract()) { success ->
+        val type = pendingCaptureType
+        val uriStr = pendingCaptureUriString
+        pendingCaptureType = null
+        pendingCaptureUriString = null
+        if (success && type != null && uriStr != null) {
+            handleSelectedImage(type, Uri.parse(uriStr))
+        }
+    }
+
+    val launchCameraFor: (String) -> Unit = { docType ->
+        try {
+            val uri = KycImagePreparer.createTempCaptureUri(context, docType.lowercase())
+            pendingCaptureType = docType
+            pendingCaptureUriString = uri.toString()
+            val preferFront = docType == KycDocumentTypes.SELFIE
+            takePictureLauncher.launch(uri to preferFront)
+        } catch (_: Exception) {
+            onKycDocumentError(docType, "Unable to open camera on this device.")
+        }
+    }
+
+    val cameraPermissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        val type = pendingPermissionType
+        pendingPermissionType = null
+        if (type != null) {
+            if (granted) {
+                launchCameraFor(type)
+            } else {
+                onKycDocumentError(type, "Camera permission is required to capture this verification photo.")
+            }
+        }
+    }
+
+    val requestCameraCapture: (String) -> Unit = { docType ->
+        val granted = ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) ==
+            PackageManager.PERMISSION_GRANTED
+        if (granted) {
+            launchCameraFor(docType)
+        } else {
+            pendingPermissionType = docType
+            cameraPermissionLauncher.launch(Manifest.permission.CAMERA)
+        }
+    }
+
+    val galleryLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        val type = pendingGalleryType
+        pendingGalleryType = null
+        if (uri != null && type != null) {
+            runCatching {
+                context.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            }
+            handleSelectedImage(type, uri)
+        }
+    }
 
     Tab5aTheme {
         Scaffold(
@@ -223,7 +458,11 @@ fun BecomeVendorContent(
                     ) {
                         IconButton(
                             onClick = {
-                                if (uiState.isReapplying) onCancelReapply() else onBackClick()
+                                when {
+                                    showForm && currentStep == 2 -> currentStep = 1
+                                    uiState.isReapplying -> onCancelReapply()
+                                    else -> onBackClick()
+                                }
                             },
                             enabled = !uiState.isSubmitting
                         ) {
@@ -264,7 +503,7 @@ fun BecomeVendorContent(
                     .fillMaxSize()
                     .padding(innerPadding)
                     .imePadding()
-                    .verticalScroll(rememberScrollState())
+                    .verticalScroll(scrollState)
                     .padding(horizontal = 16.dp, vertical = 14.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
@@ -379,7 +618,7 @@ fun BecomeVendorContent(
                                         horizontalArrangement = Arrangement.spacedBy(6.dp)
                                     ) {
                                         Text(
-                                            text = "Kitchen Details",
+                                            text = if (currentStep == 1) "Kitchen Details" else "Identity Verification",
                                             fontSize = 18.sp,
                                             fontWeight = FontWeight.Bold,
                                             color = Tab5aTextPrimary
@@ -396,7 +635,7 @@ fun BecomeVendorContent(
                                         shape = RoundedCornerShape(50)
                                     ) {
                                         Text(
-                                            text = "Step 1 of 2",
+                                            text = "Step $currentStep of 2",
                                             fontSize = 11.sp,
                                             fontWeight = FontWeight.SemiBold,
                                             color = Tab5aTextSecondary,
@@ -421,6 +660,7 @@ fun BecomeVendorContent(
                                     }
                                 }
 
+                                if (currentStep == 1) {
                                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                                     RequiredFieldLabel(text = "Kitchen / Restaurant Name")
                                     val nameError = uiState.fieldErrors["kitchenName"]
@@ -499,7 +739,7 @@ fun BecomeVendorContent(
                                             onValueChange = {
                                                 if (it.length <= 16) {
                                                     phoneInput = it
-                                                    onClearFieldError("phoneNumber")
+                                                    onPhoneChanged(it)
                                                 }
                                             },
                                             placeholder = {
@@ -526,6 +766,17 @@ fun BecomeVendorContent(
                                             color = Tab5aTextSecondary
                                         )
                                     }
+                                    WhatsAppVerificationCard(
+                                        normalizedPhone = normalizedPhone,
+                                        isPhoneFormatValid = isPhoneFormatValid,
+                                        state = uiState.phoneVerification,
+                                        fieldError = uiState.fieldErrors["phoneVerificationId"],
+                                        onStartVerification = { onStartPhoneVerification(phoneInput) },
+                                        onOpenWhatsApp = openWhatsApp,
+                                        onCheckStatus = { onCheckPhoneVerification(false) },
+                                        onSimulateVerify = onSimulatePhoneVerification,
+                                        modifier = Modifier.padding(top = 4.dp)
+                                    )
                                 }
 
                                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -723,116 +974,175 @@ fun BecomeVendorContent(
                                         FieldErrorText(bioError)
                                     }
                                 }
-
-                                Surface(
-                                    color = StitchVerifyMintBg,
-                                    shape = RoundedCornerShape(14.dp),
-                                    modifier = Modifier.fillMaxWidth()
-                                ) {
-                                    Row(
-                                        modifier = Modifier.padding(14.dp),
-                                        horizontalArrangement = Arrangement.spacedBy(10.dp),
-                                        verticalAlignment = Alignment.Top
+                                } else {
+                                    Surface(
+                                        color = StitchPrivacyBg,
+                                        shape = RoundedCornerShape(14.dp),
+                                        modifier = Modifier.fillMaxWidth()
                                     ) {
-                                        Box(
-                                            modifier = Modifier
-                                                .size(22.dp)
-                                                .clip(CircleShape)
-                                                .background(StitchVerifyEmerald),
-                                            contentAlignment = Alignment.Center
+                                        Row(
+                                            modifier = Modifier.padding(14.dp),
+                                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                            verticalAlignment = Alignment.Top
                                         ) {
                                             Icon(
-                                                imageVector = Icons.Default.Check,
+                                                imageVector = Icons.Default.Lock,
                                                 contentDescription = null,
-                                                tint = Color.White,
-                                                modifier = Modifier.size(14.dp)
-                                            )
-                                        }
-                                        Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                                            Text(
-                                                text = "Quick Kitchen Verification",
-                                                fontSize = 13.sp,
-                                                fontWeight = FontWeight.Bold,
-                                                color = Color(0xFF065F46)
+                                                tint = StitchPrivacyIcon,
+                                                modifier = Modifier
+                                                    .size(18.dp)
+                                                    .padding(top = 2.dp)
                                             )
                                             Text(
-                                                text = "The tab5a culinary team will reach out via WhatsApp to schedule a friendly 10-minute hygiene check before publishing your live menu.",
-                                                fontSize = 12.5.sp,
-                                                lineHeight = 18.sp,
-                                                color = Color(0xFF065F46)
+                                                text = buildAnnotatedString {
+                                                    withStyle(SpanStyle(fontWeight = FontWeight.Bold, color = Tab5aTextPrimary)) {
+                                                        append("Why we request this: ")
+                                                    }
+                                                    withStyle(SpanStyle(color = Color(0xFF4B433C))) {
+                                                        append("We request your National ID and selfie to verify your identity and to provide high quality and security to our customers. Your photos are stored privately and are only accessible to authorized Tab5a admins during review.")
+                                                    }
+                                                },
+                                                fontSize = 12.sp,
+                                                lineHeight = 17.sp
                                             )
                                         }
                                     }
-                                }
 
-                                Column {
-                                    Row(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .clickable {
-                                                acceptedTerms = !acceptedTerms
-                                                onClearFieldError("acceptedTerms")
-                                            },
-                                        verticalAlignment = Alignment.CenterVertically
+                                    KycDocumentUploadCard(
+                                        title = "National ID — Front Side",
+                                        subtitle = "Upload a clear photo of the front of your Egyptian National ID with all text readable.",
+                                        slotState = uiState.kycDocuments[KycDocumentTypes.NATIONAL_ID_FRONT],
+                                        fieldError = uiState.fieldErrors["nationalIdFrontId"],
+                                        allowGallery = true,
+                                        enabled = !uiState.isSubmitting,
+                                        onTakePhotoClick = { requestCameraCapture(KycDocumentTypes.NATIONAL_ID_FRONT) },
+                                        onPickGalleryClick = {
+                                            pendingGalleryType = KycDocumentTypes.NATIONAL_ID_FRONT
+                                            galleryLauncher.launch(arrayOf("image/*"))
+                                        }
+                                    )
+
+                                    KycDocumentUploadCard(
+                                        title = "National ID — Back Side",
+                                        subtitle = "Upload a clear photo of the back of your Egyptian National ID.",
+                                        slotState = uiState.kycDocuments[KycDocumentTypes.NATIONAL_ID_BACK],
+                                        fieldError = uiState.fieldErrors["nationalIdBackId"],
+                                        allowGallery = true,
+                                        enabled = !uiState.isSubmitting,
+                                        onTakePhotoClick = { requestCameraCapture(KycDocumentTypes.NATIONAL_ID_BACK) },
+                                        onPickGalleryClick = {
+                                            pendingGalleryType = KycDocumentTypes.NATIONAL_ID_BACK
+                                            galleryLauncher.launch(arrayOf("image/*"))
+                                        }
+                                    )
+
+                                    KycDocumentUploadCard(
+                                        title = "Selfie Holding National ID",
+                                        subtitle = "Hold your National ID next to your face in good lighting so both your face and ID photo are clearly visible.",
+                                        slotState = uiState.kycDocuments[KycDocumentTypes.SELFIE],
+                                        fieldError = uiState.fieldErrors["selfieId"],
+                                        allowGallery = false,
+                                        enabled = !uiState.isSubmitting,
+                                        onTakePhotoClick = { requestCameraCapture(KycDocumentTypes.SELFIE) }
+                                    )
+
+                                    Surface(
+                                        color = StitchVerifyMintBg,
+                                        shape = RoundedCornerShape(14.dp),
+                                        modifier = Modifier.fillMaxWidth()
                                     ) {
-                                        Checkbox(
-                                            checked = acceptedTerms,
-                                            onCheckedChange = {
-                                                acceptedTerms = it
-                                                onClearFieldError("acceptedTerms")
-                                            },
-                                            colors = CheckboxDefaults.colors(
-                                                checkedColor = StitchBurntOrange,
-                                                checkmarkColor = Color.White
-                                            )
-                                        )
-                                        Text(
-                                            text = "I accept the tab5a Partner Terms and Alexandria Food Quality Standards.",
-                                            fontSize = 12.5.sp,
-                                            lineHeight = 17.sp,
-                                            color = Tab5aTextPrimary
-                                        )
+                                        Row(
+                                            modifier = Modifier.padding(14.dp),
+                                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                            verticalAlignment = Alignment.Top
+                                        ) {
+                                            Box(
+                                                modifier = Modifier
+                                                    .size(22.dp)
+                                                    .clip(CircleShape)
+                                                    .background(StitchVerifyEmerald),
+                                                contentAlignment = Alignment.Center
+                                            ) {
+                                                Icon(
+                                                    imageVector = Icons.Default.Check,
+                                                    contentDescription = null,
+                                                    tint = Color.White,
+                                                    modifier = Modifier.size(14.dp)
+                                                )
+                                            }
+                                            Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                                Text(
+                                                    text = "Quick Admin Verification",
+                                                    fontSize = 13.sp,
+                                                    fontWeight = FontWeight.Bold,
+                                                    color = Color(0xFF065F46)
+                                                )
+                                                Text(
+                                                    text = "Our admin team compares your selfie with your National ID and confirms your kitchen details before activating Vendor Mode.",
+                                                    fontSize = 12.sp,
+                                                    lineHeight = 17.sp,
+                                                    color = Color(0xFF065F46)
+                                                )
+                                            }
+                                        }
                                     }
-                                    uiState.fieldErrors["acceptedTerms"]?.let { termsErr ->
-                                        FieldErrorText(termsErr)
+
+                                    Column {
+                                        Row(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .clickable {
+                                                    acceptedTerms = !acceptedTerms
+                                                    onClearFieldError("acceptedTerms")
+                                                },
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            Checkbox(
+                                                checked = acceptedTerms,
+                                                onCheckedChange = {
+                                                    acceptedTerms = it
+                                                    onClearFieldError("acceptedTerms")
+                                                },
+                                                colors = CheckboxDefaults.colors(
+                                                    checkedColor = StitchBurntOrange,
+                                                    checkmarkColor = Color.White
+                                                )
+                                            )
+                                            Text(
+                                                text = "I accept the tab5a Partner Terms and Alexandria Food Quality Standards.",
+                                                fontSize = 12.5.sp,
+                                                lineHeight = 17.sp,
+                                                color = Tab5aTextPrimary
+                                            )
+                                        }
+                                        uiState.fieldErrors["acceptedTerms"]?.let { termsErr ->
+                                            FieldErrorText(termsErr)
+                                        }
                                     }
                                 }
                             }
                         }
 
-                        Button(
-                            onClick = {
-                                onSubmit(
-                                    kitchenName,
-                                    phoneInput,
-                                    neighborhoodArea,
-                                    exactAddress,
-                                    selectedCategory,
-                                    kitchenBio,
-                                    acceptedTerms
-                                )
-                            },
-                            enabled = !uiState.isSubmitting,
-                            shape = RoundedCornerShape(50),
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = StitchBurntOrange,
-                                contentColor = Color.White,
-                                disabledContainerColor = StitchBurntOrange.copy(alpha = 0.6f),
-                                disabledContentColor = Color.White
-                            ),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(54.dp)
-                        ) {
-                            if (uiState.isSubmitting) {
-                                CircularProgressIndicator(
-                                    color = Color.White,
-                                    strokeWidth = 2.5.dp,
-                                    modifier = Modifier.size(22.dp)
-                                )
-                            } else {
+                        if (currentStep == 1) {
+                            Button(
+                                onClick = {
+                                    if (onValidateStep1(kitchenName, phoneInput, neighborhoodArea, exactAddress, kitchenBio)) {
+                                        currentStep = 2
+                                    } else {
+                                        submitErrorTick++
+                                    }
+                                },
+                                shape = RoundedCornerShape(50),
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = StitchBurntOrange,
+                                    contentColor = Color.White
+                                ),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(54.dp)
+                            ) {
                                 Text(
-                                    text = "Launch My Kitchen",
+                                    text = "Continue to Identity Verification",
                                     fontSize = 15.sp,
                                     fontWeight = FontWeight.Bold
                                 )
@@ -842,6 +1152,54 @@ fun BecomeVendorContent(
                                     contentDescription = null,
                                     modifier = Modifier.size(18.dp)
                                 )
+                            }
+                        } else {
+                            Button(
+                                onClick = {
+                                    submitErrorTick++
+                                    onSubmit(
+                                        kitchenName,
+                                        phoneInput,
+                                        neighborhoodArea,
+                                        exactAddress,
+                                        selectedCategory,
+                                        kitchenBio,
+                                        acceptedTerms
+                                    )
+                                },
+                                enabled = !uiState.isSubmitting && !uiState.isAnyKycUploading,
+                                shape = RoundedCornerShape(50),
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = StitchBurntOrange,
+                                    contentColor = Color.White,
+                                    disabledContainerColor = StitchBurntOrange.copy(alpha = 0.6f),
+                                    disabledContentColor = Color.White
+                                ),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(54.dp)
+                            ) {
+                                if (uiState.isSubmitting) {
+                                    CircularProgressIndicator(
+                                        color = Color.White,
+                                        strokeWidth = 2.5.dp,
+                                        modifier = Modifier.size(22.dp)
+                                    )
+                                } else {
+                                    Text(
+                                        text = if (uiState.isAnyKycUploading) "Uploading Photos..." else "Launch My Kitchen",
+                                        fontSize = 15.sp,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                    if (!uiState.isAnyKycUploading) {
+                                        Spacer(modifier = Modifier.width(8.dp))
+                                        Icon(
+                                            imageVector = Icons.AutoMirrored.Filled.ArrowForward,
+                                            contentDescription = null,
+                                            modifier = Modifier.size(18.dp)
+                                        )
+                                    }
+                                }
                             }
                         }
 

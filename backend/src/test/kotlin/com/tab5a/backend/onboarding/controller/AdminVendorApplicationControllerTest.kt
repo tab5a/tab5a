@@ -11,6 +11,7 @@ import com.tab5a.backend.onboarding.dto.VendorApplicationDecisionRequest
 import com.tab5a.backend.onboarding.model.CulinaryCategory
 import com.tab5a.backend.onboarding.model.VendorApplicationStatus
 import com.tab5a.backend.onboarding.service.AdminVendorApplicationService
+import com.tab5a.backend.onboarding.service.VendorKycService
 import com.tab5a.backend.security.AuthenticatedUser
 import com.tab5a.backend.security.FirebaseTokenFilter
 import com.tab5a.backend.security.SecurityConfig
@@ -48,6 +49,9 @@ class AdminVendorApplicationControllerTest {
 
     @MockkBean
     private lateinit var adminVendorApplicationService: AdminVendorApplicationService
+
+    @MockkBean(relaxed = true)
+    private lateinit var vendorKycService: VendorKycService
 
     @MockkBean(relaxed = true, relaxUnitFun = true)
     private lateinit var firebaseTokenFilter: FirebaseTokenFilter

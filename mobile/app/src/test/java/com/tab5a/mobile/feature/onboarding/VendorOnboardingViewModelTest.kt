@@ -1,6 +1,12 @@
 package com.tab5a.mobile.feature.onboarding
 
+import androidx.lifecycle.SavedStateHandle
 import com.tab5a.mobile.core.network.CulinaryCategoryOption
+import com.tab5a.mobile.core.network.KycDocumentTypes
+import com.tab5a.mobile.core.network.KycDocumentUploadResponseDto
+import com.tab5a.mobile.core.network.PhoneVerificationStatusResponseDto
+import com.tab5a.mobile.core.network.PhoneVerificationStatuses
+import com.tab5a.mobile.core.network.StartPhoneVerificationResponseDto
 import com.tab5a.mobile.core.network.SubmitVendorApplicationRequestDto
 import com.tab5a.mobile.core.network.VendorApplicationResponseDto
 import com.tab5a.mobile.core.network.VendorApplicationStatuses
@@ -99,6 +105,44 @@ class VendorOnboardingViewModelTest {
         coVerify(exactly = 0) { repository.submitApplication(any()) }
     }
 
+    private suspend fun kotlinx.coroutines.test.TestScope.completeVerificationAndKyc(
+        viewModel: VendorOnboardingViewModel,
+        phoneInput: String,
+        normalizedPhone: String
+    ) {
+        coEvery { repository.startPhoneVerification(normalizedPhone) } returns StartPhoneVerificationResponseDto(
+            challengeId = "ver-123",
+            phoneNumber = normalizedPhone,
+            code = "VER-849201",
+            whatsappUrl = null,
+            status = PhoneVerificationStatuses.PENDING,
+            expiresAt = "2026-12-17T10:10:00Z",
+            isSimulated = true
+        )
+        coEvery { repository.simulatePhoneVerification("ver-123") } returns PhoneVerificationStatusResponseDto(
+            challengeId = "ver-123",
+            phoneNumber = normalizedPhone,
+            status = PhoneVerificationStatuses.VERIFIED,
+            expiresAt = "2026-12-17T10:10:00Z",
+            verifiedAt = "2026-12-17T10:01:00Z"
+        )
+        coEvery { repository.uploadKycDocument(KycDocumentTypes.NATIONAL_ID_FRONT, any()) } returns
+            KycDocumentUploadResponseDto("doc-front", KycDocumentTypes.NATIONAL_ID_FRONT, "image/jpeg", 100L, "2026-12-17T10:01:00Z")
+        coEvery { repository.uploadKycDocument(KycDocumentTypes.NATIONAL_ID_BACK, any()) } returns
+            KycDocumentUploadResponseDto("doc-back", KycDocumentTypes.NATIONAL_ID_BACK, "image/jpeg", 100L, "2026-12-17T10:01:00Z")
+        coEvery { repository.uploadKycDocument(KycDocumentTypes.SELFIE, any()) } returns
+            KycDocumentUploadResponseDto("doc-selfie", KycDocumentTypes.SELFIE, "image/jpeg", 100L, "2026-12-17T10:01:00Z")
+
+        viewModel.startPhoneVerification(phoneInput)
+        advanceUntilIdle()
+        viewModel.simulatePhoneVerification()
+        advanceUntilIdle()
+        viewModel.uploadKycDocument(KycDocumentTypes.NATIONAL_ID_FRONT, byteArrayOf(1), "content://front")
+        viewModel.uploadKycDocument(KycDocumentTypes.NATIONAL_ID_BACK, byteArrayOf(2), "content://back")
+        viewModel.uploadKycDocument(KycDocumentTypes.SELFIE, byteArrayOf(3), "content://selfie")
+        advanceUntilIdle()
+    }
+
     @Test
     fun `submitApplication normalizes phone, submits payload, updates state, and invokes onSuccess`() = runTest {
         val created = sampleApplication(id = 42L, status = VendorApplicationStatuses.PENDING)
@@ -107,6 +151,7 @@ class VendorOnboardingViewModelTest {
         val viewModel = VendorOnboardingViewModel(repository)
         viewModel.startReapply()
         assertTrue(viewModel.uiState.value.isReapplying)
+        completeVerificationAndKyc(viewModel, "10 1234 5678", "+201012345678")
 
         var succeeded = false
         viewModel.submitApplication(
@@ -129,6 +174,8 @@ class VendorOnboardingViewModelTest {
         assertTrue(state.fieldErrors.isEmpty())
         assertNull(state.formErrorMessage)
         assertNotNull(state.successMessage)
+        assertFalse(state.phoneVerification.isVerified)
+        assertTrue(state.kycDocuments.isEmpty())
 
         coVerify(exactly = 1) {
             repository.submitApplication(
@@ -139,10 +186,50 @@ class VendorOnboardingViewModelTest {
                     exactAddress = "14 Fawzy Moaz St, Apt 4",
                     primaryCategory = "SAVORY_HOME_FEASTS",
                     kitchenBio = null,
-                    acceptedTerms = true
+                    acceptedTerms = true,
+                    phoneVerificationId = "ver-123",
+                    nationalIdFrontId = "doc-front",
+                    nationalIdBackId = "doc-back",
+                    selfieId = "doc-selfie"
                 )
             )
         }
+    }
+
+    @Test
+    fun `changing phone number invalidates previous WhatsApp verification and blocks Step 1`() = runTest {
+        val viewModel = VendorOnboardingViewModel(repository)
+        completeVerificationAndKyc(viewModel, "01012345678", "+201012345678")
+        assertTrue(viewModel.validateStep1("Mama Noha", "01012345678", "Smouha", "12 St", ""))
+
+        viewModel.onPhoneInputChanged("01199999999")
+        assertFalse(viewModel.uiState.value.phoneVerification.isVerified)
+        assertFalse(viewModel.validateStep1("Mama Noha", "01199999999", "Smouha", "12 St", ""))
+        assertTrue(viewModel.uiState.value.fieldErrors.containsKey("phoneVerificationId"))
+    }
+
+    @Test
+    fun `submitApplication requires all three KYC documents before calling repository`() = runTest {
+        val viewModel = VendorOnboardingViewModel(repository)
+        coEvery { repository.startPhoneVerification("+201012345678") } returns StartPhoneVerificationResponseDto(
+            "ver-123", "+201012345678", "VER-111222", null, PhoneVerificationStatuses.PENDING, "2026-12-17T10:10:00Z", true
+        )
+        coEvery { repository.simulatePhoneVerification("ver-123") } returns PhoneVerificationStatusResponseDto(
+            "ver-123", "+201012345678", PhoneVerificationStatuses.VERIFIED, "2026-12-17T10:10:00Z", "2026-12-17T10:01:00Z"
+        )
+        viewModel.startPhoneVerification("01012345678")
+        advanceUntilIdle()
+        viewModel.simulatePhoneVerification()
+        advanceUntilIdle()
+
+        viewModel.submitApplication("Mama Noha", "01012345678", "Smouha", "12 St", CulinaryCategoryOption.SAVORY_HOME_FEASTS, "", true)
+        advanceUntilIdle()
+
+        val errors = viewModel.uiState.value.fieldErrors
+        assertTrue(errors.containsKey("nationalIdFrontId"))
+        assertTrue(errors.containsKey("nationalIdBackId"))
+        assertTrue(errors.containsKey("selfieId"))
+        coVerify(exactly = 0) { repository.submitApplication(any()) }
     }
 
     @Test
@@ -154,6 +241,7 @@ class VendorOnboardingViewModelTest {
         )
 
         val viewModel = VendorOnboardingViewModel(repository)
+        completeVerificationAndKyc(viewModel, "01012345678", "+201012345678")
         var succeeded = false
         viewModel.submitApplication(
             kitchenName = "Chef Sara",
@@ -182,6 +270,7 @@ class VendorOnboardingViewModelTest {
         )
 
         val viewModel = VendorOnboardingViewModel(repository)
+        completeVerificationAndKyc(viewModel, "+201112345678", "+201112345678")
         viewModel.submitApplication(
             kitchenName = "Chef Sara",
             phoneInput = "+201112345678",
@@ -309,5 +398,81 @@ class VendorOnboardingViewModelTest {
 
         viewModel.reset()
         assertEquals(VendorOnboardingUiState(), viewModel.uiState.value)
+    }
+
+    @Test
+    fun `markKycDocumentPreparing sets uploading state and local preview before upload finishes`() = runTest {
+        val viewModel = VendorOnboardingViewModel(repository)
+        viewModel.setKycDocumentError(KycDocumentTypes.NATIONAL_ID_FRONT, "Previous error")
+
+        viewModel.markKycDocumentPreparing(KycDocumentTypes.NATIONAL_ID_FRONT, "content://preview-front")
+
+        val slot = viewModel.uiState.value.kycDocuments[KycDocumentTypes.NATIONAL_ID_FRONT]
+        assertNotNull(slot)
+        assertTrue(slot!!.isUploading)
+        assertEquals("content://preview-front", slot.localPreviewUri)
+        assertNull(slot.documentId)
+        assertNull(slot.errorMessage)
+    }
+
+    @Test
+    fun `persists and restores WhatsApp verification, KYC uploads, and reapply flag across SavedStateHandle`() = runTest {
+        // SavedStateViewModelFactory requires a public single-arg (SavedStateHandle) constructor
+        assertNotNull(VendorOnboardingViewModel::class.java.getConstructor(SavedStateHandle::class.java))
+
+        val handle = SavedStateHandle()
+        val original = VendorOnboardingViewModel(repository, handle)
+        original.startReapply()
+        completeVerificationAndKyc(original, "01012345678", "+201012345678")
+
+        // Simulate Android killing and recreating the app process while the camera app is open
+        val recreated = VendorOnboardingViewModel(repository, handle)
+        val restored = recreated.uiState.value
+        assertTrue(restored.isReapplying)
+        assertTrue(restored.phoneVerification.isVerifiedFor("+201012345678"))
+        assertEquals("ver-123", restored.phoneVerification.challengeId)
+        assertTrue(restored.allKycDocumentsUploaded)
+        assertEquals("doc-front", restored.kycDocuments[KycDocumentTypes.NATIONAL_ID_FRONT]?.documentId)
+        assertEquals("doc-back", restored.kycDocuments[KycDocumentTypes.NATIONAL_ID_BACK]?.documentId)
+        assertEquals("doc-selfie", restored.kycDocuments[KycDocumentTypes.SELFIE]?.documentId)
+
+        // Reset clears persisted state too
+        recreated.reset()
+        val afterReset = VendorOnboardingViewModel(repository, handle).uiState.value
+        assertFalse(afterReset.isReapplying)
+        assertFalse(afterReset.phoneVerification.isVerified)
+        assertTrue(afterReset.kycDocuments.isEmpty())
+    }
+
+    @Test
+    fun `submitApplication reports exact Step 1 error instead of blaming photos when all photos are uploaded`() = runTest {
+        val viewModel = VendorOnboardingViewModel(repository)
+        coEvery { repository.uploadKycDocument(KycDocumentTypes.NATIONAL_ID_FRONT, any()) } returns
+            KycDocumentUploadResponseDto("doc-front", KycDocumentTypes.NATIONAL_ID_FRONT, "image/jpeg", 10L, "2026-12-17T10:01:00Z")
+        coEvery { repository.uploadKycDocument(KycDocumentTypes.NATIONAL_ID_BACK, any()) } returns
+            KycDocumentUploadResponseDto("doc-back", KycDocumentTypes.NATIONAL_ID_BACK, "image/jpeg", 10L, "2026-12-17T10:01:00Z")
+        coEvery { repository.uploadKycDocument(KycDocumentTypes.SELFIE, any()) } returns
+            KycDocumentUploadResponseDto("doc-selfie", KycDocumentTypes.SELFIE, "image/jpeg", 10L, "2026-12-17T10:01:00Z")
+
+        viewModel.uploadKycDocument(KycDocumentTypes.NATIONAL_ID_FRONT, byteArrayOf(1), "content://front")
+        viewModel.uploadKycDocument(KycDocumentTypes.NATIONAL_ID_BACK, byteArrayOf(2), "content://back")
+        viewModel.uploadKycDocument(KycDocumentTypes.SELFIE, byteArrayOf(3), "content://selfie")
+        advanceUntilIdle()
+
+        viewModel.submitApplication(
+            kitchenName = "Mama Noha",
+            phoneInput = "01012345678",
+            neighborhoodArea = "Smouha",
+            exactAddress = "12 St",
+            primaryCategory = CulinaryCategoryOption.SAVORY_HOME_FEASTS,
+            kitchenBio = "",
+            acceptedTerms = true
+        )
+        advanceUntilIdle()
+
+        val state = viewModel.uiState.value
+        assertEquals("Please verify your phone number via WhatsApp before continuing", state.formErrorMessage)
+        assertEquals(setOf("phoneVerificationId"), state.fieldErrors.keys)
+        coVerify(exactly = 0) { repository.submitApplication(any()) }
     }
 }

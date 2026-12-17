@@ -21,6 +21,13 @@ class ImageProcessingService {
     companion object {
         const val DISPLAY_MAX_DIMENSION = 1080
         const val THUMBNAIL_MAX_DIMENSION = 240
+        const val KYC_MAX_DIMENSION = 1920
+    }
+
+    fun processKycImage(rawBytes: ByteArray): ByteArray {
+        val original = ByteArrayInputStream(rawBytes).use { ImageIO.read(it) }
+            ?: throw ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid image file")
+        return resizeToJpeg(original, maxDimension = KYC_MAX_DIMENSION, quality = 0.88f)
     }
 
     fun processDishImage(rawBytes: ByteArray): ProcessedDishImages {

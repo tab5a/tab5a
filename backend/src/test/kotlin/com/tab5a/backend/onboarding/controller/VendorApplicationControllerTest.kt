@@ -8,6 +8,8 @@ import com.tab5a.backend.onboarding.dto.VendorApplicationResponse
 import com.tab5a.backend.onboarding.model.CulinaryCategory
 import com.tab5a.backend.onboarding.model.VendorApplicationStatus
 import com.tab5a.backend.onboarding.service.VendorApplicationService
+import com.tab5a.backend.onboarding.service.VendorKycService
+import com.tab5a.backend.onboarding.service.WhatsAppPhoneVerificationService
 import com.tab5a.backend.security.AuthenticatedUser
 import com.tab5a.backend.security.FirebaseTokenFilter
 import com.tab5a.backend.security.SecurityConfig
@@ -46,6 +48,12 @@ class VendorApplicationControllerTest {
 
     @MockkBean
     private lateinit var vendorApplicationService: VendorApplicationService
+
+    @MockkBean(relaxed = true)
+    private lateinit var vendorKycService: VendorKycService
+
+    @MockkBean(relaxed = true)
+    private lateinit var whatsAppPhoneVerificationService: WhatsAppPhoneVerificationService
 
     @MockkBean(relaxed = true, relaxUnitFun = true)
     private lateinit var firebaseTokenFilter: FirebaseTokenFilter
@@ -104,7 +112,11 @@ class VendorApplicationControllerTest {
           "exactAddress": "12 Victor Emanuel St, Apt 4",
           "primaryCategory": "SAVORY_HOME_FEASTS",
           "kitchenBio": "Home cooked food",
-          "acceptedTerms": true
+          "acceptedTerms": true,
+          "phoneVerificationId": "ver-123",
+          "nationalIdFrontId": "doc-front",
+          "nationalIdBackId": "doc-back",
+          "selfieId": "doc-selfie"
         }
     """.trimIndent()
 
@@ -119,7 +131,11 @@ class VendorApplicationControllerTest {
             exactAddress = "12 Victor Emanuel St, Apt 4",
             primaryCategory = CulinaryCategory.SAVORY_HOME_FEASTS,
             kitchenBio = "Home cooked food",
-            acceptedTerms = true
+            acceptedTerms = true,
+            phoneVerificationId = "ver-123",
+            nationalIdFrontId = "doc-front",
+            nationalIdBackId = "doc-back",
+            selfieId = "doc-selfie"
         )
         every { vendorApplicationService.submitApplication(10L, expectedRequest) } returns sampleResponse()
 
