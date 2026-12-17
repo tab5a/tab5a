@@ -2,6 +2,7 @@ package com.tab5a.backend.analytics.controller
 
 import com.tab5a.backend.analytics.dto.SelloutDurationAnalyticsResponse
 import com.tab5a.backend.analytics.dto.CancellationAnalyticsResponse
+import com.tab5a.backend.analytics.dto.DishSalesRankingResponse
 import com.tab5a.backend.analytics.service.VendorAnalyticsService
 import com.tab5a.backend.security.AuthenticatedUser
 import com.tab5a.backend.security.CurrentUser
@@ -37,5 +38,15 @@ class VendorAnalyticsController(
         val vendorId = currentUser?.userId
             ?: throw ResponseStatusException(HttpStatus.UNAUTHORIZED, "User not authenticated")
         return vendorAnalyticsService.getCancellationAnalytics(vendorId, periodDays)
+    }
+
+    @GetMapping("/best-worst-selling")
+    fun getDishSalesRanking(
+        @RequestParam(defaultValue = "7") periodDays: Int,
+        @CurrentUser currentUser: AuthenticatedUser? = null
+    ): DishSalesRankingResponse {
+        val vendorId = currentUser?.userId
+            ?: throw ResponseStatusException(HttpStatus.UNAUTHORIZED, "User not authenticated")
+        return vendorAnalyticsService.getDishSalesRanking(vendorId, periodDays)
     }
 }

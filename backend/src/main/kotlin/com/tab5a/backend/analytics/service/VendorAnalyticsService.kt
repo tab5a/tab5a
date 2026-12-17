@@ -3,6 +3,8 @@ package com.tab5a.backend.analytics.service
 import com.tab5a.backend.analytics.dto.AnalyticsPeriodDto
 import com.tab5a.backend.analytics.dto.CancellationAnalyticsResponse
 import com.tab5a.backend.analytics.dto.CancellationReasonCountDto
+import com.tab5a.backend.analytics.dto.DishSalesRankingDto
+import com.tab5a.backend.analytics.dto.DishSalesRankingResponse
 import com.tab5a.backend.analytics.dto.DishSelloutDurationDto
 import com.tab5a.backend.analytics.dto.SelloutDurationAnalyticsResponse
 import com.tab5a.backend.analytics.repository.VendorAnalyticsRepository
@@ -56,6 +58,29 @@ class VendorAnalyticsService(
             cancellationRatePercent = if (summary.totalOrders == 0L) 0.0
             else summary.cancelledOrders * 100.0 / summary.totalOrders,
             reasons = reasons
+        )
+    }
+
+    @Transactional(readOnly = true)
+    fun getDishSalesRanking(vendorId: Long, periodDays: Int): DishSalesRankingResponse {
+        val period = AnalyticsPeriods.resolve(periodDays)
+        val start = Timestamp.from(period.startDate.atStartOfDay(AnalyticsPeriods.BUSINESS_ZONE).toInstant())
+        val endExclusive = Timestamp.from(
+            period.endDate.plusDays(1).atStartOfDay(AnalyticsPeriods.BUSINESS_ZONE).toInstant()
+        )
+        val sales = vendorAnalyticsRepository.findDishSales(vendorId, start, endExclusive)
+        val ranking = sales.map {
+            DishSalesRankingDto(it.menuItemId, it.dishName, it.quantitySold, it.revenue)
+        }
+        return DishSalesRankingResponse(
+            period = AnalyticsPeriodDto(period.days, period.startDate, period.endDate),
+            bestSellers = ranking.take(5),
+            worstSellers = ranking.sortedWith(
+                compareBy<DishSalesRankingDto> { it.quantitySold }
+                    .thenBy { it.revenue }
+                    .thenBy { it.dishName.lowercase() }
+                    .thenBy { it.menuItemId }
+            ).take(5)
         )
     }
 }

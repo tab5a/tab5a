@@ -35,6 +35,19 @@ data class CancellationAnalyticsResponseDto(
     val reasons: List<CancellationReasonCountDto> = emptyList()
 )
 
+data class DishSalesRankingDto(
+    val menuItemId: Long,
+    val dishName: String,
+    val quantitySold: Long,
+    val revenue: Double
+)
+
+data class DishSalesRankingResponseDto(
+    val period: AnalyticsPeriodDto,
+    val bestSellers: List<DishSalesRankingDto> = emptyList(),
+    val worstSellers: List<DishSalesRankingDto> = emptyList()
+)
+
 interface VendorAnalyticsApi {
     @GET("/api/vendor/analytics/sellout-duration")
     suspend fun getSelloutDurations(
@@ -45,4 +58,9 @@ interface VendorAnalyticsApi {
     suspend fun getCancellationAnalytics(
         @Query("periodDays") periodDays: Int
     ): CancellationAnalyticsResponseDto
+
+    @GET("/api/vendor/analytics/best-worst-selling")
+    suspend fun getDishSalesRanking(
+        @Query("periodDays") periodDays: Int
+    ): DishSalesRankingResponseDto
 }

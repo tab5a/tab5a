@@ -11,4 +11,7 @@ class VendorAnalyticsRepository(
 
     suspend fun getCancellationAnalytics(periodDays: Int) =
         vendorAnalyticsApi.getCancellationAnalytics(periodDays)
+
+    suspend fun getDishSalesRanking(periodDays: Int) =
+        vendorAnalyticsApi.getDishSalesRanking(periodDays)
 }

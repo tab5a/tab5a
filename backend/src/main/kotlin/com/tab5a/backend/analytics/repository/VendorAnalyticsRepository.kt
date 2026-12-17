@@ -2,6 +2,7 @@ package com.tab5a.backend.analytics.repository
 
 import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.stereotype.Repository
+import java.math.BigDecimal
 import java.time.LocalDate
 import java.sql.Timestamp
 
@@ -20,6 +21,13 @@ data class CancellationSummaryAggregate(
 data class CancellationReasonAggregate(
     val reason: String,
     val cancelledOrders: Long
+)
+
+data class DishSalesAggregate(
+    val menuItemId: Long,
+    val dishName: String,
+    val quantitySold: Long,
+    val revenue: BigDecimal
 )
 
 @Repository
@@ -100,5 +108,42 @@ class VendorAnalyticsRepository(
             vendorId,
             start,
             endExclusive
+        )
+
+    fun findDishSales(vendorId: Long, start: Timestamp, endExclusive: Timestamp): List<DishSalesAggregate> =
+        jdbcTemplate.query(
+            """
+            SELECT menu_item.id AS menu_item_id,
+                   menu_item.name AS dish_name,
+                   COALESCE(sales.quantity_sold, 0) AS quantity_sold,
+                   COALESCE(sales.revenue, 0.00) AS revenue
+            FROM menu_items menu_item
+            LEFT JOIN (
+                SELECT order_item.menu_item_id,
+                       SUM(order_item.quantity) AS quantity_sold,
+                       SUM(order_item.total_price) AS revenue
+                FROM order_items order_item
+                INNER JOIN orders ON orders.id = order_item.order_id
+                WHERE orders.vendor_id = ?
+                  AND orders.created_at >= ? AND orders.created_at < ?
+                  AND orders.status IN ('CONFIRMED', 'PAID', 'DELIVERED')
+                GROUP BY order_item.menu_item_id
+            ) sales ON sales.menu_item_id = menu_item.id
+            WHERE menu_item.vendor_id = ?
+              AND menu_item.deleted_at IS NULL
+            ORDER BY quantity_sold DESC, revenue DESC, dish_name ASC, menu_item_id ASC
+            """.trimIndent(),
+            { result, _ ->
+                DishSalesAggregate(
+                    menuItemId = result.getLong("menu_item_id"),
+                    dishName = result.getString("dish_name"),
+                    quantitySold = result.getLong("quantity_sold"),
+                    revenue = result.getBigDecimal("revenue") ?: BigDecimal.ZERO
+                )
+            },
+            vendorId,
+            start,
+            endExclusive,
+            vendorId
         )
 }

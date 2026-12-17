@@ -1,6 +1,7 @@
 package com.tab5a.backend.analytics.dto
 
 import java.time.LocalDate
+import java.math.BigDecimal
 
 data class AnalyticsPeriodDto(
     val periodDays: Int,
@@ -33,4 +34,17 @@ data class CancellationAnalyticsResponse(
     val cancelledOrders: Long,
     val cancellationRatePercent: Double,
     val reasons: List<CancellationReasonCountDto>
+)
+
+data class DishSalesRankingDto(
+    val menuItemId: Long,
+    val dishName: String,
+    val quantitySold: Long,
+    val revenue: BigDecimal
+)
+
+data class DishSalesRankingResponse(
+    val period: AnalyticsPeriodDto,
+    val bestSellers: List<DishSalesRankingDto>,
+    val worstSellers: List<DishSalesRankingDto>
 )

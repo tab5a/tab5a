@@ -58,6 +58,7 @@ fun VendorAnalyticsScreen(
     LaunchedEffect(Unit) {
         viewModel.loadSelloutDurations()
         viewModel.loadCancellationAnalytics()
+        viewModel.loadDishSalesRanking()
     }
 
     Scaffold(
@@ -97,6 +98,81 @@ fun VendorAnalyticsScreen(
                     state = state.cancellations,
                     onPeriodChange = viewModel::loadCancellationAnalytics,
                     onRetry = { viewModel.loadCancellationAnalytics(state.cancellations.periodDays) }
+                )
+            }
+            item {
+                DishSalesRankingWidget(
+                    state = state.dishRankings,
+                    onPeriodChange = viewModel::loadDishSalesRanking,
+                    onRetry = { viewModel.loadDishSalesRanking(state.dishRankings.periodDays) }
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun DishSalesRankingWidget(
+    state: AnalyticsPanelState<com.tab5a.mobile.core.network.DishSalesRankingResponseDto>,
+    onPeriodChange: (Int) -> Unit,
+    onRetry: () -> Unit
+) {
+    Card(
+        shape = RoundedCornerShape(18.dp),
+        colors = CardDefaults.cardColors(containerColor = Color.White),
+        border = androidx.compose.foundation.BorderStroke(1.dp, AnalyticsBorder)
+    ) {
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                Text("Best and worst selling dishes", fontSize = 17.sp, fontWeight = FontWeight.Bold, color = Tab5aTextPrimary)
+                Text("Ranked by completed order quantity and item revenue.", fontSize = 12.sp, color = Tab5aTextSecondary)
+            }
+            PeriodSelector(state.periodDays, state.isLoading, onPeriodChange)
+            when {
+                state.isLoading -> Column(
+                    modifier = Modifier.fillMaxWidth().padding(vertical = 18.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) { CircularProgressIndicator(color = HarissaRed) }
+                state.errorMessage != null -> Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(state.errorMessage, color = Color(0xFFB42318), fontSize = 13.sp)
+                    Button(onClick = onRetry) {
+                        Icon(Icons.Default.Refresh, contentDescription = null)
+                        Text("Retry", modifier = Modifier.padding(start = 6.dp))
+                    }
+                }
+                state.data == null || (state.data.bestSellers.isEmpty() && state.data.worstSellers.isEmpty()) -> Text(
+                    "No dishes are available for this period yet.",
+                    color = Tab5aTextSecondary,
+                    fontSize = 13.sp,
+                    modifier = Modifier.padding(vertical = 8.dp)
+                )
+                else -> Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                    RankingGroup("Best sellers", state.data.bestSellers)
+                    androidx.compose.material3.HorizontalDivider(color = AnalyticsBorder)
+                    RankingGroup("Worst sellers", state.data.worstSellers)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun RankingGroup(
+    title: String,
+    dishes: List<com.tab5a.mobile.core.network.DishSalesRankingDto>
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
+        Text(title, fontSize = 14.sp, fontWeight = FontWeight.Bold, color = HarissaRed)
+        dishes.forEach { dish ->
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(dish.dishName, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = Tab5aTextPrimary)
+                Text(
+                    "${dish.quantitySold} sold  ·  EGP ${String.format(Locale.US, "%.2f", dish.revenue)}",
+                    fontSize = 11.sp,
+                    color = Tab5aTextSecondary
                 )
             }
         }

@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.tab5a.mobile.core.network.ApiClient
 import com.tab5a.mobile.core.network.CancellationAnalyticsResponseDto
+import com.tab5a.mobile.core.network.DishSalesRankingResponseDto
 import com.tab5a.mobile.core.network.SelloutDurationAnalyticsResponseDto
 import com.tab5a.mobile.data.repository.VendorAnalyticsRepository
 import kotlinx.coroutines.CancellationException
@@ -24,7 +25,8 @@ data class AnalyticsPanelState<T>(
 
 data class VendorAnalyticsUiState(
     val selloutDuration: AnalyticsPanelState<SelloutDurationAnalyticsResponseDto> = AnalyticsPanelState(),
-    val cancellations: AnalyticsPanelState<CancellationAnalyticsResponseDto> = AnalyticsPanelState()
+    val cancellations: AnalyticsPanelState<CancellationAnalyticsResponseDto> = AnalyticsPanelState(),
+    val dishRankings: AnalyticsPanelState<DishSalesRankingResponseDto> = AnalyticsPanelState()
 )
 
 class VendorAnalyticsViewModel(
@@ -79,6 +81,32 @@ class VendorAnalyticsViewModel(
                 _uiState.update { state ->
                     if (state.cancellations.periodDays == periodDays) {
                         state.copy(cancellations = state.cancellations.copy(isLoading = false, errorMessage = message))
+                    } else state
+                }
+            }
+        }
+    }
+
+    fun loadDishSalesRanking(periodDays: Int = _uiState.value.dishRankings.periodDays) {
+        if (periodDays != 7 && periodDays != 30) return
+        _uiState.update { state ->
+            state.copy(dishRankings = state.dishRankings.copy(periodDays = periodDays, isLoading = true, errorMessage = null))
+        }
+        viewModelScope.launch {
+            try {
+                val response = repository.getDishSalesRanking(periodDays)
+                _uiState.update { state ->
+                    if (state.dishRankings.periodDays == periodDays) {
+                        state.copy(dishRankings = state.dishRankings.copy(isLoading = false, data = response))
+                    } else state
+                }
+            } catch (exception: CancellationException) {
+                throw exception
+            } catch (exception: Exception) {
+                val message = analyticsErrorMessage(exception)
+                _uiState.update { state ->
+                    if (state.dishRankings.periodDays == periodDays) {
+                        state.copy(dishRankings = state.dishRankings.copy(isLoading = false, errorMessage = message))
                     } else state
                 }
             }
