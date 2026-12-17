@@ -9,29 +9,29 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.LocationOn
-import androidx.compose.material.icons.filled.Menu
-import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.Icon
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -50,10 +50,8 @@ import com.tab5a.mobile.feature.auth.AuthViewModel
 import com.tab5a.mobile.feature.auth.ui.ForgotPasswordScreen
 import com.tab5a.mobile.feature.auth.ui.LoginScreen
 import com.tab5a.mobile.feature.auth.ui.RoleResolutionScreen
-import com.tab5a.mobile.feature.auth.ui.RoleHomeScreen
 import com.tab5a.mobile.feature.auth.ui.SignUpScreen
 import com.tab5a.mobile.feature.cart.CartViewModel
-import com.tab5a.mobile.feature.cart.ui.CartScreen
 import com.tab5a.mobile.feature.discovery.CustomerHomeViewModel
 import com.tab5a.mobile.feature.kitchen.KitchenDetailsViewModel
 import com.tab5a.mobile.feature.kitchen.VendorKitchenSettingsViewModel
@@ -66,6 +64,13 @@ import com.tab5a.mobile.feature.menu.ui.CreateCategoryScreen
 import com.tab5a.mobile.feature.menu.ui.VendorMenuScreen
 import com.tab5a.mobile.feature.onboarding.VendorOnboardingViewModel
 import com.tab5a.mobile.feature.onboarding.ui.BecomeVendorScreen
+import com.tab5a.mobile.feature.profile.ProfileViewModel
+import com.tab5a.mobile.ui.theme.PomegranateRuby
+import com.tab5a.mobile.ui.theme.Tab5aBackground
+import com.tab5a.mobile.ui.theme.Tab5aFieldBackground
+import com.tab5a.mobile.ui.theme.Tab5aSurface
+import com.tab5a.mobile.ui.theme.Tab5aTextPrimary
+import com.tab5a.mobile.ui.theme.Tab5aTextSecondary
 
 class MainActivity : ComponentActivity() {
     private val authViewModel: AuthViewModel by viewModels()
@@ -78,6 +83,7 @@ class MainActivity : ComponentActivity() {
     private val customerHomeViewModel: CustomerHomeViewModel by viewModels()
     private val kitchenDetailsViewModel: KitchenDetailsViewModel by viewModels()
     private val vendorKitchenSettingsViewModel: VendorKitchenSettingsViewModel by viewModels()
+    private val profileViewModel: ProfileViewModel by viewModels()
 
     // auth-03: google account picker. the web client id is generated from google-services.json
     private val googleSignInClient: GoogleSignInClient by lazy {
@@ -143,6 +149,7 @@ class MainActivity : ComponentActivity() {
                     showCreateCategory = false
                     vendorOnboardingViewModel.reset()
                     cartViewModel.reset()
+                    profileViewModel.reset()
                 }
             }
 
@@ -158,13 +165,26 @@ class MainActivity : ComponentActivity() {
                             authViewModel.logout()
                         }
                     )
-                } else if (state.userRole.equals("VENDOR", ignoreCase = true)) {
+                } else if (state.userRole.equals("ADMIN", ignoreCase = true)) {
+                    AdminHomeScreen(
+                        identityViewModel = adminIdentityViewModel,
+                        usersViewModel = adminUsersViewModel,
+                        applicationsViewModel = adminVendorApplicationsViewModel,
+                        onLogoutClick = {
+                            adminIdentityViewModel.clearIdentity()
+                            adminUsersViewModel.clear()
+                            profileViewModel.reset()
+                            authViewModel.logout()
+                        }
+                    )
+                } else {
+                    val isVendor = state.userRole.equals("VENDOR", ignoreCase = true)
                     var showDishForm by rememberSaveable { mutableStateOf(false) }
                     var editingItemId by rememberSaveable { mutableStateOf<Long?>(null) }
-                    val menuState by vendorMenuViewModel.uiState.collectAsState()
-                    val editingItem = editingItemId?.let { id -> menuState.items.find { it.id == id } }
 
-                    if (showDishForm) {
+                    if (isVendor && showDishForm) {
+                        val menuState by vendorMenuViewModel.uiState.collectAsState()
+                        val editingItem = editingItemId?.let { id -> menuState.items.find { it.id == id } }
                         val leaveDishForm = {
                             vendorMenuViewModel.clearFormError()
                             vendorMenuViewModel.clearOptionGroups()
@@ -229,138 +249,76 @@ class MainActivity : ComponentActivity() {
                                 }
                             }
                         )
-                    } else {
-                        var vendorTab by rememberSaveable { mutableStateOf("MENU") }
-                        val settingsState by vendorKitchenSettingsViewModel.uiState.collectAsState()
-
-                        Scaffold(
-                            bottomBar = {
-                                NavigationBar(containerColor = Color.White) {
-                                    NavigationBarItem(
-                                        selected = vendorTab == "MENU",
-                                        onClick = { vendorTab = "MENU" },
-                                        icon = { Icon(Icons.Default.Menu, contentDescription = "Menu") },
-                                        label = { Text("Menu") }
-                                    )
-                                    NavigationBarItem(
-                                        selected = vendorTab == "SETTINGS",
-                                        onClick = {
-                                            vendorKitchenSettingsViewModel.clearFeedback()
-                                            vendorTab = "SETTINGS"
-                                        },
-                                        icon = { Icon(Icons.Default.Settings, contentDescription = "Settings") },
-                                        label = { Text("Settings") }
-                                    )
-                                }
-                            }
-                        ) { innerPadding ->
-                            Column(
-                                modifier = Modifier
-                                    .fillMaxSize()
-                                    .padding(innerPadding)
-                            ) {
-                                if (settingsState.needsLocationReminder && vendorTab != "SETTINGS") {
-                                    Surface(
-                                        color = Color(0xFFFFF3CD),
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .clickable { vendorTab = "SETTINGS" }
-                                    ) {
-                                        Row(
-                                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
-                                            verticalAlignment = Alignment.CenterVertically
-                                        ) {
-                                            Icon(
-                                                imageVector = Icons.Default.LocationOn,
-                                                contentDescription = null,
-                                                tint = Color(0xFF92400E)
-                                            )
-                                            Spacer(modifier = Modifier.width(8.dp))
-                                            Text(
-                                                text = "Set your kitchen location in Settings so customers can order.",
-                                                color = Color(0xFF92400E),
-                                                fontSize = 13.sp,
-                                                fontWeight = FontWeight.SemiBold
-                                            )
-                                        }
-                                    }
-                                }
-
-                                Box(modifier = Modifier.weight(1f)) {
-                                    if (vendorTab == "SETTINGS") {
-                                        VendorKitchenSettingsScreen(viewModel = vendorKitchenSettingsViewModel)
-                                    } else {
-                                        VendorMenuScreen(
-                                            viewModel = vendorMenuViewModel,
-                                            kitchenName = settingsState.settings?.name?.takeIf { it.isNotBlank() }
-                                                ?: state.userName.ifBlank { state.userEmail },
-                                            onAddDishClick = {
-                                                vendorMenuViewModel.clearFormError()
-                                                editingItemId = null
-                                                showDishForm = true
-                                            },
-                                            onEditDishClick = { item ->
-                                                vendorMenuViewModel.clearFormError()
-                                                editingItemId = item.id
-                                                showDishForm = true
-                                            },
-                                            onAddCategoryClick = {
-                                                vendorMenuViewModel.clearFormError()
-                                                showCreateCategory = true
-                                            }
-                                        )
-                                    }
-                                }
-                            }
-                        }
-                    }
-                } else if (state.userRole.equals("ADMIN", ignoreCase = true)) {
-                    AdminHomeScreen(
-                        identityViewModel = adminIdentityViewModel,
-                        usersViewModel = adminUsersViewModel,
-                        applicationsViewModel = adminVendorApplicationsViewModel,
-                        onLogoutClick = {
-                            adminIdentityViewModel.clearIdentity()
-                            adminUsersViewModel.clear()
-                            authViewModel.logout()
-                        }
-                    )
-                } else if (showBecomeVendor) {
-                    val leaveOnboarding = {
-                        vendorOnboardingViewModel.clearMessages()
-                        showBecomeVendor = false
-                    }
-                    BackHandler(onBack = leaveOnboarding)
-                    BecomeVendorScreen(
-                        viewModel = vendorOnboardingViewModel,
-                        onBackClick = leaveOnboarding,
-                        onEnterVendorMode = {
-                            showBecomeVendor = false
-                            authViewModel.refreshUserRole()
-                        }
-                    )
-                } else {
-                    val cartState by cartViewModel.uiState.collectAsState()
-                    CustomerMainShell(
-                        authViewModel = authViewModel,
-                        onboardingViewModel = vendorOnboardingViewModel,
-                        customerHomeViewModel = customerHomeViewModel,
-                        kitchenDetailsViewModel = kitchenDetailsViewModel,
-                        cartViewModel = cartViewModel,
-                        cartItemCount = cartState.cart.itemCount,
-                        paymentReturnEvent = paymentReturnEventState,
-                        onPaymentReturnConsumed = { paymentReturnEventState = null },
-                        onBecomeVendorClick = {
+                    } else if (!isVendor && showBecomeVendor) {
+                        val leaveOnboarding = {
                             vendorOnboardingViewModel.clearMessages()
-                            showBecomeVendor = true
-                        },
-                        onEnterVendorMode = { authViewModel.refreshUserRole() },
-                        onLogout = {
-                            adminIdentityViewModel.clearIdentity()
-                            adminUsersViewModel.clear()
-                            authViewModel.logout()
+                            showBecomeVendor = false
                         }
-                    )
+                        BackHandler(onBack = leaveOnboarding)
+                        BecomeVendorScreen(
+                            viewModel = vendorOnboardingViewModel,
+                            onBackClick = leaveOnboarding,
+                            onEnterVendorMode = {
+                                showBecomeVendor = false
+                                authViewModel.refreshUserRole()
+                            }
+                        )
+                    } else {
+                        val cartState by cartViewModel.uiState.collectAsState()
+                        CustomerMainShell(
+                            authViewModel = authViewModel,
+                            onboardingViewModel = vendorOnboardingViewModel,
+                            customerHomeViewModel = customerHomeViewModel,
+                            kitchenDetailsViewModel = kitchenDetailsViewModel,
+                            cartViewModel = cartViewModel,
+                            profileViewModel = profileViewModel,
+                            isVendor = isVendor,
+                            cartItemCount = if (isVendor) 0 else cartState.cart.itemCount,
+                            paymentReturnEvent = paymentReturnEventState,
+                            onPaymentReturnConsumed = { paymentReturnEventState = null },
+                            onBecomeVendorClick = {
+                                vendorOnboardingViewModel.clearMessages()
+                                showBecomeVendor = true
+                            },
+                            onEnterVendorMode = { authViewModel.refreshUserRole() },
+                            onLogout = {
+                                adminIdentityViewModel.clearIdentity()
+                                adminUsersViewModel.clear()
+                                profileViewModel.reset()
+                                authViewModel.logout()
+                            },
+                            vendorKitchenContent = { openSettings, onOpenSettingsChange ->
+                                val settingsState by vendorKitchenSettingsViewModel.uiState.collectAsState()
+                                VendorKitchenTabContent(
+                                    openSettings = openSettings,
+                                    needsLocationReminder = settingsState.needsLocationReminder,
+                                    kitchenName = settingsState.settings?.name?.takeIf { it.isNotBlank() }
+                                        ?: state.userName.ifBlank { state.userEmail },
+                                    vendorMenuViewModel = vendorMenuViewModel,
+                                    vendorKitchenSettingsViewModel = vendorKitchenSettingsViewModel,
+                                    onSelectMenu = { onOpenSettingsChange(false) },
+                                    onSelectSettings = {
+                                        vendorKitchenSettingsViewModel.clearFeedback()
+                                        onOpenSettingsChange(true)
+                                    },
+                                    onAddDishClick = {
+                                        vendorMenuViewModel.clearFormError()
+                                        editingItemId = null
+                                        showDishForm = true
+                                    },
+                                    onEditDishClick = { item ->
+                                        vendorMenuViewModel.clearFormError()
+                                        editingItemId = item.id
+                                        showDishForm = true
+                                    },
+                                    onAddCategoryClick = {
+                                        vendorMenuViewModel.clearFormError()
+                                        showCreateCategory = true
+                                    }
+                                )
+                            }
+                        )
+                    }
                 }
             } else if (showForgotPassword) {
                 val leaveForgotPassword = {
@@ -397,6 +355,133 @@ class MainActivity : ComponentActivity() {
                     }
                 )
             }
+        }
+    }
+}
+
+@Composable
+private fun VendorKitchenTabContent(
+    openSettings: Boolean,
+    needsLocationReminder: Boolean,
+    kitchenName: String,
+    vendorMenuViewModel: VendorMenuViewModel,
+    vendorKitchenSettingsViewModel: VendorKitchenSettingsViewModel,
+    onSelectMenu: () -> Unit,
+    onSelectSettings: () -> Unit,
+    onAddDishClick: () -> Unit,
+    onEditDishClick: (com.tab5a.mobile.core.network.MenuItemDto) -> Unit,
+    onAddCategoryClick: () -> Unit
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Tab5aBackground)
+    ) {
+        Surface(color = Tab5aSurface, shadowElevation = 1.dp) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Text(
+                    text = "My Kitchen",
+                    fontSize = 20.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = Tab5aTextPrimary,
+                    modifier = Modifier.weight(1f)
+                )
+                Surface(
+                    color = Tab5aFieldBackground,
+                    shape = CircleShape
+                ) {
+                    Row(
+                        modifier = Modifier.padding(3.dp),
+                        horizontalArrangement = Arrangement.spacedBy(2.dp)
+                    ) {
+                        VendorSubTabPill(
+                            label = "Menu",
+                            selected = !openSettings,
+                            onClick = onSelectMenu
+                        )
+                        VendorSubTabPill(
+                            label = "Settings",
+                            selected = openSettings,
+                            onClick = onSelectSettings
+                        )
+                    }
+                }
+            }
+        }
+
+        if (needsLocationReminder && !openSettings) {
+            Surface(
+                color = Color(0xFFFFF3CD),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable(onClick = onSelectSettings)
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.LocationOn,
+                        contentDescription = null,
+                        tint = Color(0xFF92400E)
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(
+                        text = "Set your kitchen location in Settings so customers can order.",
+                        color = Color(0xFF92400E),
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                }
+            }
+        }
+
+        Box(modifier = Modifier.weight(1f)) {
+            if (openSettings) {
+                VendorKitchenSettingsScreen(viewModel = vendorKitchenSettingsViewModel)
+            } else {
+                VendorMenuScreen(
+                    viewModel = vendorMenuViewModel,
+                    kitchenName = kitchenName,
+                    onAddDishClick = onAddDishClick,
+                    onEditDishClick = onEditDishClick,
+                    onAddCategoryClick = onAddCategoryClick
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun VendorSubTabPill(
+    label: String,
+    selected: Boolean,
+    onClick: () -> Unit
+) {
+    Surface(
+        color = if (selected) PomegranateRuby else Color.Transparent,
+        shape = CircleShape,
+        modifier = Modifier
+            .height(32.dp)
+            .clip(CircleShape)
+            .clickable(onClick = onClick)
+    ) {
+        Box(
+            modifier = Modifier.padding(horizontal = 14.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            Text(
+                text = label,
+                fontSize = 12.5.sp,
+                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                color = if (selected) Tab5aSurface else Tab5aTextSecondary
+            )
         }
     }
 }

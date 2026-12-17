@@ -10,6 +10,9 @@ data class CreatePostRequest(
     @field:NotNull(message = "Category is required")
     val category: PostCategory,
 
+    @field:Size(max = 150, message = "Title cannot exceed 150 characters")
+    val title: String? = null,
+
     @field:Size(max = 1000, message = "Caption cannot exceed 1000 characters")
     val caption: String? = null,
 

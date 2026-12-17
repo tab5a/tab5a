@@ -10,7 +10,9 @@ import com.tab5a.backend.community.model.Post
 import com.tab5a.backend.community.model.PostCategory
 import com.tab5a.backend.community.model.PostImage
 import com.tab5a.backend.community.model.PostMention
+import com.tab5a.backend.community.repository.PostBookmarkRepository
 import com.tab5a.backend.community.repository.PostImageRepository
+import com.tab5a.backend.community.repository.PostLikeRepository
 import com.tab5a.backend.community.repository.PostMentionRepository
 import com.tab5a.backend.community.repository.PostRepository
 import com.tab5a.backend.image.service.ImageProcessingService
@@ -29,6 +31,9 @@ class PostService(
     private val postRepository: PostRepository,
     private val postImageRepository: PostImageRepository,
     private val postMentionRepository: PostMentionRepository,
+    private val postLikeRepository: PostLikeRepository,
+    private val postBookmarkRepository: PostBookmarkRepository,
+    private val authorSummaryResolver: AuthorSummaryResolver,
     private val imageValidationService: ImageValidationService,
     private val imageProcessingService: ImageProcessingService,
     private val imageStorageService: ImageStorageService
@@ -72,13 +77,14 @@ class PostService(
 
     @Transactional
     fun createPost(userId: Long, request: CreatePostRequest): PostResponse {
+        val cleanTitle = request.title?.trim()?.takeIf { it.isNotEmpty() }
         val cleanCaption = request.caption?.trim()?.takeIf { it.isNotEmpty() }
 
-        if (cleanCaption == null && request.images.isEmpty()) {
+        if (cleanTitle == null && cleanCaption == null && request.images.isEmpty()) {
             throw CommunityException(
                 status = HttpStatus.BAD_REQUEST,
                 code = "POST_CONTENT_EMPTY",
-                message = "Create post failed: both caption and images are empty; you must provide at least one of them"
+                message = "Create post failed: title, caption, and images are empty; you must provide at least one of them"
             )
         }
 
@@ -98,6 +104,7 @@ class PostService(
             Post(
                 authorId = userId,
                 category = request.category,
+                title = cleanTitle,
                 caption = cleanCaption,
                 isPublic = request.isPublic ?: true,
                 prepTimeBadge = if (request.category == PostCategory.RECIPES) request.prepTimeBadge?.trim() else null,
@@ -136,10 +143,14 @@ class PostService(
             postMentionRepository.saveAll(allMentions)
         }
 
+        val author = authorSummaryResolver.resolveAll(listOf(savedPost.authorId))[savedPost.authorId]
+
         return PostResponse(
             id = postId,
             authorId = savedPost.authorId,
+            author = author,
             category = savedPost.category,
+            title = savedPost.title,
             caption = savedPost.caption,
             isPublic = savedPost.isPublic,
             prepTimeBadge = savedPost.prepTimeBadge,
@@ -147,6 +158,8 @@ class PostService(
             isRecommended = savedPost.isRecommended,
             likesCount = savedPost.likesCount,
             commentsCount = savedPost.commentsCount,
+            isLiked = false,
+            isBookmarked = false,
             images = savedImages.map { img ->
                 PostImageResponse(
                     id = checkNotNull(img.id) { "PostImage was saved but generated ID is null" },
@@ -216,13 +229,14 @@ class PostService(
             )
         }
 
+        val cleanTitle = request.title?.trim()?.takeIf { it.isNotEmpty() }
         val cleanCaption = request.caption?.trim()?.takeIf { it.isNotEmpty() }
 
-        if (cleanCaption == null && request.images.isEmpty()) {
+        if (cleanTitle == null && cleanCaption == null && request.images.isEmpty()) {
             throw CommunityException(
                 status = HttpStatus.BAD_REQUEST,
                 code = "POST_CONTENT_EMPTY",
-                message = "Update post failed: both caption and images are empty; you must provide at least one of them"
+                message = "Update post failed: title, caption, and images are empty; you must provide at least one of them"
             )
         }
 
@@ -236,6 +250,7 @@ class PostService(
 
 
         post.category = request.category
+        post.title = cleanTitle
         post.caption = cleanCaption
         request.isPublic?.let { post.isPublic = it }
         post.prepTimeBadge = if (request.category == PostCategory.RECIPES) request.prepTimeBadge?.trim() else null
@@ -311,10 +326,16 @@ class PostService(
             })
         }
 
+        val author = authorSummaryResolver.resolveAll(listOf(savedPost.authorId))[savedPost.authorId]
+        val isLiked = postLikeRepository.existsByUserIdAndPostId(userId, postId)
+        val isBookmarked = postBookmarkRepository.existsByUserIdAndPostId(userId, postId)
+
         return PostResponse(
             id = postId,
             authorId = savedPost.authorId,
+            author = author,
             category = savedPost.category,
+            title = savedPost.title,
             caption = savedPost.caption,
             isPublic = savedPost.isPublic,
             prepTimeBadge = savedPost.prepTimeBadge,
@@ -322,6 +343,8 @@ class PostService(
             isRecommended = savedPost.isRecommended,
             likesCount = savedPost.likesCount,
             commentsCount = savedPost.commentsCount,
+            isLiked = isLiked,
+            isBookmarked = isBookmarked,
             images = savedImages.map { img ->
                 PostImageResponse(
                     id = checkNotNull(img.id) { "PostImage was saved but generated ID is null" },

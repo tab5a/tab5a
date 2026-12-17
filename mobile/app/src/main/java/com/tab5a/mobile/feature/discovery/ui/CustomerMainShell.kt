@@ -10,11 +10,13 @@ import androidx.compose.animation.scaleOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.size
@@ -23,12 +25,14 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.automirrored.filled.ExitToApp
 import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material.icons.filled.Favorite
-import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.LocationOn
+import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.ShoppingCart
 import androidx.compose.material3.Badge
 import androidx.compose.material3.AlertDialog
@@ -65,16 +69,18 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.tab5a.mobile.R
 import com.tab5a.mobile.core.network.CartDto
 import com.tab5a.mobile.core.network.DeliveryDetailsResponseDto
-import com.tab5a.mobile.core.network.SelectPaymentMethodResponseDto
 import com.tab5a.mobile.feature.auth.AuthViewModel
-import com.tab5a.mobile.feature.auth.ui.RoleHomeScreen
 import com.tab5a.mobile.feature.cart.CartViewModel
 import com.tab5a.mobile.feature.cart.ui.CartScreen
 import com.tab5a.mobile.feature.cart.ui.SingleKitchenWarningDialog
@@ -87,8 +93,10 @@ import com.tab5a.mobile.ui.components.AnimatedTab5aLogo
 import com.tab5a.mobile.feature.kitchen.KitchenDetailsViewModel
 import com.tab5a.mobile.feature.kitchen.ui.KitchenDetailsScreen
 import com.tab5a.mobile.feature.onboarding.VendorOnboardingViewModel
+import com.tab5a.mobile.feature.profile.ProfileViewModel
+import com.tab5a.mobile.feature.profile.ui.ProfileScreen
 import com.tab5a.mobile.ui.theme.HarissaRed
-import com.tab5a.mobile.ui.theme.SteamCream
+import com.tab5a.mobile.ui.theme.RosewaterWash
 import com.tab5a.mobile.ui.theme.Tab5aBackground
 import com.tab5a.mobile.ui.theme.Tab5aSurface
 import com.tab5a.mobile.ui.theme.Tab5aBorder
@@ -97,11 +105,10 @@ import com.tab5a.mobile.ui.theme.Tab5aTextPrimary
 import com.tab5a.mobile.ui.theme.Tab5aTextSecondary
 import com.tab5a.mobile.ui.theme.Tab5aTheme
 
-private val ProfileBadgeAmberBg = Color(0xFFFEF3C7)
-private val ProfileBadgeAmberText = Color(0xFF92400E)
-
-enum class CustomerBottomTab {
+enum class MainShellTab {
     HOME,
+    ORDERS,
+    MY_KITCHEN,
     COMMUNITY,
     PROFILE
 }
@@ -120,9 +127,9 @@ data class PaymentReturnEvent(
 )
 
 /**
- * Persistent bottom navigation shell for logged-in CUSTOMER users:
- * Home (Discovery, with the kitchen page opened from it), Community (placeholder for upcoming feature), and Profile (RoleHomeScreen).
- * Also handles the cart and checkout flow (CART-01 / TAB-185, CART-02 / TAB-186, CART-03 / TAB-187).
+ * Unified 4-tab bottom navigation shell shared by CUSTOMER and VENDOR accounts:
+ * - Customer: Home, Orders, Community, Profile (plus Cart & Checkout).
+ * - Vendor: Home (browse-only), My Kitchen (Menu & Settings), Community, Profile.
  */
 @Composable
 fun CustomerMainShell(
@@ -131,14 +138,21 @@ fun CustomerMainShell(
     customerHomeViewModel: CustomerHomeViewModel,
     kitchenDetailsViewModel: KitchenDetailsViewModel,
     cartViewModel: CartViewModel,
+    profileViewModel: ProfileViewModel,
+    isVendor: Boolean = false,
     cartItemCount: Int = 0,
     paymentReturnEvent: PaymentReturnEvent? = null,
     onPaymentReturnConsumed: () -> Unit = {},
     onBecomeVendorClick: () -> Unit,
     onEnterVendorMode: () -> Unit,
-    onLogout: () -> Unit
+    onLogout: () -> Unit,
+    vendorKitchenContent: @Composable (openSettings: Boolean, onOpenSettingsChange: (Boolean) -> Unit) -> Unit = { _, _ -> }
 ) {
-    var selectedTab by rememberSaveable { mutableStateOf(CustomerBottomTab.HOME) }
+    var selectedTab by rememberSaveable {
+        mutableStateOf(if (isVendor) MainShellTab.MY_KITCHEN else MainShellTab.HOME)
+    }
+    var openVendorSettings by rememberSaveable { mutableStateOf(false) }
+    var showProfileSettingsSheet by rememberSaveable { mutableStateOf(false) }
     // Kitchen page opened from Home (KIT-01); null shows the Home list.
     var openKitchenId by rememberSaveable { mutableStateOf<Long?>(null) }
     // Checkout flow state
@@ -147,11 +161,32 @@ fun CustomerMainShell(
     var deliveryDetailsResponse by remember { mutableStateOf<DeliveryDetailsResponseDto?>(null) }
     var pendingDigitalOrderId by rememberSaveable { mutableStateOf<Long?>(null) }
     var isAwaitingBrowserReturn by rememberSaveable { mutableStateOf(false) }
+    var previousIsVendor by remember { mutableStateOf<Boolean?>(null) }
 
     val deliveryDetailsViewModel = remember { DeliveryDetailsViewModel() }
     val paymentMethodViewModel = remember { PaymentMethodViewModel() }
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
+    val authUiState by authViewModel.uiState.collectAsState()
+    val profileUiState by profileViewModel.uiState.collectAsState()
+
+    LaunchedEffect(isVendor) {
+        if (isVendor && selectedTab == MainShellTab.ORDERS) {
+            selectedTab = MainShellTab.MY_KITCHEN
+        } else if (!isVendor && selectedTab == MainShellTab.MY_KITCHEN) {
+            selectedTab = MainShellTab.HOME
+        }
+        if (isVendor && checkoutStep != CheckoutStep.NONE) {
+            checkoutStep = CheckoutStep.NONE
+            checkoutCart = null
+            deliveryDetailsResponse = null
+        }
+        val prev = previousIsVendor
+        previousIsVendor = isVendor
+        if (prev != null && prev != isVendor) {
+            profileViewModel.loadProfileAndActiveSegment(isRefresh = false)
+        }
+    }
 
     // Handle direct deep-link return from Paymob (tab5a://payment-return?success=...&orderId=...)
     LaunchedEffect(paymentReturnEvent?.timestamp) {
@@ -163,7 +198,7 @@ fun CustomerMainShell(
             checkoutStep = CheckoutStep.NONE
             checkoutCart = null
             deliveryDetailsResponse = null
-            selectedTab = CustomerBottomTab.HOME
+            selectedTab = MainShellTab.HOME
             openKitchenId = null
             cartViewModel.reset()
             cartViewModel.loadCart()
@@ -182,9 +217,9 @@ fun CustomerMainShell(
     }
 
     // Single check on ON_RESUME in case user manually switched back after paying in browser
-    DisposableEffect(pendingDigitalOrderId, isAwaitingBrowserReturn, lifecycleOwner) {
+    DisposableEffect(isVendor, pendingDigitalOrderId, isAwaitingBrowserReturn, lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
-            if (event == Lifecycle.Event.ON_RESUME) {
+            if (event == Lifecycle.Event.ON_RESUME && !isVendor) {
                 cartViewModel.loadCart()
                 val digitalOrderId = pendingDigitalOrderId
                 if (digitalOrderId != null && isAwaitingBrowserReturn) {
@@ -197,7 +232,7 @@ fun CustomerMainShell(
                             checkoutStep = CheckoutStep.NONE
                             checkoutCart = null
                             deliveryDetailsResponse = null
-                            selectedTab = CustomerBottomTab.HOME
+                            selectedTab = MainShellTab.HOME
                             openKitchenId = null
                             cartViewModel.reset()
                             cartViewModel.loadCart()
@@ -217,7 +252,7 @@ fun CustomerMainShell(
         }
     }
     val cartState by cartViewModel.uiState.collectAsState()
-    val cartItemCount = cartState.cart.itemCount
+    val effectiveCartItemCount = if (isVendor) 0 else cartState.cart.itemCount
 
     // CART-06: a dish from another kitchen asks before replacing the cart
     cartState.pendingReplacement?.let { pending ->
@@ -313,93 +348,119 @@ fun CustomerMainShell(
         }
     }
 
+    val navTabs = remember(isVendor) {
+        if (isVendor) {
+            listOf(MainShellTab.HOME, MainShellTab.MY_KITCHEN, MainShellTab.COMMUNITY, MainShellTab.PROFILE)
+        } else {
+            listOf(MainShellTab.HOME, MainShellTab.ORDERS, MainShellTab.COMMUNITY, MainShellTab.PROFILE)
+        }
+    }
+
     Tab5aTheme {
         Scaffold(
             containerColor = Tab5aBackground,
             topBar = {
-                CustomerShellTopBar(
-                    selectedTab = selectedTab,
-                    openKitchenId = openKitchenId,
-                    checkoutStep = checkoutStep,
-                    kitchenDetailsViewModel = kitchenDetailsViewModel,
-                    customerHomeViewModel = customerHomeViewModel,
-                    cartItemCount = cartItemCount,
-                    onOpenCartClick = { checkoutStep = CheckoutStep.CART },
-                    onBack = {
-                        if (checkoutStep != CheckoutStep.NONE) {
-                            checkoutStep = CheckoutStep.NONE
-                            checkoutCart = null
-                            deliveryDetailsResponse = null
-                        } else {
-                            openKitchenId = null
+                if (!(checkoutStep == CheckoutStep.NONE && selectedTab == MainShellTab.MY_KITCHEN)) {
+                    CustomerShellTopBar(
+                        selectedTab = selectedTab,
+                        isVendor = isVendor,
+                        openKitchenId = openKitchenId,
+                        checkoutStep = checkoutStep,
+                        kitchenDetailsViewModel = kitchenDetailsViewModel,
+                        customerHomeViewModel = customerHomeViewModel,
+                        profileLocation = profileUiState.profile?.location.orEmpty(),
+                        cartItemCount = effectiveCartItemCount,
+                        onOpenCartClick = { if (!isVendor) checkoutStep = CheckoutStep.CART },
+                        onOpenProfileSettings = { showProfileSettingsSheet = true },
+                        onLocationClick = {
+                            Toast.makeText(context, "Delivery location picker is coming soon.", Toast.LENGTH_SHORT).show()
+                        },
+                        onNotificationsClick = {
+                            Toast.makeText(context, "Notifications are coming soon.", Toast.LENGTH_SHORT).show()
+                        },
+                        onBack = {
+                            if (checkoutStep != CheckoutStep.NONE) {
+                                checkoutStep = CheckoutStep.NONE
+                                checkoutCart = null
+                                deliveryDetailsResponse = null
+                            } else {
+                                openKitchenId = null
+                            }
                         }
-                    },
-                    authViewModel = authViewModel,
-                    onLogout = onLogout,
-                    onBecomeVendorClick = onBecomeVendorClick,
-                    onEnterVendorMode = onEnterVendorMode
-                )
+                    )
+                }
             },
             bottomBar = {
-                NavigationBar(containerColor = Color.White) {
-                    NavigationBarItem(
-                        selected = selectedTab == CustomerBottomTab.HOME && checkoutStep == CheckoutStep.NONE,
-                        onClick = {
-                            // tapping Home again from a kitchen page returns to the list
-                            if (selectedTab == CustomerBottomTab.HOME) openKitchenId = null
-                            selectedTab = CustomerBottomTab.HOME
-                        },
-                        icon = {
-                            Icon(
-                                imageVector = Icons.Default.Home,
-                                contentDescription = "Home"
-                            )
-                        },
-                        label = { Text("Home") },
-                        colors = NavigationBarItemDefaults.colors(
-                            selectedIconColor = HarissaRed,
-                            selectedTextColor = HarissaRed,
-                            indicatorColor = SteamCream.copy(alpha = 0.45f),
-                            unselectedIconColor = Tab5aTextSecondary,
-                            unselectedTextColor = Tab5aTextSecondary
-                        )
+                NavigationBar(containerColor = Tab5aSurface, tonalElevation = 2.dp) {
+                    val itemColors = NavigationBarItemDefaults.colors(
+                        selectedIconColor = HarissaRed,
+                        selectedTextColor = HarissaRed,
+                        indicatorColor = RosewaterWash,
+                        unselectedIconColor = Tab5aTextSecondary,
+                        unselectedTextColor = Tab5aTextSecondary
                     )
-                    NavigationBarItem(
-                        selected = selectedTab == CustomerBottomTab.COMMUNITY && checkoutStep == CheckoutStep.NONE,
-                        onClick = { selectedTab = CustomerBottomTab.COMMUNITY },
-                        icon = {
-                            Icon(
-                                imageVector = Icons.Default.Favorite,
-                                contentDescription = "Community"
-                            )
-                        },
-                        label = { Text("Community") },
-                        colors = NavigationBarItemDefaults.colors(
-                            selectedIconColor = HarissaRed,
-                            selectedTextColor = HarissaRed,
-                            indicatorColor = SteamCream.copy(alpha = 0.45f),
-                            unselectedIconColor = Tab5aTextSecondary,
-                            unselectedTextColor = Tab5aTextSecondary
+                    navTabs.forEach { tab ->
+                        val isSelected = selectedTab == tab && checkoutStep == CheckoutStep.NONE
+                        NavigationBarItem(
+                            selected = isSelected,
+                            onClick = {
+                                if (checkoutStep != CheckoutStep.NONE) {
+                                    checkoutStep = CheckoutStep.NONE
+                                    checkoutCart = null
+                                    deliveryDetailsResponse = null
+                                }
+                                if (tab == MainShellTab.HOME && selectedTab == MainShellTab.HOME) {
+                                    openKitchenId = null
+                                }
+                                selectedTab = tab
+                            },
+                            icon = {
+                                when (tab) {
+                                    MainShellTab.HOME -> Icon(
+                                        painter = painterResource(id = R.drawable.ic_soup_kitchen),
+                                        contentDescription = "Home",
+                                        modifier = Modifier.size(23.dp)
+                                    )
+                                    MainShellTab.ORDERS -> Icon(
+                                        painter = painterResource(id = R.drawable.ic_receipt_long),
+                                        contentDescription = "Orders",
+                                        modifier = Modifier.size(23.dp)
+                                    )
+                                    MainShellTab.MY_KITCHEN -> Icon(
+                                        painter = painterResource(id = R.drawable.ic_storefront),
+                                        contentDescription = "My Kitchen",
+                                        modifier = Modifier.size(23.dp)
+                                    )
+                                    MainShellTab.COMMUNITY -> Icon(
+                                        painter = painterResource(id = R.drawable.ic_groups),
+                                        contentDescription = "Community",
+                                        modifier = Modifier.size(23.dp)
+                                    )
+                                    MainShellTab.PROFILE -> Icon(
+                                        imageVector = Icons.Default.Person,
+                                        contentDescription = "Profile",
+                                        modifier = Modifier.size(23.dp)
+                                    )
+                                }
+                            },
+                            label = {
+                                Text(
+                                    text = when (tab) {
+                                        MainShellTab.HOME -> "Home"
+                                        MainShellTab.ORDERS -> "Orders"
+                                        MainShellTab.MY_KITCHEN -> "My Kitchen"
+                                        MainShellTab.COMMUNITY -> "Community"
+                                        MainShellTab.PROFILE -> "Profile"
+                                    },
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    fontSize = 11.5.sp,
+                                    fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium
+                                )
+                            },
+                            colors = itemColors
                         )
-                    )
-                    NavigationBarItem(
-                        selected = selectedTab == CustomerBottomTab.PROFILE && checkoutStep == CheckoutStep.NONE,
-                        onClick = { selectedTab = CustomerBottomTab.PROFILE },
-                        icon = {
-                            Icon(
-                                imageVector = Icons.Default.Person,
-                                contentDescription = "Profile"
-                            )
-                        },
-                        label = { Text("Profile") },
-                        colors = NavigationBarItemDefaults.colors(
-                            selectedIconColor = HarissaRed,
-                            selectedTextColor = HarissaRed,
-                            indicatorColor = SteamCream.copy(alpha = 0.45f),
-                            unselectedIconColor = Tab5aTextSecondary,
-                            unselectedTextColor = Tab5aTextSecondary
-                        )
-                    )
+                    }
                 }
             }
         ) { innerPadding ->
@@ -486,7 +547,7 @@ fun CustomerMainShell(
                                                     checkoutStep = CheckoutStep.NONE
                                                     checkoutCart = null
                                                     deliveryDetailsResponse = null
-                                                    selectedTab = CustomerBottomTab.HOME
+                                                    selectedTab = MainShellTab.HOME
                                                     openKitchenId = null
                                                     cartViewModel.reset()
                                                     cartViewModel.loadCart()
@@ -538,7 +599,7 @@ fun CustomerMainShell(
                                             checkoutStep = CheckoutStep.NONE
                                             checkoutCart = null
                                             deliveryDetailsResponse = null
-                                            selectedTab = CustomerBottomTab.HOME
+                                            selectedTab = MainShellTab.HOME
                                             openKitchenId = null
                                             cartViewModel.loadCart()
                                             Toast.makeText(
@@ -555,7 +616,7 @@ fun CustomerMainShell(
                     // Normal navigation
                     CheckoutStep.NONE -> {
                         when (selectedTab) {
-                            CustomerBottomTab.HOME -> {
+                            MainShellTab.HOME -> {
                                 AnimatedContent(
                                     targetState = openKitchenId,
                                     transitionSpec = {
@@ -581,17 +642,26 @@ fun CustomerMainShell(
                                             viewModel = kitchenDetailsViewModel,
                                             onBack = { openKitchenId = null },
                                             onAddToCart = { selection, onAdded ->
-                                                cartViewModel.addItem(
-                                                    menuItemId = selection.menuItemId,
-                                                    quantity = selection.quantity,
-                                                    optionIds = selection.optionIds,
-                                                    onAdded = {
-                                                        onAdded()
-                                                        Toast.makeText(context, "Added to cart", Toast.LENGTH_SHORT).show()
-                                                    }
-                                                )
+                                                if (isVendor) {
+                                                    Toast.makeText(
+                                                        context,
+                                                        "Ordering from a vendor account isn't available yet.",
+                                                        Toast.LENGTH_SHORT
+                                                    ).show()
+                                                    onAdded()
+                                                } else {
+                                                    cartViewModel.addItem(
+                                                        menuItemId = selection.menuItemId,
+                                                        quantity = selection.quantity,
+                                                        optionIds = selection.optionIds,
+                                                        onAdded = {
+                                                            onAdded()
+                                                            Toast.makeText(context, "Added to cart", Toast.LENGTH_SHORT).show()
+                                                        }
+                                                    )
+                                                }
                                             },
-                                            isAddingToCart = cartState.isMutating,
+                                            isAddingToCart = !isVendor && cartState.isMutating,
                                             showTopBar = false
                                         )
                                     } else {
@@ -602,16 +672,54 @@ fun CustomerMainShell(
                                     }
                                 }
                             }
-                            CustomerBottomTab.COMMUNITY -> {
+
+                            MainShellTab.ORDERS -> {
+                                OrdersPlaceholderScreen()
+                            }
+
+                            MainShellTab.MY_KITCHEN -> {
+                                vendorKitchenContent(openVendorSettings) { openVendorSettings = it }
+                            }
+
+                            MainShellTab.COMMUNITY -> {
                                 CommunityPlaceholderScreen()
                             }
 
-                            CustomerBottomTab.PROFILE -> {
-                                RoleHomeScreen(
-                                    viewModel = authViewModel,
-                                    onboardingViewModel = onboardingViewModel,
+                            MainShellTab.PROFILE -> {
+                                val fallbackName = authUiState.userName.ifBlank {
+                                    authUiState.userEmail.substringBefore("@").ifBlank { "Tab5a Foodie" }
+                                }
+                                ProfileScreen(
+                                    profileViewModel = profileViewModel,
+                                    isVendor = isVendor,
+                                    fallbackName = fallbackName,
+                                    authWarningMessage = authUiState.warningMessage,
+                                    onboardingViewModel = if (isVendor) null else onboardingViewModel,
+                                    showSettingsSheet = showProfileSettingsSheet,
+                                    onDismissSettingsSheet = { showProfileSettingsSheet = false },
                                     onBecomeVendorClick = onBecomeVendorClick,
-                                    onEnterVendorMode = onEnterVendorMode
+                                    onEnterVendorMode = onEnterVendorMode,
+                                    onOpenOwnKitchen = {
+                                        if (isVendor) {
+                                            openVendorSettings = false
+                                            selectedTab = MainShellTab.MY_KITCHEN
+                                        }
+                                    },
+                                    onOpenKitchenSettings = {
+                                        if (isVendor) {
+                                            openVendorSettings = true
+                                            selectedTab = MainShellTab.MY_KITCHEN
+                                        }
+                                    },
+                                    onOpenKitchenDetails = { kitchenId ->
+                                        openKitchenId = kitchenId
+                                        selectedTab = MainShellTab.HOME
+                                    },
+                                    onLogout = {
+                                        showProfileSettingsSheet = false
+                                        authViewModel.logout()
+                                        onLogout()
+                                    }
                                 )
                             }
                         }
@@ -625,25 +733,20 @@ fun CustomerMainShell(
 
 @Composable
 private fun CustomerShellTopBar(
-    selectedTab: CustomerBottomTab,
+    selectedTab: MainShellTab,
+    isVendor: Boolean,
     openKitchenId: Long?,
     checkoutStep: CheckoutStep,
     kitchenDetailsViewModel: KitchenDetailsViewModel,
     customerHomeViewModel: CustomerHomeViewModel,
+    profileLocation: String,
     cartItemCount: Int,
     onOpenCartClick: () -> Unit,
-    onBack: () -> Unit,
-    authViewModel: AuthViewModel,
-    onLogout: () -> Unit,
-    onBecomeVendorClick: () -> Unit,
-    onEnterVendorMode: () -> Unit
+    onOpenProfileSettings: () -> Unit,
+    onLocationClick: () -> Unit,
+    onNotificationsClick: () -> Unit,
+    onBack: () -> Unit
 ) {
-    val uiState by authViewModel.uiState.collectAsState()
-    val displayName = uiState.userName.ifBlank {
-        uiState.userEmail.substringBefore("@").ifBlank { "Tab5a Foodie" }
-    }
-    val userRole = uiState.userRole.ifBlank { "CUSTOMER" }
-
     // Get kitchen name when kitchen is open
     val kitchenState by kitchenDetailsViewModel.uiState.collectAsState()
     val kitchenName = (kitchenState as? com.tab5a.mobile.feature.kitchen.KitchenDetailsUiState)?.takeIf { it.kitchenId == openKitchenId }?.details?.name.orEmpty() ?: ""
@@ -768,29 +871,17 @@ private fun CustomerShellTopBar(
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f)
                     )
-                    // Cart icon
-                    IconButton(onClick = onOpenCartClick) {
-                        BadgedBox(
-                            badge = {
-                                if (cartItemCount > 0) {
-                                    Badge(containerColor = HarissaRed) {
-                                        Text(text = "$cartItemCount", fontSize = 10.sp)
-                                    }
-                                }
-                            }
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.ShoppingCart,
-                                contentDescription = "Cart",
-                                tint = Tab5aTextPrimary
-                            )
-                        }
+                    if (!isVendor) {
+                        ShellCartIconButton(
+                            cartItemCount = cartItemCount,
+                            onClick = onOpenCartClick
+                        )
                     }
                 }
             }
 
-            // Home tab - show Tab5a title, search bar, and cart icon
-            selectedTab == CustomerBottomTab.HOME -> {
+            // Home tab - show Tab5a title, search bar, and cart icon (customers only)
+            selectedTab == MainShellTab.HOME -> {
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -818,23 +909,11 @@ private fun CustomerShellTopBar(
                                 color = HarissaRed
                             )
                         }
-                        // Cart icon
-                        IconButton(onClick = onOpenCartClick) {
-                            BadgedBox(
-                                badge = {
-                                    if (cartItemCount > 0) {
-                                        Badge(containerColor = HarissaRed) {
-                                            Text(text = "$cartItemCount", fontSize = 10.sp)
-                                        }
-                                    }
-                                }
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Default.ShoppingCart,
-                                    contentDescription = "Cart",
-                                    tint = Tab5aTextPrimary
-                                )
-                            }
+                        if (!isVendor) {
+                            ShellCartIconButton(
+                                cartItemCount = cartItemCount,
+                                onClick = onOpenCartClick
+                            )
                         }
                     }
 
@@ -880,8 +959,32 @@ private fun CustomerShellTopBar(
                 }
             }
 
+            // Orders tab (customers)
+            selectedTab == MainShellTab.ORDERS -> {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Text(
+                        text = "Orders",
+                        fontSize = 20.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = Tab5aTextPrimary
+                    )
+                    if (!isVendor) {
+                        ShellCartIconButton(
+                            cartItemCount = cartItemCount,
+                            onClick = onOpenCartClick
+                        )
+                    }
+                }
+            }
+
             // Community tab
-            selectedTab == CustomerBottomTab.COMMUNITY -> {
+            selectedTab == MainShellTab.COMMUNITY -> {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -895,93 +998,166 @@ private fun CustomerShellTopBar(
                         fontWeight = FontWeight.Bold,
                         color = Tab5aTextPrimary
                     )
-                    // Cart icon
-                    IconButton(onClick = onOpenCartClick) {
-                        BadgedBox(
-                            badge = {
-                                if (cartItemCount > 0) {
-                                    Badge(containerColor = HarissaRed) {
-                                        Text(text = "$cartItemCount", fontSize = 10.sp)
-                                    }
-                                }
-                            }
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.ShoppingCart,
-                                contentDescription = "Cart",
-                                tint = Tab5aTextPrimary
-                            )
-                        }
+                    if (!isVendor) {
+                        ShellCartIconButton(
+                            cartItemCount = cartItemCount,
+                            onClick = onOpenCartClick
+                        )
                     }
                 }
             }
 
-            // Profile tab
-            selectedTab == CustomerBottomTab.PROFILE -> {
+            // Profile tab — Stitch header with Settings gear replacing duplicate avatar
+            selectedTab == MainShellTab.PROFILE -> {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 12.dp),
+                        .height(60.dp)
+                        .padding(horizontal = 12.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
-                        Text(
-                            text = "My Profile",
-                            fontSize = 20.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = Tab5aTextPrimary
+                        AnimatedTab5aLogo(
+                            size = 30.dp,
+                            isAnimating = false,
+                            showCardFrame = false
                         )
-                        Surface(
-                            color = ProfileBadgeAmberBg,
-                            shape = RoundedCornerShape(50)
-                        ) {
-                            Text(
-                                text = userRole,
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = ProfileBadgeAmberText,
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
-                            )
-                        }
+                        Text(
+                            text = "tab5a",
+                            fontSize = 18.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = HarissaRed
+                        )
                     }
 
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                        // Cart icon
-                        IconButton(onClick = onOpenCartClick) {
-                            BadgedBox(
-                                badge = {
-                                    if (cartItemCount > 0) {
-                                        Badge(containerColor = HarissaRed) {
-                                            Text(text = "$cartItemCount", fontSize = 10.sp)
-                                        }
-                                    }
-                                }
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Default.ShoppingCart,
-                                    contentDescription = "Cart",
-                                    tint = Tab5aTextPrimary
-                                )
-                            }
+                    Row(
+                        modifier = Modifier
+                            .weight(1f)
+                            .padding(horizontal = 8.dp)
+                            .clip(RoundedCornerShape(10.dp))
+                            .clickable(onClick = onLocationClick)
+                            .padding(horizontal = 6.dp, vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.LocationOn,
+                            contentDescription = null,
+                            tint = HarissaRed,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(modifier = Modifier.size(4.dp))
+                        Column(modifier = Modifier.weight(1f, fill = false)) {
+                            Text(
+                                text = "DELIVER TO",
+                                fontSize = 9.sp,
+                                lineHeight = 11.sp,
+                                fontWeight = FontWeight.Bold,
+                                letterSpacing = 0.6.sp,
+                                color = Tab5aTextSecondary,
+                                maxLines = 1
+                            )
+                            Text(
+                                text = profileLocation.ifBlank { "Alexandria, Egypt" },
+                                fontSize = 12.sp,
+                                lineHeight = 15.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = Tab5aTextPrimary,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
                         }
-                        // Logout
-                        IconButton(onClick = {
-                            authViewModel.logout()
-                            onLogout()
-                        }) {
+                        Icon(
+                            imageVector = Icons.Default.KeyboardArrowDown,
+                            contentDescription = "Select location",
+                            tint = Tab5aTextSecondary,
+                            modifier = Modifier.size(16.dp)
+                        )
+                    }
+
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        IconButton(onClick = onNotificationsClick) {
                             Icon(
-                                imageVector = Icons.AutoMirrored.Filled.ExitToApp,
-                                contentDescription = "Sign out",
-                                tint = Tab5aTextPrimary
+                                imageVector = Icons.Default.Notifications,
+                                contentDescription = "Notifications",
+                                tint = Tab5aTextPrimary,
+                                modifier = Modifier.size(22.dp)
+                            )
+                        }
+                        IconButton(onClick = onOpenProfileSettings) {
+                            Icon(
+                                imageVector = Icons.Default.Settings,
+                                contentDescription = "Settings",
+                                tint = Tab5aTextPrimary,
+                                modifier = Modifier.size(22.dp)
                             )
                         }
                     }
                 }
             }
+
+            else -> Unit
+        }
+    }
+}
+
+@Composable
+private fun ShellCartIconButton(
+    cartItemCount: Int,
+    onClick: () -> Unit
+) {
+    IconButton(onClick = onClick) {
+        BadgedBox(
+            badge = {
+                if (cartItemCount > 0) {
+                    Badge(containerColor = HarissaRed) {
+                        Text(text = "$cartItemCount", fontSize = 10.sp)
+                    }
+                }
+            }
+        ) {
+            Icon(
+                imageVector = Icons.Default.ShoppingCart,
+                contentDescription = "Cart",
+                tint = Tab5aTextPrimary
+            )
+        }
+    }
+}
+
+@Composable
+private fun OrdersPlaceholderScreen() {
+    Box(
+        modifier = Modifier.fillMaxSize(),
+        contentAlignment = Alignment.Center
+    ) {
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+            modifier = Modifier.padding(24.dp)
+        ) {
+            Icon(
+                painter = painterResource(id = R.drawable.ic_receipt_long),
+                contentDescription = null,
+                tint = HarissaRed,
+                modifier = Modifier.size(44.dp)
+            )
+            Text(
+                text = "Your Orders",
+                fontSize = 20.sp,
+                fontWeight = FontWeight.Bold,
+                color = Tab5aTextPrimary
+            )
+            Text(
+                text = "Track your active and past homemade orders here soon.",
+                fontSize = 13.5.sp,
+                color = Tab5aTextSecondary,
+                textAlign = TextAlign.Center
+            )
         }
     }
 }

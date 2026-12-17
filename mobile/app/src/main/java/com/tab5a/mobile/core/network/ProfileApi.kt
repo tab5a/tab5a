@@ -1,0 +1,117 @@
+package com.tab5a.mobile.core.network
+
+import retrofit2.http.Body
+import retrofit2.http.GET
+import retrofit2.http.PATCH
+import retrofit2.http.Query
+
+data class OwnedKitchenSummaryDto(
+    val id: Long? = null,
+    val name: String = "",
+    val neighborhoodArea: String? = null,
+    val imageUrl: String? = null,
+    val isActive: Boolean = false
+)
+
+data class AuthorSummaryDto(
+    val id: Long = 0,
+    val name: String = "",
+    val handle: String? = null,
+    val role: String = "CUSTOMER",
+    val profileImageUrl: String? = null,
+    val isVerified: Boolean = false,
+    val ownedKitchen: OwnedKitchenSummaryDto? = null
+)
+
+data class UserProfileDto(
+    val id: Long = 0,
+    val name: String = "",
+    val handle: String? = null,
+    val email: String = "",
+    val role: String = "CUSTOMER",
+    val bio: String? = null,
+    val location: String? = null,
+    val profileImageUrl: String? = null,
+    val isPrivate: Boolean = false,
+    val isVerified: Boolean = false,
+    val postsCount: Long = 0,
+    val savedPostsCount: Long = 0,
+    val followersCount: Int = 0,
+    val followingCount: Int = 0,
+    val ownedKitchen: OwnedKitchenSummaryDto? = null,
+    val createdAt: String = ""
+)
+
+data class PostImageDto(
+    val id: Long = 0,
+    val imageKey: String = "",
+    val thumbnailKey: String? = null,
+    val imageUrl: String? = null,
+    val thumbnailUrl: String? = null,
+    val displayOrder: Int = 0
+)
+
+data class CommunityPostDto(
+    val id: Long = 0,
+    val authorId: Long = 0,
+    val author: AuthorSummaryDto? = null,
+    val category: String = "",
+    val title: String? = null,
+    val caption: String? = null,
+    val isPublic: Boolean = true,
+    val prepTimeBadge: String? = null,
+    val kitchenId: Long? = null,
+    val isRecommended: Boolean? = null,
+    val likesCount: Int = 0,
+    val commentsCount: Int = 0,
+    val isLiked: Boolean = false,
+    val isBookmarked: Boolean = false,
+    val images: List<PostImageDto> = emptyList(),
+    val mentionedUserIds: List<Long> = emptyList(),
+    val mentionedKitchenIds: List<Long> = emptyList(),
+    val createdAt: String = ""
+)
+
+data class PostsPageResponseDto(
+    val content: List<CommunityPostDto> = emptyList(),
+    val page: Int = 0,
+    val size: Int = 10,
+    val totalElements: Long = 0,
+    val totalPages: Int = 0,
+    val hasNext: Boolean = false
+)
+
+data class CommunityCommentDto(
+    val id: Long = 0,
+    val postId: Long = 0,
+    val authorId: Long = 0,
+    val author: AuthorSummaryDto = AuthorSummaryDto(),
+    val content: String = "",
+    val createdAt: String = ""
+)
+
+data class UpdateProfilePrivacyRequestDto(
+    val isPrivate: Boolean
+)
+
+interface ProfileApi {
+    @GET("/api/profiles/me")
+    suspend fun getMyProfile(): UserProfileDto
+
+    @GET("/api/profiles/me/posts")
+    suspend fun getMyPosts(
+        @Query("page") page: Int = 0,
+        @Query("size") size: Int = 10
+    ): PostsPageResponseDto
+
+    @GET("/api/profiles/me/saved-posts")
+    suspend fun getMySavedPosts(
+        @Query("page") page: Int = 0,
+        @Query("size") size: Int = 10
+    ): PostsPageResponseDto
+
+    @PATCH("/api/profiles/me/privacy")
+    suspend fun updatePrivacy(
+        @Body request: UpdateProfilePrivacyRequestDto
+    ): UserProfileDto
+}
