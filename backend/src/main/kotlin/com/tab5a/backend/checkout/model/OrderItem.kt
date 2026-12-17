@@ -36,6 +36,10 @@ class OrderItem(
     @Column(name = "option_id", nullable = false)
     val optionIds: MutableSet<Long> = mutableSetOf(),
 
+    // The chosen options as text ("Large, Extra cheese"), kept so the kitchen still sees them if the menu changes.
+    @Column(name = "options_text", length = 500)
+    val optionsText: String? = null,
+
     @Column(nullable = false)
     var quantity: Int,
 

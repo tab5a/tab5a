@@ -25,6 +25,8 @@ import com.tab5a.backend.checkout.repository.PaymentTransactionRepository
 import com.tab5a.backend.discovery.model.PaymentMethod
 import com.tab5a.backend.discovery.repository.KitchenRepository
 import com.tab5a.backend.identity.repository.UserRepository
+import com.tab5a.backend.menu.model.MenuItemOption
+import com.tab5a.backend.menu.repository.MenuItemOptionRepository
 import com.tab5a.backend.menu.repository.MenuItemRepository
 import org.springframework.http.HttpStatus
 import org.springframework.stereotype.Service
@@ -49,7 +51,8 @@ class CheckoutService(
     private val savedPaymentMethodRepository: CustomerSavedPaymentMethodRepository,
     private val paymentTransactionRepository: PaymentTransactionRepository,
     private val paymobIntentionService: PaymobIntentionService,
-    private val paymentGateway: PaymentGateway
+    private val paymentGateway: PaymentGateway,
+    private val optionRepository: MenuItemOptionRepository
 ) {
 
     @Transactional
@@ -68,6 +71,8 @@ class CheckoutService(
         val defaultMethodId = pickDefaultMethodId(acceptedMethods)
 
         val menuItemsById = menuItemRepository.findAllById(cart.items.map { it.menuItemId })
+            .associateBy { it.id }
+        val optionsById = optionRepository.findAllById(cart.items.flatMap { it.optionIds }.toSet())
             .associateBy { it.id }
 
         val subtotal = cart.items.fold(BigDecimal.ZERO) { acc, item ->
@@ -104,6 +109,7 @@ class CheckoutService(
                     menuItemId = cartItem.menuItemId,
                     menuItemName = menuItem?.name ?: "Menu Item #${cartItem.menuItemId}",
                     optionIds = cartItem.optionIds.toMutableSet(),
+                    optionsText = optionsTextOf(cartItem.optionIds, optionsById),
                     quantity = cartItem.quantity,
                     unitPrice = cartItem.unitPrice,
                     totalPrice = lineTotal,
@@ -322,6 +328,14 @@ class CheckoutService(
         return calculated.min(MAX_DELIVERY_FEE)
     }
 
+    /** The chosen options as one line of text, in menu order ("Large, Extra cheese"); null when none. */
+    private fun optionsTextOf(optionIds: Collection<Long>, optionsById: Map<Long, MenuItemOption>): String? =
+        optionIds.mapNotNull { optionsById[it] }
+            .sortedWith(compareBy({ it.groupId }, { it.sortOrder }, { it.id }))
+            .joinToString(", ") { it.name }
+            .takeIf { it.isNotEmpty() }
+            ?.take(OPTIONS_TEXT_MAX_LENGTH)
+
     private fun haversineKm(lat1: Double, lon1: Double, lat2: Double, lon2: Double): Double {
         val earthRadiusKm = 6371.0
         val dLat = Math.toRadians(lat2 - lat1)
@@ -398,5 +412,6 @@ class CheckoutService(
         val DEFAULT_DELIVERY_FEE: BigDecimal = BigDecimal("25.00")
         val MAX_DELIVERY_FEE: BigDecimal = BigDecimal("70.00")
         const val DEFAULT_ETA_MINUTES = 40
+        private const val OPTIONS_TEXT_MAX_LENGTH = 500
     }
 }
