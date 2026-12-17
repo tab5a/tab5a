@@ -62,6 +62,7 @@ private val SoldOutOverlay = Color(0x991F2937)
 fun VendorMenuScreen(
     viewModel: VendorMenuViewModel,
     kitchenName: String,
+    onAnalyticsClick: () -> Unit = {},
     onAddDishClick: () -> Unit = {},
     onEditDishClick: (MenuItemDto) -> Unit = {},
     onAddCategoryClick: () -> Unit = {}
@@ -75,6 +76,7 @@ fun VendorMenuScreen(
         onRetry = { viewModel.loadMenu(isRefresh = false) },
         onSelectCategory = viewModel::selectCategory,
         onAddCategoryClick = onAddCategoryClick,
+        onAnalyticsClick = onAnalyticsClick,
         onAddDishClick = onAddDishClick,
         onEditDishClick = onEditDishClick,
         onDeleteDishConfirm = { item -> viewModel.deleteMenuItem(item.id) },
@@ -91,6 +93,7 @@ private fun VendorMenuContent(
     onRetry: () -> Unit,
     onSelectCategory: (String) -> Unit,
     onAddCategoryClick: () -> Unit = {},
+    onAnalyticsClick: () -> Unit = {},
     onAddDishClick: () -> Unit = {},
     onEditDishClick: (MenuItemDto) -> Unit = {},
     onDeleteDishConfirm: (MenuItemDto) -> Unit = {},
@@ -140,6 +143,10 @@ private fun VendorMenuContent(
                         )
                     }
                 } else {
+                    item {
+                        AnalyticsActionCard(onClick = onAnalyticsClick)
+                    }
+
                     item {
                         AddDishActionCard(onAddDishClick = onAddDishClick)
                     }
@@ -233,6 +240,29 @@ private fun VendorMenuContent(
                 }
             }
         )
+    }
+}
+
+@Composable
+private fun AnalyticsActionCard(onClick: () -> Unit) {
+    Card(
+        onClick = onClick,
+        colors = CardDefaults.cardColors(containerColor = Color.White),
+        shape = RoundedCornerShape(16.dp),
+        border = BorderStroke(1.dp, WarmBorder),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Column {
+                Text("Analytics", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = Tab5aTextPrimary)
+                Text("View your kitchen performance", fontSize = 12.sp, color = Tab5aTextSecondary)
+            }
+            Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = null, tint = HarissaRed)
+        }
     }
 }
 

@@ -1,0 +1,11 @@
+package com.tab5a.mobile.data.repository
+
+import com.tab5a.mobile.core.network.SelloutDurationAnalyticsResponseDto
+import com.tab5a.mobile.core.network.VendorAnalyticsApi
+
+class VendorAnalyticsRepository(
+    private val vendorAnalyticsApi: VendorAnalyticsApi
+) {
+    suspend fun getSelloutDurations(periodDays: Int): SelloutDurationAnalyticsResponseDto =
+        vendorAnalyticsApi.getSelloutDurations(periodDays)
+}

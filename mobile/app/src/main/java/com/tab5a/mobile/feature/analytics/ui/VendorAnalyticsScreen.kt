@@ -1,0 +1,193 @@
+package com.tab5a.mobile.feature.analytics.ui
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBar
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.tab5a.mobile.core.network.DishSelloutDurationDto
+import com.tab5a.mobile.feature.analytics.AnalyticsPanelState
+import com.tab5a.mobile.feature.analytics.VendorAnalyticsViewModel
+import com.tab5a.mobile.ui.theme.HarissaRed
+import com.tab5a.mobile.ui.theme.Tab5aTextPrimary
+import com.tab5a.mobile.ui.theme.Tab5aTextSecondary
+import java.util.Locale
+
+private val AnalyticsBackground = Color(0xFFFAF8F5)
+private val AnalyticsBorder = Color(0xFFECE6DF)
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun VendorAnalyticsScreen(
+    viewModel: VendorAnalyticsViewModel,
+    onBackClick: () -> Unit
+) {
+    val state by viewModel.uiState.collectAsState()
+    LaunchedEffect(Unit) { viewModel.loadSelloutDurations() }
+
+    Scaffold(
+        containerColor = AnalyticsBackground,
+        topBar = {
+            TopAppBar(
+                title = { Text("Vendor Analytics", fontWeight = FontWeight.Bold) },
+                navigationIcon = {
+                    IconButton(onClick = onBackClick) {
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                    }
+                }
+            )
+        }
+    ) { padding ->
+        LazyColumn(
+            modifier = Modifier.fillMaxSize().padding(padding),
+            contentPadding = PaddingValues(16.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
+        ) {
+            item {
+                Text(
+                    "See how your dishes and orders are performing.",
+                    color = Tab5aTextSecondary,
+                    fontSize = 14.sp
+                )
+            }
+            item {
+                SelloutDurationWidget(
+                    state = state.selloutDuration,
+                    onPeriodChange = viewModel::loadSelloutDurations,
+                    onRetry = { viewModel.loadSelloutDurations(state.selloutDuration.periodDays) }
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun SelloutDurationWidget(
+    state: AnalyticsPanelState<com.tab5a.mobile.core.network.SelloutDurationAnalyticsResponseDto>,
+    onPeriodChange: (Int) -> Unit,
+    onRetry: () -> Unit
+) {
+    Card(
+        shape = RoundedCornerShape(18.dp),
+        colors = CardDefaults.cardColors(containerColor = Color.White),
+        border = androidx.compose.foundation.BorderStroke(1.dp, AnalyticsBorder)
+    ) {
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                Text("Average time to sell out", fontSize = 17.sp, fontWeight = FontWeight.Bold, color = Tab5aTextPrimary)
+                Text("Average time from the batch going live to its final portion being ordered.", fontSize = 12.sp, color = Tab5aTextSecondary)
+            }
+            PeriodSelector(state.periodDays, state.isLoading, onPeriodChange)
+
+            when {
+                state.isLoading -> Column(
+                    modifier = Modifier.fillMaxWidth().padding(vertical = 18.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) { CircularProgressIndicator(color = HarissaRed) }
+                state.errorMessage != null -> Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(state.errorMessage, color = Color(0xFFB42318), fontSize = 13.sp)
+                    Button(onClick = onRetry) {
+                        Icon(Icons.Default.Refresh, contentDescription = null)
+                        Text("Retry", modifier = Modifier.padding(start = 6.dp))
+                    }
+                }
+                state.data == null || state.data.dishes.isEmpty() -> Text(
+                    "No dishes are available for this period yet.",
+                    color = Tab5aTextSecondary,
+                    fontSize = 13.sp,
+                    modifier = Modifier.padding(vertical = 8.dp)
+                )
+                else -> Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    state.data.dishes.forEach { dish -> SelloutDurationRow(dish) }
+                    Text(
+                        "Period: ${state.data.period.startDate} – ${state.data.period.endDate}",
+                        color = Tab5aTextSecondary,
+                        fontSize = 11.sp
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun PeriodSelector(selectedDays: Int, isLoading: Boolean, onSelect: (Int) -> Unit) {
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        listOf(7, 30).forEach { days ->
+            FilterChip(
+                selected = selectedDays == days,
+                onClick = { onSelect(days) },
+                enabled = !isLoading,
+                label = { Text("$days days") }
+            )
+        }
+    }
+}
+
+@Composable
+private fun SelloutDurationRow(dish: DishSelloutDurationDto) {
+    Surface(
+        color = AnalyticsBackground,
+        shape = RoundedCornerShape(12.dp),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(dish.dishName, color = Tab5aTextPrimary, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+                Spacer(Modifier.height(2.dp))
+                Text("${dish.soldOutBatches} completed sell-outs", color = Tab5aTextSecondary, fontSize = 11.sp)
+            }
+            Text(
+                dish.averageDurationSeconds?.let(::formatDuration) ?: "Not enough data",
+                color = if (dish.averageDurationSeconds == null) Tab5aTextSecondary else HarissaRed,
+                fontWeight = FontWeight.Bold,
+                fontSize = 13.sp
+            )
+        }
+    }
+}
+
+private fun formatDuration(seconds: Double): String = when {
+    seconds < 60 -> "${seconds.toInt()} sec"
+    seconds < 3600 -> String.format(Locale.US, "%.1f min", seconds / 60.0)
+    else -> String.format(Locale.US, "%.1f hr", seconds / 3600.0)
+}

@@ -1,0 +1,30 @@
+package com.tab5a.backend.analytics.controller
+
+import com.tab5a.backend.analytics.dto.SelloutDurationAnalyticsResponse
+import com.tab5a.backend.analytics.service.VendorAnalyticsService
+import com.tab5a.backend.security.AuthenticatedUser
+import com.tab5a.backend.security.CurrentUser
+import org.springframework.http.HttpStatus
+import org.springframework.security.access.prepost.PreAuthorize
+import org.springframework.web.bind.annotation.GetMapping
+import org.springframework.web.bind.annotation.RequestMapping
+import org.springframework.web.bind.annotation.RequestParam
+import org.springframework.web.bind.annotation.RestController
+import org.springframework.web.server.ResponseStatusException
+
+@RestController
+@RequestMapping("/api/vendor/analytics")
+@PreAuthorize("hasRole('VENDOR')")
+class VendorAnalyticsController(
+    private val vendorAnalyticsService: VendorAnalyticsService
+) {
+    @GetMapping("/sellout-duration")
+    fun getSelloutDurations(
+        @RequestParam(defaultValue = "7") periodDays: Int,
+        @CurrentUser currentUser: AuthenticatedUser? = null
+    ): SelloutDurationAnalyticsResponse {
+        val vendorId = currentUser?.userId
+            ?: throw ResponseStatusException(HttpStatus.UNAUTHORIZED, "User not authenticated")
+        return vendorAnalyticsService.getSelloutDurations(vendorId, periodDays)
+    }
+}
