@@ -56,6 +56,8 @@ class AdminVendorApplicationServiceTest {
         userRepository = mockk()
         kitchenRepository = mockk(relaxed = true)
         every { kitchenRepository.findByOwnerUserId(any()) } returns null
+        // a relaxed save() returns a plain Object, which can't be cast to Kitchen
+        every { kitchenRepository.save(any()) } answers { firstArg() }
         auditLogService = mockk(relaxed = true)
         eventPublisher = mockk(relaxed = true)
         adminVendorApplicationService = AdminVendorApplicationService(
@@ -379,7 +381,10 @@ class AdminVendorApplicationServiceTest {
             auditLogService.record(
                 actorId = 1L,
                 action = AuditAction.VENDOR_APPLICATION_APPROVED,
-                targetUserId = 10L
+                targetUserId = 10L,
+                targetMenuItemId = null,
+                reason = null,
+                createdAt = any()
             )
         }
         verify(exactly = 1) { eventPublisher.publishEvent(any<VendorApplicationDecidedEvent>()) }
@@ -412,7 +417,7 @@ class AdminVendorApplicationServiceTest {
         verify(exactly = 0) { userRepository.save(any()) }
         verify(exactly = 1) { vendorApplicationRepository.save(any()) }
         verify(exactly = 1) {
-            auditLogService.record(1L, AuditAction.VENDOR_APPLICATION_APPROVED, 10L)
+            auditLogService.record(1L, AuditAction.VENDOR_APPLICATION_APPROVED, 10L, null, null, any())
         }
         verify(exactly = 1) { eventPublisher.publishEvent(any<VendorApplicationDecidedEvent>()) }
     }
@@ -458,7 +463,10 @@ class AdminVendorApplicationServiceTest {
             auditLogService.record(
                 actorId = 1L,
                 action = AuditAction.VENDOR_APPLICATION_REJECTED,
-                targetUserId = 10L
+                targetUserId = 10L,
+                targetMenuItemId = null,
+                reason = null,
+                createdAt = any()
             )
         }
         assertEquals(VendorApplicationStatus.REJECTED, eventSlot.captured.decision)
@@ -488,7 +496,7 @@ class AdminVendorApplicationServiceTest {
 
         verify(exactly = 0) { userRepository.save(any()) }
         verify(exactly = 0) { vendorApplicationRepository.save(any()) }
-        verify(exactly = 0) { auditLogService.record(any(), any(), any()) }
+        verify(exactly = 0) { auditLogService.record(any(), any(), any(), any(), any(), any()) }
         verify(exactly = 0) { eventPublisher.publishEvent(any<Any>()) }
     }
 
@@ -515,7 +523,7 @@ class AdminVendorApplicationServiceTest {
 
         verify(exactly = 0) { userRepository.save(any()) }
         verify(exactly = 0) { vendorApplicationRepository.save(any()) }
-        verify(exactly = 0) { auditLogService.record(any(), any(), any()) }
+        verify(exactly = 0) { auditLogService.record(any(), any(), any(), any(), any(), any()) }
         verify(exactly = 0) { eventPublisher.publishEvent(any<Any>()) }
     }
 
@@ -533,7 +541,7 @@ class AdminVendorApplicationServiceTest {
 
         assertEquals(HttpStatus.NOT_FOUND, ex.statusCode)
         verify(exactly = 0) { vendorApplicationRepository.save(any()) }
-        verify(exactly = 0) { auditLogService.record(any(), any(), any()) }
+        verify(exactly = 0) { auditLogService.record(any(), any(), any(), any(), any(), any()) }
         verify(exactly = 0) { eventPublisher.publishEvent(any<Any>()) }
     }
 
@@ -553,7 +561,7 @@ class AdminVendorApplicationServiceTest {
 
         assertEquals(HttpStatus.NOT_FOUND, ex.statusCode)
         verify(exactly = 0) { vendorApplicationRepository.save(any()) }
-        verify(exactly = 0) { auditLogService.record(any(), any(), any()) }
+        verify(exactly = 0) { auditLogService.record(any(), any(), any(), any(), any(), any()) }
         verify(exactly = 0) { eventPublisher.publishEvent(any<Any>()) }
     }
 
@@ -574,7 +582,7 @@ class AdminVendorApplicationServiceTest {
         assertEquals(HttpStatus.CONFLICT, ex.statusCode)
         verify(exactly = 0) { userRepository.save(any()) }
         verify(exactly = 0) { vendorApplicationRepository.save(any()) }
-        verify(exactly = 0) { auditLogService.record(any(), any(), any()) }
+        verify(exactly = 0) { auditLogService.record(any(), any(), any(), any(), any(), any()) }
         verify(exactly = 0) { eventPublisher.publishEvent(any<Any>()) }
     }
 
@@ -597,7 +605,7 @@ class AdminVendorApplicationServiceTest {
         assertEquals(HttpStatus.CONFLICT, ex.statusCode)
         verify(exactly = 0) { userRepository.save(any()) }
         verify(exactly = 0) { vendorApplicationRepository.save(any()) }
-        verify(exactly = 0) { auditLogService.record(any(), any(), any()) }
+        verify(exactly = 0) { auditLogService.record(any(), any(), any(), any(), any(), any()) }
         verify(exactly = 0) { eventPublisher.publishEvent(any<Any>()) }
     }
 }

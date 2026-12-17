@@ -4,6 +4,7 @@ import com.tab5a.backend.identity.model.AuditAction
 import com.tab5a.backend.identity.model.Role
 import com.tab5a.backend.identity.model.User
 import com.tab5a.backend.identity.repository.UserRepository
+import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.extension.ExtendWith
@@ -39,7 +40,7 @@ class AdminUserServiceAuditTest {
 
         adminUserService.promoteToAdmin(userId = 2L, actingAdminId = 1L)
 
-        verify(auditLogService).record(1L, AuditAction.USER_PROMOTED, 2L)
+        assertAudited(AuditAction.USER_PROMOTED)
     }
 
     @Test
@@ -56,7 +57,7 @@ class AdminUserServiceAuditTest {
 
         adminUserService.demoteAdmin(userId = 2L, actingAdminId = 1L)
 
-        verify(auditLogService).record(1L, AuditAction.USER_DEMOTED, 2L)
+        assertAudited(AuditAction.USER_DEMOTED)
     }
 
     @Test
@@ -73,7 +74,7 @@ class AdminUserServiceAuditTest {
 
         adminUserService.setUserBanStatus(userId = 2L, isBanned = true, actingAdminId = 1L)
 
-        verify(auditLogService).record(1L, AuditAction.USER_DISABLED, 2L)
+        assertAudited(AuditAction.USER_DISABLED)
     }
 
     @Test
@@ -90,7 +91,7 @@ class AdminUserServiceAuditTest {
 
         adminUserService.setUserBanStatus(userId = 2L, isBanned = false, actingAdminId = 1L)
 
-        verify(auditLogService).record(1L, AuditAction.USER_ENABLED, 2L)
+        assertAudited(AuditAction.USER_ENABLED)
     }
 
     @Test
@@ -100,5 +101,14 @@ class AdminUserServiceAuditTest {
         }
 
         verifyNoInteractions(auditLogService)
+    }
+
+    /**
+     * Checks the one audit call by its arguments. Mockito matchers (eq/any) return null, which Kotlin's
+     * non-null parameters reject, and record() fills createdAt with Instant.now(), so it isn't compared.
+     */
+    private fun assertAudited(action: AuditAction) {
+        val call = mockingDetails(auditLogService).invocations.single { it.method.name == "record" }
+        assertEquals(listOf<Any?>(1L, action, 2L, null, null), call.arguments.take(5))
     }
 }
