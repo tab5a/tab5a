@@ -16,6 +16,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.background
+import androidx.compose.foundation.Canvas
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Refresh
@@ -36,6 +37,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
@@ -64,6 +66,7 @@ fun VendorAnalyticsScreen(
         viewModel.loadCancellationAnalytics()
         viewModel.loadDishSalesRanking()
         viewModel.loadFulfillmentRevenue()
+        viewModel.loadAverageOrderValue()
     }
 
     Scaffold(
@@ -118,6 +121,117 @@ fun VendorAnalyticsScreen(
                     onPeriodChange = viewModel::loadFulfillmentRevenue,
                     onRetry = { viewModel.loadFulfillmentRevenue(state.fulfillmentRevenue.periodDays) }
                 )
+            }
+            item {
+                AverageOrderValueWidget(
+                    state = state.averageOrderValue,
+                    onPeriodChange = viewModel::loadAverageOrderValue,
+                    onRetry = { viewModel.loadAverageOrderValue(state.averageOrderValue.periodDays) }
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun AverageOrderValueWidget(
+    state: AnalyticsPanelState<com.tab5a.mobile.core.network.AverageOrderValueTrendResponseDto>,
+    onPeriodChange: (Int) -> Unit,
+    onRetry: () -> Unit
+) {
+    Card(
+        shape = RoundedCornerShape(18.dp),
+        colors = CardDefaults.cardColors(containerColor = Color.White),
+        border = androidx.compose.foundation.BorderStroke(1.dp, AnalyticsBorder)
+    ) {
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                Text("Average order value trend", fontSize = 17.sp, fontWeight = FontWeight.Bold, color = Tab5aTextPrimary)
+                Text(
+                    "${state.data?.aggregation?.lowercase(Locale.US) ?: if (state.periodDays == 7) "daily" else "weekly"} averages for completed orders.",
+                    fontSize = 12.sp,
+                    color = Tab5aTextSecondary
+                )
+            }
+            PeriodSelector(state.periodDays, state.isLoading, onPeriodChange)
+            when {
+                state.isLoading -> Column(
+                    modifier = Modifier.fillMaxWidth().padding(vertical = 18.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) { CircularProgressIndicator(color = HarissaRed) }
+                state.errorMessage != null -> Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(state.errorMessage, color = Color(0xFFB42318), fontSize = 13.sp)
+                    Button(onClick = onRetry) {
+                        Icon(Icons.Default.Refresh, contentDescription = null)
+                        Text("Retry", modifier = Modifier.padding(start = 6.dp))
+                    }
+                }
+                state.data == null || state.data.buckets.none { it.averageOrderValue != null } -> Text(
+                    "No completed orders are available for this period yet.",
+                    color = Tab5aTextSecondary,
+                    fontSize = 13.sp,
+                    modifier = Modifier.padding(vertical = 8.dp)
+                )
+                else -> {
+                    val buckets = state.data.buckets
+                    val values = buckets.map { it.averageOrderValue }
+                    val presentValues = values.filterNotNull()
+                    val minimum = presentValues.minOrNull() ?: 0.0
+                    val maximum = presentValues.maxOrNull() ?: 0.0
+                    Text(
+                        "EGP ${String.format(Locale.US, "%.2f", minimum)} – EGP ${String.format(Locale.US, "%.2f", maximum)}",
+                        fontSize = 12.sp,
+                        color = Tab5aTextSecondary
+                    )
+                    Canvas(modifier = Modifier.fillMaxWidth().height(150.dp)) {
+                        val top = 12f
+                        val bottom = size.height - 12f
+                        val left = 8f
+                        val right = size.width - 8f
+                        val plotHeight = bottom - top
+                        val valueRange = maximum - minimum
+                        for (line in 0..2) {
+                            val y = top + plotHeight * line / 2f
+                            drawLine(AnalyticsBorder, Offset(left, y), Offset(right, y), strokeWidth = 1f)
+                        }
+                        val points = values.mapIndexedNotNull { index, value ->
+                            value?.let {
+                                val x = if (values.size <= 1) (left + right) / 2f
+                                else left + (right - left) * index / (values.size - 1)
+                                val normalized = if (valueRange == 0.0) 0.5 else (it - minimum) / valueRange
+                                index to Offset(x, bottom - (normalized * plotHeight).toFloat())
+                            }
+                        }.toMap()
+                        values.indices.forEach { index ->
+                            val start = points[index]
+                            val end = points[index + 1]
+                            if (start != null && end != null) drawLine(HarissaRed, start, end, strokeWidth = 4f)
+                        }
+                        points.values.forEach { drawCircle(HarissaRed, radius = 5f, center = it) }
+                    }
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                        buckets.forEach { bucket ->
+                            Column(
+                                modifier = Modifier.weight(1f),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(3.dp)
+                            ) {
+                                Text(bucket.label, fontSize = 8.sp, color = Tab5aTextSecondary, maxLines = 1)
+                                Text(
+                                    bucket.averageOrderValue?.let { String.format(Locale.US, "%.0f", it) } ?: "—",
+                                    fontSize = 9.sp,
+                                    color = Tab5aTextPrimary,
+                                    fontWeight = FontWeight.SemiBold,
+                                    maxLines = 1
+                                )
+                                Text("${bucket.orderCount} orders", fontSize = 7.sp, color = Tab5aTextSecondary, maxLines = 1)
+                            }
+                        }
+                    }
+                }
             }
         }
     }

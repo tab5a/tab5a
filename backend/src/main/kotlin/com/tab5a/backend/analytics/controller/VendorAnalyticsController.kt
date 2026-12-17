@@ -4,6 +4,7 @@ import com.tab5a.backend.analytics.dto.SelloutDurationAnalyticsResponse
 import com.tab5a.backend.analytics.dto.CancellationAnalyticsResponse
 import com.tab5a.backend.analytics.dto.DishSalesRankingResponse
 import com.tab5a.backend.analytics.dto.FulfillmentRevenueResponse
+import com.tab5a.backend.analytics.dto.AverageOrderValueTrendResponse
 import com.tab5a.backend.analytics.service.VendorAnalyticsService
 import com.tab5a.backend.security.AuthenticatedUser
 import com.tab5a.backend.security.CurrentUser
@@ -59,5 +60,15 @@ class VendorAnalyticsController(
         val vendorId = currentUser?.userId
             ?: throw ResponseStatusException(HttpStatus.UNAUTHORIZED, "User not authenticated")
         return vendorAnalyticsService.getFulfillmentRevenue(vendorId, periodDays)
+    }
+
+    @GetMapping("/average-order-value")
+    fun getAverageOrderValueTrend(
+        @RequestParam(defaultValue = "7") periodDays: Int,
+        @CurrentUser currentUser: AuthenticatedUser? = null
+    ): AverageOrderValueTrendResponse {
+        val vendorId = currentUser?.userId
+            ?: throw ResponseStatusException(HttpStatus.UNAUTHORIZED, "User not authenticated")
+        return vendorAnalyticsService.getAverageOrderValueTrend(vendorId, periodDays)
     }
 }

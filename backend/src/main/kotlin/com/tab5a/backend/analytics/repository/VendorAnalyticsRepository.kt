@@ -37,6 +37,11 @@ data class FulfillmentRevenueAggregate(
     val revenue: BigDecimal
 )
 
+data class OrderValueRecord(
+    val createdAt: java.time.Instant,
+    val total: BigDecimal
+)
+
 @Repository
 class VendorAnalyticsRepository(
     private val jdbcTemplate: JdbcTemplate
@@ -171,6 +176,27 @@ class VendorAnalyticsRepository(
                     fulfillmentType = FulfillmentType.valueOf(result.getString("fulfillment_type")),
                     orderCount = result.getLong("order_count"),
                     revenue = result.getBigDecimal("revenue") ?: BigDecimal.ZERO
+                )
+            },
+            vendorId,
+            start,
+            endExclusive
+        )
+
+    fun findCompletedOrderValues(vendorId: Long, start: Timestamp, endExclusive: Timestamp): List<OrderValueRecord> =
+        jdbcTemplate.query(
+            """
+            SELECT created_at, total
+            FROM orders
+            WHERE vendor_id = ?
+              AND created_at >= ? AND created_at < ?
+              AND status IN ('CONFIRMED', 'PAID', 'DELIVERED')
+            ORDER BY created_at ASC, id ASC
+            """.trimIndent(),
+            { result, _ ->
+                OrderValueRecord(
+                    createdAt = result.getTimestamp("created_at").toInstant(),
+                    total = result.getBigDecimal("total")
                 )
             },
             vendorId,

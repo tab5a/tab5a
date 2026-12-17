@@ -6,6 +6,7 @@ import com.tab5a.mobile.core.network.ApiClient
 import com.tab5a.mobile.core.network.CancellationAnalyticsResponseDto
 import com.tab5a.mobile.core.network.DishSalesRankingResponseDto
 import com.tab5a.mobile.core.network.FulfillmentRevenueResponseDto
+import com.tab5a.mobile.core.network.AverageOrderValueTrendResponseDto
 import com.tab5a.mobile.core.network.SelloutDurationAnalyticsResponseDto
 import com.tab5a.mobile.data.repository.VendorAnalyticsRepository
 import kotlinx.coroutines.CancellationException
@@ -28,7 +29,8 @@ data class VendorAnalyticsUiState(
     val selloutDuration: AnalyticsPanelState<SelloutDurationAnalyticsResponseDto> = AnalyticsPanelState(),
     val cancellations: AnalyticsPanelState<CancellationAnalyticsResponseDto> = AnalyticsPanelState(),
     val dishRankings: AnalyticsPanelState<DishSalesRankingResponseDto> = AnalyticsPanelState(),
-    val fulfillmentRevenue: AnalyticsPanelState<FulfillmentRevenueResponseDto> = AnalyticsPanelState()
+    val fulfillmentRevenue: AnalyticsPanelState<FulfillmentRevenueResponseDto> = AnalyticsPanelState(),
+    val averageOrderValue: AnalyticsPanelState<AverageOrderValueTrendResponseDto> = AnalyticsPanelState()
 )
 
 class VendorAnalyticsViewModel(
@@ -135,6 +137,32 @@ class VendorAnalyticsViewModel(
                 _uiState.update { state ->
                     if (state.fulfillmentRevenue.periodDays == periodDays) {
                         state.copy(fulfillmentRevenue = state.fulfillmentRevenue.copy(isLoading = false, errorMessage = message))
+                    } else state
+                }
+            }
+        }
+    }
+
+    fun loadAverageOrderValue(periodDays: Int = _uiState.value.averageOrderValue.periodDays) {
+        if (periodDays != 7 && periodDays != 30) return
+        _uiState.update { state ->
+            state.copy(averageOrderValue = state.averageOrderValue.copy(periodDays = periodDays, isLoading = true, errorMessage = null))
+        }
+        viewModelScope.launch {
+            try {
+                val response = repository.getAverageOrderValueTrend(periodDays)
+                _uiState.update { state ->
+                    if (state.averageOrderValue.periodDays == periodDays) {
+                        state.copy(averageOrderValue = state.averageOrderValue.copy(isLoading = false, data = response))
+                    } else state
+                }
+            } catch (exception: CancellationException) {
+                throw exception
+            } catch (exception: Exception) {
+                val message = analyticsErrorMessage(exception)
+                _uiState.update { state ->
+                    if (state.averageOrderValue.periodDays == periodDays) {
+                        state.copy(averageOrderValue = state.averageOrderValue.copy(isLoading = false, errorMessage = message))
                     } else state
                 }
             }

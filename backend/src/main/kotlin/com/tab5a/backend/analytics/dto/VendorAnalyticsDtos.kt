@@ -60,3 +60,17 @@ data class FulfillmentRevenueResponse(
     val period: AnalyticsPeriodDto,
     val methods: List<FulfillmentRevenueDto>
 )
+
+data class AverageOrderValueBucketDto(
+    val label: String,
+    val startDate: LocalDate,
+    val endDate: LocalDate,
+    val orderCount: Long,
+    val averageOrderValue: BigDecimal?
+)
+
+data class AverageOrderValueTrendResponse(
+    val period: AnalyticsPeriodDto,
+    val aggregation: String,
+    val buckets: List<AverageOrderValueBucketDto>
+)
