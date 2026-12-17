@@ -1,0 +1,332 @@
+package com.tab5a.mobile.feature.community
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExtendedFloatingActionButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.tab5a.mobile.feature.community.components.CommentsBottomSheet
+import com.tab5a.mobile.feature.community.components.PostCard
+import com.tab5a.mobile.ui.theme.HarissaRed
+import com.tab5a.mobile.ui.theme.PotBrown
+import com.tab5a.mobile.ui.theme.SteamCream
+import com.tab5a.mobile.ui.theme.Tab5aBackground
+import com.tab5a.mobile.ui.theme.Tab5aBorder
+import com.tab5a.mobile.ui.theme.Tab5aFieldBackground
+import com.tab5a.mobile.ui.theme.Tab5aSurface
+import com.tab5a.mobile.ui.theme.Tab5aTextPrimary
+import com.tab5a.mobile.ui.theme.Tab5aTextSecondary
+import com.tab5a.mobile.ui.theme.TahiniIvory
+
+@Composable
+fun CommunityFeedScreen(
+    onNewPostClick: () -> Unit = {},
+    viewModel: CommunityFeedViewModel = viewModel()
+) {
+    val uiState by viewModel.uiState.collectAsState()
+    val listState = rememberLazyListState()
+    val snackbarHostState = remember { SnackbarHostState() }
+
+    val isFabExpanded by remember {
+        derivedStateOf {
+            listState.firstVisibleItemIndex == 0 && listState.firstVisibleItemScrollOffset < 40
+        }
+    }
+
+    val shouldLoadMore by remember {
+        derivedStateOf {
+            val totalItems = listState.layoutInfo.totalItemsCount
+            val lastVisible = listState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0
+            totalItems > 0 && lastVisible >= totalItems - 3
+        }
+    }
+
+    LaunchedEffect(shouldLoadMore) {
+        if (shouldLoadMore) {
+            viewModel.loadNextPage()
+        }
+    }
+
+    LaunchedEffect(uiState.errorMessage) {
+        uiState.errorMessage?.let { msg ->
+            snackbarHostState.showSnackbar(msg)
+            viewModel.clearError()
+        }
+    }
+
+    Scaffold(
+        containerColor = Tab5aBackground,
+        snackbarHost = { SnackbarHost(snackbarHostState) },
+        floatingActionButton = {
+            ExtendedFloatingActionButton(
+                onClick = onNewPostClick,
+                expanded = isFabExpanded,
+                containerColor = HarissaRed,
+                contentColor = TahiniIvory,
+                shape = CircleShape,
+                icon = {
+                    Icon(
+                        imageVector = Icons.Filled.Edit,
+                        contentDescription = "New Post",
+                        modifier = Modifier.size(20.dp)
+                    )
+                },
+                text = {
+                    Text(
+                        text = "New Post",
+                        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold)
+                    )
+                }
+            )
+        }
+    ) { innerPadding ->
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(innerPadding)
+        ) {
+
+            CommunityTopHeader(
+                selectedTab = uiState.selectedTab,
+                onTabSelected = viewModel::selectTab,
+                onRefreshClick = viewModel::refresh
+            )
+
+            // 2. Topics Quick Strip
+            TopicsStrip(
+                selectedTopic = uiState.selectedTopic,
+                onTopicClick = viewModel::selectTopic
+            )
+
+            Box(modifier = Modifier.fillMaxSize()) {
+                when {
+                    uiState.isLoading && uiState.posts.isEmpty() -> {
+                        CircularProgressIndicator(
+                            color = HarissaRed,
+                            modifier = Modifier.align(Alignment.Center)
+                        )
+                    }
+                    !uiState.isLoading && uiState.posts.isEmpty() -> {
+                        Column(
+                            modifier = Modifier
+                                .align(Alignment.Center)
+                                .padding(24.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Text(
+                                text = if (uiState.selectedTab == FeedTab.FOLLOWING) {
+                                    "No posts from people you follow yet"
+                                } else {
+                                    "No posts in this category yet"
+                                },
+                                style = MaterialTheme.typography.titleMedium,
+                                color = Tab5aTextPrimary
+                            )
+                            Text(
+                                text = "Be the first to share a recipe or kitchen hack!",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = Tab5aTextSecondary
+                            )
+                        }
+                    }
+                    else -> {
+                        LazyColumn(
+                            state = listState,
+                            contentPadding = PaddingValues(
+                                start = 16.dp,
+                                end = 16.dp,
+                                top = 8.dp,
+                                bottom = 96.dp
+                            ),
+                            verticalArrangement = Arrangement.spacedBy(14.dp)
+                        ) {
+                            items(uiState.posts, key = { it.id }) { post ->
+                                PostCard(
+                                    post = post,
+                                    followStatus = uiState.followStatusByAuthorId[post.author.id],
+                                    onFollowClick = { viewModel.toggleFollow(post.author.id) },
+                                    onLikeClick = { viewModel.toggleLike(post.id) },
+                                    onCommentClick = { viewModel.openComments(post.id) },
+                                    onBookmarkClick = { viewModel.toggleBookmark(post.id) }
+                                )
+                            }
+
+                            if (uiState.isLoadingMore) {
+                                item {
+                                    Box(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(16.dp),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        CircularProgressIndicator(
+                                            color = HarissaRed,
+                                            modifier = Modifier.size(28.dp)
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    if (uiState.activeCommentsPostId != null) {
+        CommentsBottomSheet(
+            comments = uiState.comments,
+            isLoading = uiState.isCommentsLoading,
+            isSending = uiState.isSendingComment,
+            onDismiss = viewModel::closeComments,
+            onSendComment = viewModel::addComment
+        )
+    }
+}
+
+@Composable
+private fun CommunityTopHeader(
+    selectedTab: FeedTab,
+    onTabSelected: (FeedTab) -> Unit,
+    onRefreshClick: () -> Unit
+) {
+    Surface(
+        color = Tab5aSurface,
+        shadowElevation = 2.dp
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Text(
+                    text = "Food Community",
+                    style = MaterialTheme.typography.titleLarge,
+                    color = Tab5aTextPrimary
+                )
+
+                IconButton(
+                    onClick = onRefreshClick,
+                    modifier = Modifier
+                        .size(38.dp)
+                        .clip(CircleShape)
+                        .background(Tab5aFieldBackground)
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.Refresh,
+                        contentDescription = "Refresh feed",
+                        tint = Tab5aTextPrimary,
+                        modifier = Modifier.size(20.dp)
+                    )
+                }
+            }
+
+            Row(
+                modifier = Modifier
+                    .clip(CircleShape)
+                    .background(Tab5aFieldBackground)
+                    .padding(4.dp),
+                horizontalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                FeedTab.entries.forEach { tab ->
+                    val isSelected = tab == selectedTab
+                    Box(
+                        modifier = Modifier
+                            .clip(CircleShape)
+                            .background(if (isSelected) HarissaRed else Tab5aFieldBackground)
+                            .clickable { onTabSelected(tab) }
+                            .padding(horizontal = 18.dp, vertical = 7.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = tab.label,
+                            style = MaterialTheme.typography.labelLarge,
+                            color = if (isSelected) TahiniIvory else Tab5aTextSecondary
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun TopicsStrip(
+    selectedTopic: FeedTopic?,
+    onTopicClick: (FeedTopic) -> Unit
+) {
+    LazyRow(
+        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        items(FeedTopic.entries) { topic ->
+            val isSelected = topic == selectedTopic
+            Row(
+                modifier = Modifier
+                    .clip(CircleShape)
+                    .background(if (isSelected) SteamCream else Tab5aSurface)
+                    .border(
+                        width = 1.dp,
+                        color = if (isSelected) HarissaRed.copy(alpha = 0.4f) else Tab5aBorder,
+                        shape = CircleShape
+                    )
+                    .clickable { onTopicClick(topic) }
+                    .padding(horizontal = 14.dp, vertical = 7.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                Text(text = topic.emoji, fontSize = 13.sp)
+                Text(
+                    text = topic.label,
+                    style = MaterialTheme.typography.labelLarge,
+                    color = if (isSelected) PotBrown else Tab5aTextPrimary
+                )
+            }
+        }
+    }
+}

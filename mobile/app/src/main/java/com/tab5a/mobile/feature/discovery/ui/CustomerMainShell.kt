@@ -1,15 +1,15 @@
 package com.tab5a.mobile.feature.discovery.ui
 
+import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -21,8 +21,8 @@ import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.ShoppingCart
-import androidx.compose.material3.Badge
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -37,10 +37,8 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import android.widget.Toast
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -50,13 +48,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.tab5a.mobile.core.network.CartDto
 import com.tab5a.mobile.core.network.DeliveryDetailsResponseDto
-import com.tab5a.mobile.core.network.SelectPaymentMethodResponseDto
 import com.tab5a.mobile.feature.auth.AuthViewModel
 import com.tab5a.mobile.feature.auth.ui.RoleHomeScreen
 import com.tab5a.mobile.feature.cart.CartViewModel
@@ -66,6 +64,8 @@ import com.tab5a.mobile.feature.checkout.DeliveryDetailsScreen
 import com.tab5a.mobile.feature.checkout.DeliveryDetailsViewModel
 import com.tab5a.mobile.feature.checkout.PaymentMethodScreen
 import com.tab5a.mobile.feature.checkout.PaymentMethodViewModel
+import com.tab5a.mobile.feature.community.CommunityFeedScreen
+import com.tab5a.mobile.feature.community.CommunityFeedViewModel
 import com.tab5a.mobile.feature.discovery.CustomerHomeViewModel
 import com.tab5a.mobile.feature.kitchen.KitchenDetailsViewModel
 import com.tab5a.mobile.feature.kitchen.ui.KitchenDetailsScreen
@@ -97,7 +97,7 @@ enum class CheckoutStep {
 
 /**
  * Persistent bottom navigation shell for logged-in CUSTOMER users:
- * Home (Discovery, with the kitchen page opened from it), Community (placeholder for upcoming feature), and Profile (RoleHomeScreen).
+ * Home (Discovery, with the kitchen page opened from it), Community (CommunityFeedScreen), and Profile (RoleHomeScreen).
  * Also handles the cart and checkout flow (CART-01 / TAB-185, CART-02 / TAB-186, CART-03 / TAB-187).
  */
 @Composable
@@ -107,6 +107,8 @@ fun CustomerMainShell(
     customerHomeViewModel: CustomerHomeViewModel,
     kitchenDetailsViewModel: KitchenDetailsViewModel,
     cartViewModel: CartViewModel,
+    communityFeedViewModel: CommunityFeedViewModel,
+    onOpenCreatePost: () -> Unit,
     cartItemCount: Int = 0,
     onBecomeVendorClick: () -> Unit,
     onEnterVendorMode: () -> Unit,
@@ -125,7 +127,7 @@ fun CustomerMainShell(
     val paymentMethodViewModel = remember { PaymentMethodViewModel() }
     val context = LocalContext.current
     val cartState by cartViewModel.uiState.collectAsState()
-    val cartItemCount = cartState.cart.itemCount
+    val currentCartItemCount = cartState.cart.itemCount
 
     // CART-06: a dish from another kitchen asks before replacing the cart
     cartState.pendingReplacement?.let { pending ->
@@ -151,7 +153,7 @@ fun CustomerMainShell(
             text = {
                 Text(
                     "Order #$digitalOrderId is awaiting payment. " +
-                        "Simulate a gateway callback to test success or failure (your cart is preserved on failure)."
+                            "Simulate a gateway callback to test success or failure (your cart is preserved on failure)."
                 )
             },
             confirmButton = {
@@ -200,7 +202,7 @@ fun CustomerMainShell(
                     checkoutStep = checkoutStep,
                     kitchenDetailsViewModel = kitchenDetailsViewModel,
                     customerHomeViewModel = customerHomeViewModel,
-                    cartItemCount = cartItemCount,
+                    cartItemCount = currentCartItemCount,
                     onOpenCartClick = { checkoutStep = CheckoutStep.CART },
                     onBack = {
                         if (checkoutStep != CheckoutStep.NONE) {
@@ -301,7 +303,7 @@ fun CustomerMainShell(
                     }
                     // Checkout flow: Delivery Details
                     checkoutStep == CheckoutStep.DELIVERY_DETAILS -> {
-                        checkoutCart?.let { cart ->
+                        checkoutCart?.let {
                             DeliveryDetailsScreen(
                                 viewModel = deliveryDetailsViewModel,
                                 onBackClick = { checkoutStep = CheckoutStep.CART },
@@ -314,7 +316,7 @@ fun CustomerMainShell(
                     }
                     // Checkout flow: Payment Method
                     checkoutStep == CheckoutStep.PAYMENT_METHOD -> {
-                        deliveryDetailsResponse?.let { response ->
+                        deliveryDetailsResponse?.let {
                             PaymentMethodScreen(
                                 viewModel = paymentMethodViewModel,
                                 onBackClick = { checkoutStep = CheckoutStep.DELIVERY_DETAILS },
@@ -369,9 +371,11 @@ fun CustomerMainShell(
                                 }
                             }
                             CustomerBottomTab.COMMUNITY -> {
-                                CommunityPlaceholderScreen()
+                                CommunityFeedScreen(
+                                    viewModel = communityFeedViewModel,
+                                    onNewPostClick = onOpenCreatePost
+                                )
                             }
-
                             CustomerBottomTab.PROFILE -> {
                                 RoleHomeScreen(
                                     viewModel = authViewModel,
@@ -404,14 +408,14 @@ private fun CustomerShellTopBar(
     onEnterVendorMode: () -> Unit
 ) {
     val uiState by authViewModel.uiState.collectAsState()
-    val displayName = uiState.userName.ifBlank {
-        uiState.userEmail.substringBefore("@").ifBlank { "Tab5a Foodie" }
-    }
+    val homeUiState by customerHomeViewModel.uiState.collectAsState()
     val userRole = uiState.userRole.ifBlank { "CUSTOMER" }
 
     // Get kitchen name when kitchen is open
     val kitchenState by kitchenDetailsViewModel.uiState.collectAsState()
-    val kitchenName = (kitchenState as? com.tab5a.mobile.feature.kitchen.KitchenDetailsUiState)?.takeIf { it.kitchenId == openKitchenId }?.details?.name.orEmpty() ?: ""
+    val kitchenName = (kitchenState as? com.tab5a.mobile.feature.kitchen.KitchenDetailsUiState)
+        ?.takeIf { it.kitchenId == openKitchenId }
+        ?.details?.name.orEmpty()
 
     Surface(color = Color.White, shadowElevation = 1.dp) {
         when {
@@ -532,7 +536,6 @@ private fun CustomerShellTopBar(
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f)
                     )
-                    // Cart icon
                     IconButton(onClick = onOpenCartClick) {
                         BadgedBox(
                             badge = {
@@ -572,7 +575,6 @@ private fun CustomerShellTopBar(
                             fontWeight = FontWeight.Bold,
                             color = HarissaRed
                         )
-                        // Cart icon
                         IconButton(onClick = onOpenCartClick) {
                             BadgedBox(
                                 badge = {
@@ -594,7 +596,7 @@ private fun CustomerShellTopBar(
 
                     // Search bar
                     OutlinedTextField(
-                        value = customerHomeViewModel.uiState.value.searchQuery,
+                        value = homeUiState.searchQuery,
                         onValueChange = customerHomeViewModel::onSearchQueryChange,
                         placeholder = {
                             Text(
@@ -611,7 +613,7 @@ private fun CustomerShellTopBar(
                             )
                         },
                         trailingIcon = {
-                            if (customerHomeViewModel.uiState.value.searchQuery.isNotEmpty()) {
+                            if (homeUiState.searchQuery.isNotEmpty()) {
                                 IconButton(onClick = { customerHomeViewModel.onSearchQueryChange("") }) {
                                     Icon(
                                         imageVector = Icons.Default.Clear,
@@ -649,7 +651,6 @@ private fun CustomerShellTopBar(
                         fontWeight = FontWeight.Bold,
                         color = Tab5aTextPrimary
                     )
-                    // Cart icon
                     IconButton(onClick = onOpenCartClick) {
                         BadgedBox(
                             badge = {
@@ -703,8 +704,10 @@ private fun CustomerShellTopBar(
                         }
                     }
 
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                        // Cart icon
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
                         IconButton(onClick = onOpenCartClick) {
                             BadgedBox(
                                 badge = {
@@ -722,7 +725,6 @@ private fun CustomerShellTopBar(
                                 )
                             }
                         }
-                        // Logout
                         IconButton(onClick = {
                             authViewModel.logout()
                             onLogout()
@@ -736,38 +738,6 @@ private fun CustomerShellTopBar(
                     }
                 }
             }
-        }
-    }
-}
-
-@Composable
-private fun CommunityPlaceholderScreen() {
-    Box(
-        modifier = Modifier.fillMaxSize(),
-        contentAlignment = Alignment.Center
-    ) {
-        Column(
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-            modifier = Modifier.padding(24.dp)
-        ) {
-            Icon(
-                imageVector = Icons.Default.Favorite,
-                contentDescription = null,
-                tint = HarissaRed,
-                modifier = Modifier.size(44.dp)
-            )
-            Text(
-                text = "Community Feed",
-                fontSize = 20.sp,
-                fontWeight = FontWeight.Bold,
-                color = Tab5aTextPrimary
-            )
-            Text(
-                text = "Follow your favorite Alexandria home kitchens and explore updates here soon.",
-                fontSize = 13.5.sp,
-                color = Tab5aTextSecondary
-            )
         }
     }
 }

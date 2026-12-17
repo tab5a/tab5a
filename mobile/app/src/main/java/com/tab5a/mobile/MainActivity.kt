@@ -52,7 +52,12 @@ import com.tab5a.mobile.feature.auth.ui.RoleResolutionScreen
 import com.tab5a.mobile.feature.auth.ui.RoleHomeScreen
 import com.tab5a.mobile.feature.auth.ui.SignUpScreen
 import com.tab5a.mobile.feature.cart.CartViewModel
-import com.tab5a.mobile.feature.cart.ui.CartScreen
+import android.widget.Toast
+import androidx.compose.material.icons.filled.Favorite
+import com.tab5a.mobile.feature.community.CommunityFeedScreen
+import com.tab5a.mobile.feature.community.CreatePostScreen
+import com.tab5a.mobile.ui.theme.Tab5aTheme
+import com.tab5a.mobile.feature.community.CommunityFeedViewModel
 import com.tab5a.mobile.feature.discovery.CustomerHomeViewModel
 import com.tab5a.mobile.feature.kitchen.KitchenDetailsViewModel
 import com.tab5a.mobile.feature.kitchen.VendorKitchenSettingsViewModel
@@ -76,6 +81,9 @@ class MainActivity : ComponentActivity() {
     private val customerHomeViewModel: CustomerHomeViewModel by viewModels()
     private val kitchenDetailsViewModel: KitchenDetailsViewModel by viewModels()
     private val vendorKitchenSettingsViewModel: VendorKitchenSettingsViewModel by viewModels()
+
+    private val communityFeedViewModel: CommunityFeedViewModel by viewModels()
+
 
     // auth-03: google account picker. the web client id is generated from google-services.json
     private val googleSignInClient: GoogleSignInClient by lazy {
@@ -110,6 +118,7 @@ class MainActivity : ComponentActivity() {
             var showForgotPassword by rememberSaveable { mutableStateOf(false) }
             var showBecomeVendor by rememberSaveable { mutableStateOf(false) }
             var showCreateCategory by rememberSaveable { mutableStateOf(false) }
+            var showCreatePost by rememberSaveable { mutableStateOf(false) }
 
             LaunchedEffect(state.isLoggedIn, state.userRole) {
                 if (state.isLoggedIn) {
@@ -121,6 +130,7 @@ class MainActivity : ComponentActivity() {
                 } else {
                     showBecomeVendor = false
                     showCreateCategory = false
+                    showCreatePost = false
                     vendorOnboardingViewModel.reset()
                     cartViewModel.reset()
                 }
@@ -141,10 +151,31 @@ class MainActivity : ComponentActivity() {
                 } else if (state.userRole.equals("VENDOR", ignoreCase = true)) {
                     var showDishForm by rememberSaveable { mutableStateOf(false) }
                     var editingItemId by rememberSaveable { mutableStateOf<Long?>(null) }
+                    var vendorTab by rememberSaveable { mutableStateOf("MENU") }
                     val menuState by vendorMenuViewModel.uiState.collectAsState()
                     val editingItem = editingItemId?.let { id -> menuState.items.find { it.id == id } }
 
-                    if (showDishForm) {
+                    if (showCreatePost) {
+                        BackHandler { showCreatePost = false }
+                        Tab5aTheme {
+                            CreatePostScreen(
+                                authorName = state.userName.ifBlank {
+                                    state.userEmail.substringBefore("@").ifBlank { "Tab5a User" }
+                                },
+                                authorAvatarUrl = null,
+                                onClose = { showCreatePost = false },
+                                onPostCreated = {
+                                    showCreatePost = false
+                                    communityFeedViewModel.refresh()
+                                    Toast.makeText(
+                                        this@MainActivity,
+                                        "Post published!",
+                                        Toast.LENGTH_SHORT
+                                    ).show()
+                                }
+                            )
+                        }
+                    } else if (showDishForm) {
                         val leaveDishForm = {
                             vendorMenuViewModel.clearFormError()
                             vendorMenuViewModel.clearOptionGroups()
@@ -210,7 +241,6 @@ class MainActivity : ComponentActivity() {
                             }
                         )
                     } else {
-                        var vendorTab by rememberSaveable { mutableStateOf("MENU") }
                         val settingsState by vendorKitchenSettingsViewModel.uiState.collectAsState()
 
                         Scaffold(
@@ -223,6 +253,12 @@ class MainActivity : ComponentActivity() {
                                         label = { Text("Menu") }
                                     )
                                     NavigationBarItem(
+                                        selected = vendorTab == "COMMUNITY",
+                                        onClick = { vendorTab = "COMMUNITY" },
+                                        icon = { Icon(Icons.Default.Favorite, contentDescription = "Community") },
+                                        label = { Text("Community") }
+                                    )
+                                    NavigationBarItem(
                                         selected = vendorTab == "SETTINGS",
                                         onClick = {
                                             vendorKitchenSettingsViewModel.clearFeedback()
@@ -232,6 +268,7 @@ class MainActivity : ComponentActivity() {
                                         label = { Text("Settings") }
                                     )
                                 }
+
                             }
                         ) { innerPadding ->
                             Column(
@@ -267,30 +304,42 @@ class MainActivity : ComponentActivity() {
                                 }
 
                                 Box(modifier = Modifier.weight(1f)) {
-                                    if (vendorTab == "SETTINGS") {
-                                        VendorKitchenSettingsScreen(viewModel = vendorKitchenSettingsViewModel)
-                                    } else {
-                                        VendorMenuScreen(
-                                            viewModel = vendorMenuViewModel,
-                                            kitchenName = settingsState.settings?.name?.takeIf { it.isNotBlank() }
-                                                ?: state.userName.ifBlank { state.userEmail },
-                                            onAddDishClick = {
-                                                vendorMenuViewModel.clearFormError()
-                                                editingItemId = null
-                                                showDishForm = true
-                                            },
-                                            onEditDishClick = { item ->
-                                                vendorMenuViewModel.clearFormError()
-                                                editingItemId = item.id
-                                                showDishForm = true
-                                            },
-                                            onAddCategoryClick = {
-                                                vendorMenuViewModel.clearFormError()
-                                                showCreateCategory = true
+                                    when (vendorTab) {
+                                        "SETTINGS" -> {
+                                            VendorKitchenSettingsScreen(viewModel = vendorKitchenSettingsViewModel)
+                                        }
+                                        "COMMUNITY" -> {
+                                            Tab5aTheme {
+                                                CommunityFeedScreen(
+                                                    viewModel = communityFeedViewModel,
+                                                    onNewPostClick = { showCreatePost = true }
+                                                )
                                             }
-                                        )
+                                        }
+                                        else -> {
+                                            VendorMenuScreen(
+                                                viewModel = vendorMenuViewModel,
+                                                kitchenName = settingsState.settings?.name?.takeIf { it.isNotBlank() }
+                                                    ?: state.userName.ifBlank { state.userEmail },
+                                                onAddDishClick = {
+                                                    vendorMenuViewModel.clearFormError()
+                                                    editingItemId = null
+                                                    showDishForm = true
+                                                },
+                                                onEditDishClick = { item ->
+                                                    vendorMenuViewModel.clearFormError()
+                                                    editingItemId = item.id
+                                                    showDishForm = true
+                                                },
+                                                onAddCategoryClick = {
+                                                    vendorMenuViewModel.clearFormError()
+                                                    showCreateCategory = true
+                                                }
+                                            )
+                                        }
                                     }
                                 }
+
                             }
                         }
                     }
@@ -321,24 +370,48 @@ class MainActivity : ComponentActivity() {
                     )
                 } else {
                     val cartState by cartViewModel.uiState.collectAsState()
-                    CustomerMainShell(
-                        authViewModel = authViewModel,
-                        onboardingViewModel = vendorOnboardingViewModel,
-                        customerHomeViewModel = customerHomeViewModel,
-                        kitchenDetailsViewModel = kitchenDetailsViewModel,
-                        cartViewModel = cartViewModel,
-                        cartItemCount = cartState.cart.itemCount,
-                        onBecomeVendorClick = {
-                            vendorOnboardingViewModel.clearMessages()
-                            showBecomeVendor = true
-                        },
-                        onEnterVendorMode = { authViewModel.refreshUserRole() },
-                        onLogout = {
-                            adminIdentityViewModel.clearIdentity()
-                            adminUsersViewModel.clear()
-                            authViewModel.logout()
+                    Box(modifier = Modifier.fillMaxSize()) {
+                        CustomerMainShell(
+                            authViewModel = authViewModel,
+                            onboardingViewModel = vendorOnboardingViewModel,
+                            customerHomeViewModel = customerHomeViewModel,
+                            kitchenDetailsViewModel = kitchenDetailsViewModel,
+                            cartViewModel = cartViewModel,
+                            cartItemCount = cartState.cart.itemCount,
+                            communityFeedViewModel = communityFeedViewModel,
+                            onOpenCreatePost = { showCreatePost = true },   // new
+                            onBecomeVendorClick = {
+                                vendorOnboardingViewModel.clearMessages()
+                                showBecomeVendor = true
+                            },
+                            onEnterVendorMode = { authViewModel.refreshUserRole() },
+                            onLogout = {
+                                adminIdentityViewModel.clearIdentity()
+                                adminUsersViewModel.clear()
+                                authViewModel.logout()
+                            }
+                        )
+
+                        if (showCreatePost) {
+                            BackHandler { showCreatePost = false }
+                            Tab5aTheme {
+                                Surface(modifier = Modifier.fillMaxSize()) {
+                                    CreatePostScreen(
+                                        authorName = state.userName.ifBlank {
+                                            state.userEmail.substringBefore("@").ifBlank { "Tab5a User" }
+                                        },
+                                        authorAvatarUrl = null,
+                                        onClose = { showCreatePost = false },
+                                        onPostCreated = {
+                                            showCreatePost = false
+                                            communityFeedViewModel.refresh()
+                                            Toast.makeText(this@MainActivity, "Post published!", Toast.LENGTH_SHORT).show()
+                                        }
+                                    )
+                                }
+                            }
                         }
-                    )
+                    }
                 }
             } else if (showForgotPassword) {
                 val leaveForgotPassword = {

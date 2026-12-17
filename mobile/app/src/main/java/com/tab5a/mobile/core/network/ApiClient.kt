@@ -54,4 +54,6 @@ object ApiClient {
 
     val vendorKitchenSettingsApi: VendorKitchenSettingsApi =
         retrofit.create(VendorKitchenSettingsApi::class.java)
+
+    val communityApi: CommunityApi = retrofit.create(CommunityApi::class.java)
 }
