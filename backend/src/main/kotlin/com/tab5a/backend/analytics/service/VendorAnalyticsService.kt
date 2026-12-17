@@ -5,9 +5,12 @@ import com.tab5a.backend.analytics.dto.CancellationAnalyticsResponse
 import com.tab5a.backend.analytics.dto.CancellationReasonCountDto
 import com.tab5a.backend.analytics.dto.DishSalesRankingDto
 import com.tab5a.backend.analytics.dto.DishSalesRankingResponse
+import com.tab5a.backend.analytics.dto.FulfillmentRevenueDto
+import com.tab5a.backend.analytics.dto.FulfillmentRevenueResponse
 import com.tab5a.backend.analytics.dto.DishSelloutDurationDto
 import com.tab5a.backend.analytics.dto.SelloutDurationAnalyticsResponse
 import com.tab5a.backend.analytics.repository.VendorAnalyticsRepository
+import com.tab5a.backend.checkout.model.FulfillmentType
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 import java.sql.Timestamp
@@ -81,6 +84,29 @@ class VendorAnalyticsService(
                     .thenBy { it.dishName.lowercase() }
                     .thenBy { it.menuItemId }
             ).take(5)
+        )
+    }
+
+    @Transactional(readOnly = true)
+    fun getFulfillmentRevenue(vendorId: Long, periodDays: Int): FulfillmentRevenueResponse {
+        val period = AnalyticsPeriods.resolve(periodDays)
+        val start = Timestamp.from(period.startDate.atStartOfDay(AnalyticsPeriods.BUSINESS_ZONE).toInstant())
+        val endExclusive = Timestamp.from(
+            period.endDate.plusDays(1).atStartOfDay(AnalyticsPeriods.BUSINESS_ZONE).toInstant()
+        )
+        val aggregates = vendorAnalyticsRepository.findFulfillmentRevenue(vendorId, start, endExclusive)
+            .associateBy { it.fulfillmentType }
+        val methods = FulfillmentType.entries.map { type ->
+            val aggregate = aggregates[type]
+            FulfillmentRevenueDto(
+                fulfillmentType = type,
+                orderCount = aggregate?.orderCount ?: 0,
+                revenue = aggregate?.revenue ?: java.math.BigDecimal.ZERO
+            )
+        }
+        return FulfillmentRevenueResponse(
+            period = AnalyticsPeriodDto(period.days, period.startDate, period.endDate),
+            methods = methods
         )
     }
 }

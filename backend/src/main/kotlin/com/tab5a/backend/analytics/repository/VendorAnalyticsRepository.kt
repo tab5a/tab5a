@@ -5,6 +5,7 @@ import org.springframework.stereotype.Repository
 import java.math.BigDecimal
 import java.time.LocalDate
 import java.sql.Timestamp
+import com.tab5a.backend.checkout.model.FulfillmentType
 
 data class DishSelloutAggregate(
     val menuItemId: Long,
@@ -27,6 +28,12 @@ data class DishSalesAggregate(
     val menuItemId: Long,
     val dishName: String,
     val quantitySold: Long,
+    val revenue: BigDecimal
+)
+
+data class FulfillmentRevenueAggregate(
+    val fulfillmentType: FulfillmentType,
+    val orderCount: Long,
     val revenue: BigDecimal
 )
 
@@ -145,5 +152,29 @@ class VendorAnalyticsRepository(
             start,
             endExclusive,
             vendorId
+        )
+
+    fun findFulfillmentRevenue(vendorId: Long, start: Timestamp, endExclusive: Timestamp): List<FulfillmentRevenueAggregate> =
+        jdbcTemplate.query(
+            """
+            SELECT fulfillment_type,
+                   COUNT(*) AS order_count,
+                   COALESCE(SUM(total), 0.00) AS revenue
+            FROM orders
+            WHERE vendor_id = ?
+              AND created_at >= ? AND created_at < ?
+              AND status IN ('CONFIRMED', 'PAID', 'DELIVERED')
+            GROUP BY fulfillment_type
+            """.trimIndent(),
+            { result, _ ->
+                FulfillmentRevenueAggregate(
+                    fulfillmentType = FulfillmentType.valueOf(result.getString("fulfillment_type")),
+                    orderCount = result.getLong("order_count"),
+                    revenue = result.getBigDecimal("revenue") ?: BigDecimal.ZERO
+                )
+            },
+            vendorId,
+            start,
+            endExclusive
         )
 }

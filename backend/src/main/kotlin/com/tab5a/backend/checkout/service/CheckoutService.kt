@@ -99,6 +99,7 @@ class CheckoutService(
             address = request.address.trim(),
             deliveryLat = request.deliveryLat,
             deliveryLng = request.deliveryLng,
+            fulfillmentType = request.fulfillmentType,
             buildingFloor = request.buildingFloor?.trim()?.takeIf { it.isNotEmpty() },
             notes = request.notes?.trim()?.takeIf { it.isNotEmpty() },
             estimatedDeliveryMinutes = etaMinutes,
@@ -301,7 +302,8 @@ class CheckoutService(
                 phone = order.phone,
                 address = order.address,
                 buildingFloor = order.buildingFloor,
-                notes = order.notes
+                notes = order.notes,
+                fulfillmentType = order.fulfillmentType
             ),
             createdAt = order.createdAt.toString()
         )

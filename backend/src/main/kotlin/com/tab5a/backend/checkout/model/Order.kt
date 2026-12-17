@@ -36,6 +36,10 @@ class Order(
     @Enumerated(EnumType.STRING)
     var cancellationReason: CancellationReason? = null,
 
+    @Column(name = "fulfillment_type", nullable = false, length = 24)
+    @Enumerated(EnumType.STRING)
+    var fulfillmentType: FulfillmentType = FulfillmentType.DELIVERY,
+
     @Column(name = "subtotal", nullable = false, precision = 10, scale = 2)
     val subtotal: BigDecimal,
 
@@ -94,4 +98,8 @@ enum class OrderStatus {
 
 enum class CancellationReason {
     CUSTOMER_REQUEST, VENDOR_UNAVAILABLE, PAYMENT_ISSUE, OTHER
+}
+
+enum class FulfillmentType {
+    DELIVERY, PICKUP, MEETING_POINT
 }

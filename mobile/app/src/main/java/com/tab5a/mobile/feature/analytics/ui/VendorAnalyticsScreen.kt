@@ -1,6 +1,7 @@
 package com.tab5a.mobile.feature.analytics.ui
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -8,10 +9,13 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.background
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Refresh
@@ -59,6 +63,7 @@ fun VendorAnalyticsScreen(
         viewModel.loadSelloutDurations()
         viewModel.loadCancellationAnalytics()
         viewModel.loadDishSalesRanking()
+        viewModel.loadFulfillmentRevenue()
     }
 
     Scaffold(
@@ -106,6 +111,84 @@ fun VendorAnalyticsScreen(
                     onPeriodChange = viewModel::loadDishSalesRanking,
                     onRetry = { viewModel.loadDishSalesRanking(state.dishRankings.periodDays) }
                 )
+            }
+            item {
+                FulfillmentRevenueWidget(
+                    state = state.fulfillmentRevenue,
+                    onPeriodChange = viewModel::loadFulfillmentRevenue,
+                    onRetry = { viewModel.loadFulfillmentRevenue(state.fulfillmentRevenue.periodDays) }
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun FulfillmentRevenueWidget(
+    state: AnalyticsPanelState<com.tab5a.mobile.core.network.FulfillmentRevenueResponseDto>,
+    onPeriodChange: (Int) -> Unit,
+    onRetry: () -> Unit
+) {
+    Card(
+        shape = RoundedCornerShape(18.dp),
+        colors = CardDefaults.cardColors(containerColor = Color.White),
+        border = androidx.compose.foundation.BorderStroke(1.dp, AnalyticsBorder)
+    ) {
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                Text("Revenue by fulfillment method", fontSize = 17.sp, fontWeight = FontWeight.Bold, color = Tab5aTextPrimary)
+                Text("Compare delivery, pickup, and meeting point orders.", fontSize = 12.sp, color = Tab5aTextSecondary)
+            }
+            PeriodSelector(state.periodDays, state.isLoading, onPeriodChange)
+            when {
+                state.isLoading -> Column(
+                    modifier = Modifier.fillMaxWidth().padding(vertical = 18.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) { CircularProgressIndicator(color = HarissaRed) }
+                state.errorMessage != null -> Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(state.errorMessage, color = Color(0xFFB42318), fontSize = 13.sp)
+                    Button(onClick = onRetry) {
+                        Icon(Icons.Default.Refresh, contentDescription = null)
+                        Text("Retry", modifier = Modifier.padding(start = 6.dp))
+                    }
+                }
+                state.data == null || state.data.methods.isEmpty() -> Text(
+                    "No orders are available for this period yet.",
+                    color = Tab5aTextSecondary,
+                    fontSize = 13.sp,
+                    modifier = Modifier.padding(vertical = 8.dp)
+                )
+                else -> {
+                    val maxRevenue = state.data.methods.maxOfOrNull { it.revenue } ?: 0.0
+                    Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                        state.data.methods.forEach { method ->
+                            Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Text(
+                                        method.fulfillmentType.toAnalyticsLabel(),
+                                        modifier = Modifier.weight(1f),
+                                        fontSize = 13.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = Tab5aTextPrimary
+                                    )
+                                    Text("${method.orderCount} orders", color = Tab5aTextSecondary, fontSize = 11.sp)
+                                }
+                                Text("EGP ${String.format(Locale.US, "%.2f", method.revenue)}", color = HarissaRed, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                                Box(
+                                    modifier = Modifier.fillMaxWidth().height(7.dp).clip(RoundedCornerShape(4.dp)).background(AnalyticsBorder)
+                                ) {
+                                    val fraction = if (maxRevenue <= 0.0) 0f else (method.revenue / maxRevenue).toFloat().coerceIn(0f, 1f)
+                                    Box(
+                                        modifier = Modifier.fillMaxWidth(fraction).fillMaxHeight().background(HarissaRed)
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
             }
         }
     }

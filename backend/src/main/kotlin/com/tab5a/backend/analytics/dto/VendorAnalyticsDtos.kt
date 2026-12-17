@@ -2,6 +2,7 @@ package com.tab5a.backend.analytics.dto
 
 import java.time.LocalDate
 import java.math.BigDecimal
+import com.tab5a.backend.checkout.model.FulfillmentType
 
 data class AnalyticsPeriodDto(
     val periodDays: Int,
@@ -47,4 +48,15 @@ data class DishSalesRankingResponse(
     val period: AnalyticsPeriodDto,
     val bestSellers: List<DishSalesRankingDto>,
     val worstSellers: List<DishSalesRankingDto>
+)
+
+data class FulfillmentRevenueDto(
+    val fulfillmentType: FulfillmentType,
+    val orderCount: Long,
+    val revenue: BigDecimal
+)
+
+data class FulfillmentRevenueResponse(
+    val period: AnalyticsPeriodDto,
+    val methods: List<FulfillmentRevenueDto>
 )

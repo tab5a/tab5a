@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import com.tab5a.mobile.core.network.ApiClient
 import com.tab5a.mobile.core.network.CancellationAnalyticsResponseDto
 import com.tab5a.mobile.core.network.DishSalesRankingResponseDto
+import com.tab5a.mobile.core.network.FulfillmentRevenueResponseDto
 import com.tab5a.mobile.core.network.SelloutDurationAnalyticsResponseDto
 import com.tab5a.mobile.data.repository.VendorAnalyticsRepository
 import kotlinx.coroutines.CancellationException
@@ -26,7 +27,8 @@ data class AnalyticsPanelState<T>(
 data class VendorAnalyticsUiState(
     val selloutDuration: AnalyticsPanelState<SelloutDurationAnalyticsResponseDto> = AnalyticsPanelState(),
     val cancellations: AnalyticsPanelState<CancellationAnalyticsResponseDto> = AnalyticsPanelState(),
-    val dishRankings: AnalyticsPanelState<DishSalesRankingResponseDto> = AnalyticsPanelState()
+    val dishRankings: AnalyticsPanelState<DishSalesRankingResponseDto> = AnalyticsPanelState(),
+    val fulfillmentRevenue: AnalyticsPanelState<FulfillmentRevenueResponseDto> = AnalyticsPanelState()
 )
 
 class VendorAnalyticsViewModel(
@@ -107,6 +109,32 @@ class VendorAnalyticsViewModel(
                 _uiState.update { state ->
                     if (state.dishRankings.periodDays == periodDays) {
                         state.copy(dishRankings = state.dishRankings.copy(isLoading = false, errorMessage = message))
+                    } else state
+                }
+            }
+        }
+    }
+
+    fun loadFulfillmentRevenue(periodDays: Int = _uiState.value.fulfillmentRevenue.periodDays) {
+        if (periodDays != 7 && periodDays != 30) return
+        _uiState.update { state ->
+            state.copy(fulfillmentRevenue = state.fulfillmentRevenue.copy(periodDays = periodDays, isLoading = true, errorMessage = null))
+        }
+        viewModelScope.launch {
+            try {
+                val response = repository.getFulfillmentRevenue(periodDays)
+                _uiState.update { state ->
+                    if (state.fulfillmentRevenue.periodDays == periodDays) {
+                        state.copy(fulfillmentRevenue = state.fulfillmentRevenue.copy(isLoading = false, data = response))
+                    } else state
+                }
+            } catch (exception: CancellationException) {
+                throw exception
+            } catch (exception: Exception) {
+                val message = analyticsErrorMessage(exception)
+                _uiState.update { state ->
+                    if (state.fulfillmentRevenue.periodDays == periodDays) {
+                        state.copy(fulfillmentRevenue = state.fulfillmentRevenue.copy(isLoading = false, errorMessage = message))
                     } else state
                 }
             }
