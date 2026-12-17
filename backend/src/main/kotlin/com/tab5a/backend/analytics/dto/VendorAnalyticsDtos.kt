@@ -20,3 +20,17 @@ data class SelloutDurationAnalyticsResponse(
     val period: AnalyticsPeriodDto,
     val dishes: List<DishSelloutDurationDto>
 )
+
+data class CancellationReasonCountDto(
+    val reason: String,
+    val cancelledOrders: Long,
+    val percentOfCancellations: Double
+)
+
+data class CancellationAnalyticsResponse(
+    val period: AnalyticsPeriodDto,
+    val totalOrders: Long,
+    val cancelledOrders: Long,
+    val cancellationRatePercent: Double,
+    val reasons: List<CancellationReasonCountDto>
+)

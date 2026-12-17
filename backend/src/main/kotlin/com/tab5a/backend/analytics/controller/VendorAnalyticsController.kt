@@ -1,6 +1,7 @@
 package com.tab5a.backend.analytics.controller
 
 import com.tab5a.backend.analytics.dto.SelloutDurationAnalyticsResponse
+import com.tab5a.backend.analytics.dto.CancellationAnalyticsResponse
 import com.tab5a.backend.analytics.service.VendorAnalyticsService
 import com.tab5a.backend.security.AuthenticatedUser
 import com.tab5a.backend.security.CurrentUser
@@ -26,5 +27,15 @@ class VendorAnalyticsController(
         val vendorId = currentUser?.userId
             ?: throw ResponseStatusException(HttpStatus.UNAUTHORIZED, "User not authenticated")
         return vendorAnalyticsService.getSelloutDurations(vendorId, periodDays)
+    }
+
+    @GetMapping("/cancellations")
+    fun getCancellationAnalytics(
+        @RequestParam(defaultValue = "7") periodDays: Int,
+        @CurrentUser currentUser: AuthenticatedUser? = null
+    ): CancellationAnalyticsResponse {
+        val vendorId = currentUser?.userId
+            ?: throw ResponseStatusException(HttpStatus.UNAUTHORIZED, "User not authenticated")
+        return vendorAnalyticsService.getCancellationAnalytics(vendorId, periodDays)
     }
 }

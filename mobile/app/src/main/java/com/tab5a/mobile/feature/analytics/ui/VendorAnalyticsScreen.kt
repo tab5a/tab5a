@@ -55,7 +55,10 @@ fun VendorAnalyticsScreen(
     onBackClick: () -> Unit
 ) {
     val state by viewModel.uiState.collectAsState()
-    LaunchedEffect(Unit) { viewModel.loadSelloutDurations() }
+    LaunchedEffect(Unit) {
+        viewModel.loadSelloutDurations()
+        viewModel.loadCancellationAnalytics()
+    }
 
     Scaffold(
         containerColor = AnalyticsBackground,
@@ -89,9 +92,87 @@ fun VendorAnalyticsScreen(
                     onRetry = { viewModel.loadSelloutDurations(state.selloutDuration.periodDays) }
                 )
             }
+            item {
+                CancellationAnalyticsWidget(
+                    state = state.cancellations,
+                    onPeriodChange = viewModel::loadCancellationAnalytics,
+                    onRetry = { viewModel.loadCancellationAnalytics(state.cancellations.periodDays) }
+                )
+            }
         }
     }
 }
+
+@Composable
+private fun CancellationAnalyticsWidget(
+    state: AnalyticsPanelState<com.tab5a.mobile.core.network.CancellationAnalyticsResponseDto>,
+    onPeriodChange: (Int) -> Unit,
+    onRetry: () -> Unit
+) {
+    Card(
+        shape = RoundedCornerShape(18.dp),
+        colors = CardDefaults.cardColors(containerColor = Color.White),
+        border = androidx.compose.foundation.BorderStroke(1.dp, AnalyticsBorder)
+    ) {
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                Text("Cancellation rate by reason", fontSize = 17.sp, fontWeight = FontWeight.Bold, color = Tab5aTextPrimary)
+                Text("Cancelled orders compared with all orders in the selected period.", fontSize = 12.sp, color = Tab5aTextSecondary)
+            }
+            PeriodSelector(state.periodDays, state.isLoading, onPeriodChange)
+            when {
+                state.isLoading -> Column(
+                    modifier = Modifier.fillMaxWidth().padding(vertical = 18.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) { CircularProgressIndicator(color = HarissaRed) }
+                state.errorMessage != null -> Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(state.errorMessage, color = Color(0xFFB42318), fontSize = 13.sp)
+                    Button(onClick = onRetry) {
+                        Icon(Icons.Default.Refresh, contentDescription = null)
+                        Text("Retry", modifier = Modifier.padding(start = 6.dp))
+                    }
+                }
+                state.data == null || state.data.totalOrders == 0L -> Text(
+                    "No orders are available for this period yet.",
+                    color = Tab5aTextSecondary,
+                    fontSize = 13.sp,
+                    modifier = Modifier.padding(vertical = 8.dp)
+                )
+                else -> Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text(
+                        "${String.format(Locale.US, "%.1f", state.data.cancellationRatePercent)}% cancelled (${state.data.cancelledOrders} of ${state.data.totalOrders} orders)",
+                        color = HarissaRed,
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                    if (state.data.reasons.isEmpty()) {
+                        Text("No cancelled orders in this period.", color = Tab5aTextSecondary, fontSize = 13.sp)
+                    } else {
+                        state.data.reasons.forEach { reason ->
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(reason.reason.toAnalyticsLabel(), color = Tab5aTextPrimary, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                                    Text("${String.format(Locale.US, "%.1f", reason.percentOfCancellations)}% of cancellations", color = Tab5aTextSecondary, fontSize = 11.sp)
+                                }
+                                Text("${reason.cancelledOrders}", color = HarissaRed, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+private fun String.toAnalyticsLabel(): String =
+    lowercase(Locale.US).split('_').joinToString(" ") { part -> part.replaceFirstChar { it.titlecase(Locale.US) } }
 
 @Composable
 private fun SelloutDurationWidget(

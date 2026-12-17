@@ -3,12 +3,23 @@ package com.tab5a.backend.analytics.repository
 import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.stereotype.Repository
 import java.time.LocalDate
+import java.sql.Timestamp
 
 data class DishSelloutAggregate(
     val menuItemId: Long,
     val dishName: String,
     val soldOutBatches: Int,
     val averageDurationSeconds: Double?
+)
+
+data class CancellationSummaryAggregate(
+    val totalOrders: Long,
+    val cancelledOrders: Long
+)
+
+data class CancellationReasonAggregate(
+    val reason: String,
+    val cancelledOrders: Long
 )
 
 @Repository
@@ -47,5 +58,47 @@ class VendorAnalyticsRepository(
             startDate,
             endDate,
             vendorId
+        )
+
+    fun findCancellationSummary(vendorId: Long, start: Timestamp, endExclusive: Timestamp): CancellationSummaryAggregate =
+        jdbcTemplate.queryForObject(
+            """
+            SELECT COUNT(*) AS total_orders,
+                   COALESCE(SUM(CASE WHEN status = 'CANCELLED' THEN 1 ELSE 0 END), 0) AS cancelled_orders
+            FROM orders
+            WHERE vendor_id = ? AND created_at >= ? AND created_at < ?
+            """.trimIndent(),
+            { result, _ ->
+                CancellationSummaryAggregate(
+                    totalOrders = result.getLong("total_orders"),
+                    cancelledOrders = result.getLong("cancelled_orders")
+                )
+            },
+            vendorId,
+            start,
+            endExclusive
+        )!!
+
+    fun findCancellationReasons(vendorId: Long, start: Timestamp, endExclusive: Timestamp): List<CancellationReasonAggregate> =
+        jdbcTemplate.query(
+            """
+            SELECT COALESCE(cancellation_reason, 'UNSPECIFIED') AS reason,
+                   COUNT(*) AS cancelled_orders
+            FROM orders
+            WHERE vendor_id = ?
+              AND status = 'CANCELLED'
+              AND created_at >= ? AND created_at < ?
+            GROUP BY cancellation_reason
+            ORDER BY cancelled_orders DESC, reason ASC
+            """.trimIndent(),
+            { result, _ ->
+                CancellationReasonAggregate(
+                    reason = result.getString("reason"),
+                    cancelledOrders = result.getLong("cancelled_orders")
+                )
+            },
+            vendorId,
+            start,
+            endExclusive
         )
 }

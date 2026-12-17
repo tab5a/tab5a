@@ -3,6 +3,7 @@ package com.tab5a.mobile.feature.analytics
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.tab5a.mobile.core.network.ApiClient
+import com.tab5a.mobile.core.network.CancellationAnalyticsResponseDto
 import com.tab5a.mobile.core.network.SelloutDurationAnalyticsResponseDto
 import com.tab5a.mobile.data.repository.VendorAnalyticsRepository
 import kotlinx.coroutines.CancellationException
@@ -22,7 +23,8 @@ data class AnalyticsPanelState<T>(
 )
 
 data class VendorAnalyticsUiState(
-    val selloutDuration: AnalyticsPanelState<SelloutDurationAnalyticsResponseDto> = AnalyticsPanelState()
+    val selloutDuration: AnalyticsPanelState<SelloutDurationAnalyticsResponseDto> = AnalyticsPanelState(),
+    val cancellations: AnalyticsPanelState<CancellationAnalyticsResponseDto> = AnalyticsPanelState()
 )
 
 class VendorAnalyticsViewModel(
@@ -51,6 +53,32 @@ class VendorAnalyticsViewModel(
                 _uiState.update { state ->
                     if (state.selloutDuration.periodDays == periodDays) {
                         state.copy(selloutDuration = state.selloutDuration.copy(isLoading = false, errorMessage = message))
+                    } else state
+                }
+            }
+        }
+    }
+
+    fun loadCancellationAnalytics(periodDays: Int = _uiState.value.cancellations.periodDays) {
+        if (periodDays != 7 && periodDays != 30) return
+        _uiState.update { state ->
+            state.copy(cancellations = state.cancellations.copy(periodDays = periodDays, isLoading = true, errorMessage = null))
+        }
+        viewModelScope.launch {
+            try {
+                val response = repository.getCancellationAnalytics(periodDays)
+                _uiState.update { state ->
+                    if (state.cancellations.periodDays == periodDays) {
+                        state.copy(cancellations = state.cancellations.copy(isLoading = false, data = response))
+                    } else state
+                }
+            } catch (exception: CancellationException) {
+                throw exception
+            } catch (exception: Exception) {
+                val message = analyticsErrorMessage(exception)
+                _uiState.update { state ->
+                    if (state.cancellations.periodDays == periodDays) {
+                        state.copy(cancellations = state.cancellations.copy(isLoading = false, errorMessage = message))
                     } else state
                 }
             }

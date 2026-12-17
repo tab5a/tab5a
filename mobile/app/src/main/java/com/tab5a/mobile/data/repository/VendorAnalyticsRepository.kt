@@ -8,4 +8,7 @@ class VendorAnalyticsRepository(
 ) {
     suspend fun getSelloutDurations(periodDays: Int): SelloutDurationAnalyticsResponseDto =
         vendorAnalyticsApi.getSelloutDurations(periodDays)
+
+    suspend fun getCancellationAnalytics(periodDays: Int) =
+        vendorAnalyticsApi.getCancellationAnalytics(periodDays)
 }

@@ -1,11 +1,14 @@
 package com.tab5a.backend.analytics.service
 
 import com.tab5a.backend.analytics.dto.AnalyticsPeriodDto
+import com.tab5a.backend.analytics.dto.CancellationAnalyticsResponse
+import com.tab5a.backend.analytics.dto.CancellationReasonCountDto
 import com.tab5a.backend.analytics.dto.DishSelloutDurationDto
 import com.tab5a.backend.analytics.dto.SelloutDurationAnalyticsResponse
 import com.tab5a.backend.analytics.repository.VendorAnalyticsRepository
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
+import java.sql.Timestamp
 
 @Service
 class VendorAnalyticsService(
@@ -26,6 +29,33 @@ class VendorAnalyticsService(
         return SelloutDurationAnalyticsResponse(
             period = AnalyticsPeriodDto(period.days, period.startDate, period.endDate),
             dishes = dishes
+        )
+    }
+
+    @Transactional(readOnly = true)
+    fun getCancellationAnalytics(vendorId: Long, periodDays: Int): CancellationAnalyticsResponse {
+        val period = AnalyticsPeriods.resolve(periodDays)
+        val start = Timestamp.from(period.startDate.atStartOfDay(AnalyticsPeriods.BUSINESS_ZONE).toInstant())
+        val endExclusive = Timestamp.from(
+            period.endDate.plusDays(1).atStartOfDay(AnalyticsPeriods.BUSINESS_ZONE).toInstant()
+        )
+        val summary = vendorAnalyticsRepository.findCancellationSummary(vendorId, start, endExclusive)
+        val reasons = vendorAnalyticsRepository.findCancellationReasons(vendorId, start, endExclusive)
+            .map {
+                CancellationReasonCountDto(
+                    reason = it.reason,
+                    cancelledOrders = it.cancelledOrders,
+                    percentOfCancellations = if (summary.cancelledOrders == 0L) 0.0
+                    else it.cancelledOrders * 100.0 / summary.cancelledOrders
+                )
+            }
+        return CancellationAnalyticsResponse(
+            period = AnalyticsPeriodDto(period.days, period.startDate, period.endDate),
+            totalOrders = summary.totalOrders,
+            cancelledOrders = summary.cancelledOrders,
+            cancellationRatePercent = if (summary.totalOrders == 0L) 0.0
+            else summary.cancelledOrders * 100.0 / summary.totalOrders,
+            reasons = reasons
         )
     }
 }

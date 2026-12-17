@@ -17,6 +17,7 @@ import com.tab5a.backend.checkout.model.CustomerSavedPaymentMethod
 import com.tab5a.backend.checkout.model.Order
 import com.tab5a.backend.checkout.model.OrderItem
 import com.tab5a.backend.checkout.model.OrderStatus
+import com.tab5a.backend.checkout.model.CancellationReason
 import com.tab5a.backend.checkout.model.PaymentTransaction
 import com.tab5a.backend.checkout.model.PaymentTransactionStatus
 import com.tab5a.backend.checkout.repository.CustomerSavedPaymentMethodRepository
@@ -261,7 +262,11 @@ class CheckoutService(
     }
 
     @Transactional
-    fun cancelOrder(userId: Long, orderId: Long) {
+    fun cancelOrder(
+        userId: Long,
+        orderId: Long,
+        reason: CancellationReason = CancellationReason.CUSTOMER_REQUEST
+    ) {
         val order = orderRepository.findByIdAndUserIdForUpdate(orderId, userId)
             ?: throw ResponseStatusException(HttpStatus.NOT_FOUND, "Order not found")
         if (order.status == OrderStatus.CANCELLED) return
@@ -274,6 +279,7 @@ class CheckoutService(
 
         val now = Instant.now()
         order.status = OrderStatus.CANCELLED
+        order.cancellationReason = reason
         order.updatedAt = now
         orderRepository.saveAndFlush(order)
         dailyBatchService.reconcileCancelledOrder(order, now)
