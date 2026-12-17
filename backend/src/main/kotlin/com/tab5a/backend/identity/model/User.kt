@@ -33,7 +33,22 @@ class User(
     val createdAt: Instant = Instant.now(),
 
     @Column(nullable = false, length = 100)
-    var name: String = ""
+    var name: String = "",
+
+    @Column(name = "profile_image_key", length = 512)
+    var profileImageKey: String? = null,
+
+    @Column(name = "is_private", nullable = false)
+    var isPrivate: Boolean = false,
+
+    @Column(name = "is_verified", nullable = false)
+    var isVerified: Boolean = false,
+
+    @Column(name = "followers_count", nullable = false)
+    var followersCount: Int = 0,
+
+    @Column(name = "following_count", nullable = false)
+    var followingCount: Int = 0
 )
 {
     val isDeleted: Boolean

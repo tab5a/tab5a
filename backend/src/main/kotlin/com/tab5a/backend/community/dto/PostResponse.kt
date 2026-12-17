@@ -4,7 +4,7 @@ import com.tab5a.backend.community.model.PostCategory
 
 data class PostResponse(
     val id: Long,
-    val authorId: Long,
+    val author: PostAuthorResponse,
     val category: PostCategory,
     val caption: String?,
     val isPublic: Boolean,
@@ -16,5 +16,8 @@ data class PostResponse(
     val images: List<PostImageResponse>,
     val mentionedUserIds: List<Long>,
     val mentionedKitchenIds: List<Long>,
-    val createdAt: Instant
+    val createdAt: Instant,
+    val isLikedByMe: Boolean = false,
+    val isBookmarked: Boolean = false,
+    val topComment: CommentResponse? = null
 )
