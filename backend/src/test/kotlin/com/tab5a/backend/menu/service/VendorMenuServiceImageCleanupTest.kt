@@ -1,9 +1,10 @@
 package com.tab5a.backend.menu.service
 
+import com.tab5a.backend.image.model.ProcessedImage
 import com.tab5a.backend.image.service.ImageProcessingService
 import com.tab5a.backend.image.service.ImageStorageService
 import com.tab5a.backend.image.service.ValidatedImage
-import com.tab5a.backend.image.model.ProcessedImage
+import org.mockito.ArgumentMatchers.anyLong
 import com.tab5a.backend.menu.model.MenuItem
 import com.tab5a.backend.menu.model.UploadedImageKeys
 import com.tab5a.backend.menu.repository.MenuCategoryRepository
@@ -48,6 +49,10 @@ class VendorMenuServiceImageCleanupTest {
 
     @BeforeEach
     fun setUp() {
+        // update / delete load the dish with a row lock; answer it like the plain lookup each test stubs
+        `when`(menuItemRepository.findActiveByIdForUpdate(anyLong())).thenAnswer {
+            menuItemRepository.findByIdAndDeletedAtIsNull(it.getArgument(0))
+        }
         TransactionSynchronizationManager.initSynchronization()
         `when`(vendorApplicationRepository.existsByUserIdAndStatus(1L, VendorApplicationStatus.APPROVED))
             .thenReturn(true)

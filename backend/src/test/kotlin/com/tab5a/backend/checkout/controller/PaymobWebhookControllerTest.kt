@@ -19,7 +19,6 @@ import org.springframework.http.HttpStatus
 import org.springframework.web.server.ResponseStatusException
 import java.math.BigDecimal
 import java.nio.charset.StandardCharsets
-import java.util.Optional
 import javax.crypto.Mac
 import javax.crypto.spec.SecretKeySpec
 
@@ -111,7 +110,7 @@ class PaymobWebhookControllerTest {
         )
 
         every { paymentTransactionRepository.existsByProviderTxnId("998877") } returns false
-        every { orderRepository.findById(55L) } returns Optional.of(order)
+        every { orderRepository.findByIdForUpdate(55L) } returns order
         every { paymentTransactionRepository.save(any()) } answers { firstArg() }
         every { orderRepository.save(any()) } answers { firstArg() }
         every { cartRepository.deleteByUserId(1L) } just runs
@@ -133,6 +132,6 @@ class PaymobWebhookControllerTest {
         val response = controller.handleWebhook(hmac, null, mapOf("obj" to obj))
 
         assertEquals("ignored", response.body?.get("status"))
-        verify(exactly = 0) { orderRepository.findById(any()) }
+        verify(exactly = 0) { orderRepository.findByIdForUpdate(any()) }
     }
 }

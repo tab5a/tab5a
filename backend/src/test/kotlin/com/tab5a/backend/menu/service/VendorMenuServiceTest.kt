@@ -2,6 +2,7 @@ package com.tab5a.backend.menu.service
 
 import com.tab5a.backend.image.service.ImageProcessingService
 import com.tab5a.backend.image.service.ImageStorageService
+import org.mockito.ArgumentMatchers.anyLong
 import com.tab5a.backend.menu.dto.CreateCategoryRequest
 import com.tab5a.backend.menu.dto.CreateMenuItemRequest
 import com.tab5a.backend.menu.dto.ReplaceMenuItemOptionsRequest
@@ -64,6 +65,10 @@ class VendorMenuServiceTest {
 
     @BeforeEach
     fun setUpApprovedVendors() {
+        // update / delete load the dish with a row lock; answer it like the plain lookup each test stubs
+        `when`(menuItemRepository.findActiveByIdForUpdate(anyLong())).thenAnswer {
+            menuItemRepository.findByIdAndDeletedAtIsNull(it.getArgument(0))
+        }
         `when`(vendorApplicationRepository.existsByUserIdAndStatus(5L, VendorApplicationStatus.APPROVED))
             .thenReturn(true)
         `when`(vendorApplicationRepository.existsByUserIdAndStatus(99L, VendorApplicationStatus.APPROVED))

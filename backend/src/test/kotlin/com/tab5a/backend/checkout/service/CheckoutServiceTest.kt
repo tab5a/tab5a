@@ -131,7 +131,7 @@ class CheckoutServiceTest {
 
         every { cartRepository.findByUserId(1L) } returns cart
         every { kitchenRepository.findByOwnerUserId(20L) } returns sampleKitchen()
-        every { menuItemRepository.findAllById(listOf(10L)) } returns listOf(menuItem)
+        every { menuItemRepository.findAllByIdsForUpdate(listOf(10L)) } returns listOf(menuItem)
         every { orderRepository.save(any()) } answers {
             val o = firstArg<Order>()
             Order(
@@ -177,7 +177,7 @@ class CheckoutServiceTest {
 
         every { cartRepository.findByUserId(1L) } returns cart
         every { kitchenRepository.findByOwnerUserId(20L) } returns sampleKitchen()
-        every { menuItemRepository.findAllById(listOf(10L, 10L)) } returns listOf(menuItem)
+        every { menuItemRepository.findAllByIdsForUpdate(listOf(10L)) } returns listOf(menuItem)
         every { optionRepository.findAllById(setOf(32L, 31L)) } returns listOf(spicy, large)
         every { orderRepository.save(capture(saved)) } answers { firstArg() }
 
@@ -206,7 +206,7 @@ class CheckoutServiceTest {
     @Test
     fun `selectPaymentMethod with COD confirms order and clears cart`() {
         val order = sampleOrder()
-        every { orderRepository.findFirstByUserIdAndStatusOrderByCreatedAtDesc(1L, OrderStatus.PENDING) } returns order
+        every { orderRepository.findFirstByUserIdAndStatusForUpdate(1L, OrderStatus.PENDING) } returns order
         every { orderRepository.save(any()) } answers { firstArg() }
         every { cartRepository.deleteByUserId(1L) } just runs
 
@@ -220,7 +220,7 @@ class CheckoutServiceTest {
     @Test
     fun `selectPaymentMethod rejects unsupported payment method id`() {
         val order = sampleOrder()
-        every { orderRepository.findFirstByUserIdAndStatusOrderByCreatedAtDesc(1L, OrderStatus.PENDING) } returns order
+        every { orderRepository.findFirstByUserIdAndStatusForUpdate(1L, OrderStatus.PENDING) } returns order
 
         val ex = assertThrows(ResponseStatusException::class.java) {
             checkoutService.selectPaymentMethod(1L, SelectPaymentMethodRequest("bitcoin"))
@@ -232,7 +232,7 @@ class CheckoutServiceTest {
     @Test
     fun `processSimulatedPayment SUCCESS charges gateway, marks PAID, and clears cart`() {
         val order = sampleOrder()
-        every { orderRepository.findByIdAndUserId(55L, 1L) } returns order
+        every { orderRepository.findByIdAndUserIdForUpdate(55L, 1L) } returns order
         every { paymentGateway.charge(55L, BigDecimal("405.00")) } returns
             PaymentGatewayResult(true, "SIM-PAY-55", "Paid")
         every { orderRepository.save(any()) } answers { firstArg() }
@@ -248,7 +248,7 @@ class CheckoutServiceTest {
     @Test
     fun `processSimulatedPayment FAIL keeps order PENDING and preserves cart`() {
         val order = sampleOrder()
-        every { orderRepository.findByIdAndUserId(55L, 1L) } returns order
+        every { orderRepository.findByIdAndUserIdForUpdate(55L, 1L) } returns order
 
         val result = checkoutService.processSimulatedPayment(1L, 55L, "FAIL")
 
