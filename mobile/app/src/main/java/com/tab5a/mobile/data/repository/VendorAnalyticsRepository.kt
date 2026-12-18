@@ -18,6 +18,9 @@ class VendorAnalyticsRepository(
     suspend fun getDishSalesRanking(periodDays: Int) =
         vendorAnalyticsApi.getDishSalesRanking(periodDays)
 
+    suspend fun getNewVsReturningCustomers(periodDays: Int) =
+        vendorAnalyticsApi.getNewVsReturningCustomers(periodDays)
+
     suspend fun getFulfillmentRevenue(periodDays: Int) =
         vendorAnalyticsApi.getFulfillmentRevenue(periodDays)
 

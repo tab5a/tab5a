@@ -65,6 +65,13 @@ data class DishSalesRankingResponseDto(
     val worstSellers: List<DishSalesRankingDto> = emptyList()
 )
 
+data class NewReturningCustomersResponseDto(
+    val period: AnalyticsPeriodDto,
+    val newCustomers: Long,
+    val returningCustomers: Long,
+    val totalCustomers: Long
+)
+
 data class FulfillmentRevenueDto(
     val fulfillmentType: String,
     val orderCount: Long,
@@ -126,6 +133,11 @@ interface VendorAnalyticsApi {
     suspend fun getDishSalesRanking(
         @Query("periodDays") periodDays: Int
     ): DishSalesRankingResponseDto
+
+    @GET("/api/vendor/analytics/new-vs-returning-customers")
+    suspend fun getNewVsReturningCustomers(
+        @Query("periodDays") periodDays: Int
+    ): NewReturningCustomersResponseDto
 
     @GET("/api/vendor/analytics/fulfillment-revenue")
     suspend fun getFulfillmentRevenue(

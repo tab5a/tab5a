@@ -66,6 +66,7 @@ fun VendorAnalyticsScreen(
         viewModel.loadCancellationAnalytics()
         viewModel.loadRepeatCustomerRate()
         viewModel.loadDishSalesRanking()
+        viewModel.loadNewVsReturningCustomers()
         viewModel.loadFulfillmentRevenue()
         viewModel.loadAverageOrderValue()
         viewModel.loadRevenueOverTime()
@@ -122,6 +123,13 @@ fun VendorAnalyticsScreen(
                     state = state.dishRankings,
                     onPeriodChange = viewModel::loadDishSalesRanking,
                     onRetry = { viewModel.loadDishSalesRanking(state.dishRankings.periodDays) }
+                )
+            }
+            item {
+                NewReturningCustomersWidget(
+                    state = state.newReturningCustomers,
+                    onPeriodChange = viewModel::loadNewVsReturningCustomers,
+                    onRetry = { viewModel.loadNewVsReturningCustomers(state.newReturningCustomers.periodDays) }
                 )
             }
             item {
@@ -402,6 +410,34 @@ private fun DishSalesRankingWidget(
                     androidx.compose.material3.HorizontalDivider(color = AnalyticsBorder)
                     RankingGroup("Worst sellers", state.data.worstSellers)
                 }
+            }
+        }
+    }
+}
+
+@Composable
+private fun NewReturningCustomersWidget(
+    state: AnalyticsPanelState<com.tab5a.mobile.core.network.NewReturningCustomersResponseDto>,
+    onPeriodChange: (Int) -> Unit,
+    onRetry: () -> Unit
+) {
+    AnalyticsCard("New vs. returning customers", "Based on each customer's first completed order with your kitchen") {
+        PeriodSelector(state.periodDays, state.isLoading, onPeriodChange)
+        when {
+            state.isLoading -> AnalyticsLoading()
+            state.errorMessage != null -> AnalyticsError(state.errorMessage, onRetry)
+            state.data == null || state.data.totalCustomers == 0L -> AnalyticsEmpty("No completed customer orders are available for this period yet.")
+            else -> {
+                val newFraction = state.data.newCustomers.toFloat() / state.data.totalCustomers.coerceAtLeast(1L)
+                Row(Modifier.fillMaxWidth().height(16.dp).clip(RoundedCornerShape(8.dp)).background(AnalyticsBorder)) {
+                    if (newFraction > 0f) Box(Modifier.weight(newFraction).fillMaxHeight().background(HarissaRed))
+                    if (newFraction < 1f) Box(Modifier.weight(1f - newFraction).fillMaxHeight().background(Color(0xFF8DAA91)))
+                }
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    Text("New  ${state.data.newCustomers}", color = HarissaRed, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                    Text("Returning  ${state.data.returningCustomers}", color = Color(0xFF52765A), fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                }
+                Text("${state.data.totalCustomers} customers in this period", color = Tab5aTextSecondary, fontSize = 12.sp)
             }
         }
     }

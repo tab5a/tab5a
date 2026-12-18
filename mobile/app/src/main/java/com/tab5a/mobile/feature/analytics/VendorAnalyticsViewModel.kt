@@ -30,6 +30,7 @@ data class VendorAnalyticsUiState(
     val cancellations: AnalyticsPanelState<CancellationAnalyticsResponseDto> = AnalyticsPanelState(),
     val repeatCustomerRate: AnalyticsPanelState<com.tab5a.mobile.core.network.RepeatCustomerRateResponseDto> = AnalyticsPanelState(),
     val dishRankings: AnalyticsPanelState<DishSalesRankingResponseDto> = AnalyticsPanelState(),
+    val newReturningCustomers: AnalyticsPanelState<com.tab5a.mobile.core.network.NewReturningCustomersResponseDto> = AnalyticsPanelState(),
     val fulfillmentRevenue: AnalyticsPanelState<FulfillmentRevenueResponseDto> = AnalyticsPanelState(),
     val averageOrderValue: AnalyticsPanelState<AverageOrderValueTrendResponseDto> = AnalyticsPanelState(),
     val revenueOverTime: AnalyticsPanelState<com.tab5a.mobile.core.network.RevenueOverTimeResponseDto> = AnalyticsPanelState(),
@@ -135,6 +136,26 @@ class VendorAnalyticsViewModel(
                     if (state.dishRankings.periodDays == periodDays) {
                         state.copy(dishRankings = state.dishRankings.copy(isLoading = false, errorMessage = message))
                     } else state
+                }
+            }
+        }
+    }
+
+    fun loadNewVsReturningCustomers(periodDays: Int = _uiState.value.newReturningCustomers.periodDays) {
+        if (periodDays != 7 && periodDays != 30) return
+        _uiState.update { it.copy(newReturningCustomers = it.newReturningCustomers.copy(periodDays = periodDays, isLoading = true, errorMessage = null)) }
+        viewModelScope.launch {
+            try {
+                val response = repository.getNewVsReturningCustomers(periodDays)
+                _uiState.update { state ->
+                    if (state.newReturningCustomers.periodDays == periodDays) state.copy(newReturningCustomers = state.newReturningCustomers.copy(isLoading = false, data = response)) else state
+                }
+            } catch (exception: CancellationException) {
+                throw exception
+            } catch (exception: Exception) {
+                val message = analyticsErrorMessage(exception)
+                _uiState.update { state ->
+                    if (state.newReturningCustomers.periodDays == periodDays) state.copy(newReturningCustomers = state.newReturningCustomers.copy(isLoading = false, errorMessage = message)) else state
                 }
             }
         }
