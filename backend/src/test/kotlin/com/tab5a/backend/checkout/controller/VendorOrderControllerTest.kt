@@ -1,7 +1,12 @@
 package com.tab5a.backend.checkout.controller
 
 import com.google.firebase.auth.FirebaseAuth
+import com.tab5a.backend.checkout.service.VendorOrderActionService
 import com.tab5a.backend.checkout.service.VendorOrderService
+import com.tab5a.backend.common.OrderApiException
+import org.springframework.http.HttpStatus
+import org.springframework.http.MediaType
+import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post
 import com.tab5a.backend.identity.model.Role
 import com.tab5a.backend.identity.repository.UserRepository
 import com.tab5a.backend.security.AuthenticatedUser
@@ -29,6 +34,9 @@ class VendorOrderControllerTest {
 
     @MockBean
     private lateinit var vendorOrderService: VendorOrderService
+
+    @MockBean
+    private lateinit var vendorOrderActionService: VendorOrderActionService
 
     @MockBean
     private lateinit var firebaseAuth: FirebaseAuth
@@ -63,5 +71,29 @@ class VendorOrderControllerTest {
     fun `nobody signed in gets 401`() {
         mockMvc.perform(get("/api/vendor/orders/active"))
             .andExpect(status().isUnauthorized)
+    }
+
+    @Test
+    fun `a late accept gets 409 with the current status`() {
+        `when`(vendorOrderActionService.accept(20L, 7L, 30)).thenThrow(
+            OrderApiException(HttpStatus.CONFLICT, "ORDER_STATUS_CHANGED", "This order is already EXPIRED", mapOf("currentStatus" to "EXPIRED"))
+        )
+
+        mockMvc.perform(
+            post("/api/vendor/orders/7/accept").with(authAs(Role.VENDOR))
+                .contentType(MediaType.APPLICATION_JSON).content("""{"prepTimeMinutes":30}""")
+        )
+            .andExpect(status().isConflict)
+            .andExpect(jsonPath("$.code").value("ORDER_STATUS_CHANGED"))
+            .andExpect(jsonPath("$.currentStatus").value("EXPIRED"))
+    }
+
+    @Test
+    fun `a customer can't reject an order`() {
+        mockMvc.perform(
+            post("/api/vendor/orders/7/reject").with(authAs(Role.CUSTOMER))
+                .contentType(MediaType.APPLICATION_JSON).content("""{"reasonCode":"TOO_BUSY"}""")
+        )
+            .andExpect(status().isForbidden)
     }
 }

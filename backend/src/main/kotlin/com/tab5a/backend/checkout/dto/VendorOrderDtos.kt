@@ -32,8 +32,29 @@ data class VendorOrderResponse(
     val deliveryFee: BigDecimal,
     val total: BigDecimal,
     /** Cash to collect at the door; null when it's already paid online. */
-    val collectAmount: BigDecimal?
+    val collectAmount: BigDecimal?,
+    /** The kitchen's usual prep time, pre-filled in the Accept sheet (ORD-03). */
+    val defaultPrepTimeMinutes: Int? = null
 )
+
+/** ORD-03 (TAB-316): 5 to 600 minutes. */
+data class AcceptOrderRequest(
+    val prepTimeMinutes: Int? = null
+)
+
+/** ORD-03 (TAB-316): one of [RejectReason]; OTHER needs a note. */
+data class RejectOrderRequest(
+    val reasonCode: String? = null,
+    val note: String? = null
+)
+
+enum class RejectReason {
+    OUT_OF_INGREDIENT,
+    TOO_BUSY,
+    CLOSING_EARLY,
+    OUTSIDE_DELIVERY_AREA,
+    OTHER
+}
 
 data class VendorOrderItemResponse(
     val name: String,

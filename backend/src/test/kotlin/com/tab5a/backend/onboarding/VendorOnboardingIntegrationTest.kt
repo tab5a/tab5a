@@ -67,7 +67,8 @@ import java.util.UUID
         "spring.jpa.hibernate.ddl-auto=validate",
         "app.admin.seed-email=",
         // backend/.env is loaded into tests too; the kitchen seed would add rows this test can't clean up
-        "app.discovery.seed-kitchens=false"
+        "app.discovery.seed-kitchens=false",
+        "app.orders.timer-enabled=false"
     ]
 )
 class VendorOnboardingIntegrationTest {

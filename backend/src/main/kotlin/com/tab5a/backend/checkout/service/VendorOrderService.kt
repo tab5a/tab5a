@@ -48,8 +48,11 @@ class VendorOrderService(
     fun getOrder(vendorUserId: Long, orderId: Long): VendorOrderResponse {
         val order = orderRepository.findByIdAndVendorId(orderId, vendorUserId)
             ?: throw ResponseStatusException(HttpStatus.NOT_FOUND, "Order not found")
-        return toResponses(vendorUserId, listOf(order)).single()
+        return toResponse(vendorUserId, order)
     }
+
+    /** The card for one order the caller already loaded (used after accept / reject). */
+    fun toResponse(vendorUserId: Long, order: Order): VendorOrderResponse = toResponses(vendorUserId, listOf(order)).single()
 
     private fun toResponses(vendorUserId: Long, orders: List<Order>): List<VendorOrderResponse> {
         if (orders.isEmpty()) return emptyList()
@@ -87,7 +90,10 @@ class VendorOrderService(
                 subtotal = order.subtotal,
                 deliveryFee = order.deliveryFee,
                 total = order.total,
-                collectAmount = order.total.takeIf { order.paymentStatus != PaymentStatus.PAID }
+                collectAmount = order.total.takeIf {
+                    order.paymentStatus != PaymentStatus.PAID && order.paymentStatus != PaymentStatus.REFUNDED
+                },
+                defaultPrepTimeMinutes = kitchen?.prepTimeMinutes
             )
         }
     }

@@ -43,6 +43,37 @@ interface OrderRepository : JpaRepository<Order, Long> {
 
     fun findByIdAndVendorId(id: Long, vendorId: Long): Order?
 
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT o FROM Order o WHERE o.id = :id AND o.vendorId = :vendorId")
+    fun findByIdAndVendorIdForUpdate(@Param("id") id: Long, @Param("vendorId") vendorId: Long): Order?
+
+    // ORD-03 (TAB-317): what the order timer job has to do. Ids only; each order is then locked and re-checked.
+
+    @Query(
+        """
+        SELECT o.id FROM Order o
+        WHERE o.status = com.tab5a.backend.checkout.model.OrderStatus.PLACED
+          AND o.sentToKitchenAt <= :now AND o.vendorNotifiedAt IS NULL
+        """
+    )
+    fun findIdsToRelease(@Param("now") now: Instant): List<Long>
+
+    @Query(
+        """
+        SELECT o.id FROM Order o
+        WHERE o.status = com.tab5a.backend.checkout.model.OrderStatus.PLACED AND o.acceptDeadline <= :now
+        """
+    )
+    fun findIdsToExpire(@Param("now") now: Instant): List<Long>
+
+    @Query(
+        """
+        SELECT o.id FROM Order o
+        WHERE o.status = com.tab5a.backend.checkout.model.OrderStatus.PENDING AND o.createdAt <= :cutoff
+        """
+    )
+    fun findIdsOfUnfinishedCheckouts(@Param("cutoff") cutoff: Instant): List<Long>
+
     @Query("SELECT o FROM Order o WHERE o.userId = :userId ORDER BY o.createdAt DESC")
     fun findByUserIdOrderByCreatedAtDesc(@Param("userId") userId: Long): List<Order>
 

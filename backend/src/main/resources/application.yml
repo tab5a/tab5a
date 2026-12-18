@@ -49,6 +49,8 @@ app:
     grace-period: 2m      # customer can still cancel; the kitchen doesn't see the order yet
     accept-window: 5m     # the kitchen has this long to accept once it sees the order
     commission-rate: 0.10 # of the subtotal
+    checkout-timeout: 15m # an unfinished checkout (e.g. online payment never completed) is cancelled
+    timer-enabled: true   # the 15-second job that releases, expires and cleans up orders
   whatsapp:
     business-phone: ${WHATSAPP_BUSINESS_PHONE:}
     verify-token: ${WHATSAPP_VERIFY_TOKEN:}

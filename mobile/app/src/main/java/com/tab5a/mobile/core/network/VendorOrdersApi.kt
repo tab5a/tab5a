@@ -3,6 +3,7 @@ package com.tab5a.mobile.core.network
 import retrofit2.http.Body
 import retrofit2.http.GET
 import retrofit2.http.PATCH
+import retrofit2.http.POST
 import retrofit2.http.Path
 
 /** One card in the vendor's live order queue (ORD-02). Times are UTC ISO strings. */
@@ -26,8 +27,14 @@ data class VendorOrderDto(
     val deliveryFee: Double = 0.0,
     val total: Double = 0.0,
     /** Cash to collect at the door; null when it's paid online. */
-    val collectAmount: Double? = null
+    val collectAmount: Double? = null,
+    /** The kitchen's usual prep time, pre-filled in the Accept sheet (ORD-03). */
+    val defaultPrepTimeMinutes: Int? = null
 )
+
+data class AcceptOrderRequestDto(val prepTimeMinutes: Int)
+
+data class RejectOrderRequestDto(val reasonCode: String, val note: String? = null)
 
 data class VendorOrderItemDto(
     val name: String,
@@ -42,6 +49,12 @@ interface VendorOrdersApi {
 
     @GET("/api/vendor/orders/{orderId}")
     suspend fun getOrder(@Path("orderId") orderId: Long): VendorOrderDto
+
+    @POST("/api/vendor/orders/{orderId}/accept")
+    suspend fun accept(@Path("orderId") orderId: Long, @Body request: AcceptOrderRequestDto): VendorOrderDto
+
+    @POST("/api/vendor/orders/{orderId}/reject")
+    suspend fun reject(@Path("orderId") orderId: Long, @Body request: RejectOrderRequestDto): VendorOrderDto
 }
 
 /** The vendor's Open / Busy / Closed switch (ORD-01). */

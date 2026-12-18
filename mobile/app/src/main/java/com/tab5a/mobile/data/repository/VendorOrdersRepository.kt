@@ -1,10 +1,17 @@
 package com.tab5a.mobile.data.repository
 
+import com.google.gson.JsonParser
+import com.tab5a.mobile.core.network.AcceptOrderRequestDto
+import com.tab5a.mobile.core.network.RejectOrderRequestDto
 import com.tab5a.mobile.core.network.UpdateKitchenAvailabilityRequestDto
 import com.tab5a.mobile.core.network.VendorAvailabilityApi
 import com.tab5a.mobile.core.network.VendorKitchenAvailabilityDto
 import com.tab5a.mobile.core.network.VendorOrderDto
 import com.tab5a.mobile.core.network.VendorOrdersApi
+import retrofit2.HttpException
+
+/** The backend said no to an order action: [code] is its error code, e.g. ORDER_STATUS_CHANGED (ORD-03). */
+class VendorOrderActionException(val code: String?, message: String) : RuntimeException(message)
 
 open class VendorOrdersRepository(
     private val ordersApi: VendorOrdersApi,
@@ -16,4 +23,20 @@ open class VendorOrdersRepository(
 
     open suspend fun setAvailability(status: String, busyMinutes: Int? = null): VendorKitchenAvailabilityDto =
         availabilityApi.updateAvailability(UpdateKitchenAvailabilityRequestDto(status, busyMinutes))
+
+    open suspend fun accept(orderId: Long, prepTimeMinutes: Int): VendorOrderDto =
+        withErrorCode { ordersApi.accept(orderId, AcceptOrderRequestDto(prepTimeMinutes)) }
+
+    open suspend fun reject(orderId: Long, reasonCode: String, note: String?): VendorOrderDto =
+        withErrorCode { ordersApi.reject(orderId, RejectOrderRequestDto(reasonCode, note)) }
+
+    private suspend fun <T> withErrorCode(call: suspend () -> T): T = try {
+        call()
+    } catch (e: HttpException) {
+        val body = runCatching { e.response()?.errorBody()?.string() }.getOrNull().orEmpty()
+        val json = runCatching { JsonParser.parseString(body).asJsonObject }.getOrNull()
+        val code = json?.get("code")?.takeIf { it.isJsonPrimitive }?.asString
+        val message = json?.get("message")?.takeIf { it.isJsonPrimitive }?.asString
+        throw VendorOrderActionException(code, message ?: "Something went wrong. Please try again.")
+    }
 }
