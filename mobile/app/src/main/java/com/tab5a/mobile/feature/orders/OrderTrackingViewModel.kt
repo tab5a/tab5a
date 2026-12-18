@@ -3,6 +3,9 @@ package com.tab5a.mobile.feature.orders
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.tab5a.mobile.core.network.ApiClient
+import com.tab5a.mobile.core.push.OrderPush
+import com.tab5a.mobile.core.push.OrderPushEvents
+import kotlinx.coroutines.flow.Flow
 import com.tab5a.mobile.core.network.CustomerOrderDetailDto
 import com.tab5a.mobile.data.repository.CustomerOrdersRepository
 import com.tab5a.mobile.data.repository.OrderActionException
@@ -32,11 +35,22 @@ data class OrderTrackingUiState(
 class OrderTrackingViewModel(
     private val repository: CustomerOrdersRepository = CustomerOrdersRepository(ApiClient.customerOrdersApi),
     // tests pass a fixed clock
+    pushes: Flow<OrderPush> = OrderPushEvents.events,
     private val phoneClock: () -> Instant = Instant::now
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(OrderTrackingUiState())
     val uiState: StateFlow<OrderTrackingUiState> = _uiState.asStateFlow()
+
+    init {
+        // ORD-06: a push about the order on screen re-fetches it
+        viewModelScope.launch {
+            pushes.collect { push ->
+                val shown = _uiState.value.orderId
+                if (shown != null && push.orderId == shown) refresh()
+            }
+        }
+    }
 
     private var generation = 0L
 

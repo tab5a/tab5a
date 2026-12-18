@@ -3,6 +3,9 @@ package com.tab5a.mobile.feature.orders
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.tab5a.mobile.core.network.ApiClient
+import com.tab5a.mobile.core.push.OrderPush
+import com.tab5a.mobile.core.push.OrderPushEvents
+import kotlinx.coroutines.flow.Flow
 import com.tab5a.mobile.core.network.CustomerOrderSummaryDto
 import com.tab5a.mobile.data.repository.CustomerOrdersRepository
 import kotlinx.coroutines.CancellationException
@@ -27,11 +30,19 @@ data class CustomerOrdersUiState(
 
 /** The customer's Orders tab (ORD-05, TAB-324): active orders on top, then past ones, 20 at a time. */
 class CustomerOrdersViewModel(
-    private val repository: CustomerOrdersRepository = CustomerOrdersRepository(ApiClient.customerOrdersApi)
+    private val repository: CustomerOrdersRepository = CustomerOrdersRepository(ApiClient.customerOrdersApi),
+    pushes: Flow<OrderPush> = OrderPushEvents.events
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(CustomerOrdersUiState())
     val uiState: StateFlow<CustomerOrdersUiState> = _uiState.asStateFlow()
+
+    init {
+        // ORD-06: an order update re-fetches the list once it's been shown
+        viewModelScope.launch {
+            pushes.collect { if (_uiState.value.hasLoaded) refresh() }
+        }
+    }
 
     private var generation = 0L
     private var nextPage = 0
