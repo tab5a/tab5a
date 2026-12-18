@@ -81,6 +81,11 @@ class GlobalExceptionHandler {
             )
         )
 
+    @ExceptionHandler(OrderApiException::class)
+    fun handleOrderApiException(ex: OrderApiException): ResponseEntity<Map<String, Any?>> =
+        ResponseEntity.status(ex.status)
+            .body(linkedMapOf<String, Any?>("code" to ex.code, "message" to ex.message) + ex.details)
+
     @ExceptionHandler(ObjectOptimisticLockingFailureException::class)
     fun handleOptimisticLockConflict(): ResponseEntity<Map<String, String>> {
         return ResponseEntity.status(HttpStatus.CONFLICT)

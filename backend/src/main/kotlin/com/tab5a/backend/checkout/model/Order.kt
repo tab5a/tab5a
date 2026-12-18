@@ -140,14 +140,29 @@ class Order(
 
 /**
  * PENDING = checkout not finished (the kitchen never sees it). PLACED onwards follows the flow in epic TAB-296.
- * CONFIRMED and PAID are the old checkout statuses: V31 turns them into PLACED, and TAB-304 removes them
- * once nothing sets them any more.
+ * How the customer paid is in [PaymentStatus], not here (the old CONFIRMED / PAID statuses are gone).
  */
 enum class OrderStatus {
     PENDING, PLACED, PREPARING, READY, OUT_FOR_DELIVERY, DELIVERED,
-    REJECTED, EXPIRED, CANCELLED, REFUSED,
-    @Deprecated("Replaced by PLACED + PaymentStatus (TAB-304)") CONFIRMED,
-    @Deprecated("Replaced by PLACED + PaymentStatus.PAID (TAB-304)") PAID
+    REJECTED, EXPIRED, CANCELLED, REFUSED;
+
+    /** True when the order can't move any further. */
+    val isFinal: Boolean get() = allowedNext().isEmpty()
+
+    fun canMoveTo(next: OrderStatus): Boolean = next in allowedNext()
+
+    /**
+     * Every allowed move, in one place (flow in epic TAB-296). Nothing is skipped and nothing goes back.
+     * Who may make a move (customer, vendor, system) is checked by the caller.
+     */
+    fun allowedNext(): Set<OrderStatus> = when (this) {
+        PENDING -> setOf(PLACED, CANCELLED)
+        PLACED -> setOf(PREPARING, REJECTED, EXPIRED, CANCELLED)
+        PREPARING -> setOf(READY, CANCELLED)
+        READY -> setOf(OUT_FOR_DELIVERY, CANCELLED)
+        OUT_FOR_DELIVERY -> setOf(DELIVERED, REFUSED)
+        DELIVERED, REJECTED, EXPIRED, CANCELLED, REFUSED -> emptySet()
+    }
 }
 
 enum class CancellationReason {
