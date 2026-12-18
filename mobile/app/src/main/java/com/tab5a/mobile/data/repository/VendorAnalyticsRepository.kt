@@ -20,4 +20,7 @@ class VendorAnalyticsRepository(
 
     suspend fun getAverageOrderValueTrend(periodDays: Int) =
         vendorAnalyticsApi.getAverageOrderValueTrend(periodDays)
+
+    suspend fun getRevenueOverTime(periodDays: Int, granularity: String) =
+        vendorAnalyticsApi.getRevenueOverTime(periodDays, granularity)
 }

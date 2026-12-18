@@ -73,6 +73,22 @@ data class AverageOrderValueTrendResponseDto(
     val buckets: List<AverageOrderValueBucketDto> = emptyList()
 )
 
+data class RevenueBucketDto(
+    val label: String,
+    val startDate: String,
+    val endDate: String,
+    val orderCount: Long,
+    val revenue: Double
+)
+
+data class RevenueOverTimeResponseDto(
+    val period: AnalyticsPeriodDto,
+    val granularity: String,
+    val totalRevenue: Double,
+    val orderCount: Long,
+    val buckets: List<RevenueBucketDto> = emptyList()
+)
+
 interface VendorAnalyticsApi {
     @GET("/api/vendor/analytics/sellout-duration")
     suspend fun getSelloutDurations(
@@ -98,4 +114,10 @@ interface VendorAnalyticsApi {
     suspend fun getAverageOrderValueTrend(
         @Query("periodDays") periodDays: Int
     ): AverageOrderValueTrendResponseDto
+
+    @GET("/api/vendor/analytics/revenue-over-time")
+    suspend fun getRevenueOverTime(
+        @Query("periodDays") periodDays: Int,
+        @Query("granularity") granularity: String
+    ): RevenueOverTimeResponseDto
 }

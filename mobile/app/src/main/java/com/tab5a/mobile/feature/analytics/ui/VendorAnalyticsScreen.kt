@@ -67,6 +67,7 @@ fun VendorAnalyticsScreen(
         viewModel.loadDishSalesRanking()
         viewModel.loadFulfillmentRevenue()
         viewModel.loadAverageOrderValue()
+        viewModel.loadRevenueOverTime()
     }
 
     Scaffold(
@@ -127,6 +128,15 @@ fun VendorAnalyticsScreen(
                     state = state.averageOrderValue,
                     onPeriodChange = viewModel::loadAverageOrderValue,
                     onRetry = { viewModel.loadAverageOrderValue(state.averageOrderValue.periodDays) }
+                )
+            }
+            item {
+                RevenueOverTimeWidget(
+                    state = state.revenueOverTime,
+                    granularity = state.revenueGranularity,
+                    onPeriodChange = { viewModel.loadRevenueOverTime(it, state.revenueGranularity) },
+                    onGranularityChange = { viewModel.loadRevenueOverTime(state.revenueOverTime.periodDays, it) },
+                    onRetry = { viewModel.loadRevenueOverTime(state.revenueOverTime.periodDays, state.revenueGranularity) }
                 )
             }
         }
@@ -231,6 +241,39 @@ private fun AverageOrderValueWidget(
                             }
                         }
                     }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun RevenueOverTimeWidget(
+    state: AnalyticsPanelState<com.tab5a.mobile.core.network.RevenueOverTimeResponseDto>,
+    granularity: String,
+    onPeriodChange: (Int) -> Unit,
+    onGranularityChange: (String) -> Unit,
+    onRetry: () -> Unit
+) {
+    AnalyticsCard("Revenue over time", "Completed orders only") {
+        PeriodSelector(state.periodDays, state.isLoading, onPeriodChange)
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            listOf("DAILY", "WEEKLY", "MONTHLY").forEach { option ->
+                FilterChip(granularity == option, onClick = { onGranularityChange(option) }, enabled = !state.isLoading,
+                    label = { Text(option.lowercase(Locale.US).replaceFirstChar { it.titlecase(Locale.US) }) })
+            }
+        }
+        when {
+            state.isLoading -> AnalyticsLoading()
+            state.errorMessage != null -> AnalyticsError(state.errorMessage, onRetry)
+            state.data == null || state.data.orderCount == 0L -> AnalyticsEmpty("No completed orders are available for this period yet.")
+            else -> {
+                Text("EGP ${String.format(Locale.US, "%.2f", state.data.totalRevenue)} total",
+                    color = HarissaRed, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                AnalyticsLineChart(state.data.buckets.map { it.revenue })
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    state.data.buckets.firstOrNull()?.let { Text(it.label, fontSize = 9.sp, color = Tab5aTextSecondary) }
+                    state.data.buckets.lastOrNull()?.let { Text(it.label, fontSize = 9.sp, color = Tab5aTextSecondary) }
                 }
             }
         }
@@ -544,4 +587,65 @@ private fun formatDuration(seconds: Double): String = when {
     seconds < 60 -> "${seconds.toInt()} sec"
     seconds < 3600 -> String.format(Locale.US, "%.1f min", seconds / 60.0)
     else -> String.format(Locale.US, "%.1f hr", seconds / 3600.0)
+}
+
+@Composable
+private fun AnalyticsCard(title: String, subtitle: String, content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit) {
+    Card(shape = RoundedCornerShape(18.dp), colors = CardDefaults.cardColors(containerColor = Color.White),
+        border = androidx.compose.foundation.BorderStroke(1.dp, AnalyticsBorder)) {
+        Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Text(title, fontSize = 17.sp, fontWeight = FontWeight.Bold, color = Tab5aTextPrimary)
+            Text(subtitle, fontSize = 12.sp, color = Tab5aTextSecondary)
+            content()
+        }
+    }
+}
+
+@Composable
+private fun AnalyticsLoading() {
+    Box(Modifier.fillMaxWidth().padding(vertical = 16.dp), contentAlignment = Alignment.Center) {
+        CircularProgressIndicator(color = HarissaRed)
+    }
+}
+
+@Composable
+private fun AnalyticsEmpty(message: String) {
+    Text(message, color = Tab5aTextSecondary, fontSize = 13.sp, modifier = Modifier.padding(vertical = 8.dp))
+}
+
+@Composable
+private fun AnalyticsError(message: String, onRetry: () -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(message, color = Color(0xFFB42318), fontSize = 13.sp)
+        Button(onClick = onRetry) { Icon(Icons.Default.Refresh, contentDescription = null); Text("Retry", Modifier.padding(start = 6.dp)) }
+    }
+}
+
+@Composable
+private fun AnalyticsLineChart(values: List<Double>) {
+    val present = values.filter { it.isFinite() }
+    if (present.isEmpty()) return
+    val maximum = present.maxOrNull()?.coerceAtLeast(0.01) ?: return
+    Canvas(Modifier.fillMaxWidth().height(116.dp)) {
+        val left = 8f
+        val right = size.width - 8f
+        val top = 10f
+        val bottom = size.height - 10f
+        for (line in 0..2) {
+            val y = top + (bottom - top) * line / 2f
+            drawLine(AnalyticsBorder, Offset(left, y), Offset(right, y), strokeWidth = 1f)
+        }
+        val points = values.mapIndexedNotNull { index, value ->
+            if (!value.isFinite()) null else {
+                val x = if (values.size <= 1) (left + right) / 2f else left + (right - left) * index / (values.size - 1)
+                index to Offset(x, bottom - ((value / maximum).toFloat().coerceIn(0f, 1f) * (bottom - top)))
+            }
+        }.toMap()
+        values.indices.forEach { index ->
+            val start = points[index]
+            val end = points[index + 1]
+            if (start != null && end != null) drawLine(HarissaRed, start, end, strokeWidth = 3f)
+        }
+        points.values.forEach { drawCircle(HarissaRed, 4f, it) }
+    }
 }

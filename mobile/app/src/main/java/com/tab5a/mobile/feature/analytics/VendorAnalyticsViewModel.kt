@@ -30,7 +30,9 @@ data class VendorAnalyticsUiState(
     val cancellations: AnalyticsPanelState<CancellationAnalyticsResponseDto> = AnalyticsPanelState(),
     val dishRankings: AnalyticsPanelState<DishSalesRankingResponseDto> = AnalyticsPanelState(),
     val fulfillmentRevenue: AnalyticsPanelState<FulfillmentRevenueResponseDto> = AnalyticsPanelState(),
-    val averageOrderValue: AnalyticsPanelState<AverageOrderValueTrendResponseDto> = AnalyticsPanelState()
+    val averageOrderValue: AnalyticsPanelState<AverageOrderValueTrendResponseDto> = AnalyticsPanelState(),
+    val revenueOverTime: AnalyticsPanelState<com.tab5a.mobile.core.network.RevenueOverTimeResponseDto> = AnalyticsPanelState(),
+    val revenueGranularity: String = "DAILY"
 )
 
 class VendorAnalyticsViewModel(
@@ -163,6 +165,39 @@ class VendorAnalyticsViewModel(
                 _uiState.update { state ->
                     if (state.averageOrderValue.periodDays == periodDays) {
                         state.copy(averageOrderValue = state.averageOrderValue.copy(isLoading = false, errorMessage = message))
+                    } else state
+                }
+            }
+        }
+    }
+
+    fun loadRevenueOverTime(
+        periodDays: Int = _uiState.value.revenueOverTime.periodDays,
+        granularity: String = _uiState.value.revenueGranularity
+    ) {
+        if (periodDays != 7 && periodDays != 30) return
+        if (granularity !in setOf("DAILY", "WEEKLY", "MONTHLY")) return
+        _uiState.update { state ->
+            state.copy(
+                revenueOverTime = state.revenueOverTime.copy(periodDays = periodDays, isLoading = true, errorMessage = null),
+                revenueGranularity = granularity
+            )
+        }
+        viewModelScope.launch {
+            try {
+                val response = repository.getRevenueOverTime(periodDays, granularity)
+                _uiState.update { state ->
+                    if (state.revenueOverTime.periodDays == periodDays && state.revenueGranularity == granularity) {
+                        state.copy(revenueOverTime = state.revenueOverTime.copy(isLoading = false, data = response))
+                    } else state
+                }
+            } catch (exception: CancellationException) {
+                throw exception
+            } catch (exception: Exception) {
+                val message = analyticsErrorMessage(exception)
+                _uiState.update { state ->
+                    if (state.revenueOverTime.periodDays == periodDays && state.revenueGranularity == granularity) {
+                        state.copy(revenueOverTime = state.revenueOverTime.copy(isLoading = false, errorMessage = message))
                     } else state
                 }
             }
