@@ -1,10 +1,11 @@
-ALTER TABLE audit_log
-    MODIFY COLUMN target_user_id BIGINT NULL,
-    ADD COLUMN target_menu_item_id BIGINT NULL AFTER target_user_id,
-    ADD COLUMN reason VARCHAR(500) NULL AFTER target_menu_item_id,
-    ADD INDEX idx_audit_log_target_menu_item (target_menu_item_id),
-    ADD CONSTRAINT fk_audit_log_target_menu_item
-        FOREIGN KEY (target_menu_item_id) REFERENCES menu_items(id) ON DELETE RESTRICT;
+-- One change per statement so the H2 test database (MySQL mode) accepts it too.
+-- Split on 2026-12-18 (same effect on MySQL); FlywayChecksumRealignment updates the stored checksum.
+ALTER TABLE audit_log MODIFY COLUMN target_user_id BIGINT NULL;
+ALTER TABLE audit_log ADD COLUMN target_menu_item_id BIGINT NULL AFTER target_user_id;
+ALTER TABLE audit_log ADD COLUMN reason VARCHAR(500) NULL AFTER target_menu_item_id;
+CREATE INDEX idx_audit_log_target_menu_item ON audit_log (target_menu_item_id);
+ALTER TABLE audit_log ADD CONSTRAINT fk_audit_log_target_menu_item
+    FOREIGN KEY (target_menu_item_id) REFERENCES menu_items(id) ON DELETE RESTRICT;
 
 CREATE TABLE vendor_notifications (
     id BIGINT NOT NULL AUTO_INCREMENT,
