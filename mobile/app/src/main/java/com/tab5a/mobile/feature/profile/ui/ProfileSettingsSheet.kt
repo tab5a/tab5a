@@ -61,6 +61,7 @@ fun ProfileSettingsSheet(
     onTogglePrivacy: () -> Unit,
     onBecomeVendorClick: () -> Unit,
     onOpenKitchenSettings: () -> Unit,
+    onOpenPersonalOrders: () -> Unit = {},
     onLogout: () -> Unit,
     onDismiss: () -> Unit
 ) {
@@ -152,6 +153,23 @@ fun ProfileSettingsSheet(
                     onClick = {
                         onDismiss()
                         onOpenKitchenSettings()
+                    }
+                )
+                SettingsActionRow(
+                    icon = {
+                        Icon(
+                            painter = painterResource(id = R.drawable.ic_receipt_long),
+                            contentDescription = null,
+                            tint = PomegranateRuby,
+                            modifier = Modifier.padding(10.dp)
+                        )
+                    },
+                    iconBg = RosewaterWash,
+                    title = "My Personal Orders",
+                    subtitle = "Track orders you placed at other kitchens",
+                    onClick = {
+                        onDismiss()
+                        onOpenPersonalOrders()
                     }
                 )
             } else {

@@ -1,20 +1,21 @@
 package com.tab5a.mobile.feature.profile.ui
 
-import android.content.Context
+import android.content.ActivityNotFoundException
 import android.net.Uri
-import android.provider.OpenableColumns
+import android.util.Log
 import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -24,6 +25,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
@@ -40,19 +42,23 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.CompositingStrategy
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -63,9 +69,12 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import coil.compose.SubcomposeAsyncImage
+import coil.request.CachePolicy
+import coil.request.ImageRequest
 import com.tab5a.mobile.R
-import com.tab5a.mobile.feature.menu.DishImageValidator
-import com.tab5a.mobile.feature.menu.ImageValidationResult
+import com.tab5a.mobile.core.network.MediaUrlResolver
+import com.tab5a.mobile.feature.profile.AvatarImagePreparer
+import com.tab5a.mobile.feature.profile.AvatarPrepareResult
 import com.tab5a.mobile.ui.theme.PomegranateRuby
 import com.tab5a.mobile.ui.theme.Tab5aOnError
 import com.tab5a.mobile.ui.theme.Tab5aSurface
@@ -78,70 +87,69 @@ data class PickedAvatarData(
     val bytes: ByteArray,
     val fileName: String,
     val mimeType: String
-)
+) {
+    override fun equals(other: Any?): Boolean {
+        if (this === other) return true
+        if (other !is PickedAvatarData) return false
+        return uri == other.uri &&
+            bytes.contentEquals(other.bytes) &&
+            fileName == other.fileName &&
+            mimeType == other.mimeType
+    }
+
+    override fun hashCode(): Int {
+        var result = uri.hashCode()
+        result = 31 * result + bytes.contentHashCode()
+        result = 31 * result + fileName.hashCode()
+        result = 31 * result + mimeType.hashCode()
+        return result
+    }
+}
+
+enum class AvatarPreviewShape {
+    CIRCLE,
+    BANNER
+}
 
 @Composable
 fun rememberGalleryAvatarPicker(
     onPicked: (PickedAvatarData) -> Unit,
-    onError: (String) -> Unit
+    onError: (String) -> Unit,
+    cropSquare: Boolean = true
 ): () -> Unit {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    val currentOnPicked by rememberUpdatedState(onPicked)
+    val currentOnError by rememberUpdatedState(onError)
+    var isPreparing by remember { mutableStateOf(false) }
+
     val launcher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.PickVisualMedia()
+        contract = ActivityResultContracts.GetContent()
     ) { uri ->
-        if (uri == null) return@rememberLauncherForActivityResult
+        if (uri == null || isPreparing) return@rememberLauncherForActivityResult
+        isPreparing = true
         scope.launch {
-            when (val result = withContext(Dispatchers.IO) { readAndValidateAvatar(context, uri) }) {
-                is AvatarReadResult.Success -> onPicked(result.data)
-                is AvatarReadResult.Failure -> onError(result.message)
+            try {
+                when (val result = withContext(Dispatchers.IO) { AvatarImagePreparer.prepare(context, uri, cropSquare = cropSquare) }) {
+                    is AvatarPrepareResult.Success -> currentOnPicked(result.data)
+                    is AvatarPrepareResult.Failure -> currentOnError(result.message)
+                }
+            } finally {
+                isPreparing = false
             }
         }
     }
     return remember(launcher) {
-        { launcher.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }
-    }
-}
-
-private sealed class AvatarReadResult {
-    data class Success(val data: PickedAvatarData) : AvatarReadResult()
-    data class Failure(val message: String) : AvatarReadResult()
-}
-
-private fun readAndValidateAvatar(context: Context, uri: Uri): AvatarReadResult {
-    return when (val validation = DishImageValidator.validate(context, uri)) {
-        is ImageValidationResult.Invalid -> AvatarReadResult.Failure(validation.message)
-        is ImageValidationResult.Valid -> {
-            val bytes = runCatching {
-                context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
-            }.getOrNull()
-            if (bytes == null || bytes.isEmpty()) {
-                AvatarReadResult.Failure("Could not read selected image.")
-            } else {
-                val fileName = queryDisplayName(context, uri)
-                    ?: if (validation.mimeType == "image/png") "avatar.png" else "avatar.jpg"
-                AvatarReadResult.Success(
-                    PickedAvatarData(
-                        uri = uri,
-                        bytes = bytes,
-                        fileName = fileName,
-                        mimeType = validation.mimeType
-                    )
-                )
+        {
+            if (!isPreparing) {
+                try {
+                    launcher.launch("image/*")
+                } catch (_: ActivityNotFoundException) {
+                    currentOnError("No image picker is available on this device.")
+                }
             }
         }
     }
-}
-
-private fun queryDisplayName(context: Context, uri: Uri): String? {
-    return runCatching {
-        context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { cursor ->
-            if (cursor.moveToFirst()) {
-                val idx = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
-                if (idx != -1 && !cursor.isNull(idx)) cursor.getString(idx) else null
-            } else null
-        }
-    }.getOrNull()
 }
 
 @Composable
@@ -152,10 +160,15 @@ fun AvatarViewerDialog(
     isOwnProfile: Boolean,
     isUploading: Boolean,
     onDismiss: () -> Unit,
-    onChangePhotoClick: () -> Unit,
-    onConfirmPending: (PickedAvatarData) -> Unit,
-    onCancelPending: () -> Unit,
-    onRemovePhotoClick: () -> Unit
+    onChangePhotoClick: () -> Unit = {},
+    onConfirmPending: (PickedAvatarData) -> Unit = {},
+    onCancelPending: () -> Unit = {},
+    onRemovePhotoClick: () -> Unit = {},
+    photoLabel: String = "profile photo",
+    cropShape: AvatarPreviewShape = AvatarPreviewShape.CIRCLE,
+    pendingHint: String = "Your photo will be center-cropped into a square.",
+    removeConfirmMessage: String = "Your profile will show your initial until you upload a new photo.",
+    onViewProfile: (() -> Unit)? = null
 ) {
     var showRemoveConfirm by remember { mutableStateOf(false) }
 
@@ -170,16 +183,26 @@ fun AvatarViewerDialog(
             modifier = Modifier
                 .fillMaxSize()
                 .background(Color.Black)
+                .onPreviewKeyEvent { event ->
+                    if (!isUploading && event.type == KeyEventType.KeyUp && event.key == Key.Escape) {
+                        onDismiss()
+                        true
+                    } else {
+                        false
+                    }
+                }
         ) {
             if (pendingAvatar != null) {
                 AvatarCropPreview(
-                    uri = pendingAvatar.uri,
+                    bytes = pendingAvatar.bytes,
+                    cropShape = cropShape,
                     modifier = Modifier.fillMaxSize()
                 )
             } else if (!imageUrl.isNullOrBlank()) {
                 ZoomableAvatarImage(
+                    displayName = displayName,
                     imageUrl = imageUrl,
-                    contentDescription = "$displayName profile photo",
+                    contentDescription = "$displayName $photoLabel",
                     modifier = Modifier.fillMaxSize()
                 )
             } else {
@@ -243,7 +266,7 @@ fun AvatarViewerDialog(
                 ) {
                     if (pendingAvatar != null) {
                         Text(
-                            text = "Your photo will be center-cropped into a square.",
+                            text = pendingHint,
                             color = Color.White.copy(alpha = 0.8f),
                             fontSize = 12.5.sp
                         )
@@ -324,6 +347,28 @@ fun AvatarViewerDialog(
                         }
                     }
                 }
+            } else if (onViewProfile != null) {
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .navigationBarsPadding()
+                        .padding(bottom = 28.dp)
+                ) {
+                    OutlinedButton(
+                        onClick = {
+                            onDismiss()
+                            onViewProfile()
+                        },
+                        shape = CircleShape,
+                        colors = ButtonDefaults.outlinedButtonColors(
+                            containerColor = Color.White.copy(alpha = 0.14f),
+                            contentColor = Color.White
+                        ),
+                        modifier = Modifier.height(44.dp)
+                    ) {
+                        Text("View Profile", fontWeight = FontWeight.SemiBold)
+                    }
+                }
             }
 
             if (isUploading) {
@@ -351,8 +396,8 @@ fun AvatarViewerDialog(
     if (showRemoveConfirm) {
         AlertDialog(
             onDismissRequest = { showRemoveConfirm = false },
-            title = { Text("Remove profile photo?") },
-            text = { Text("Your profile will show your initial until you upload a new photo.") },
+            title = { Text("Remove $photoLabel?") },
+            text = { Text(removeConfirmMessage) },
             confirmButton = {
                 TextButton(
                     onClick = {
@@ -374,16 +419,32 @@ fun AvatarViewerDialog(
 
 @Composable
 private fun ZoomableAvatarImage(
+    displayName: String,
     imageUrl: String,
     contentDescription: String,
     modifier: Modifier = Modifier
 ) {
-    var scale by remember(imageUrl) { mutableFloatStateOf(1f) }
-    var offset by remember(imageUrl) { mutableStateOf(Offset.Zero) }
+    val context = LocalContext.current
+    val resolvedUrl = remember(imageUrl) { MediaUrlResolver.resolve(imageUrl) ?: imageUrl }
+    var retryKey by remember(resolvedUrl) { mutableIntStateOf(0) }
+    var scale by remember(resolvedUrl) { mutableFloatStateOf(1f) }
+    var offset by remember(resolvedUrl) { mutableStateOf(Offset.Zero) }
+
+    val request = remember(resolvedUrl, retryKey) {
+        ImageRequest.Builder(context)
+            .data(resolvedUrl)
+            .setParameter("retry", retryKey)
+            .listener(
+                onError = { _, result ->
+                    Log.w("ZoomableAvatarImage", "Failed to load profile photo: $resolvedUrl", result.throwable)
+                }
+            )
+            .build()
+    }
 
     Box(
         modifier = modifier
-            .pointerInput(imageUrl) {
+            .pointerInput(resolvedUrl) {
                 detectTapGestures(
                     onDoubleTap = {
                         if (scale > 1.05f) {
@@ -395,7 +456,7 @@ private fun ZoomableAvatarImage(
                     }
                 )
             }
-            .pointerInput(imageUrl) {
+            .pointerInput(resolvedUrl) {
                 detectTransformGestures { _, pan, zoom, _ ->
                     val nextScale = (scale * zoom).coerceIn(1f, 4f)
                     scale = nextScale
@@ -414,11 +475,48 @@ private fun ZoomableAvatarImage(
         contentAlignment = Alignment.Center
     ) {
         SubcomposeAsyncImage(
-            model = imageUrl,
+            model = request,
             contentDescription = contentDescription,
             contentScale = ContentScale.Fit,
             loading = {
-                CircularProgressIndicator(color = Color.White)
+                Box(
+                    modifier = Modifier.fillMaxSize(),
+                    contentAlignment = Alignment.Center
+                ) {
+                    CircularProgressIndicator(color = Color.White)
+                }
+            },
+            error = {
+                Box(
+                    modifier = Modifier.fillMaxSize(),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                        modifier = Modifier.padding(horizontal = 32.dp)
+                    ) {
+                        UserAvatar(
+                            name = displayName,
+                            imageUrl = null,
+                            size = 140.dp,
+                            ringPadding = 4.dp
+                        )
+                        Text(
+                            text = "Couldn't load profile photo",
+                            color = Color.White.copy(alpha = 0.85f),
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.Medium
+                        )
+                        OutlinedButton(
+                            onClick = { retryKey++ },
+                            shape = CircleShape,
+                            colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White)
+                        ) {
+                            Text("Retry", fontWeight = FontWeight.SemiBold)
+                        }
+                    }
+                }
             },
             modifier = Modifier
                 .fillMaxSize()
@@ -434,40 +532,72 @@ private fun ZoomableAvatarImage(
 
 @Composable
 private fun AvatarCropPreview(
-    uri: Uri,
+    bytes: ByteArray,
+    cropShape: AvatarPreviewShape = AvatarPreviewShape.CIRCLE,
     modifier: Modifier = Modifier
 ) {
-    Box(
+    val context = LocalContext.current
+    val request = remember(bytes) {
+        ImageRequest.Builder(context)
+            .data(bytes)
+            .memoryCachePolicy(CachePolicy.DISABLED)
+            .diskCachePolicy(CachePolicy.DISABLED)
+            .listener(
+                onError = { _, result ->
+                    Log.w("AvatarCropPreview", "Failed to render pending avatar preview", result.throwable)
+                }
+            )
+            .build()
+    }
+
+    BoxWithConstraints(
         modifier = modifier,
         contentAlignment = Alignment.Center
     ) {
+        val previewModifier = when (cropShape) {
+            AvatarPreviewShape.CIRCLE -> {
+                val diameter = minOf(300.dp, minOf(maxWidth, maxHeight) * 0.88f)
+                Modifier
+                    .size(diameter)
+                    .clip(CircleShape)
+                    .border(2.dp, Color.White.copy(alpha = 0.85f), CircleShape)
+            }
+            AvatarPreviewShape.BANNER -> {
+                val bannerShape = RoundedCornerShape(16.dp)
+                Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp)
+                    .aspectRatio(16f / 7f)
+                    .clip(bannerShape)
+                    .border(2.dp, Color.White.copy(alpha = 0.85f), bannerShape)
+            }
+        }
         SubcomposeAsyncImage(
-            model = uri,
+            model = request,
             contentDescription = "Selected photo preview",
             contentScale = ContentScale.Crop,
-            modifier = Modifier
-                .size(300.dp)
-                .clip(CircleShape)
+            loading = {
+                Box(
+                    modifier = Modifier.fillMaxSize(),
+                    contentAlignment = Alignment.Center
+                ) {
+                    CircularProgressIndicator(color = Color.White)
+                }
+            },
+            error = {
+                Box(
+                    modifier = Modifier.fillMaxSize(),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = "Couldn't preview photo",
+                        color = Color.White.copy(alpha = 0.85f),
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Medium
+                    )
+                }
+            },
+            modifier = previewModifier
         )
-        Canvas(
-            modifier = Modifier
-                .fillMaxSize()
-                .graphicsLayer(compositingStrategy = CompositingStrategy.Offscreen)
-        ) {
-            val radius = 150.dp.toPx().coerceAtMost(minOf(size.width, size.height) * 0.44f)
-            drawRect(color = Color.Black.copy(alpha = 0.6f))
-            drawCircle(
-                color = Color.Transparent,
-                radius = radius,
-                center = center,
-                blendMode = BlendMode.Clear
-            )
-            drawCircle(
-                color = Color.White.copy(alpha = 0.85f),
-                radius = radius,
-                center = center,
-                style = Stroke(width = 2.dp.toPx())
-            )
-        }
     }
 }

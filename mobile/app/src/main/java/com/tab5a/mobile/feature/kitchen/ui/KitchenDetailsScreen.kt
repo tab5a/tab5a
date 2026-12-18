@@ -32,6 +32,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Call
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.MailOutline
@@ -72,12 +73,14 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
+import com.tab5a.mobile.R
 import com.tab5a.mobile.feature.discovery.KitchenAvailabilityLabels
 import com.tab5a.mobile.feature.discovery.ui.GreyedOut
 import com.tab5a.mobile.feature.discovery.ui.KitchenAvailabilityBadge
@@ -85,26 +88,31 @@ import com.tab5a.mobile.core.network.CulinaryCategoryOption
 import com.tab5a.mobile.core.network.CustomerMenuItemDto
 import com.tab5a.mobile.core.network.KitchenDetailsDto
 import com.tab5a.mobile.core.network.KitchenMenuDto
+import com.tab5a.mobile.core.network.MediaUrlResolver
 import com.tab5a.mobile.feature.kitchen.CartSelection
 import com.tab5a.mobile.feature.kitchen.CustomerLocationProvider
 import com.tab5a.mobile.feature.kitchen.KitchenDetailsViewModel
 import com.tab5a.mobile.feature.kitchen.KitchenReviewsViewModel
 import com.tab5a.mobile.feature.kitchen.KitchenFormatters
 import com.tab5a.mobile.feature.kitchen.MenuListLayout
+import com.tab5a.mobile.ui.components.Tab5aStatusBadge
 import com.tab5a.mobile.ui.theme.HarissaRed
 import com.tab5a.mobile.ui.theme.PotBrown
+import com.tab5a.mobile.ui.theme.RosewaterWash
+import com.tab5a.mobile.ui.theme.SaffronGold
 import com.tab5a.mobile.ui.theme.SteamCream
 import com.tab5a.mobile.ui.theme.Tab5aBackground
 import com.tab5a.mobile.ui.theme.Tab5aBorder
 import com.tab5a.mobile.ui.theme.Tab5aFieldBackground
+import com.tab5a.mobile.ui.theme.Tab5aSurface
 import com.tab5a.mobile.ui.theme.Tab5aTextPrimary
 import com.tab5a.mobile.ui.theme.Tab5aTextSecondary
 import com.tab5a.mobile.ui.theme.TahiniIvory
 import kotlinx.coroutines.launch
 import java.util.Locale
 
-private val RatingAmber = Color(0xFFF59E0B)
-private val SkeletonGrey = Color(0xFFE5E7EB)
+private val RatingAmber = SaffronGold
+private val SkeletonGrey = Tab5aFieldBackground
 
 /**
  * Customer kitchen page (KIT-01 / TAB-180): profile header, stats, delivery chips and contact actions.
@@ -123,19 +131,34 @@ fun KitchenDetailsScreen(
     onComplaintClick: () -> Unit = {},
     reviewsViewModel: KitchenReviewsViewModel,
     // the customer shell shows its own shared top bar (TAB-185)
-    showTopBar: Boolean = true
+    showTopBar: Boolean = true,
+    // Dual-role: true when the signed-in vendor is viewing their own kitchen storefront
+    isOwnKitchen: Boolean = false,
+    onManageKitchen: () -> Unit = {},
+    onFollowStatusChanged: (ownerUserId: Long, status: String?) -> Unit = { _, _ -> }
 ) {
     val context = LocalContext.current
     // dish opened from the menu: full page when it has options, bottom sheet when not.
     // Only its id is saved, so it stays open after a rotation; the dish is looked up in the menu.
     var openItemId by rememberSaveable(kitchenId) { mutableStateOf<Long?>(null) }
     val addToCart: (CartSelection) -> Unit = { selection ->
-        onAddToCart(selection) {
-            if (openItemId == selection.menuItemId) openItemId = null
+        if (isOwnKitchen) {
+            Toast.makeText(context, "You can't order from your own kitchen", Toast.LENGTH_SHORT).show()
+        } else {
+            onAddToCart(selection) {
+                if (openItemId == selection.menuItemId) openItemId = null
+            }
         }
     }
     val scope = rememberCoroutineScope()
     val uiState by viewModel.uiState.collectAsState()
+
+    LaunchedEffect(uiState.followMessage) {
+        uiState.followMessage?.let { msg ->
+            Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
+            viewModel.clearFollowMessage()
+        }
+    }
 
     val permissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
@@ -163,7 +186,7 @@ fun KitchenDetailsScreen(
     val state = uiState.takeIf { it.kitchenId == kitchenId }
     val details = state?.details
     // ORD-01 (TAB-311): set while the kitchen isn't taking orders; Add to cart shows it instead
-    val closedLabel = KitchenAvailabilityLabels.badge(details?.availability)
+    val closedLabel = if (isOwnKitchen) "Your kitchen" else KitchenAvailabilityLabels.badge(details?.availability)
 
     Box(modifier = Modifier.fillMaxSize()) {
         Column(
@@ -182,6 +205,10 @@ fun KitchenDetailsScreen(
                     menu = state.menu?.takeIf { it.kitchenId == kitchenId },
                     isMenuLoading = state.isMenuLoading,
                     menuErrorMessage = state.menuErrorMessage,
+                    isOwnKitchen = isOwnKitchen,
+                    isUpdatingFollow = state.isUpdatingFollow,
+                    onManageKitchen = onManageKitchen,
+                    onFollowClick = { viewModel.toggleFollow(onFollowStatusChanged) },
                     onRetryMenu = viewModel::retryMenu,
                     onComplaintClick = onComplaintClick,
                     reviewsViewModel = reviewsViewModel,
@@ -257,6 +284,10 @@ private fun KitchenProfileContent(
     menu: KitchenMenuDto?,
     isMenuLoading: Boolean,
     menuErrorMessage: String?,
+    isOwnKitchen: Boolean,
+    isUpdatingFollow: Boolean,
+    onManageKitchen: () -> Unit,
+    onFollowClick: () -> Unit,
     onRetryMenu: () -> Unit,
     onComplaintClick: () -> Unit,
     reviewsViewModel: KitchenReviewsViewModel,
@@ -299,10 +330,20 @@ private fun KitchenProfileContent(
                 verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
                 AvatarAndStats(details)
-                KitchenIdentity(details)
+                KitchenIdentity(details = details, isOwnKitchen = isOwnKitchen)
                 InfoChips(details)
-                ContactActions(details)
-                OutlinedButton(onClick=onComplaintClick,modifier=Modifier.fillMaxWidth()) { Text("Report a problem with this kitchen") }
+                ContactActions(
+                    details = details,
+                    isOwnKitchen = isOwnKitchen,
+                    isUpdatingFollow = isUpdatingFollow,
+                    onManageKitchen = onManageKitchen,
+                    onFollowClick = onFollowClick
+                )
+                if (!isOwnKitchen) {
+                    OutlinedButton(onClick = onComplaintClick, modifier = Modifier.fillMaxWidth()) {
+                        Text("Report a problem with this kitchen")
+                    }
+                }
                 Spacer(modifier = Modifier.height(8.dp))
             }
         }
@@ -385,33 +426,35 @@ private fun KitchenProfileContent(
                                 HorizontalDivider(color = Tab5aBorder)
                             }
                         }
-                        val eligibleOrders = reviewState.eligibility?.eligibleOrderIds.orEmpty()
-                        if (eligibleOrders.isNotEmpty()) {
-                            Text("Rate this kitchen", fontWeight = FontWeight.SemiBold, color = Tab5aTextPrimary)
-                            Box {
-                                OutlinedButton(onClick = { orderMenuExpanded = true }) {
-                                    Text("Order #${selectedOrderId ?: eligibleOrders.first()}")
-                                }
-                                DropdownMenu(expanded = orderMenuExpanded, onDismissRequest = { orderMenuExpanded = false }) {
-                                    eligibleOrders.forEach { orderId ->
-                                        DropdownMenuItem(text = { Text("Order #$orderId") }, onClick = { selectedOrderId = orderId; orderMenuExpanded = false })
+                        if (!isOwnKitchen) {
+                            val eligibleOrders = reviewState.eligibility?.eligibleOrderIds.orEmpty()
+                            if (eligibleOrders.isNotEmpty()) {
+                                Text("Rate this kitchen", fontWeight = FontWeight.SemiBold, color = Tab5aTextPrimary)
+                                Box {
+                                    OutlinedButton(onClick = { orderMenuExpanded = true }) {
+                                        Text("Order #${selectedOrderId ?: eligibleOrders.first()}")
+                                    }
+                                    DropdownMenu(expanded = orderMenuExpanded, onDismissRequest = { orderMenuExpanded = false }) {
+                                        eligibleOrders.forEach { orderId ->
+                                            DropdownMenuItem(text = { Text("Order #$orderId") }, onClick = { selectedOrderId = orderId; orderMenuExpanded = false })
+                                        }
                                     }
                                 }
-                            }
-                            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                                (1..5).forEach { rating ->
-                                    FilterChip(selected = reviewRating == rating, onClick = { reviewRating = rating }, label = { Text("★ $rating") })
+                                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                    (1..5).forEach { rating ->
+                                        FilterChip(selected = reviewRating == rating, onClick = { reviewRating = rating }, label = { Text("★ $rating") })
+                                    }
                                 }
+                                OutlinedTextField(value = reviewText, onValueChange = { reviewText = it.take(1000) }, label = { Text("Review (optional)") }, modifier = Modifier.fillMaxWidth(), minLines = 2)
+                                Button(
+                                    onClick = { selectedOrderId?.let { reviewsViewModel.submit(details.id, it, reviewRating, reviewText) }; reviewText = "" },
+                                    enabled = !reviewState.isSaving && selectedOrderId != null,
+                                    modifier = Modifier.fillMaxWidth(),
+                                    colors = ButtonDefaults.buttonColors(containerColor = HarissaRed)
+                                ) { Text(if (reviewState.isSaving) "Submitting…" else "Submit review") }
+                            } else if (reviewState.eligibility != null && reviewState.eligibility?.ownReviews.isNullOrEmpty()) {
+                                Text("A delivered order is required before you can review this kitchen.", color = Tab5aTextSecondary, fontSize = 12.sp)
                             }
-                            OutlinedTextField(value = reviewText, onValueChange = { reviewText = it.take(1000) }, label = { Text("Review (optional)") }, modifier = Modifier.fillMaxWidth(), minLines = 2)
-                            Button(
-                                onClick = { selectedOrderId?.let { reviewsViewModel.submit(details.id, it, reviewRating, reviewText) }; reviewText = "" },
-                                enabled = !reviewState.isSaving && selectedOrderId != null,
-                                modifier = Modifier.fillMaxWidth(),
-                                colors = ButtonDefaults.buttonColors(containerColor = HarissaRed)
-                            ) { Text(if (reviewState.isSaving) "Submitting…" else "Submit review") }
-                        } else if (reviewState.eligibility != null && reviewState.eligibility?.ownReviews.isNullOrEmpty()) {
-                            Text("A delivered order is required before you can review this kitchen.", color = Tab5aTextSecondary, fontSize = 12.sp)
                         }
                         reviewState.error?.let { Text(it, color = HarissaRed, fontSize = 12.sp) }
                         reviewState.message?.let { Text(it, color = Tab5aTextSecondary, fontSize = 12.sp) }
@@ -436,7 +479,7 @@ private fun AvatarAndStats(details: KitchenDetailsDto) {
                 .background(Brush.linearGradient(listOf(SteamCream, HarissaRed)))
                 .padding(3.dp)
                 .clip(CircleShape)
-                .background(Color.White)
+                .background(Tab5aSurface)
                 .padding(2.dp)
                 .clip(CircleShape)
                 .background(TahiniIvory),
@@ -448,9 +491,10 @@ private fun AvatarAndStats(details: KitchenDetailsDto) {
                 fontWeight = FontWeight.Bold,
                 color = HarissaRed
             )
-            if (!details.imageUrl.isNullOrBlank()) {
+            val resolvedImageUrl = remember(details.imageUrl) { MediaUrlResolver.resolve(details.imageUrl) }
+            if (!resolvedImageUrl.isNullOrBlank()) {
                 AsyncImage(
-                    model = details.imageUrl,
+                    model = resolvedImageUrl,
                     contentDescription = details.name,
                     contentScale = ContentScale.Crop,
                     colorFilter = if (KitchenAvailabilityLabels.isOpen(details.availability)) null else GreyedOut,
@@ -507,7 +551,7 @@ private fun StatColumn(
 }
 
 @Composable
-private fun KitchenIdentity(details: KitchenDetailsDto) {
+private fun KitchenIdentity(details: KitchenDetailsDto, isOwnKitchen: Boolean) {
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
@@ -532,7 +576,22 @@ private fun KitchenIdentity(details: KitchenDetailsDto) {
                 )
             }
         }
-        KitchenAvailabilityLabels.badge(details.availability)?.let { KitchenAvailabilityBadge(text = it) }
+        val availabilityBadge = KitchenAvailabilityLabels.badge(details.availability)
+        if (isOwnKitchen || availabilityBadge != null) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                if (isOwnKitchen) {
+                    Tab5aStatusBadge(
+                        text = "Your Kitchen",
+                        containerColor = RosewaterWash,
+                        contentColor = HarissaRed
+                    )
+                }
+                availabilityBadge?.let { KitchenAvailabilityBadge(text = it) }
+            }
+        }
         if (!details.bio.isNullOrBlank()) {
             Text(text = details.bio, fontSize = 14.sp, lineHeight = 20.sp, color = Tab5aTextSecondary)
         }
@@ -578,9 +637,48 @@ private fun InfoChip(text: String, icon: ImageVector?, containerColor: Color, co
 }
 
 @Composable
-private fun ContactActions(details: KitchenDetailsDto) {
+private fun ContactActions(
+    details: KitchenDetailsDto,
+    isOwnKitchen: Boolean,
+    isUpdatingFollow: Boolean,
+    onManageKitchen: () -> Unit,
+    onFollowClick: () -> Unit
+) {
+    if (isOwnKitchen) {
+        Button(
+            onClick = onManageKitchen,
+            colors = ButtonDefaults.buttonColors(containerColor = HarissaRed, contentColor = Color.White),
+            shape = RoundedCornerShape(50),
+            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 0.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(48.dp)
+        ) {
+            Icon(
+                painter = painterResource(id = R.drawable.ic_storefront),
+                contentDescription = null,
+                modifier = Modifier.size(18.dp)
+            )
+            Spacer(modifier = Modifier.width(8.dp))
+            Text(
+                text = "Manage in My Kitchen",
+                fontWeight = FontWeight.Bold,
+                fontSize = 14.sp,
+                maxLines = 1,
+                softWrap = false
+            )
+        }
+        return
+    }
+
     val context = LocalContext.current
     val comingSoon = { Toast.makeText(context, "Coming soon", Toast.LENGTH_SHORT).show() }
+    val followStatus = details.followStatusByMe
+    val followStyle = when (followStatus) {
+        "ACCEPTED" -> FollowButtonStyle("Following", Tab5aFieldBackground, Tab5aTextPrimary, Tab5aBorder)
+        "PENDING" -> FollowButtonStyle("Requested", Tab5aFieldBackground, Tab5aTextSecondary, Tab5aBorder)
+        else -> FollowButtonStyle("Follow", Color.Transparent, HarissaRed, HarissaRed)
+    }
 
     Row(
         modifier = Modifier.fillMaxWidth(),
@@ -614,20 +712,45 @@ private fun ContactActions(details: KitchenDetailsDto) {
             )
         }
 
-        // Follow and chat arrive with the community feature; shown muted until then.
         OutlinedButton(
-            onClick = comingSoon,
+            onClick = onFollowClick,
+            enabled = !isUpdatingFollow && details.ownerUserId != null,
             shape = RoundedCornerShape(50),
-            border = BorderStroke(1.dp, Tab5aBorder),
-            colors = ButtonDefaults.outlinedButtonColors(contentColor = Tab5aTextSecondary),
+            border = BorderStroke(1.dp, followStyle.border),
+            colors = ButtonDefaults.outlinedButtonColors(
+                containerColor = followStyle.container,
+                contentColor = followStyle.content
+            ),
             contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp),
             modifier = Modifier
                 .weight(1f)
                 .height(48.dp)
         ) {
-            Icon(imageVector = Icons.Default.Add, contentDescription = null, modifier = Modifier.size(16.dp))
-            Spacer(modifier = Modifier.width(4.dp))
-            Text(text = "Follow", fontWeight = FontWeight.SemiBold, fontSize = 13.5.sp, maxLines = 1, softWrap = false)
+            if (isUpdatingFollow) {
+                CircularProgressIndicator(
+                    color = followStyle.content,
+                    strokeWidth = 2.dp,
+                    modifier = Modifier.size(16.dp)
+                )
+            } else {
+                Icon(
+                    imageVector = if (followStatus == "ACCEPTED" || followStatus == "PENDING") {
+                        Icons.Default.Check
+                    } else {
+                        Icons.Default.Add
+                    },
+                    contentDescription = null,
+                    modifier = Modifier.size(16.dp)
+                )
+                Spacer(modifier = Modifier.width(4.dp))
+                Text(
+                    text = followStyle.label,
+                    fontWeight = FontWeight.SemiBold,
+                    fontSize = 13.5.sp,
+                    maxLines = 1,
+                    softWrap = false
+                )
+            }
         }
 
         Surface(
@@ -649,6 +772,13 @@ private fun ContactActions(details: KitchenDetailsDto) {
         }
     }
 }
+
+private data class FollowButtonStyle(
+    val label: String,
+    val container: Color,
+    val content: Color,
+    val border: Color
+)
 
 @Composable
 private fun KitchenProfileSkeleton() {

@@ -41,6 +41,18 @@ class Post(
     @Column(name = "comments_count", nullable = false)
     var commentsCount: Int = 0,
 
+    @Column(name = "reposts_count", nullable = false)
+    var repostsCount: Int = 0,
+
+    @Column(name = "quotes_count", nullable = false)
+    var quotesCount: Int = 0,
+
+    @Column(name = "quoted_post_id")
+    var quotedPostId: Long? = null,
+
+    @Column(name = "has_quoted_post", nullable = false)
+    var hasQuotedPost: Boolean = false,
+
     @Column(name = "created_at", nullable = false, updatable = false)
     val createdAt: Instant = Instant.now(),
 

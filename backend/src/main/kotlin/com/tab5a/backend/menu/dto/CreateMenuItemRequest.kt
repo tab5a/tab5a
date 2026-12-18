@@ -39,5 +39,8 @@ data class CreateMenuItemRequest(
 
     val isAvailable: Boolean = true,
 
-    val allergens: Set<AllergenTag> = emptySet()
+    val allergens: Set<AllergenTag> = emptySet(),
+
+    @field:DecimalMin(value = "0.00", message = "Cost price must be zero or greater")
+    val costPrice: BigDecimal? = null
 )

@@ -23,6 +23,10 @@ class MenuItem(
     @Column(nullable = false, precision = 10, scale = 2)
     var price: BigDecimal,
 
+    // optional ingredient / COGS cost per unit for vendor margin analytics
+    @Column(name = "cost_price", precision = 10, scale = 2)
+    var costPrice: BigDecimal? = null,
+
     // KIT-04 offers: only active while offerPrice < price and offerEndsAt is null or in the future (UTC)
     @Column(name = "offer_price", precision = 10, scale = 2)
     var offerPrice: BigDecimal? = null,

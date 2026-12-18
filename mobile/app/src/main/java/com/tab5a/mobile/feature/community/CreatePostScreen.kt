@@ -211,7 +211,7 @@ fun CreatePostScreen(
                         color = Tab5aTextPrimary
                     )
                     Text(
-                        text = "Alexandria, Egypt",
+                        text = "Egypt",
                         style = MaterialTheme.typography.bodyMedium,
                         color = Tab5aTextSecondary
                     )

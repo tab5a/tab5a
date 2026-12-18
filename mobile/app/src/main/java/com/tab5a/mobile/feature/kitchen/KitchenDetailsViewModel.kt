@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import com.tab5a.mobile.core.network.ApiClient
 import com.tab5a.mobile.core.network.KitchenDetailsDto
 import com.tab5a.mobile.core.network.KitchenMenuDto
+import com.tab5a.mobile.data.repository.FollowRepository
 import com.tab5a.mobile.data.repository.KitchenDiscoveryRepository
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
@@ -30,7 +31,9 @@ data class KitchenDetailsUiState(
     // menu (KIT-02) loads separately so a menu failure doesn't hide the profile
     val isMenuLoading: Boolean = false,
     val menu: KitchenMenuDto? = null,
-    val menuErrorMessage: String? = null
+    val menuErrorMessage: String? = null,
+    val isUpdatingFollow: Boolean = false,
+    val followMessage: String? = null
 )
 
 /** Kitchen page: profile and delivery quote (KIT-01 / TAB-180) and menu (KIT-02 / TAB-181). */
@@ -38,8 +41,13 @@ class KitchenDetailsViewModel(
     private val repository: KitchenDiscoveryRepository =
         KitchenDiscoveryRepository(ApiClient.kitchenDiscoveryApi),
     // offer expiry (KIT-04) is measured against this; tests pass a fixed time
-    private val clock: () -> Instant = Instant::now
+    private val clock: () -> Instant = Instant::now,
+    followRepository: FollowRepository? = null
 ) : ViewModel() {
+
+    private val resolvedFollowRepository: FollowRepository by lazy {
+        followRepository ?: FollowRepository(ApiClient.followApi)
+    }
 
     private val _uiState = MutableStateFlow(KitchenDetailsUiState())
     val uiState: StateFlow<KitchenDetailsUiState> = _uiState.asStateFlow()
@@ -87,6 +95,96 @@ class KitchenDetailsViewModel(
 
     fun retryMenu() {
         _uiState.value.kitchenId?.let { loadMenu(it) }
+    }
+
+    fun clearFollowMessage() {
+        _uiState.update { it.copy(followMessage = null) }
+    }
+
+    fun syncFollowStatus(ownerUserId: Long, status: String?) {
+        _uiState.update { state ->
+            val current = state.details ?: return@update state
+            if (current.ownerUserId != ownerUserId || current.followStatusByMe == status) return@update state
+            val wasAccepted = current.followStatusByMe == "ACCEPTED"
+            val nowAccepted = status == "ACCEPTED"
+            val delta = when {
+                !wasAccepted && nowAccepted -> 1
+                wasAccepted && !nowAccepted -> -1
+                else -> 0
+            }
+            state.copy(
+                details = current.copy(
+                    followStatusByMe = status,
+                    followerCount = (current.followerCount + delta).coerceAtLeast(0)
+                )
+            )
+        }
+    }
+
+    fun toggleFollow(onStatusChanged: (ownerUserId: Long, status: String?) -> Unit = { _, _ -> }) {
+        val state = _uiState.value
+        val details = state.details ?: return
+        val ownerId = details.ownerUserId ?: return
+        if (state.isUpdatingFollow) return
+
+        val previous = details
+        val previousStatus = details.followStatusByMe
+        val isFollowingOrPending = previousStatus == "ACCEPTED" || previousStatus == "PENDING"
+        val optimisticStatus = if (isFollowingOrPending) null else "ACCEPTED"
+        val optimisticDelta = when {
+            isFollowingOrPending && previousStatus == "ACCEPTED" -> -1
+            !isFollowingOrPending -> 1
+            else -> 0
+        }
+
+        _uiState.update {
+            it.copy(
+                isUpdatingFollow = true,
+                followMessage = null,
+                details = details.copy(
+                    followStatusByMe = optimisticStatus,
+                    followerCount = (details.followerCount + optimisticDelta).coerceAtLeast(0)
+                )
+            )
+        }
+
+        viewModelScope.launch {
+            try {
+                if (isFollowingOrPending) {
+                    resolvedFollowRepository.unfollowUser(ownerId)
+                    _uiState.update { it.copy(isUpdatingFollow = false) }
+                    onStatusChanged(ownerId, null)
+                } else {
+                    val response = resolvedFollowRepository.followUser(ownerId)
+                    val resolved = response.status.ifBlank { "ACCEPTED" }
+                    val finalDelta = if (resolved == "ACCEPTED") 1 else 0
+                    _uiState.update { current ->
+                        current.copy(
+                            isUpdatingFollow = false,
+                            details = current.details?.takeIf { it.id == previous.id }?.copy(
+                                followStatusByMe = resolved,
+                                followerCount = (previous.followerCount + finalDelta).coerceAtLeast(0)
+                            ) ?: current.details,
+                            followMessage = if (resolved == "PENDING") "Follow request sent" else null
+                        )
+                    }
+                    onStatusChanged(ownerId, resolved)
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                val msg = (e as? HttpException)?.response()?.errorBody()?.string()?.let { raw ->
+                    Regex("\"(?:message|error)\"\\s*:\\s*\"([^\"]+)\"").find(raw)?.groupValues?.get(1)
+                } ?: "Couldn't update follow. Please try again."
+                _uiState.update { current ->
+                    current.copy(
+                        isUpdatingFollow = false,
+                        details = current.details?.takeIf { it.id == previous.id }?.let { previous } ?: current.details,
+                        followMessage = msg
+                    )
+                }
+            }
+        }
     }
 
     private fun loadDetails(kitchenId: Long) {

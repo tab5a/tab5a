@@ -27,6 +27,7 @@ import com.tab5a.backend.checkout.repository.OrderRepository
 import com.tab5a.backend.checkout.repository.PaymentTransactionRepository
 import com.tab5a.backend.discovery.model.PaymentMethod
 import com.tab5a.backend.discovery.repository.KitchenRepository
+import com.tab5a.backend.discovery.service.MenuOffers
 import com.tab5a.backend.identity.repository.UserRepository
 import com.tab5a.backend.menu.model.MenuItemOption
 import com.tab5a.backend.menu.repository.MenuItemOptionRepository
@@ -64,6 +65,9 @@ class CheckoutService(
             ?: throw ResponseStatusException(HttpStatus.BAD_REQUEST, "Your cart is empty")
         if (cart.items.isEmpty()) {
             throw ResponseStatusException(HttpStatus.BAD_REQUEST, "Your cart is empty")
+        }
+        if (cart.vendorId == userId) {
+            throw ResponseStatusException(HttpStatus.FORBIDDEN, "You can't order from your own kitchen")
         }
 
         // A new checkout replaces any unfinished one (the customer went back from payment, or an online payment
@@ -121,6 +125,13 @@ class CheckoutService(
         cart.items.forEach { cartItem ->
             val menuItem = menuItemsById[cartItem.menuItemId]
             val lineTotal = cartItem.unitPrice.multiply(BigDecimal(cartItem.quantity))
+            val optionsExtra = cartItem.optionIds
+                .mapNotNull { optionsById[it]?.extraPrice }
+                .fold(BigDecimal.ZERO, BigDecimal::add)
+            val baseUnitPrice = cartItem.unitPrice.subtract(optionsExtra)
+            val isOfferLine = menuItem != null &&
+                MenuOffers.activeOffer(menuItem, now) != null &&
+                baseUnitPrice < menuItem.price
             order.items.add(
                 OrderItem(
                     order = order,
@@ -131,6 +142,8 @@ class CheckoutService(
                     quantity = cartItem.quantity,
                     unitPrice = cartItem.unitPrice,
                     totalPrice = lineTotal,
+                    unitCost = menuItem?.costPrice,
+                    isOffer = isOfferLine,
                     createdAt = now
                 )
             )
@@ -165,6 +178,9 @@ class CheckoutService(
     fun selectPaymentMethod(userId: Long, request: SelectPaymentMethodRequest): SelectPaymentMethodResponse {
         val order = orderRepository.findByUserIdAndStatusForUpdate(userId, OrderStatus.PENDING).firstOrNull()
             ?: throw ResponseStatusException(HttpStatus.NOT_FOUND, "No pending order found for checkout")
+        if (order.vendorId == userId) {
+            throw ResponseStatusException(HttpStatus.FORBIDDEN, "You can't order from your own kitchen")
+        }
 
         val requestedEnum = parseMethodId(request.paymentMethodId)
             ?: throw ResponseStatusException(HttpStatus.BAD_REQUEST, "Unsupported payment method: ${request.paymentMethodId}")
@@ -236,6 +252,9 @@ class CheckoutService(
     ): ProcessSimulatedPaymentResponse {
         val order = orderRepository.findByIdAndUserIdForUpdate(orderId, userId)
             ?: throw ResponseStatusException(HttpStatus.NOT_FOUND, "Order not found")
+        if (order.vendorId == userId) {
+            throw ResponseStatusException(HttpStatus.FORBIDDEN, "You can't order from your own kitchen")
+        }
 
         if (order.status != OrderStatus.PENDING) {
             throw ResponseStatusException(

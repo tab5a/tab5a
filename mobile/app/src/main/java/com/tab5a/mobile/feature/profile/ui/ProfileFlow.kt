@@ -22,6 +22,7 @@ import com.tab5a.mobile.feature.profile.FollowListViewModel
 import com.tab5a.mobile.feature.profile.ProfileRoute
 import com.tab5a.mobile.feature.profile.ProfileRouteStackSaver
 import com.tab5a.mobile.feature.profile.ProfileViewModel
+import com.tab5a.mobile.core.network.CommunityPostDto
 import com.tab5a.mobile.feature.profile.PublicProfileViewModel
 
 @Composable
@@ -39,9 +40,14 @@ fun ProfileFlow(
     onOpenOwnKitchen: () -> Unit,
     onOpenKitchenSettings: () -> Unit,
     onOpenKitchenDetails: (Long) -> Unit,
+    onOpenPersonalOrders: () -> Unit = {},
     onLogout: () -> Unit,
     onSubRouteChanged: (Boolean) -> Unit = {},
-    onNewPostClick: () -> Unit = {}
+    onNewPostClick: () -> Unit = {},
+    onOpenPost: (postId: Long, focusComposer: Boolean) -> Unit = { _, _ -> },
+    onLikePost: (CommunityPostDto) -> Unit = {},
+    onBookmarkPost: (CommunityPostDto) -> Unit = {},
+    onSharePost: (CommunityPostDto) -> Unit = {}
 ) {
     val context = LocalContext.current
     val activity = remember(context) { context.findComponentActivity() }
@@ -77,7 +83,7 @@ fun ProfileFlow(
 
     LaunchedEffect(profileUiState.avatarError) {
         profileUiState.avatarError?.let { msg ->
-            Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
+            Toast.makeText(context, msg, Toast.LENGTH_LONG).show()
             profileViewModel.clearAvatarError()
         }
     }
@@ -98,6 +104,7 @@ fun ProfileFlow(
                 onOpenOwnKitchen = onOpenOwnKitchen,
                 onOpenKitchenSettings = onOpenKitchenSettings,
                 onOpenKitchenDetails = onOpenKitchenDetails,
+                onOpenPersonalOrders = onOpenPersonalOrders,
                 onLogout = {
                     editProfileViewModel.clearDraft()
                     backStack = emptyList()
@@ -121,7 +128,17 @@ fun ProfileFlow(
                         followingCount = profile.followingCount
                     )
                 },
-                onNewPostClick = onNewPostClick
+                onNewPostClick = onNewPostClick,
+                onOpenPost = onOpenPost,
+                onOpenUserProfile = { targetUserId ->
+                    val myId = profileUiState.profile?.id
+                    if (myId == null || targetUserId != myId) {
+                        backStack = backStack + ProfileRoute.PublicProfile(targetUserId)
+                    }
+                },
+                onLikePost = onLikePost,
+                onBookmarkPost = onBookmarkPost,
+                onSharePost = onSharePost
             )
         }
 
@@ -195,7 +212,19 @@ fun ProfileFlow(
                     )
                 },
                 onOpenKitchenDetails = onOpenKitchenDetails,
-                onNavigateBack = { mutated -> pop(mutated) }
+                onNavigateBack = { mutated -> pop(mutated) },
+                onOpenPost = onOpenPost,
+                onOpenUserProfile = { targetUserId ->
+                    val myId = profileUiState.profile?.id
+                    if (myId != null && targetUserId == myId) {
+                        backStack = emptyList()
+                    } else {
+                        backStack = backStack + ProfileRoute.PublicProfile(targetUserId)
+                    }
+                },
+                onLikePost = onLikePost,
+                onBookmarkPost = onBookmarkPost,
+                onSharePost = onSharePost
             )
         }
     }

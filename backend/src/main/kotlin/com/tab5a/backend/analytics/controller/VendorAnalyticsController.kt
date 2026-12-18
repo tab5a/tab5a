@@ -5,6 +5,8 @@ import com.tab5a.backend.analytics.dto.CancellationAnalyticsResponse
 import com.tab5a.backend.analytics.dto.DishSalesRankingResponse
 import com.tab5a.backend.analytics.dto.FulfillmentRevenueResponse
 import com.tab5a.backend.analytics.dto.AverageOrderValueTrendResponse
+import com.tab5a.backend.analytics.dto.VendorAnalyticsOverviewResponse
+import com.tab5a.backend.analytics.service.VendorAnalyticsOverviewService
 import com.tab5a.backend.analytics.service.VendorAnalyticsService
 import com.tab5a.backend.security.AuthenticatedUser
 import com.tab5a.backend.security.CurrentUser
@@ -20,8 +22,18 @@ import org.springframework.web.server.ResponseStatusException
 @RequestMapping("/api/vendor/analytics")
 @PreAuthorize("hasRole('VENDOR')")
 class VendorAnalyticsController(
-    private val vendorAnalyticsService: VendorAnalyticsService
+    private val vendorAnalyticsService: VendorAnalyticsService,
+    private val vendorAnalyticsOverviewService: VendorAnalyticsOverviewService
 ) {
+    @GetMapping("/overview")
+    fun getOverview(
+        @RequestParam(defaultValue = "MOM") period: String,
+        @CurrentUser currentUser: AuthenticatedUser? = null
+    ): VendorAnalyticsOverviewResponse {
+        val vendorId = currentUser?.userId
+            ?: throw ResponseStatusException(HttpStatus.UNAUTHORIZED, "User not authenticated")
+        return vendorAnalyticsOverviewService.getOverview(vendorId, period)
+    }
     @GetMapping("/sellout-duration")
     fun getSelloutDurations(
         @RequestParam(defaultValue = "7") periodDays: Int,

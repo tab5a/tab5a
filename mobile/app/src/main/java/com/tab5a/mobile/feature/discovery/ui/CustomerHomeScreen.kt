@@ -45,13 +45,15 @@ import com.tab5a.mobile.core.network.CulinaryCategoryOption
 import com.tab5a.mobile.core.network.PopularKitchenDto
 import com.tab5a.mobile.feature.discovery.CustomerHomeUiState
 import com.tab5a.mobile.feature.discovery.CustomerHomeViewModel
+import com.tab5a.mobile.ui.components.Tab5aEmptyStateCard
+import com.tab5a.mobile.ui.components.Tab5aErrorStateCard
+import com.tab5a.mobile.ui.components.Tab5aFilterPill
+import com.tab5a.mobile.ui.components.Tab5aSkeletonBox
+import com.tab5a.mobile.ui.components.Tab5aTokens
 import com.tab5a.mobile.ui.theme.HarissaRed
 import com.tab5a.mobile.ui.theme.Tab5aBackground
-import com.tab5a.mobile.ui.theme.Tab5aBorder
-import com.tab5a.mobile.ui.theme.Tab5aErrorContainer
-import com.tab5a.mobile.ui.theme.Tab5aOnError
+import com.tab5a.mobile.ui.theme.Tab5aSurface
 import com.tab5a.mobile.ui.theme.Tab5aTextPrimary
-import com.tab5a.mobile.ui.theme.Tab5aTextSecondary
 import com.tab5a.mobile.ui.theme.Tab5aTheme
 import kotlinx.coroutines.launch
 
@@ -81,11 +83,9 @@ fun CustomerHomeScreen(
                 .background(Tab5aBackground)
         ) {
             LazyColumn(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(top = 16.dp, bottom = 24.dp, start = 16.dp, end = 16.dp),
-                contentPadding = PaddingValues(top = 0.dp),
-                verticalArrangement = Arrangement.spacedBy(14.dp)
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = Tab5aTokens.ScreenContentPadding,
+                verticalArrangement = Arrangement.spacedBy(Tab5aTokens.SectionSpacing)
             ) {
                 // Category filter chips
                 item {
@@ -96,21 +96,11 @@ fun CustomerHomeScreen(
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         categoryChips.forEach { (apiValue, label) ->
-                            val isSelected = apiValue == uiState.selectedCategory
-                            Surface(
-                                color = if (isSelected) HarissaRed else Color.White,
-                                shape = RoundedCornerShape(50),
-                                border = BorderStroke(1.dp, if (isSelected) HarissaRed else Tab5aBorder),
-                                modifier = Modifier.clickable { viewModel.selectCategory(apiValue) }
-                            ) {
-                                Text(
-                                    text = label,
-                                    color = if (isSelected) Color.White else Tab5aTextPrimary,
-                                    fontSize = 12.5.sp,
-                                    fontWeight = FontWeight.SemiBold,
-                                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp)
-                                )
-                            }
+                            Tab5aFilterPill(
+                                label = label,
+                                selected = apiValue == uiState.selectedCategory,
+                                onClick = { viewModel.selectCategory(apiValue) }
+                            )
                         }
                     }
                 }
@@ -194,44 +184,41 @@ fun CustomerHomeScreen(
 
 @Composable
 private fun KitchenCardSkeleton() {
-    val shimmerColor = Color(0xFFE5E7EB)
     Card(
-        shape = RoundedCornerShape(20.dp),
-        colors = CardDefaults.cardColors(containerColor = Color.White),
-        border = BorderStroke(1.dp, Tab5aBorder),
+        shape = RoundedCornerShape(Tab5aTokens.CardRadius),
+        colors = CardDefaults.cardColors(containerColor = Tab5aSurface),
+        border = BorderStroke(1.dp, Tab5aTokens.CardBorderColor),
+        elevation = CardDefaults.cardElevation(defaultElevation = Tab5aTokens.CardElevation),
         modifier = Modifier.fillMaxWidth()
     ) {
         Column(modifier = Modifier.fillMaxWidth()) {
-            Box(
+            Tab5aSkeletonBox(
+                shape = RoundedCornerShape(0.dp),
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(148.dp)
-                    .background(shimmerColor)
             )
             Column(
-                modifier = Modifier.padding(14.dp),
+                modifier = Modifier.padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                Box(
+                Tab5aSkeletonBox(
+                    shape = RoundedCornerShape(6.dp),
                     modifier = Modifier
                         .fillMaxWidth(0.6f)
                         .height(18.dp)
-                        .clip(RoundedCornerShape(6.dp))
-                        .background(shimmerColor)
                 )
-                Box(
+                Tab5aSkeletonBox(
+                    shape = RoundedCornerShape(6.dp),
                     modifier = Modifier
                         .fillMaxWidth(0.8f)
                         .height(14.dp)
-                        .clip(RoundedCornerShape(6.dp))
-                        .background(shimmerColor)
                 )
-                Box(
+                Tab5aSkeletonBox(
+                    shape = RoundedCornerShape(6.dp),
                     modifier = Modifier
                         .fillMaxWidth(0.45f)
                         .height(14.dp)
-                        .clip(RoundedCornerShape(6.dp))
-                        .background(shimmerColor)
                 )
             }
         }
@@ -243,50 +230,16 @@ private fun KitchenEmptyState(
     hasActiveFilters: Boolean,
     onResetFilters: () -> Unit
 ) {
-    Card(
-        shape = RoundedCornerShape(18.dp),
-        colors = CardDefaults.cardColors(containerColor = Color.White),
-        border = BorderStroke(1.dp, Tab5aBorder),
-        modifier = Modifier.fillMaxWidth()
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(24.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
-            Text(
-                text = if (hasActiveFilters) {
-                    "No matching kitchens found"
-                } else {
-                    "No popular kitchens available yet"
-                },
-                fontSize = 16.sp,
-                fontWeight = FontWeight.Bold,
-                color = Tab5aTextPrimary
-            )
-            Text(
-                text = if (hasActiveFilters) {
-                    "Try a different kitchen name, dish, or culinary category."
-                } else {
-                    "Check back soon as new verified home kitchens join Tab5a."
-                },
-                fontSize = 13.sp,
-                color = Tab5aTextSecondary
-            )
-            if (hasActiveFilters) {
-                Spacer(modifier = Modifier.height(4.dp))
-                Button(
-                    onClick = onResetFilters,
-                    colors = ButtonDefaults.buttonColors(containerColor = HarissaRed),
-                    shape = RoundedCornerShape(12.dp)
-                ) {
-                    Text("Reset Filters")
-                }
-            }
-        }
-    }
+    Tab5aEmptyStateCard(
+        title = if (hasActiveFilters) "No matching kitchens found" else "No popular kitchens available yet",
+        subtitle = if (hasActiveFilters) {
+            "Try a different kitchen name, dish, or culinary category."
+        } else {
+            "Check back soon as new verified home kitchens join Tab5a."
+        },
+        actionLabel = if (hasActiveFilters) "Reset Filters" else null,
+        onAction = if (hasActiveFilters) onResetFilters else null
+    )
 }
 
 @Composable
@@ -294,35 +247,9 @@ private fun KitchenErrorState(
     message: String,
     onRetry: () -> Unit
 ) {
-    Card(
-        shape = RoundedCornerShape(18.dp),
-        colors = CardDefaults.cardColors(containerColor = Tab5aErrorContainer),
-        modifier = Modifier.fillMaxWidth()
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(20.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
-            Text(
-                text = "Could not load popular kitchens",
-                fontSize = 15.sp,
-                fontWeight = FontWeight.Bold,
-                color = Tab5aOnError
-            )
-            Text(
-                text = message,
-                fontSize = 13.sp,
-                color = Tab5aOnError
-            )
-            Button(
-                onClick = onRetry,
-                colors = ButtonDefaults.buttonColors(containerColor = HarissaRed),
-                shape = RoundedCornerShape(12.dp)
-            ) {
-                Text("Retry")
-            }
-        }
-    }
+    Tab5aErrorStateCard(
+        title = "Could not load popular kitchens",
+        message = message,
+        onRetry = onRetry
+    )
 }

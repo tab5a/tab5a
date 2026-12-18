@@ -19,6 +19,9 @@ interface UserRepository : JpaRepository<User, Long> {
     fun existsByHandleAndIdNot(handle: String, id: Long): Boolean
     fun countByRoleAndIsBannedFalseAndDeletedAtIsNull(role: Role): Long
 
+    @Query("SELECT u.id FROM User u WHERE LOWER(u.name) LIKE LOWER(CONCAT('%', :query, '%'))")
+    fun findIdsByNameContainingIgnoreCase(@Param("query") query: String): List<Long>
+
     @Query(
         """
         SELECT u FROM User u
@@ -31,6 +34,25 @@ interface UserRepository : JpaRepository<User, Long> {
     fun searchAdminDirectory(
         @Param("search") search: String?,
         @Param("isBanned") isBanned: Boolean?,
+        pageable: Pageable
+    ): Page<User>
+
+    @Query(
+        """
+        SELECT u FROM User u
+        WHERE u.deletedAt IS NULL
+          AND u.isBanned = false
+          AND u.role <> com.tab5a.backend.identity.model.Role.ADMIN
+          AND (
+              :pattern IS NULL
+              OR LOWER(u.name) LIKE :pattern ESCAPE '!'
+              OR LOWER(COALESCE(u.handle, '')) LIKE :pattern ESCAPE '!'
+          )
+        ORDER BY u.isVerified DESC, u.followersCount DESC, u.id ASC
+        """
+    )
+    fun searchCommunityUsers(
+        @Param("pattern") pattern: String?,
         pageable: Pageable
     ): Page<User>
 }

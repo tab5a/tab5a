@@ -1,6 +1,7 @@
 package com.tab5a.backend.community.controller
 
 import com.tab5a.backend.community.dto.PagedFeedResponse
+import com.tab5a.backend.community.model.FeedAudience
 import com.tab5a.backend.community.model.FeedSort
 import com.tab5a.backend.community.model.PostCategory
 import com.tab5a.backend.community.service.CommunityFeedService
@@ -20,15 +21,25 @@ class CommunityFeedController(
     private val communityFeedService: CommunityFeedService
 ) {
 
-    @GetMapping("/for-you")
+    @GetMapping("", "/for-you")
     fun getForYouFeed(
         @CurrentUser currentUser: AuthenticatedUser,
         @RequestParam(required = false) category: PostCategory?,
         @RequestParam(defaultValue = "LATEST") sort: FeedSort,
+        @RequestParam(defaultValue = "ALL") audience: FeedAudience,
+        @RequestParam(required = false) q: String?,
         @RequestParam(defaultValue = "0") page: Int,
         @RequestParam(defaultValue = "10") size: Int
     ): ResponseEntity<PagedFeedResponse> {
-        val feed = communityFeedService.getForYouFeed(currentUser.userId, category, sort, page, size)
+        val feed = communityFeedService.getForYouFeed(
+            currentUserId = currentUser.userId,
+            category = category,
+            sort = sort,
+            page = page,
+            size = size,
+            audience = audience,
+            query = q
+        )
         return ResponseEntity.ok(feed)
     }
 

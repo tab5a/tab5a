@@ -15,6 +15,7 @@ import com.tab5a.backend.community.repository.PostBookmarkRepository
 import com.tab5a.backend.community.repository.PostImageRepository
 import com.tab5a.backend.community.repository.PostLikeRepository
 import com.tab5a.backend.community.repository.PostMentionRepository
+import com.tab5a.backend.community.repository.PostRepostRepository
 import com.tab5a.backend.community.repository.PostRepository
 import com.tab5a.backend.identity.model.User
 import com.tab5a.backend.identity.repository.UserRepository
@@ -44,7 +45,9 @@ class ProfileService(
     private val imageStorageService: ImageStorageService,
     private val imageValidationService: ImageValidationService,
     private val imageProcessingService: ImageProcessingService,
-    private val followGraphRepository: FollowGraphRepository
+    private val followGraphRepository: FollowGraphRepository,
+    private val postRepostRepository: PostRepostRepository? = null,
+    private val postHydrator: PostHydrator? = null
 ) {
 
     companion object {
@@ -74,9 +77,7 @@ class ProfileService(
     @Transactional(readOnly = true)
     fun getMyPosts(userId: Long, page: Int = 0, size: Int = DEFAULT_PAGE_SIZE): PostsPageResponse {
         requireActiveUser(userId)
-        val pageable = PageRequest.of(page.coerceAtLeast(0), size.coerceIn(1, MAX_PAGE_SIZE))
-        val postsPage = postRepository.findAllByAuthorIdOrderByCreatedAtDescIdDesc(userId, pageable)
-        return toPostsPageResponse(postsPage, viewerUserId = userId, allBookmarked = false)
+        return loadProfilePostsWithReposts(targetUserId = userId, viewerUserId = userId, page = page, size = size)
     }
 
     @Transactional(readOnly = true)
@@ -353,9 +354,48 @@ class ProfileService(
                 message = "This account is private"
             )
         }
-        val pageable = PageRequest.of(page.coerceAtLeast(0), size.coerceIn(1, MAX_PAGE_SIZE))
-        val postsPage = postRepository.findAllByAuthorIdOrderByCreatedAtDescIdDesc(target.id, pageable)
-        return toPostsPageResponse(postsPage, viewerUserId = viewerId, allBookmarked = false)
+        return loadProfilePostsWithReposts(targetUserId = target.id, viewerUserId = viewerId, page = page, size = size)
+    }
+
+    private fun loadProfilePostsWithReposts(
+        targetUserId: Long,
+        viewerUserId: Long,
+        page: Int,
+        size: Int
+    ): PostsPageResponse {
+        val safePage = page.coerceAtLeast(0)
+        val safeSize = size.coerceIn(1, MAX_PAGE_SIZE)
+        if (postRepostRepository != null && postHydrator != null) {
+            val window = ((safePage + 1) * safeSize).coerceAtMost(500)
+            val windowPageable = PageRequest.of(0, window)
+            val postsPage = postRepository.findAllByAuthorIdOrderByCreatedAtDescIdDesc(targetUserId, windowPageable)
+            val repostsPage = postRepostRepository.findVisibleRepostsByUser(
+                targetUserId = targetUserId,
+                viewerId = viewerUserId,
+                acceptedStatus = FollowStatus.ACCEPTED,
+                pageable = windowPageable
+            )
+            val merged = postHydrator.mergeSlice(postsPage, repostsPage, safePage, safeSize)
+            val content = postHydrator.hydrate(
+                entries = merged.entries,
+                viewerUserId = viewerUserId,
+                includeTopComment = false,
+                includeFollowStatus = false,
+                allBookmarked = false,
+                dropMissingAuthor = false
+            )
+            return PostsPageResponse(
+                content = content,
+                page = safePage,
+                size = safeSize,
+                totalElements = merged.totalElements,
+                totalPages = merged.totalPages,
+                hasNext = merged.hasNext
+            )
+        }
+        val pageable = PageRequest.of(safePage, safeSize)
+        val postsPage = postRepository.findAllByAuthorIdOrderByCreatedAtDescIdDesc(targetUserId, pageable)
+        return toPostsPageResponse(postsPage, viewerUserId = viewerUserId, allBookmarked = false)
     }
 
     private fun canViewContent(viewerId: Long, target: User): Boolean =
@@ -427,6 +467,25 @@ class ProfileService(
         if (posts.isEmpty()) {
             return PostsPageResponse(
                 content = emptyList(),
+                page = postsPage.number,
+                size = postsPage.size,
+                totalElements = postsPage.totalElements,
+                totalPages = postsPage.totalPages,
+                hasNext = postsPage.hasNext()
+            )
+        }
+
+        if (postHydrator != null) {
+            val responses = postHydrator.hydrate(
+                entries = posts.map { PostFeedEntry(it) },
+                viewerUserId = viewerUserId,
+                includeTopComment = false,
+                includeFollowStatus = false,
+                allBookmarked = allBookmarked,
+                dropMissingAuthor = false
+            )
+            return PostsPageResponse(
+                content = responses,
                 page = postsPage.number,
                 size = postsPage.size,
                 totalElements = postsPage.totalElements,

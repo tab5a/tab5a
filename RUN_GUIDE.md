@@ -219,8 +219,8 @@ Run all commands below from the **repository root** unless noted otherwise.
 
 `docker-compose.yml` starts two services:
 
-- **`tab5a-minio`** (`pgsty/silo:RELEASE.2026-10-15T00-00-00Z`) — S3-compatible object storage on port **`9000`** (API) and **`9001`** (Web Console, login: `minioadmin` / `minioadmin`).
-- **`minio-init`** — One-shot init container that creates the **`tab5a-menu-images`** bucket with public `download` access and exits with status `0`.
+- **`tab5a-minio`** (`pgsty/silo:RELEASE.2026-10-15T00-00-00Z`) — S3-compatible object storage on port **`9000`** (API) and **`9001`** (Web Console, login: `minioadmin` / `minioadmin`), with a `/minio/health/ready` healthcheck and log rotation.
+- **`tab5a-minio-init`** — One-shot idempotent init container (waits until `tab5a-minio` is healthy, fails loudly on errors) that ensures **`tab5a-menu-images`** (public read-only `download` for `profile-images/`, `menu-items/`, `community-posts/`) and **`tab5a-vendor-kyc`** (strictly `private` for `kyc/`) exist, then exits with status `0`.
 
 > **MySQL Note:** Make sure your local **MySQL 8.x** service is running on `localhost:3306` before starting the backend. The JDBC URL in `backend/.env` creates the `tab5a` database automatically if it does not already exist.
 
@@ -264,8 +264,8 @@ docker compose down -v && docker compose up -d
 
 **Expected `docker compose ps` output:**
 
-- `tab5a-minio`: status **`Up`** with ports `0.0.0.0:9000->9000/tcp` and `0.0.0.0:9001->9001/tcp`.
-- `minio-init`: may not appear in default `docker compose ps` (or shows **`Exited (0)`** with `docker compose ps -a`) — that is expected once it finishes creating `tab5a-menu-images`.
+- `tab5a-minio`: status **`Up (healthy)`** with ports `0.0.0.0:9000->9000/tcp` and `0.0.0.0:9001->9001/tcp`.
+- `tab5a-minio-init`: may not appear in default `docker compose ps` (or shows **`Exited (0)`** with `docker compose ps -a`) — that is expected once it finishes provisioning both buckets and policies.
 - Open **`http://localhost:9001`** in a browser (`minioadmin` / `minioadmin`) to confirm the **`tab5a-menu-images`** bucket exists.
 
 ---
@@ -759,7 +759,7 @@ Google sign in failed (code 10)
    adb reverse tcp:9000 tcp:9000
    adb reverse --list
    ```
-   *(Note: `ImageStorageService.resolveUrl` rewrites `localhost` to `10.0.2.2` for emulator image URLs; if testing image rendering on a physical phone via `adb reverse` or LAN IP, ensure the resolved image host is reachable from the phone.)*
+   *(Note: `ImageStorageService.resolveUrl` rewrites `localhost` to `10.0.2.2` for emulator image URLs. On a physical phone over LAN where Windows Firewall blocks Docker Desktop port `9000`, set `S3_PUBLIC_ENDPOINT=http://<LAN-IP>:8080/api/media` in `backend/.env` to stream public bucket images through the backend's non-prod `/api/media` endpoint, and restart the backend.)*
 
 4. **Check the MinIO bucket & S3 client path-style configuration:**
    - Open the MinIO Web Console at **`http://localhost:9001`** (`minioadmin` / `minioadmin`).

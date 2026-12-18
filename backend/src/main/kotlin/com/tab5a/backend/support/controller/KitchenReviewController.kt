@@ -15,18 +15,18 @@ import java.time.LocalDate
 @RestController
 class KitchenReviewController(private val service:KitchenReviewService){
     @GetMapping("/api/kitchens/{kitchenId}/reviews")
-    fun list(@PathVariable kitchenId:Long,@RequestParam(defaultValue="0") page:Int,@RequestParam(defaultValue="20") size:Int,@CurrentUser user:AuthenticatedUser?)=service.list(kitchenId,user?.takeIf{it.role==Role.CUSTOMER}?.userId,page,size)
+    fun list(@PathVariable kitchenId:Long,@RequestParam(defaultValue="0") page:Int,@RequestParam(defaultValue="20") size:Int,@CurrentUser user:AuthenticatedUser?)=service.list(kitchenId,user?.takeIf{it.role==Role.CUSTOMER||it.role==Role.VENDOR}?.userId,page,size)
 
     @PostMapping("/api/kitchens/{kitchenId}/reviews")
-    @PreAuthorize("hasRole('CUSTOMER')")
+    @PreAuthorize("hasAnyRole('CUSTOMER', 'VENDOR')")
     fun submit(@PathVariable kitchenId:Long,@Valid @RequestBody request:SubmitKitchenReviewRequest,@CurrentUser user:AuthenticatedUser?)=service.submit(kitchenId,requireId(user),request)
 
     @PutMapping("/api/customer/reviews/{id}")
-    @PreAuthorize("hasRole('CUSTOMER')")
+    @PreAuthorize("hasAnyRole('CUSTOMER', 'VENDOR')")
     fun update(@PathVariable id:Long,@Valid @RequestBody request:UpdateKitchenReviewRequest,@CurrentUser user:AuthenticatedUser?)=service.update(requireId(user),id,request)
 
     @DeleteMapping("/api/customer/reviews/{id}")
-    @PreAuthorize("hasRole('CUSTOMER')")
+    @PreAuthorize("hasAnyRole('CUSTOMER', 'VENDOR')")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     fun delete(@PathVariable id:Long,@CurrentUser user:AuthenticatedUser?){service.delete(requireId(user),id)}
 
@@ -34,7 +34,7 @@ class KitchenReviewController(private val service:KitchenReviewService){
 }
 
 @RestController
-@PreAuthorize("hasRole('CUSTOMER')")
+@PreAuthorize("hasAnyRole('CUSTOMER', 'VENDOR')")
 @RequestMapping("/api/customer/kitchens/{kitchenId}/review-eligibility")
 class KitchenReviewEligibilityController(private val service:KitchenReviewService){
     @GetMapping fun get(@PathVariable kitchenId:Long,@CurrentUser user:AuthenticatedUser?)=service.eligibility(kitchenId,user?.userId?:throw ResponseStatusException(HttpStatus.UNAUTHORIZED,"User not authenticated"))

@@ -15,6 +15,7 @@ import androidx.compose.animation.scaleOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -26,18 +27,17 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Info
-import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.ShoppingCart
 import androidx.compose.material3.Badge
@@ -46,13 +46,14 @@ import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -96,18 +97,31 @@ import com.tab5a.mobile.feature.checkout.PaymentMethodScreen
 import com.tab5a.mobile.feature.checkout.PaymentMethodViewModel
 import com.tab5a.mobile.feature.community.CommunityFeedScreen
 import com.tab5a.mobile.feature.community.CommunityFeedViewModel
+import com.tab5a.mobile.feature.community.PostDetailScreen
+import com.tab5a.mobile.feature.community.QuotePostScreen
+import com.tab5a.mobile.feature.community.components.PostShareSheet
+import com.tab5a.mobile.feature.community.components.ShareSheetTarget
+import com.tab5a.mobile.feature.community.components.toShareTarget
 import com.tab5a.mobile.feature.discovery.CustomerHomeViewModel
 import com.tab5a.mobile.ui.components.AnimatedTab5aLogo
+import com.tab5a.mobile.ui.components.Tab5aSearchField
+import com.tab5a.mobile.ui.components.Tab5aTokens
 import com.tab5a.mobile.feature.kitchen.KitchenDetailsViewModel
 import com.tab5a.mobile.feature.kitchen.ui.KitchenDetailsScreen
 import com.tab5a.mobile.feature.onboarding.VendorOnboardingViewModel
+import com.tab5a.mobile.feature.profile.FollowListViewModel
+import com.tab5a.mobile.feature.profile.ProfileRoute
 import com.tab5a.mobile.feature.profile.ProfileViewModel
+import com.tab5a.mobile.feature.kitchen.KitchenReviewsViewModel
+import com.tab5a.mobile.feature.profile.PublicProfileViewModel
+import com.tab5a.mobile.feature.profile.ui.AvatarViewerDialog
+import com.tab5a.mobile.feature.profile.ui.FollowListScreen
 import com.tab5a.mobile.feature.support.CustomerComplaintsViewModel
 import com.tab5a.mobile.feature.support.VendorSupportViewModel
-import com.tab5a.mobile.feature.kitchen.KitchenReviewsViewModel
 import com.tab5a.mobile.feature.support.ui.CustomerComplaintsScreen
 import com.tab5a.mobile.feature.support.ui.VendorSupportScreen
 import com.tab5a.mobile.feature.profile.ui.ProfileFlow
+import com.tab5a.mobile.feature.profile.ui.PublicProfileScreen
 import com.tab5a.mobile.ui.theme.HarissaRed
 import com.tab5a.mobile.ui.theme.RosewaterWash
 import com.tab5a.mobile.ui.theme.Tab5aBackground
@@ -129,12 +143,21 @@ enum class MainShellTab {
 
 /**
  * The tab to start on. [saved] is the tab the user was on before a full-screen form (add dish, new post, ...)
- * replaced this shell; without it a customer starts on Home and a kitchen on Orders. A customer never lands on My Kitchen.
+ * replaced this shell; without it a customer starts on Home and a vendor starts on My Kitchen.
+ * A customer (or a vendor previewing Customer Mode) never lands on My Kitchen.
  */
-internal fun resolveStartTab(isVendor: Boolean, saved: MainShellTab?): MainShellTab = when {
-    saved == null -> if (isVendor) MainShellTab.ORDERS else MainShellTab.HOME
-    saved in setOf(MainShellTab.MY_KITCHEN, MainShellTab.SUPPORT) && !isVendor -> MainShellTab.HOME
-    else -> saved
+internal fun resolveStartTab(
+    isVendor: Boolean,
+    saved: MainShellTab?,
+    isCustomerPreview: Boolean = false
+): MainShellTab {
+    val vendorShell = isVendor && !isCustomerPreview
+    return when {
+        saved == null -> if (vendorShell) MainShellTab.MY_KITCHEN else MainShellTab.HOME
+        saved in setOf(MainShellTab.MY_KITCHEN, MainShellTab.SUPPORT) && !vendorShell -> MainShellTab.HOME
+        saved == MainShellTab.ORDERS && vendorShell -> MainShellTab.MY_KITCHEN
+        else -> saved
+    }
 }
 
 enum class CheckoutStep {
@@ -153,13 +176,32 @@ data class PaymentReturnEvent(
 /** ORD-06 (TAB-329): an order notification was tapped. */
 data class OrderPushOpenEvent(
     val orderId: Long?,
+    val isNewOrderForVendor: Boolean = false,
     val timestamp: Long = System.currentTimeMillis()
+)
+
+/** Deep link `tab5a://community/posts/{postId}` received by MainActivity. */
+data class PostDeepLinkEvent(
+    val postId: Long,
+    val timestamp: Long = System.currentTimeMillis()
+)
+
+private sealed interface CommunityOverlay {
+    data class PostDetail(val postId: Long, val focusComposer: Boolean = false) : CommunityOverlay
+    data class PublicProfile(val userId: Long) : CommunityOverlay
+    data class FollowList(val route: ProfileRoute.FollowList) : CommunityOverlay
+}
+
+private data class AvatarLightboxTarget(
+    val displayName: String,
+    val imageUrl: String?,
+    val userId: Long
 )
 
 /**
  * Unified 4-tab bottom navigation shell shared by CUSTOMER and VENDOR accounts:
- * - Customer: Home, Orders, Community, Profile (plus Cart & Checkout).
- * - Vendor: Home (browse-only), My Kitchen (Menu & Settings), Community, Profile.
+ * - Customer (or Vendor in Customer Mode): Home, Orders, Community, Profile (plus Cart & Checkout).
+ * - Vendor: Home (browse & order from other kitchens), My Kitchen, Community, Profile.
  */
 @Composable
 fun CustomerMainShell(
@@ -181,7 +223,11 @@ fun CustomerMainShell(
     onBecomeVendorClick: () -> Unit,
     onEnterVendorMode: () -> Unit,
     onLogout: () -> Unit,
-    vendorKitchenContent: @Composable (openSettings: Boolean, onOpenSettingsChange: (Boolean) -> Unit) -> Unit = { _, _ -> },
+    vendorKitchenContent: @Composable (
+        openSettings: Boolean,
+        onOpenSettingsChange: (Boolean) -> Unit,
+        onOpenCommunity: () -> Unit
+    ) -> Unit = { _, _, _ -> },
     // ORD-02 (TAB-314): the vendor's live order queue, their first tab
     vendorOrdersContent: @Composable () -> Unit = {},
     // ORD-05 (TAB-324 / TAB-325): the customer's orders and tracking
@@ -190,12 +236,21 @@ fun CustomerMainShell(
     // ORD-06 (TAB-329): a tapped order notification
     orderPushOpenEvent: OrderPushOpenEvent? = null,
     onOrderPushOpenConsumed: () -> Unit = {},
+    postDeepLinkEvent: PostDeepLinkEvent? = null,
+    onPostDeepLinkConsumed: () -> Unit = {},
     // The caller keeps the tab while a full-screen form replaces this shell, so closing it returns to the same tab
     initialTab: MainShellTab? = null,
-    onTabChange: (MainShellTab) -> Unit = {}
+    onTabChange: (MainShellTab) -> Unit = {},
+    // Customer Mode for vendor accounts (switches bottom nav to Customer 4-tab layout to track personal orders)
+    isCustomerPreviewMode: Boolean = false,
+    onEnterCustomerMode: () -> Unit = {},
+    onExitCustomerPreviewMode: () -> Unit = {},
+    ownedKitchenId: Long? = null,
+    onVendorOrderPushOpen: () -> Unit = {}
 ) {
+    val showVendorShell = isVendor && !isCustomerPreviewMode
     var selectedTab by rememberSaveable {
-        mutableStateOf(resolveStartTab(isVendor, initialTab))
+        mutableStateOf(resolveStartTab(isVendor, initialTab, isCustomerPreviewMode))
     }
     LaunchedEffect(selectedTab) { onTabChange(selectedTab) }
     var openVendorSettings by rememberSaveable { mutableStateOf(false) }
@@ -220,15 +275,87 @@ fun CustomerMainShell(
     val lifecycleOwner = LocalLifecycleOwner.current
     val authUiState by authViewModel.uiState.collectAsState()
     val profileUiState by profileViewModel.uiState.collectAsState()
+    val communityUiState by communityFeedViewModel.uiState.collectAsState()
+    val resolvedOwnedKitchenId = ownedKitchenId ?: profileUiState.profile?.ownedKitchen?.id
+    val currentUserId = profileUiState.profile?.id?.takeIf { it > 0L }
 
-    LaunchedEffect(isVendor) {
-        if (!isVendor && selectedTab in setOf(MainShellTab.MY_KITCHEN, MainShellTab.SUPPORT)) {
+    var overlayStack by remember { mutableStateOf<List<CommunityOverlay>>(emptyList()) }
+    var shareSheetTarget by remember { mutableStateOf<ShareSheetTarget?>(null) }
+    var quotePostTarget by remember { mutableStateOf<ShareSheetTarget?>(null) }
+    var avatarLightboxTarget by remember { mutableStateOf<AvatarLightboxTarget?>(null) }
+
+    val openPostOverlay: (Long, Boolean) -> Unit = { postId, focusComposer ->
+        overlayStack = overlayStack + CommunityOverlay.PostDetail(postId, focusComposer)
+    }
+    val openUserProfileOverlay: (Long) -> Unit = { userId ->
+        if (currentUserId != null && userId == currentUserId) {
+            overlayStack = emptyList()
+            openKitchenId = null
+            complaintKitchenId = null
+            selectedTab = MainShellTab.PROFILE
+        } else {
+            overlayStack = overlayStack + CommunityOverlay.PublicProfile(userId)
+        }
+    }
+    val openKitchenFromAnywhere: (Long) -> Unit = { kitchenId ->
+        overlayStack = emptyList()
+        complaintKitchenId = null
+        openKitchenId = kitchenId
+        selectedTab = MainShellTab.HOME
+    }
+
+    LaunchedEffect(postDeepLinkEvent?.timestamp) {
+        val event = postDeepLinkEvent ?: return@LaunchedEffect
+        onPostDeepLinkConsumed()
+        checkoutStep = CheckoutStep.NONE
+        openKitchenId = null
+        complaintKitchenId = null
+        overlayStack = overlayStack + CommunityOverlay.PostDetail(event.postId, focusComposer = false)
+    }
+
+    // Surface bookmark/repost toast & error feedback when triggered outside the Community tab (e.g. Profile/PostDetail)
+    val communityScreenVisible = selectedTab == MainShellTab.COMMUNITY && overlayStack.isEmpty() && quotePostTarget == null
+    LaunchedEffect(communityUiState.toastMessage, communityScreenVisible) {
+        if (!communityScreenVisible) {
+            communityUiState.toastMessage?.let { msg ->
+                Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
+                communityFeedViewModel.clearToast()
+            }
+        }
+    }
+    LaunchedEffect(communityUiState.errorMessage, communityScreenVisible) {
+        if (!communityScreenVisible) {
+            communityUiState.errorMessage?.let { msg ->
+                Toast.makeText(context, msg, Toast.LENGTH_LONG).show()
+                communityFeedViewModel.clearError()
+            }
+        }
+    }
+
+    val navigateToPlacedOrder: (Long?, Boolean) -> Unit = { placedOrderId, resetCart ->
+        checkoutStep = CheckoutStep.NONE
+        checkoutCart = null
+        deliveryDetailsResponse = null
+        if (isVendor && !isCustomerPreviewMode) {
+            onEnterCustomerMode()
+        }
+        selectedTab = MainShellTab.ORDERS
+        openOrderId = placedOrderId
+        openKitchenId = null
+        complaintKitchenId = null
+        if (resetCart) {
+            cartViewModel.reset()
+        }
+        cartViewModel.loadCart()
+    }
+
+    LaunchedEffect(isVendor, isCustomerPreviewMode) {
+        val vendorShell = isVendor && !isCustomerPreviewMode
+        if (!vendorShell && selectedTab in setOf(MainShellTab.MY_KITCHEN, MainShellTab.SUPPORT)) {
             selectedTab = MainShellTab.HOME
         }
-        if (isVendor && checkoutStep != CheckoutStep.NONE) {
-            checkoutStep = CheckoutStep.NONE
-            checkoutCart = null
-            deliveryDetailsResponse = null
+        if (vendorShell && selectedTab == MainShellTab.ORDERS) {
+            selectedTab = MainShellTab.MY_KITCHEN
         }
         val prev = previousIsVendor
         previousIsVendor = isVendor
@@ -237,15 +364,23 @@ fun CustomerMainShell(
         }
     }
 
-    // ORD-06 (TAB-329): a tapped notification opens Orders; a customer lands on that order's tracking.
+    // ORD-06 (TAB-329): a tapped notification opens My Kitchen for incoming vendor NEW_ORDER pushes,
+    // or Orders tracking (entering Customer Mode for vendors) for personal buyer order updates.
     // Only allowed outside checkout, so a half-filled checkout isn't thrown away.
     LaunchedEffect(orderPushOpenEvent?.timestamp) {
         val event = orderPushOpenEvent ?: return@LaunchedEffect
         onOrderPushOpenConsumed()
         if (checkoutStep != CheckoutStep.NONE) return@LaunchedEffect
         openKitchenId = null
-        selectedTab = MainShellTab.ORDERS
-        if (!isVendor && event.orderId != null) openOrderId = event.orderId
+        if (isVendor && event.isNewOrderForVendor) {
+            if (isCustomerPreviewMode) onExitCustomerPreviewMode()
+            selectedTab = MainShellTab.MY_KITCHEN
+            onVendorOrderPushOpen()
+        } else {
+            if (isVendor && !isCustomerPreviewMode) onEnterCustomerMode()
+            selectedTab = MainShellTab.ORDERS
+            if (event.orderId != null) openOrderId = event.orderId
+        }
     }
 
     // Handle direct deep-link return from Paymob (tab5a://payment-return?success=...&orderId=...)
@@ -255,14 +390,7 @@ fun CustomerMainShell(
         isAwaitingBrowserReturn = false
         pendingDigitalOrderId = null
         if (event.success) {
-            checkoutStep = CheckoutStep.NONE
-            checkoutCart = null
-            deliveryDetailsResponse = null
-            selectedTab = MainShellTab.ORDERS
-            openOrderId = event.orderId
-            openKitchenId = null
-            cartViewModel.reset()
-            cartViewModel.loadCart()
+            navigateToPlacedOrder(event.orderId, true)
             Toast.makeText(
                 context,
                 "Payment confirmed! Your order is on its way.",
@@ -278,9 +406,9 @@ fun CustomerMainShell(
     }
 
     // Single check on ON_RESUME in case user manually switched back after paying in browser
-    DisposableEffect(isVendor, pendingDigitalOrderId, isAwaitingBrowserReturn, lifecycleOwner) {
+    DisposableEffect(isVendor, isCustomerPreviewMode, pendingDigitalOrderId, isAwaitingBrowserReturn, lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
-            if (event == Lifecycle.Event.ON_RESUME && !isVendor) {
+            if (event == Lifecycle.Event.ON_RESUME) {
                 cartViewModel.loadCart()
                 val digitalOrderId = pendingDigitalOrderId
                 if (digitalOrderId != null && isAwaitingBrowserReturn) {
@@ -288,14 +416,7 @@ fun CustomerMainShell(
                         if (OrderStatuses.isPlaced(status)) {
                             isAwaitingBrowserReturn = false
                             pendingDigitalOrderId = null
-                            checkoutStep = CheckoutStep.NONE
-                            checkoutCart = null
-                            deliveryDetailsResponse = null
-                            selectedTab = MainShellTab.ORDERS
-                            openOrderId = digitalOrderId
-                            openKitchenId = null
-                            cartViewModel.reset()
-                            cartViewModel.loadCart()
+                            navigateToPlacedOrder(digitalOrderId, true)
                             Toast.makeText(
                                 context,
                                 "Payment confirmed! Your order is on its way.",
@@ -312,7 +433,7 @@ fun CustomerMainShell(
         }
     }
     val cartState by cartViewModel.uiState.collectAsState()
-    val effectiveCartItemCount = if (isVendor) 0 else cartState.cart.itemCount
+    val effectiveCartItemCount = cartState.cart.itemCount
 
     // CART-06: a dish from another kitchen asks before replacing the cart
     cartState.pendingReplacement?.let { pending ->
@@ -370,11 +491,7 @@ fun CustomerMainShell(
                                 isAuthorizing = false
                                 pendingDigitalOrderId = null
                                 if (success) {
-                                    checkoutStep = CheckoutStep.NONE
-                                    checkoutCart = null
-                                    deliveryDetailsResponse = null
-                                    cartViewModel.reset()
-                                    cartViewModel.loadCart()
+                                    navigateToPlacedOrder(digitalOrderId, true)
                                     Toast.makeText(context, "Payment confirmed! Your order is on its way.", Toast.LENGTH_LONG).show()
                                 } else {
                                     Toast.makeText(context, msg, Toast.LENGTH_LONG).show()
@@ -408,33 +525,43 @@ fun CustomerMainShell(
         }
     }
 
-    val navTabs = remember(isVendor) {
-        if (isVendor) {
-            listOf(MainShellTab.ORDERS, MainShellTab.HOME, MainShellTab.MY_KITCHEN, MainShellTab.COMMUNITY, MainShellTab.SUPPORT, MainShellTab.PROFILE)
+    val navTabs = remember(showVendorShell) {
+        if (showVendorShell) {
+            listOf(MainShellTab.HOME, MainShellTab.MY_KITCHEN, MainShellTab.COMMUNITY, MainShellTab.SUPPORT, MainShellTab.PROFILE)
         } else {
             listOf(MainShellTab.HOME, MainShellTab.ORDERS, MainShellTab.COMMUNITY, MainShellTab.PROFILE)
         }
     }
 
     Tab5aTheme {
+        Box(modifier = Modifier.fillMaxSize()) {
         Scaffold(
             containerColor = Tab5aBackground,
             topBar = {
                 val hideTopBar = (checkoutStep == CheckoutStep.NONE && selectedTab == MainShellTab.MY_KITCHEN) ||
-                    (checkoutStep == CheckoutStep.NONE && isVendor && selectedTab == MainShellTab.ORDERS) ||
-                    (checkoutStep == CheckoutStep.NONE && !isVendor && selectedTab == MainShellTab.ORDERS && openOrderId != null) ||
+                    (checkoutStep == CheckoutStep.NONE && selectedTab == MainShellTab.HOME && complaintKitchenId != null) ||
+                    (checkoutStep == CheckoutStep.NONE && showVendorShell && selectedTab == MainShellTab.ORDERS) ||
+                    (checkoutStep == CheckoutStep.NONE && !showVendorShell && selectedTab == MainShellTab.ORDERS && openOrderId != null) ||
                     (checkoutStep == CheckoutStep.NONE && selectedTab == MainShellTab.PROFILE && isProfileSubRouteOpen)
-                if (!hideTopBar) {
-                    CustomerShellTopBar(
+                Column {
+                    if (isVendor && isCustomerPreviewMode) {
+                        CustomerPreviewModeBanner(
+                            onBackToVendor = {
+                                onExitCustomerPreviewMode()
+                                selectedTab = MainShellTab.MY_KITCHEN
+                            }
+                        )
+                    }
+                    if (!hideTopBar) {
+                        CustomerShellTopBar(
                         selectedTab = selectedTab,
-                        isVendor = isVendor,
                         openKitchenId = openKitchenId,
                         checkoutStep = checkoutStep,
                         kitchenDetailsViewModel = kitchenDetailsViewModel,
                         customerHomeViewModel = customerHomeViewModel,
                         profileLocation = profileUiState.profile?.location.orEmpty(),
                         cartItemCount = effectiveCartItemCount,
-                        onOpenCartClick = { if (!isVendor) checkoutStep = CheckoutStep.CART },
+                        onOpenCartClick = { checkoutStep = CheckoutStep.CART },
                         onLocationClick = {
                             Toast.makeText(context, "Delivery location picker is coming soon.", Toast.LENGTH_SHORT).show()
                         },
@@ -446,15 +573,20 @@ fun CustomerMainShell(
                                 checkoutStep = CheckoutStep.NONE
                                 checkoutCart = null
                                 deliveryDetailsResponse = null
+                            } else if (complaintKitchenId != null) {
+                                complaintKitchenId = null
                             } else {
                                 openKitchenId = null
                             }
                         }
-                    )
+                        )
+                    }
                 }
             },
             bottomBar = {
-                NavigationBar(containerColor = Tab5aSurface, tonalElevation = 2.dp) {
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    HorizontalDivider(color = Tab5aBorder, thickness = 1.dp)
+                    NavigationBar(containerColor = Tab5aSurface, tonalElevation = 0.dp) {
                     val itemColors = NavigationBarItemDefaults.colors(
                         selectedIconColor = HarissaRed,
                         selectedTextColor = HarissaRed,
@@ -471,6 +603,9 @@ fun CustomerMainShell(
                                     checkoutStep = CheckoutStep.NONE
                                     checkoutCart = null
                                     deliveryDetailsResponse = null
+                                }
+                                if (tab != MainShellTab.HOME || selectedTab == MainShellTab.HOME) {
+                                    complaintKitchenId = null
                                 }
                                 if (tab == MainShellTab.HOME && selectedTab == MainShellTab.HOME) {
                                     openKitchenId = null
@@ -523,12 +658,13 @@ fun CustomerMainShell(
                                     },
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
-                                    fontSize = 11.5.sp,
+                                    fontSize = if (navTabs.size > 4) 10.5.sp else 11.5.sp,
                                     fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium
                                 )
                             },
                             colors = itemColors
                         )
+                    }
                     }
                 }
             }
@@ -615,14 +751,7 @@ fun CustomerMainShell(
                                                 if (OrderStatuses.isPlaced(status)) {
                                                     isAwaitingBrowserReturn = false
                                                     pendingDigitalOrderId = null
-                                                    checkoutStep = CheckoutStep.NONE
-                                                    checkoutCart = null
-                                                    deliveryDetailsResponse = null
-                                                    selectedTab = MainShellTab.ORDERS
-                                                    openOrderId = awaitingOrderId
-                                                    openKitchenId = null
-                                                    cartViewModel.reset()
-                                                    cartViewModel.loadCart()
+                                                    navigateToPlacedOrder(awaitingOrderId, true)
                                                     Toast.makeText(
                                                         context,
                                                         "Payment confirmed! Your order is on its way.",
@@ -673,13 +802,7 @@ fun CustomerMainShell(
                                                 isAwaitingBrowserReturn = false
                                             }
                                         } else {
-                                            checkoutStep = CheckoutStep.NONE
-                                            checkoutCart = null
-                                            deliveryDetailsResponse = null
-                                            selectedTab = MainShellTab.ORDERS
-                                            openOrderId = paymentResponse.orderId
-                                            openKitchenId = null
-                                            cartViewModel.loadCart()
+                                            navigateToPlacedOrder(paymentResponse.orderId, false)
                                             Toast.makeText(
                                                 context,
                                                 "Order confirmed! Pay cash on delivery.",
@@ -713,28 +836,32 @@ fun CustomerMainShell(
                                     },
                                     label = "KitchenNavigationTransition"
                                 ) { kitchenId ->
-                                    if (complaintKitchenId != null) {
+                                    val activeComplaintKitchenId = complaintKitchenId
+                                    if (activeComplaintKitchenId != null) {
+                                        val complaintKitchenName = kitchenDetailsViewModel.uiState.collectAsState().value
+                                            .takeIf { it.kitchenId == activeComplaintKitchenId }?.details?.name
+                                            ?.takeIf { it.isNotBlank() } ?: "Kitchen"
                                         BackHandler { complaintKitchenId = null }
                                         CustomerComplaintsScreen(
-                                            kitchenId = complaintKitchenId!!,
-                                            kitchenName = "Kitchen",
+                                            kitchenId = activeComplaintKitchenId,
+                                            kitchenName = complaintKitchenName,
                                             viewModel = customerComplaintsViewModel,
                                             onBack = { complaintKitchenId = null }
                                         )
                                     } else if (kitchenId != null) {
+                                        val isOwnKitchen = resolvedOwnedKitchenId != null && kitchenId == resolvedOwnedKitchenId
                                         BackHandler { openKitchenId = null }
                                         KitchenDetailsScreen(
                                             kitchenId = kitchenId,
                                             viewModel = kitchenDetailsViewModel,
                                             onBack = { openKitchenId = null },
                                             onAddToCart = { selection, onAdded ->
-                                                if (isVendor) {
+                                                if (isOwnKitchen) {
                                                     Toast.makeText(
                                                         context,
-                                                        "Ordering from a vendor account isn't available yet.",
+                                                        "You can't order from your own kitchen",
                                                         Toast.LENGTH_SHORT
                                                     ).show()
-                                                    onAdded()
                                                 } else {
                                                     cartViewModel.addItem(
                                                         menuItemId = selection.menuItemId,
@@ -747,10 +874,22 @@ fun CustomerMainShell(
                                                     )
                                                 }
                                             },
-                                            isAddingToCart = !isVendor && cartState.isMutating,
-                                            onComplaintClick = { complaintKitchenId = kitchenId },
+                                            isAddingToCart = !isOwnKitchen && cartState.isMutating,
+                                            onComplaintClick = { if (!isOwnKitchen) complaintKitchenId = kitchenId },
                                             reviewsViewModel = kitchenReviewsViewModel,
-                                            showTopBar = false
+                                            showTopBar = false,
+                                            isOwnKitchen = isOwnKitchen,
+                                            onManageKitchen = {
+                                                openKitchenId = null
+                                                complaintKitchenId = null
+                                                if (isCustomerPreviewMode) onExitCustomerPreviewMode()
+                                                selectedTab = MainShellTab.MY_KITCHEN
+                                            },
+                                            onFollowStatusChanged = { ownerId, status ->
+                                                communityFeedViewModel.syncFollowStatus(ownerId, status)
+                                                profileViewModel.refreshProfileSilently()
+                                                customerHomeViewModel.loadPopularKitchens(isRefresh = true)
+                                            }
                                         )
                                     } else {
                                         CustomerHomeScreen(
@@ -764,7 +903,7 @@ fun CustomerMainShell(
                             MainShellTab.ORDERS -> {
                                 val trackedOrderId = openOrderId
                                 when {
-                                    isVendor -> vendorOrdersContent()
+                                    showVendorShell -> vendorOrdersContent()
                                     customerOrdersViewModel == null || orderTrackingViewModel == null -> OrdersPlaceholderScreen()
                                     trackedOrderId != null -> {
                                         val closeTracking = {
@@ -787,13 +926,29 @@ fun CustomerMainShell(
                             }
 
                             MainShellTab.MY_KITCHEN -> {
-                                vendorKitchenContent(openVendorSettings) { openVendorSettings = it }
+                                vendorKitchenContent(
+                                    openVendorSettings,
+                                    { openVendorSettings = it },
+                                    { selectedTab = MainShellTab.COMMUNITY }
+                                )
                             }
 
                             MainShellTab.COMMUNITY -> {
                                 CommunityFeedScreen(
                                     viewModel = communityFeedViewModel,
-                                    onNewPostClick = onOpenCreatePost
+                                    onNewPostClick = onOpenCreatePost,
+                                    currentUserId = currentUserId,
+                                    onOpenKitchen = openKitchenFromAnywhere,
+                                    onOpenPost = openPostOverlay,
+                                    onOpenUserProfile = openUserProfileOverlay,
+                                    onOpenAvatar = { name, url, uid ->
+                                        avatarLightboxTarget = AvatarLightboxTarget(name, url, uid)
+                                    },
+                                    onOpenShareSheet = { target -> shareSheetTarget = target },
+                                    onFollowStatusChanged = { authorId, status ->
+                                        kitchenDetailsViewModel.syncFollowStatus(authorId, status)
+                                        profileViewModel.refreshProfileSilently()
+                                    }
                                 )
                             }
 
@@ -818,12 +973,14 @@ fun CustomerMainShell(
                                     onEnterVendorMode = onEnterVendorMode,
                                     onOpenOwnKitchen = {
                                         if (isVendor) {
+                                            if (isCustomerPreviewMode) onExitCustomerPreviewMode()
                                             openVendorSettings = false
                                             selectedTab = MainShellTab.MY_KITCHEN
                                         }
                                     },
                                     onOpenKitchenSettings = {
                                         if (isVendor) {
+                                            if (isCustomerPreviewMode) onExitCustomerPreviewMode()
                                             openVendorSettings = true
                                             selectedTab = MainShellTab.MY_KITCHEN
                                         }
@@ -837,7 +994,22 @@ fun CustomerMainShell(
                                         authViewModel.logout()
                                         onLogout()
                                     },
-                                    onSubRouteChanged = { isProfileSubRouteOpen = it }
+                                    onSubRouteChanged = { isProfileSubRouteOpen = it },
+                                    onNewPostClick = onOpenCreatePost,
+                                    onOpenPost = openPostOverlay,
+                                    onLikePost = { post ->
+                                        communityFeedViewModel.toggleLikeForPost(post.id, post.isLiked, post.likesCount)
+                                    },
+                                    onBookmarkPost = { post ->
+                                        communityFeedViewModel.toggleBookmarkForPost(post.id, post.isBookmarked)
+                                    },
+                                    onSharePost = { post -> shareSheetTarget = post.toShareTarget() },
+                                    onOpenPersonalOrders = {
+                                        showProfileSettingsSheet = false
+                                        if (isVendor && !isCustomerPreviewMode) onEnterCustomerMode()
+                                        openOrderId = null
+                                        selectedTab = MainShellTab.ORDERS
+                                    }
                                 )
                             }
                         }
@@ -846,13 +1018,194 @@ fun CustomerMainShell(
                 }
             }
         }
+
+        // Fullscreen overlay back-stack (keeps tab & feed scroll position intact underneath)
+        val topOverlay = overlayStack.lastOrNull()
+        val currentAuthorName = profileUiState.profile?.name?.takeIf { it.isNotBlank() }
+            ?: authUiState.userName.ifBlank { authUiState.userEmail.substringBefore("@").ifBlank { "Tab5a User" } }
+        val currentAuthorAvatar = profileUiState.profile?.profileImageUrl
+
+        if (quotePostTarget != null) {
+            Surface(modifier = Modifier.fillMaxSize(), color = Tab5aBackground) {
+                QuotePostScreen(
+                    target = quotePostTarget!!,
+                    authorName = currentAuthorName,
+                    authorAvatarUrl = currentAuthorAvatar,
+                    onClose = { quotePostTarget = null },
+                    onQuoted = { quotePostTarget = null }
+                )
+            }
+        } else if (topOverlay != null) {
+            Surface(modifier = Modifier.fillMaxSize(), color = Tab5aBackground) {
+            when (topOverlay) {
+                is CommunityOverlay.PostDetail -> {
+                    PostDetailScreen(
+                        postId = topOverlay.postId,
+                        focusComposerOnOpen = topOverlay.focusComposer,
+                        currentUserId = currentUserId,
+                        currentUserName = currentAuthorName,
+                        currentUserAvatarUrl = currentAuthorAvatar,
+                        onBack = { overlayStack = overlayStack.dropLast(1) },
+                        onAuthorClick = openUserProfileOverlay,
+                        onAvatarClick = { name, url, uid ->
+                            avatarLightboxTarget = AvatarLightboxTarget(name, url, uid)
+                        },
+                        onKitchenClick = openKitchenFromAnywhere,
+                        onOpenPost = { quotedId -> openPostOverlay(quotedId, false) },
+                        onOpenShareSheet = { target -> shareSheetTarget = target }
+                    )
+                }
+                is CommunityOverlay.PublicProfile -> {
+                    val publicVm = remember(topOverlay) { PublicProfileViewModel() }
+                    PublicProfileScreen(
+                        userId = topOverlay.userId,
+                        viewModel = publicVm,
+                        onIsMeDetected = {
+                            overlayStack = emptyList()
+                            selectedTab = MainShellTab.PROFILE
+                        },
+                        onOpenFollowList = { targetProfile, tab ->
+                            overlayStack = overlayStack + CommunityOverlay.FollowList(
+                                ProfileRoute.FollowList(
+                                    userId = targetProfile.id,
+                                    initialTab = tab,
+                                    displayName = targetProfile.name,
+                                    handle = targetProfile.handle,
+                                    isOwnProfile = targetProfile.isMe,
+                                    isPrivate = targetProfile.isPrivate,
+                                    followersCount = targetProfile.followersCount,
+                                    followingCount = targetProfile.followingCount
+                                )
+                            )
+                        },
+                        onOpenKitchenDetails = openKitchenFromAnywhere,
+                        onNavigateBack = { mutated ->
+                            overlayStack = overlayStack.dropLast(1)
+                            if (mutated) {
+                                profileViewModel.refreshProfileSilently()
+                                val updatedStatus = publicVm.uiState.value.profile?.followStatusByMe
+                                communityFeedViewModel.syncFollowStatus(topOverlay.userId, updatedStatus)
+                                kitchenDetailsViewModel.syncFollowStatus(topOverlay.userId, updatedStatus)
+                            }
+                        },
+                        onOpenPost = openPostOverlay,
+                        onOpenUserProfile = openUserProfileOverlay,
+                        onLikePost = { post ->
+                            communityFeedViewModel.toggleLikeForPost(post.id, post.isLiked, post.likesCount)
+                        },
+                        onBookmarkPost = { post ->
+                            communityFeedViewModel.toggleBookmarkForPost(post.id, post.isBookmarked)
+                        },
+                        onSharePost = { post -> shareSheetTarget = post.toShareTarget() }
+                    )
+                }
+                is CommunityOverlay.FollowList -> {
+                    val followVm = remember(topOverlay) { FollowListViewModel() }
+                    DisposableEffect(followVm) {
+                        onDispose { followVm.cancelJobs() }
+                    }
+                    FollowListScreen(
+                        route = topOverlay.route,
+                        viewModel = followVm,
+                        onOpenUserProfile = openUserProfileOverlay,
+                        onNavigateBack = { mutated ->
+                            overlayStack = overlayStack.dropLast(1)
+                            if (mutated) profileViewModel.refreshProfileSilently()
+                        }
+                    )
+                }
+            }
+            }
+        }
+
+        shareSheetTarget?.let { target ->
+            PostShareSheet(
+                target = target,
+                isRepostPending = target.postId in communityUiState.pendingRepostPostIds,
+                onDismiss = { shareSheetTarget = null },
+                onToggleRepost = {
+                    communityFeedViewModel.toggleRepost(
+                        postId = target.postId,
+                        currentlyReposted = target.isRepostedByMe,
+                        currentRepostsCount = target.repostsCount,
+                        currentQuotesCount = target.quotesCount
+                    )
+                },
+                onQuoteClick = { quotePostTarget = target }
+            )
+        }
+
+        avatarLightboxTarget?.let { target ->
+            val isSelf = currentUserId != null && target.userId == currentUserId
+            AvatarViewerDialog(
+                displayName = target.displayName.ifBlank { "Tab5a member" },
+                imageUrl = target.imageUrl,
+                pendingAvatar = null,
+                isOwnProfile = false,
+                isUploading = false,
+                onDismiss = { avatarLightboxTarget = null },
+                onViewProfile = if (!isSelf && target.userId > 0L) {
+                    { openUserProfileOverlay(target.userId) }
+                } else null
+            )
+        }
+        }
+    }
+}
+
+@Composable
+private fun CustomerPreviewModeBanner(onBackToVendor: () -> Unit) {
+    Surface(
+        color = RosewaterWash,
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Column(modifier = Modifier.fillMaxWidth()) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = Tab5aTokens.ScreenHorizontalPadding, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Icon(
+                    painter = painterResource(id = R.drawable.ic_visibility),
+                    contentDescription = null,
+                    tint = HarissaRed,
+                    modifier = Modifier.size(16.dp)
+                )
+                Text(
+                    text = "Customer Mode · Personal orders",
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = Tab5aTextPrimary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f)
+                )
+                Surface(
+                    color = HarissaRed,
+                    shape = CircleShape,
+                    modifier = Modifier
+                        .clip(CircleShape)
+                        .clickable(onClick = onBackToVendor)
+                ) {
+                    Text(
+                        text = "Back to Vendor",
+                        fontSize = 11.5.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = Tab5aSurface,
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                    )
+                }
+            }
+            HorizontalDivider(color = HarissaRed.copy(alpha = 0.16f), thickness = 1.dp)
+        }
     }
 }
 
 @Composable
 private fun CustomerShellTopBar(
     selectedTab: MainShellTab,
-    isVendor: Boolean,
     openKitchenId: Long?,
     checkoutStep: CheckoutStep,
     kitchenDetailsViewModel: KitchenDetailsViewModel,
@@ -869,7 +1222,15 @@ private fun CustomerShellTopBar(
     val kitchenName = (kitchenState as? com.tab5a.mobile.feature.kitchen.KitchenDetailsUiState)?.takeIf { it.kitchenId == openKitchenId }?.details?.name.orEmpty() ?: ""
     val homeUiState by customerHomeViewModel.uiState.collectAsState()
 
-    Surface(color = Tab5aSurface, shadowElevation = 1.dp) {
+    val rendersContent = checkoutStep != CheckoutStep.NONE ||
+        openKitchenId != null ||
+        selectedTab == MainShellTab.HOME ||
+        selectedTab == MainShellTab.ORDERS ||
+        selectedTab == MainShellTab.SUPPORT ||
+        selectedTab == MainShellTab.PROFILE
+
+    Surface(color = Tab5aSurface, shadowElevation = if (rendersContent) Tab5aTokens.TopBarElevation else 0.dp) {
+        Column(modifier = Modifier.fillMaxWidth()) {
         when {
             // Cart screen
             checkoutStep == CheckoutStep.CART -> {
@@ -988,16 +1349,14 @@ private fun CustomerShellTopBar(
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f)
                     )
-                    if (!isVendor) {
-                        ShellCartIconButton(
-                            cartItemCount = cartItemCount,
-                            onClick = onOpenCartClick
-                        )
-                    }
+                    ShellCartIconButton(
+                        cartItemCount = cartItemCount,
+                        onClick = onOpenCartClick
+                    )
                 }
             }
 
-            // Home tab - show Tab5a title, search bar, and cart icon (customers only)
+            // Home tab - show Tab5a title, search bar, and cart icon
             selectedTab == MainShellTab.HOME -> {
                 Column(
                     modifier = Modifier
@@ -1021,57 +1380,20 @@ private fun CustomerShellTopBar(
                             )
                             Text(
                                 text = "Tab5a",
-                                fontSize = 22.sp,
-                                fontWeight = FontWeight.Bold,
+                                style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
                                 color = HarissaRed
                             )
                         }
-                        if (!isVendor) {
-                            ShellCartIconButton(
-                                cartItemCount = cartItemCount,
-                                onClick = onOpenCartClick
-                            )
-                        }
+                        ShellCartIconButton(
+                            cartItemCount = cartItemCount,
+                            onClick = onOpenCartClick
+                        )
                     }
 
-                    // Search bar
-                    OutlinedTextField(
+                    Tab5aSearchField(
                         value = homeUiState.searchQuery,
                         onValueChange = customerHomeViewModel::onSearchQueryChange,
-                        placeholder = {
-                            Text(
-                                text = "Search kitchens or dishes...",
-                                fontSize = 14.sp,
-                                color = Tab5aTextSecondary
-                            )
-                        },
-                        leadingIcon = {
-                            Icon(
-                                imageVector = Icons.Default.Search,
-                                contentDescription = "Search",
-                                tint = Tab5aTextSecondary
-                            )
-                        },
-                        trailingIcon = {
-                            if (homeUiState.searchQuery.isNotEmpty()) {
-                                IconButton(onClick = { customerHomeViewModel.onSearchQueryChange("") }) {
-                                    Icon(
-                                        imageVector = Icons.Default.Clear,
-                                        contentDescription = "Clear search",
-                                        tint = Tab5aTextSecondary
-                                    )
-                                }
-                            }
-                        },
-                        singleLine = true,
-                        shape = RoundedCornerShape(16.dp),
-                        colors = OutlinedTextFieldDefaults.colors(
-                            focusedContainerColor = Tab5aSurface,
-                            unfocusedContainerColor = Tab5aFieldBackground,
-                            focusedBorderColor = HarissaRed,
-                            unfocusedBorderColor = Tab5aBorder
-                        ),
-                        modifier = Modifier.fillMaxWidth()
+                        placeholder = "Search kitchens or dishes..."
                     )
                 }
             }
@@ -1087,59 +1409,55 @@ private fun CustomerShellTopBar(
                 ) {
                     Text(
                         text = "Orders",
-                        fontSize = 20.sp,
-                        fontWeight = FontWeight.Bold,
+                        style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
                         color = Tab5aTextPrimary
                     )
-                    if (!isVendor) {
-                        ShellCartIconButton(
-                            cartItemCount = cartItemCount,
-                            onClick = onOpenCartClick
-                        )
-                    }
+                    ShellCartIconButton(
+                        cartItemCount = cartItemCount,
+                        onClick = onOpenCartClick
+                    )
                 }
             }
 
             // Community tab (CommunityFeedScreen renders its own Stitch top header)
             selectedTab == MainShellTab.COMMUNITY -> Unit
 
-            // Profile tab — Settings gear lives in ProfileScreen's header row beside Share
             selectedTab == MainShellTab.SUPPORT -> {
                 Row(
-                    modifier = Modifier.fillMaxWidth().height(60.dp).padding(horizontal = 16.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = Tab5aTokens.ScreenHorizontalPadding, vertical = 12.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
                         text = "Platform Support",
-                        fontSize = 20.sp,
-                        fontWeight = FontWeight.Bold,
+                        style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
                         color = Tab5aTextPrimary
                     )
                 }
             }
 
+            // Profile tab — aligned with Home & Community top bar; Settings gear lives in ProfileScreen's header row beside Share
             selectedTab == MainShellTab.PROFILE -> {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(60.dp)
-                        .padding(horizontal = 12.dp),
+                        .padding(horizontal = Tab5aTokens.ScreenHorizontalPadding, vertical = 12.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         AnimatedTab5aLogo(
-                            size = 30.dp,
+                            size = 34.dp,
                             isAnimating = false,
                             showCardFrame = false
                         )
                         Text(
-                            text = "tab5a",
-                            fontSize = 18.sp,
-                            fontWeight = FontWeight.Bold,
+                            text = "Tab5a",
+                            style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
                             color = HarissaRed
                         )
                     }
@@ -1189,20 +1507,28 @@ private fun CustomerShellTopBar(
                         )
                     }
 
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        IconButton(onClick = onNotificationsClick) {
-                            Icon(
-                                imageVector = Icons.Default.Notifications,
-                                contentDescription = "Notifications",
-                                tint = Tab5aTextPrimary,
-                                modifier = Modifier.size(22.dp)
-                            )
-                        }
+                    IconButton(
+                        onClick = onNotificationsClick,
+                        modifier = Modifier
+                            .size(44.dp)
+                            .clip(CircleShape)
+                            .background(Tab5aFieldBackground)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Notifications,
+                            contentDescription = "Notifications",
+                            tint = Tab5aTextPrimary,
+                            modifier = Modifier.size(20.dp)
+                        )
                     }
                 }
             }
 
             else -> Unit
+        }
+        if (rendersContent) {
+            HorizontalDivider(color = Tab5aBorder, thickness = 1.dp)
+        }
         }
     }
 }

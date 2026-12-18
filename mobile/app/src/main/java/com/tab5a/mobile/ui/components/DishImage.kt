@@ -6,6 +6,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import coil.compose.AsyncImage
 import com.tab5a.mobile.R
+import com.tab5a.mobile.core.network.MediaUrlResolver
 
 @Composable
 fun DishImage(
@@ -15,7 +16,7 @@ fun DishImage(
     contentScale: ContentScale = ContentScale.Crop
 ) {
     val placeholderPainter = painterResource(id = R.drawable.ic_dish_placeholder)
-    val sanitizedUrl = imageUrl?.takeIf { it.isNotBlank() }
+    val sanitizedUrl = MediaUrlResolver.resolve(imageUrl?.takeIf { it.isNotBlank() })
 
     AsyncImage(
         model = sanitizedUrl,

@@ -6,6 +6,7 @@ import com.tab5a.backend.discovery.dto.MenuSectionResponse
 import com.tab5a.backend.discovery.dto.OptionGroupResponse
 import com.tab5a.backend.discovery.dto.OptionResponse
 import com.tab5a.backend.discovery.repository.KitchenRepository
+import com.tab5a.backend.image.service.ImageStorageService
 import com.tab5a.backend.menu.model.MenuItem
 import com.tab5a.backend.menu.repository.MenuItemOptionGroupRepository
 import com.tab5a.backend.menu.repository.MenuItemOptionRepository
@@ -33,7 +34,8 @@ class KitchenMenuService(
     private val optionRepository: MenuItemOptionRepository,
     private val dailyBatchService: DailyBatchService,
     // offers are checked against UTC "now"; tests pass a fixed clock
-    private val clock: Clock = Clock.systemUTC()
+    private val clock: Clock = Clock.systemUTC(),
+    private val imageStorageService: ImageStorageService? = null
 ) {
 
     @Transactional
@@ -122,8 +124,9 @@ class KitchenMenuService(
             id = item.id,
             name = item.name,
             description = item.description,
-            // menu images (TAB-16) store a key; it doubles as the URL until S3 lands
-            imageUrl = item.imageKey?.takeIf { it.isNotBlank() },
+            imageUrl = item.imageKey?.takeIf { it.isNotBlank() }?.let { key ->
+                imageStorageService?.resolveUrl(key) ?: key
+            },
             price = item.price,
             offerPrice = offer?.price,
             offerEndsAt = offer?.endsAt,

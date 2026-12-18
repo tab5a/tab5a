@@ -7,7 +7,9 @@ import com.tab5a.mobile.core.network.UpdateKitchenAvailabilityRequestDto
 import com.tab5a.mobile.core.network.VendorAvailabilityApi
 import com.tab5a.mobile.core.network.VendorKitchenAvailabilityDto
 import com.tab5a.mobile.core.network.VendorOrderDto
+import com.tab5a.mobile.core.network.VendorOrderSummaryDto
 import com.tab5a.mobile.core.network.VendorOrdersApi
+import com.tab5a.mobile.core.network.VendorPastOrdersPageDto
 
 
 open class VendorOrdersRepository(
@@ -15,6 +17,15 @@ open class VendorOrdersRepository(
     private val availabilityApi: VendorAvailabilityApi
 ) {
     open suspend fun getActiveOrders(): List<VendorOrderDto> = ordersApi.getActiveOrders()
+
+    open suspend fun getOrderSummary(): VendorOrderSummaryDto = ordersApi.getOrderSummary()
+
+    open suspend fun getPastOrders(
+        page: Int = 0,
+        size: Int = 20,
+        search: String? = null,
+        filter: String = "ALL"
+    ): VendorPastOrdersPageDto = ordersApi.getPastOrders(page, size, search?.takeIf { it.isNotBlank() }, filter)
 
     open suspend fun getAvailability(): VendorKitchenAvailabilityDto = availabilityApi.getAvailability()
 

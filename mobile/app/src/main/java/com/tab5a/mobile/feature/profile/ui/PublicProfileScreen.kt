@@ -57,6 +57,7 @@ import com.tab5a.mobile.feature.profile.ProfileFormatters
 import com.tab5a.mobile.feature.profile.PublicProfileViewModel
 import com.tab5a.mobile.ui.theme.PomegranateRuby
 import com.tab5a.mobile.ui.theme.RosewaterWash
+import com.tab5a.mobile.core.network.CommunityPostDto
 import com.tab5a.mobile.ui.theme.Tab5aBackground
 import com.tab5a.mobile.ui.theme.Tab5aBorder
 import com.tab5a.mobile.ui.theme.Tab5aFieldBackground
@@ -72,7 +73,12 @@ fun PublicProfileScreen(
     onIsMeDetected: () -> Unit,
     onOpenFollowList: (PublicProfileDto, FollowListTab) -> Unit,
     onOpenKitchenDetails: (Long) -> Unit,
-    onNavigateBack: (hasMutated: Boolean) -> Unit
+    onNavigateBack: (hasMutated: Boolean) -> Unit,
+    onOpenPost: (postId: Long, focusComposer: Boolean) -> Unit = { _, _ -> },
+    onOpenUserProfile: (Long) -> Unit = {},
+    onLikePost: (CommunityPostDto) -> Unit = {},
+    onBookmarkPost: (CommunityPostDto) -> Unit = {},
+    onSharePost: (CommunityPostDto) -> Unit = {}
 ) {
     val context = LocalContext.current
     val uiState by viewModel.uiState.collectAsState()
@@ -324,7 +330,7 @@ fun PublicProfileScreen(
                                 else -> {
                                     itemsIndexed(
                                         items = uiState.posts,
-                                        key = { _, post -> "pub_${post.id}" }
+                                        key = { _, post -> "pub_${post.stableKey}" }
                                     ) { index, post ->
                                         if (index >= uiState.posts.lastIndex - 1 &&
                                             uiState.postsHasNext &&
@@ -338,9 +344,18 @@ fun PublicProfileScreen(
                                         ProfilePostCard(
                                             post = post,
                                             showAuthorHeader = false,
-                                            onLikeClick = { showComingSoon("Likes") },
-                                            onCommentClick = { showComingSoon("Comments") },
-                                            onBookmarkClick = { showComingSoon("Bookmarks") },
+                                            onLikeClick = { onLikePost(post) },
+                                            onCommentClick = { onOpenPost(post.id, true) },
+                                            onBookmarkClick = { onBookmarkPost(post) },
+                                            onShareClick = { onSharePost(post) },
+                                            onPostClick = { onOpenPost(post.id, false) },
+                                            onAuthorClick = { authorId ->
+                                                if (authorId != userId) onOpenUserProfile(authorId)
+                                            },
+                                            onQuotedPostClick = { quotedId -> onOpenPost(quotedId, false) },
+                                            onRepostedByClick = { reposterId ->
+                                                if (reposterId != userId) onOpenUserProfile(reposterId)
+                                            },
                                             onKitchenClick = onOpenKitchenDetails
                                         )
                                     }

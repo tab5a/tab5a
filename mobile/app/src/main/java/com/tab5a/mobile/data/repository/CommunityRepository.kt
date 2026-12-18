@@ -4,6 +4,8 @@ import com.tab5a.mobile.core.network.ApiClient
 import com.tab5a.mobile.core.network.BookmarkToggleResponse
 import com.tab5a.mobile.core.network.CommentResponse
 import com.tab5a.mobile.core.network.CommunityApi
+import com.tab5a.mobile.core.network.CommunityKitchensPageResponse
+import com.tab5a.mobile.core.network.CommunityUsersPageResponse
 import com.tab5a.mobile.core.network.CreateCommentRequest
 import com.tab5a.mobile.core.network.CreatePostRequest
 import com.tab5a.mobile.core.network.FollowActionResponse
@@ -12,30 +14,59 @@ import com.tab5a.mobile.core.network.LikeToggleResponse
 import com.tab5a.mobile.core.network.PagedCommentsResponse
 import com.tab5a.mobile.core.network.PagedFeedResponse
 import com.tab5a.mobile.core.network.PostResponse
+import com.tab5a.mobile.core.network.RepostStatusResponse
 import com.tab5a.mobile.core.network.UpdatePostRequest
 import com.tab5a.mobile.core.network.UploadedPostImageResponse
+import kotlinx.coroutines.CancellationException
 import okhttp3.MultipartBody
 import retrofit2.Response
 
-class CommunityRepository(
+class ApiHttpException(val code: Int, message: String) : Exception(message)
+
+open class CommunityRepository(
     private val api: CommunityApi = ApiClient.communityApi
 ) {
 
-    suspend fun getForYouFeed(
+    open suspend fun getForYouFeed(
         category: String? = null,
         sort: String = "LATEST",
+        audience: String = "ALL",
+        query: String? = null,
         page: Int = 0,
         size: Int = 10
     ): Result<PagedFeedResponse> = safeApiCall {
-        api.getForYouFeed(category = category, sort = sort, page = page, size = size)
+        api.getForYouFeed(
+            category = category,
+            sort = sort,
+            audience = audience,
+            query = query?.trim()?.takeIf { it.isNotEmpty() },
+            page = page,
+            size = size
+        )
     }
 
-    suspend fun getFollowingFeed(
+    open suspend fun getFollowingFeed(
         category: String? = null,
         page: Int = 0,
         size: Int = 10
     ): Result<PagedFeedResponse> = safeApiCall {
         api.getFollowingFeed(category = category, page = page, size = size)
+    }
+
+    open suspend fun searchUsers(
+        query: String,
+        page: Int = 0,
+        size: Int = 15
+    ): Result<CommunityUsersPageResponse> = safeApiCall {
+        api.searchUsers(query = query.trim(), page = page, size = size)
+    }
+
+    open suspend fun searchKitchens(
+        query: String,
+        page: Int = 0,
+        size: Int = 15
+    ): Result<CommunityKitchensPageResponse> = safeApiCall {
+        api.searchKitchens(query = query.trim(), page = page, size = size)
     }
 
 
@@ -45,11 +76,11 @@ class CommunityRepository(
         api.uploadPostImages(files)
     }
 
-    suspend fun createPost(request: CreatePostRequest): Result<PostResponse> = safeApiCall {
+    open suspend fun createPost(request: CreatePostRequest): Result<PostResponse> = safeApiCall {
         api.createPost(request)
     }
 
-    suspend fun getPostById(postId: Long): Result<PostResponse> = safeApiCall {
+    open suspend fun getPostById(postId: Long): Result<PostResponse> = safeApiCall {
         api.getPostById(postId)
     }
 
@@ -61,12 +92,28 @@ class CommunityRepository(
         api.deletePost(postId)
     }
 
-    suspend fun toggleLike(postId: Long): Result<LikeToggleResponse> = safeApiCall {
-        api.toggleLike(postId)
+    open suspend fun likePost(postId: Long): Result<LikeToggleResponse> = safeApiCall {
+        api.likePost(postId)
     }
 
-    suspend fun toggleBookmark(postId: Long): Result<BookmarkToggleResponse> = safeApiCall {
-        api.toggleBookmark(postId)
+    open suspend fun unlikePost(postId: Long): Result<LikeToggleResponse> = safeApiCall {
+        api.unlikePost(postId)
+    }
+
+    open suspend fun bookmarkPost(postId: Long): Result<BookmarkToggleResponse> = safeApiCall {
+        api.bookmarkPost(postId)
+    }
+
+    open suspend fun unbookmarkPost(postId: Long): Result<BookmarkToggleResponse> = safeApiCall {
+        api.unbookmarkPost(postId)
+    }
+
+    open suspend fun repostPost(postId: Long): Result<RepostStatusResponse> = safeApiCall {
+        api.repostPost(postId)
+    }
+
+    open suspend fun unrepostPost(postId: Long): Result<RepostStatusResponse> = safeApiCall {
+        api.unrepostPost(postId)
     }
 
     suspend fun getBookmarkedPosts(
@@ -76,7 +123,7 @@ class CommunityRepository(
         api.getBookmarkedPosts(page = page, size = size)
     }
 
-    suspend fun getPostComments(
+    open suspend fun getPostComments(
         postId: Long,
         page: Int = 0,
         size: Int = 20
@@ -84,19 +131,23 @@ class CommunityRepository(
         api.getPostComments(postId = postId, page = page, size = size)
     }
 
-    suspend fun addComment(postId: Long, content: String): Result<CommentResponse> = safeApiCall {
+    open suspend fun addComment(postId: Long, content: String): Result<CommentResponse> = safeApiCall {
         api.addComment(postId, CreateCommentRequest(content))
+    }
+
+    open suspend fun deletePostComment(postId: Long, commentId: Long): Result<Unit> = safeUnitApiCall {
+        api.deletePostComment(postId, commentId)
     }
 
     suspend fun deleteComment(commentId: Long): Result<Unit> = safeUnitApiCall {
         api.deleteComment(commentId)
     }
 
-    suspend fun followUser(targetUserId: Long): Result<FollowActionResponse> = safeApiCall {
+    open suspend fun followUser(targetUserId: Long): Result<FollowActionResponse> = safeApiCall {
         api.followUser(targetUserId)
     }
 
-    suspend fun unfollowUser(targetUserId: Long): Result<Unit> = safeUnitApiCall {
+    open suspend fun unfollowUser(targetUserId: Long): Result<Unit> = safeUnitApiCall {
         api.unfollowUser(targetUserId)
     }
 
@@ -123,10 +174,14 @@ class CommunityRepository(
                     Result.failure(Exception("Empty response body (${response.code()})"))
                 }
             } else {
-                val errorMsg = response.errorBody()?.string()?.takeIf { it.isNotBlank() }
-                    ?: "Request failed with code ${response.code()}"
-                Result.failure(Exception(errorMsg))
+                val raw = response.errorBody()?.string()?.takeIf { it.isNotBlank() }
+                val parsed = raw?.let {
+                    Regex("\"(?:message|error)\"\\s*:\\s*\"([^\"]+)\"").find(it)?.groupValues?.get(1)
+                }
+                Result.failure(ApiHttpException(response.code(), parsed ?: raw ?: "Request failed with code ${response.code()}"))
             }
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             Result.failure(e)
         }
@@ -138,10 +193,14 @@ class CommunityRepository(
             if (response.isSuccessful) {
                 Result.success(Unit)
             } else {
-                val errorMsg = response.errorBody()?.string()?.takeIf { it.isNotBlank() }
-                    ?: "Request failed with code ${response.code()}"
-                Result.failure(Exception(errorMsg))
+                val raw = response.errorBody()?.string()?.takeIf { it.isNotBlank() }
+                val parsed = raw?.let {
+                    Regex("\"(?:message|error)\"\\s*:\\s*\"([^\"]+)\"").find(it)?.groupValues?.get(1)
+                }
+                Result.failure(ApiHttpException(response.code(), parsed ?: raw ?: "Request failed with code ${response.code()}"))
             }
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             Result.failure(e)
         }

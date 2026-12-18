@@ -1,0 +1,60 @@
+CREATE TABLE charity_partners (
+    id BIGINT NOT NULL AUTO_INCREMENT,
+    name VARCHAR(140) NOT NULL,
+    branch_area VARCHAR(120) NOT NULL,
+    city VARCHAR(80) NOT NULL DEFAULT 'Alexandria',
+    latitude DECIMAL(9, 6) NULL,
+    longitude DECIMAL(9, 6) NULL,
+    contact_phone VARCHAR(24) NULL,
+    is_verified BOOLEAN NOT NULL DEFAULT TRUE,
+    is_active BOOLEAN NOT NULL DEFAULT TRUE,
+    created_at TIMESTAMP(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
+    PRIMARY KEY (id),
+    CONSTRAINT uq_charity_partners_name_area UNIQUE (name, branch_area),
+    INDEX idx_charity_partners_active_verified (is_active, is_verified)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE donation_batches (
+    id BIGINT NOT NULL AUTO_INCREMENT,
+    vendor_id BIGINT NOT NULL,
+    menu_dish_id BIGINT NULL,
+    title VARCHAR(140) NOT NULL,
+    photo_key VARCHAR(512) NULL,
+    thumbnail_key VARCHAR(512) NULL,
+    quantity INT NOT NULL,
+    unit VARCHAR(20) NOT NULL,
+    notes VARCHAR(500) NULL,
+    partner_id BIGINT NULL,
+    recipient_type VARCHAR(24) NOT NULL,
+    pickup_start TIMESTAMP(6) NOT NULL,
+    pickup_end TIMESTAMP(6) NOT NULL,
+    handoff_mode VARCHAR(20) NOT NULL,
+    safety_confirmed BOOLEAN NOT NULL,
+    status VARCHAR(24) NOT NULL,
+    volunteer_name VARCHAR(100) NULL,
+    volunteer_phone VARCHAR(24) NULL,
+    volunteer_eta_minutes INT NULL,
+    completed_at TIMESTAMP(6) NULL,
+    cancelled_at TIMESTAMP(6) NULL,
+    version BIGINT NOT NULL DEFAULT 0,
+    created_at TIMESTAMP(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
+    updated_at TIMESTAMP(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
+    PRIMARY KEY (id),
+    CONSTRAINT fk_donation_batches_vendor FOREIGN KEY (vendor_id) REFERENCES users(id) ON DELETE RESTRICT,
+    CONSTRAINT fk_donation_batches_menu_dish FOREIGN KEY (menu_dish_id) REFERENCES menu_items(id) ON DELETE SET NULL,
+    CONSTRAINT fk_donation_batches_partner FOREIGN KEY (partner_id) REFERENCES charity_partners(id) ON DELETE SET NULL,
+    CONSTRAINT chk_donation_batches_quantity CHECK (quantity >= 1),
+    CONSTRAINT chk_donation_batches_unit CHECK (unit IN ('PORTIONS', 'TRAYS', 'BOXES')),
+    CONSTRAINT chk_donation_batches_recipient CHECK (recipient_type IN ('NEAREST_CHARITY', 'SPECIFIC_PARTNER', 'LOCAL_NEIGHBORS')),
+    CONSTRAINT chk_donation_batches_handoff CHECK (handoff_mode IN ('PICKUP', 'DROP_OFF')),
+    CONSTRAINT chk_donation_batches_status CHECK (status IN ('SCHEDULED', 'AWAITING_PICKUP', 'COURIER_ASSIGNED', 'COMPLETED', 'CANCELLED')),
+    INDEX idx_donation_batches_vendor_status_pickup (vendor_id, status, pickup_start),
+    INDEX idx_donation_batches_vendor_created (vendor_id, created_at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE donation_batch_tags (
+    donation_batch_id BIGINT NOT NULL,
+    tag VARCHAR(40) NOT NULL,
+    PRIMARY KEY (donation_batch_id, tag),
+    CONSTRAINT fk_donation_batch_tags_batch FOREIGN KEY (donation_batch_id) REFERENCES donation_batches(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

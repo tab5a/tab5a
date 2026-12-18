@@ -49,6 +49,14 @@ class OrderItem(
     @Column(name = "total_price", nullable = false, precision = 10, scale = 2)
     val totalPrice: BigDecimal,
 
+    // snapshot of MenuItem.costPrice at checkout time (nullable when unset)
+    @Column(name = "unit_cost", precision = 10, scale = 2)
+    val unitCost: BigDecimal? = null,
+
+    // true when the customer purchased this item using an active flash offer price
+    @Column(name = "is_offer", nullable = false)
+    val isOffer: Boolean = false,
+
     @Column(name = "created_at", nullable = false, updatable = false)
     val createdAt: Instant = Instant.now()
 )

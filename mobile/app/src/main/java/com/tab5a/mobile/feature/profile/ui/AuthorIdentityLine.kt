@@ -1,5 +1,6 @@
 package com.tab5a.mobile.feature.profile.ui
 
+import android.util.Log
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -20,10 +21,12 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -31,9 +34,11 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.SubcomposeAsyncImage
+import coil.request.ImageRequest
 import com.tab5a.mobile.R
 import com.tab5a.mobile.core.network.AuthorSummaryDto
 import com.tab5a.mobile.core.network.CommunityCommentDto
+import com.tab5a.mobile.core.network.MediaUrlResolver
 import com.tab5a.mobile.feature.profile.ProfileFormatters
 import com.tab5a.mobile.ui.theme.PistachioWash
 import com.tab5a.mobile.ui.theme.PomegranateRuby
@@ -68,28 +73,50 @@ fun UserAvatar(
                 .background(RosewaterWash),
             contentAlignment = Alignment.Center
         ) {
-            val sanitized = imageUrl?.trim()?.takeIf { it.isNotEmpty() }
-            if (sanitized != null) {
+            val context = LocalContext.current
+            val resolvedUrl = remember(imageUrl) { MediaUrlResolver.resolve(imageUrl) }
+            if (resolvedUrl != null) {
+                val request = remember(resolvedUrl) {
+                    ImageRequest.Builder(context)
+                        .data(resolvedUrl)
+                        .crossfade(true)
+                        .listener(
+                            onError = { _, result ->
+                                Log.w("UserAvatar", "Failed to load avatar: $resolvedUrl", result.throwable)
+                            }
+                        )
+                        .build()
+                }
                 SubcomposeAsyncImage(
-                    model = sanitized,
+                    model = request,
                     contentDescription = "$name avatar",
                     contentScale = ContentScale.Crop,
                     modifier = Modifier.fillMaxSize(),
                     loading = {
-                        Text(
-                            text = initial,
-                            fontSize = fontSize,
-                            fontWeight = FontWeight.Bold,
-                            color = PomegranateRuby
-                        )
+                        Box(
+                            modifier = Modifier.fillMaxSize(),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = initial,
+                                fontSize = fontSize,
+                                fontWeight = FontWeight.Bold,
+                                color = PomegranateRuby
+                            )
+                        }
                     },
                     error = {
-                        Text(
-                            text = initial,
-                            fontSize = fontSize,
-                            fontWeight = FontWeight.Bold,
-                            color = PomegranateRuby
-                        )
+                        Box(
+                            modifier = Modifier.fillMaxSize(),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = initial,
+                                fontSize = fontSize,
+                                fontWeight = FontWeight.Bold,
+                                color = PomegranateRuby
+                            )
+                        }
                     }
                 )
             } else {

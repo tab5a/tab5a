@@ -12,7 +12,7 @@ import org.springframework.web.server.ResponseStatusException
 import java.time.LocalDate
 
 @RestController
-@PreAuthorize("hasRole('CUSTOMER')")
+@PreAuthorize("hasAnyRole('CUSTOMER', 'VENDOR')")
 @RequestMapping("/api/customer/complaints")
 class CustomerComplaintController(private val service: CustomerComplaintService) {
     @PostMapping

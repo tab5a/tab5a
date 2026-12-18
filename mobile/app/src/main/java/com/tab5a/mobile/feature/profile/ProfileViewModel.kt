@@ -2,16 +2,20 @@ package com.tab5a.mobile.feature.profile
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.google.gson.JsonParser
 import com.tab5a.mobile.core.network.ApiClient
 import com.tab5a.mobile.core.network.CommunityPostDto
 import com.tab5a.mobile.core.network.UserProfileDto
 import com.tab5a.mobile.data.repository.ProfileRepository
+import com.tab5a.mobile.feature.community.CommunityPostSync
+import com.tab5a.mobile.feature.community.PostSyncEvent
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import retrofit2.HttpException
 
 enum class ProfileSegment {
     MY_POSTS,
@@ -57,6 +61,78 @@ class ProfileViewModel(
     val uiState: StateFlow<ProfileUiState> = _uiState.asStateFlow()
 
     private var generation: Long = 0L
+
+    init {
+        viewModelScope.launch {
+            CommunityPostSync.events.collect { event ->
+                applySyncEvent(event)
+            }
+        }
+    }
+
+    private fun applySyncEvent(event: PostSyncEvent) {
+        when (event) {
+            is PostSyncEvent.InteractionUpdated -> {
+                _uiState.update { state ->
+                    fun updateList(list: List<CommunityPostDto>) = list.map { p ->
+                        if (p.id != event.postId) p else p.copy(
+                            isLiked = event.isLikedByMe ?: p.isLiked,
+                            likesCount = event.likesCount ?: p.likesCount,
+                            isBookmarked = event.isBookmarked ?: p.isBookmarked,
+                            isRepostedByMe = event.isRepostedByMe ?: p.isRepostedByMe,
+                            repostsCount = event.repostsCount ?: p.repostsCount,
+                            quotesCount = event.quotesCount ?: p.quotesCount,
+                            commentsCount = event.commentsCount
+                                ?: event.commentsCountDelta?.let { (p.commentsCount + it).coerceAtLeast(0) }
+                                ?: p.commentsCount
+                        )
+                    }
+
+                    val nextMyPosts = updateList(state.myPosts)
+                    val wasInSaved = state.savedPosts.any { it.id == event.postId }
+                    val nextSavedPosts = when (event.isBookmarked) {
+                        false -> state.savedPosts.filterNot { it.id == event.postId }
+                        else -> updateList(state.savedPosts)
+                    }
+                    val nextSavedLoaded = if (event.isBookmarked == true && !wasInSaved) false else state.savedPostsLoaded
+                    val nextProfile = state.profile?.let { prof ->
+                        val delta = when (event.isBookmarked) {
+                            true -> 1
+                            false -> -1
+                            null -> 0
+                        }
+                        if (delta != 0) {
+                            prof.copy(savedPostsCount = (prof.savedPostsCount + delta).coerceAtLeast(0))
+                        } else prof
+                    }
+                    val nextMyLoaded = if (event.isRepostedByMe != null && state.profile != null) false else state.myPostsLoaded
+                    state.copy(
+                        myPosts = nextMyPosts,
+                        myPostsLoaded = nextMyLoaded,
+                        savedPosts = nextSavedPosts,
+                        savedPostsLoaded = nextSavedLoaded,
+                        profile = nextProfile
+                    )
+                }
+            }
+            is PostSyncEvent.PostDeleted -> {
+                _uiState.update { state ->
+                    val removedFromSaved = state.savedPosts.any { it.id == event.postId }
+                    state.copy(
+                        myPosts = state.myPosts.filterNot { it.id == event.postId },
+                        savedPosts = state.savedPosts.filterNot { it.id == event.postId },
+                        profile = state.profile?.let { prof ->
+                            if (removedFromSaved) {
+                                prof.copy(savedPostsCount = (prof.savedPostsCount - 1).coerceAtLeast(0))
+                            } else prof
+                        }
+                    )
+                }
+            }
+            PostSyncEvent.PostCreated -> refreshAfterPostCreated()
+            is PostSyncEvent.FollowUpdated -> Unit
+        }
+    }
 
     fun loadIfNeeded() {
         val state = _uiState.value
@@ -220,6 +296,17 @@ class ProfileViewModel(
         }
     }
 
+    fun refreshAfterPostCreated() {
+        val state = _uiState.value
+        if (state.profile == null) return
+        if (state.selectedSegment == ProfileSegment.MY_POSTS) {
+            loadProfileAndActiveSegment(isRefresh = false)
+        } else {
+            _uiState.update { it.copy(myPostsLoaded = false) }
+            refreshProfileSilently()
+        }
+    }
+
     fun uploadAvatar(
         bytes: ByteArray,
         fileName: String,
@@ -237,16 +324,33 @@ class ProfileViewModel(
                 onSuccess(updated)
             } catch (e: CancellationException) {
                 throw e
+            } catch (e: HttpException) {
+                if (token != generation) return@launch
+                val serverMessage = extractHttpErrorMessage(e)
+                _uiState.update {
+                    it.copy(
+                        isUploadingAvatar = false,
+                        avatarError = serverMessage ?: "Couldn't upload your photo. Please try again."
+                    )
+                }
             } catch (_: Exception) {
                 if (token != generation) return@launch
                 _uiState.update {
                     it.copy(
                         isUploadingAvatar = false,
-                        avatarError = "Couldn't upload your photo. Please try a JPEG or PNG under 5 MB."
+                        avatarError = "Couldn't upload your photo. Please try again."
                     )
                 }
             }
         }
+    }
+
+    private fun extractHttpErrorMessage(ex: HttpException): String? {
+        val rawBody = runCatching { ex.response()?.errorBody()?.string() }.getOrNull() ?: return null
+        val json = runCatching { JsonParser.parseString(rawBody).asJsonObject }.getOrNull() ?: return null
+        val message = json.get("message")?.takeIf { !it.isJsonNull }?.asString?.trim()?.takeIf { it.isNotEmpty() }
+        if (message != null) return message
+        return json.get("error")?.takeIf { !it.isJsonNull }?.asString?.trim()?.takeIf { it.isNotEmpty() }
     }
 
     fun removeAvatar(onSuccess: (UserProfileDto) -> Unit = {}) {

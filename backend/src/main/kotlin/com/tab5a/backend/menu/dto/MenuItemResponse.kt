@@ -28,7 +28,8 @@ data class MenuItemResponse(
     val allergens: Set<AllergenTag> = emptySet(),
     val version: Long,
     val createdAt: Instant,
-    val updatedAt: Instant
+    val updatedAt: Instant,
+    val costPrice: BigDecimal? = null
 ) {
     companion object {
         fun from(
@@ -58,7 +59,8 @@ data class MenuItemResponse(
             allergens = item.allergens.toSet(),
             version = item.version,
             createdAt = item.createdAt,
-            updatedAt = item.updatedAt
+            updatedAt = item.updatedAt,
+            costPrice = item.costPrice
         )
     }
 }

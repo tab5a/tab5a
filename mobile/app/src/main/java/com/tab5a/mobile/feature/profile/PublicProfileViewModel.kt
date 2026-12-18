@@ -7,6 +7,8 @@ import com.tab5a.mobile.core.network.CommunityPostDto
 import com.tab5a.mobile.core.network.PublicProfileDto
 import com.tab5a.mobile.data.repository.FollowRepository
 import com.tab5a.mobile.data.repository.ProfileRepository
+import com.tab5a.mobile.feature.community.CommunityPostSync
+import com.tab5a.mobile.feature.community.PostSyncEvent
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -46,6 +48,60 @@ class PublicProfileViewModel(
     val uiState: StateFlow<PublicProfileUiState> = _uiState.asStateFlow()
 
     private var generation = 0L
+
+    init {
+        viewModelScope.launch {
+            CommunityPostSync.events.collect { event ->
+                when (event) {
+                    is PostSyncEvent.InteractionUpdated -> {
+                        _uiState.update { state ->
+                            state.copy(
+                                posts = state.posts.map { p ->
+                                    if (p.id != event.postId) p else p.copy(
+                                        isLiked = event.isLikedByMe ?: p.isLiked,
+                                        likesCount = event.likesCount ?: p.likesCount,
+                                        isBookmarked = event.isBookmarked ?: p.isBookmarked,
+                                        isRepostedByMe = event.isRepostedByMe ?: p.isRepostedByMe,
+                                        repostsCount = event.repostsCount ?: p.repostsCount,
+                                        quotesCount = event.quotesCount ?: p.quotesCount,
+                                        commentsCount = event.commentsCount
+                                            ?: event.commentsCountDelta?.let { (p.commentsCount + it).coerceAtLeast(0) }
+                                            ?: p.commentsCount
+                                    )
+                                }
+                            )
+                        }
+                    }
+                    is PostSyncEvent.PostDeleted -> {
+                        _uiState.update { state ->
+                            state.copy(posts = state.posts.filterNot { it.id == event.postId })
+                        }
+                    }
+                    is PostSyncEvent.FollowUpdated -> {
+                        val current = _uiState.value.profile ?: return@collect
+                        if (current.id == event.userId && current.followStatusByMe != event.status) {
+                            val wasAccepted = current.followStatusByMe == "ACCEPTED"
+                            val nowAccepted = event.status == "ACCEPTED"
+                            val delta = when {
+                                !wasAccepted && nowAccepted -> 1
+                                wasAccepted && !nowAccepted -> -1
+                                else -> 0
+                            }
+                            _uiState.update { state ->
+                                state.copy(
+                                    profile = current.copy(
+                                        followStatusByMe = event.status,
+                                        followersCount = (current.followersCount + delta).coerceAtLeast(0)
+                                    )
+                                )
+                            }
+                        }
+                    }
+                    PostSyncEvent.PostCreated -> Unit
+                }
+            }
+        }
+    }
 
     fun loadIfNeeded(userId: Long) {
         val state = _uiState.value

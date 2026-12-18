@@ -75,7 +75,7 @@ class SecurityConfig(
                     .requestMatchers(HttpMethod.GET, "/api/webhooks/paymob/return").permitAll()
                     .requestMatchers(HttpMethod.GET, "/api/webhooks/whatsapp").permitAll()
                     .requestMatchers(HttpMethod.POST, "/api/webhooks/whatsapp").permitAll()
-                    .requestMatchers(HttpMethod.GET, "/api/recipes/**", "/api/kitchens/**").permitAll()
+                    .requestMatchers(HttpMethod.GET, "/api/recipes/**", "/api/kitchens/**", "/api/media/**").permitAll()
                     // Unified idempotent auth sync (accessible to both unsynced and synced Firebase users)
                     .requestMatchers(HttpMethod.POST, "/api/auth/sync").authenticated()
                     // Admin-only routes

@@ -8,9 +8,12 @@ import com.tab5a.mobile.core.push.OrderPushEvents
 import kotlinx.coroutines.flow.Flow
 import com.tab5a.mobile.core.network.VendorKitchenAvailabilityDto
 import com.tab5a.mobile.core.network.VendorOrderDto
+import com.tab5a.mobile.core.network.VendorOrderSummaryDto
 import com.tab5a.mobile.data.repository.OrderActionException
 import com.tab5a.mobile.data.repository.VendorOrdersRepository
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -59,6 +62,23 @@ object OrderReasons {
 /** How much time a vendor can add to an order in the kitchen (ORD-04). */
 val EXTRA_MINUTE_CHOICES = listOf(10, 15, 30)
 
+/** Level-2 filter pills for the Active Orders sub-tab. */
+enum class ActiveOrderFilter(val label: String) {
+    ALL("All"),
+    NEW("New"),
+    PREPARING("Preparing"),
+    READY("Ready"),
+    ON_THE_WAY("On the way")
+}
+
+/** Date/status filter pills for the Past Orders sub-tab. */
+enum class PastOrderFilter(val label: String, val apiValue: String) {
+    ALL("All", "ALL"),
+    TODAY("Today", "TODAY"),
+    THIS_WEEK("This Week", "THIS_WEEK"),
+    CANCELLED("Cancelled", "CANCELLED")
+}
+
 data class VendorOrdersUiState(
     val orders: List<VendorOrderDto> = emptyList(),
     val selectedSection: OrderSection = OrderSection.NEW,
@@ -72,10 +92,64 @@ data class VendorOrdersUiState(
     /** Orders with an accept / reject on its way, so their buttons are disabled. */
     val busyOrderIds: Set<Long> = emptySet(),
     /** One-off message after an action ("Order #7 accepted"); the screen shows it once and clears it. */
-    val message: String? = null
+    val message: String? = null,
+    // Summary & live metrics for unified My Kitchen / My Orders shell
+    val summary: VendorOrderSummaryDto? = null,
+    // Active sub-tab search & filters
+    val activeSearchQuery: String = "",
+    val activeStatusFilter: ActiveOrderFilter = ActiveOrderFilter.ALL,
+    val activeFulfillmentFilter: String? = null, // DELIVERY | PICKUP | MEETING_POINT | null
+    val activePaymentFilter: String? = null,     // COD | ONLINE | null
+    // Past sub-tab state
+    val pastOrders: List<VendorOrderDto> = emptyList(),
+    val pastHasLoaded: Boolean = false,
+    val isLoadingPast: Boolean = false,
+    val isLoadingMorePast: Boolean = false,
+    val pastError: String? = null,
+    val pastPage: Int = 0,
+    val pastHasNext: Boolean = false,
+    val pastTotalElements: Long = 0,
+    val pastCompletedCount: Long = 0,
+    val pastAverageRating: Double? = null,
+    val pastRatingCount: Int = 0,
+    val pastFilter: PastOrderFilter = PastOrderFilter.ALL,
+    val pastSearchQuery: String = ""
 ) {
     fun ordersIn(section: OrderSection): List<VendorOrderDto> = orders.filter { it.status == section.status }
     fun count(section: OrderSection): Int = orders.count { it.status == section.status }
+
+    val activeCount: Int get() = orders.size
+    val needsConfirmationCount: Int get() = count(OrderSection.NEW)
+    val inProgressCount: Int get() = orders.count { it.status in setOf("PREPARING", "READY", "OUT_FOR_DELIVERY") }
+
+    val filteredActiveOrders: List<VendorOrderDto>
+        get() {
+            val q = activeSearchQuery.trim().lowercase()
+            return orders.filter { order ->
+                val statusOk = when (activeStatusFilter) {
+                    ActiveOrderFilter.ALL -> true
+                    ActiveOrderFilter.NEW -> order.status == "PLACED"
+                    ActiveOrderFilter.PREPARING -> order.status == "PREPARING"
+                    ActiveOrderFilter.READY -> order.status == "READY"
+                    ActiveOrderFilter.ON_THE_WAY -> order.status == "OUT_FOR_DELIVERY"
+                }
+                val fulfillmentOk = activeFulfillmentFilter == null || order.fulfillmentType == activeFulfillmentFilter
+                val paymentOk = when (activePaymentFilter) {
+                    null -> true
+                    "COD" -> order.paymentMethodId.equals("cod", ignoreCase = true) ||
+                        order.paymentMethodId.equals("cash_on_delivery", ignoreCase = true)
+                    "ONLINE" -> !order.paymentMethodId.equals("cod", ignoreCase = true) &&
+                        !order.paymentMethodId.equals("cash_on_delivery", ignoreCase = true)
+                    else -> true
+                }
+                val queryOk = q.isEmpty() ||
+                    order.id.toString().contains(q) ||
+                    (order.orderNumber ?: "TB-${order.id}").lowercase().contains(q) ||
+                    order.customerName.lowercase().contains(q) ||
+                    order.address.lowercase().contains(q)
+                statusOk && fulfillmentOk && paymentOk && queryOk
+            }
+        }
 }
 
 /**
@@ -100,6 +174,7 @@ class VendorOrdersViewModel(
 
     // bumped on reset (logout) so a late answer for the previous vendor is dropped
     private var generation = 0L
+    private var pastSearchJob: Job? = null
 
     /** First load when the Orders tab opens; later calls refresh quietly. */
     fun load() = fetch(refreshing = _uiState.value.hasLoaded)
@@ -108,6 +183,93 @@ class VendorOrdersViewModel(
 
     fun selectSection(section: OrderSection) {
         _uiState.update { it.copy(selectedSection = section) }
+    }
+
+    fun onActiveSearchChange(query: String) {
+        _uiState.update { it.copy(activeSearchQuery = query) }
+    }
+
+    fun setActiveStatusFilter(filter: ActiveOrderFilter) {
+        _uiState.update { it.copy(activeStatusFilter = filter) }
+    }
+
+    fun setActiveExtraFilters(fulfillment: String?, payment: String?) {
+        _uiState.update {
+            it.copy(activeFulfillmentFilter = fulfillment, activePaymentFilter = payment)
+        }
+    }
+
+    fun setPastFilter(filter: PastOrderFilter) {
+        if (_uiState.value.pastFilter == filter && _uiState.value.pastHasLoaded) return
+        _uiState.update { it.copy(pastFilter = filter) }
+        loadPastOrders(reset = true)
+    }
+
+    fun onPastSearchChange(query: String) {
+        _uiState.update { it.copy(pastSearchQuery = query) }
+        pastSearchJob?.cancel()
+        pastSearchJob = viewModelScope.launch {
+            delay(SEARCH_DEBOUNCE_MS)
+            loadPastOrders(reset = true)
+        }
+    }
+
+    fun loadPastOrders(reset: Boolean = true) {
+        val current = _uiState.value
+        val nextPage = if (reset) 0 else current.pastPage + 1
+        if (!reset && (!current.pastHasNext || current.isLoadingMorePast)) return
+        val token = generation
+        val filter = current.pastFilter
+        val query = current.pastSearchQuery
+        viewModelScope.launch {
+            _uiState.update {
+                it.copy(
+                    isLoadingPast = if (reset) true else it.isLoadingPast,
+                    isLoadingMorePast = if (!reset) true else it.isLoadingMorePast,
+                    pastError = null
+                )
+            }
+            try {
+                val response = repository.getPastOrders(
+                    page = nextPage,
+                    size = PAST_PAGE_SIZE,
+                    search = query,
+                    filter = filter.apiValue
+                )
+                if (token != generation) return@launch
+                if (_uiState.value.pastFilter != filter || _uiState.value.pastSearchQuery != query) return@launch
+                _uiState.update { state ->
+                    state.copy(
+                        pastOrders = if (reset) response.orders else state.pastOrders + response.orders,
+                        pastHasLoaded = true,
+                        isLoadingPast = false,
+                        isLoadingMorePast = false,
+                        pastError = null,
+                        pastPage = response.page,
+                        pastHasNext = response.hasNext,
+                        pastTotalElements = response.totalElements,
+                        pastCompletedCount = response.completedCount,
+                        pastAverageRating = response.averageRating,
+                        pastRatingCount = response.ratingCount
+                    )
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                if (token != generation) return@launch
+                _uiState.update {
+                    it.copy(
+                        isLoadingPast = false,
+                        isLoadingMorePast = false,
+                        pastError = "Couldn't load past orders. Tap retry to try again."
+                    )
+                }
+            }
+        }
+    }
+
+    fun toggleTakingOrders(isOpen: Boolean) {
+        setAvailability(if (isOpen) AvailabilityChoice.OPEN else AvailabilityChoice.CLOSED)
     }
 
     fun setAvailability(choice: AvailabilityChoice) {
@@ -216,6 +378,10 @@ class VendorOrdersViewModel(
 
     private fun remove(orderId: Long) {
         _uiState.update { state -> state.copy(orders = state.orders.filterNot { it.id == orderId }) }
+        refreshSummaryQuietly()
+        if (_uiState.value.pastHasLoaded) {
+            loadPastOrders(reset = true)
+        }
     }
 
     private fun replace(updated: VendorOrderDto) {
@@ -226,7 +392,25 @@ class VendorOrdersViewModel(
 
     fun reset() {
         generation++
+        pastSearchJob?.cancel()
+        pastSearchJob = null
         _uiState.value = VendorOrdersUiState()
+    }
+
+    private fun refreshSummaryQuietly() {
+        val token = generation
+        viewModelScope.launch {
+            try {
+                val summary = repository.getOrderSummary()
+                if (token == generation) {
+                    _uiState.update { it.copy(summary = summary) }
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                // summary metrics are optional enrichment; never hide the live queue
+            }
+        }
     }
 
     private fun fetch(refreshing: Boolean) {
@@ -260,10 +444,13 @@ class VendorOrdersViewModel(
                 if (token != generation) return@launch
                 _uiState.update { it.copy(availabilityError = "Couldn't load your status.") }
             }
+            refreshSummaryQuietly()
         }
     }
 
     private companion object {
         const val GENERIC_ERROR = "Couldn't update the order. Check your connection and try again."
+        const val SEARCH_DEBOUNCE_MS = 300L
+        const val PAST_PAGE_SIZE = 20
     }
 }

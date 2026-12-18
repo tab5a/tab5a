@@ -21,12 +21,18 @@ class KitchenReviewService(private val reviews:KitchenReviewRepository,private v
     @Transactional(readOnly=true)
     fun eligibility(kitchenId:Long,customerId:Long):ReviewEligibilityDto {
         if(!reviews.activeKitchen(kitchenId))throw ResponseStatusException(HttpStatus.NOT_FOUND,"Kitchen not found")
+        if(kitchens.findByIdAndIsActiveTrue(kitchenId).map{it.ownerUserId==customerId}.orElse(false)) {
+            return ReviewEligibilityDto(emptyList(),emptyList())
+        }
         val own=reviews.summary(kitchenId,customerId,0,50).reviews.filter{it.isMine}
         return ReviewEligibilityDto(reviews.eligibleOrders(kitchenId,customerId),own)
     }
     @Transactional
     fun submit(kitchenId:Long,customerId:Long,request:SubmitKitchenReviewRequest):KitchenReviewPageDto {
         if(!reviews.activeKitchen(kitchenId))throw ResponseStatusException(HttpStatus.NOT_FOUND,"Kitchen not found")
+        if(kitchens.findByIdAndIsActiveTrue(kitchenId).map{it.ownerUserId==customerId}.orElse(false)) {
+            throw ResponseStatusException(HttpStatus.FORBIDDEN,"You cannot review your own kitchen")
+        }
         if(request.orderId !in reviews.eligibleOrders(kitchenId,customerId)) {
             if(reviews.orderAlreadyReviewed(request.orderId)) throw ResponseStatusException(HttpStatus.CONFLICT,"This order has already been reviewed")
             throw ResponseStatusException(HttpStatus.FORBIDDEN,"A delivered order from this kitchen is required to write a review")

@@ -42,5 +42,8 @@ data class UpdateMenuItemRequest(
     val allergens: Set<AllergenTag> = emptySet(),
 
     // optimistic locking version sent by client for conflict detection (menu-09)
-    val version: Long? = null
+    val version: Long? = null,
+
+    @field:DecimalMin(value = "0.00", message = "Cost price must be zero or greater")
+    val costPrice: BigDecimal? = null
 )

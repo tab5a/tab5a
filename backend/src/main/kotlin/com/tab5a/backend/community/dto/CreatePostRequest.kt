@@ -29,5 +29,6 @@ data class CreatePostRequest(
     val images: List<PostImageRequest> = emptyList(),
 
     val mentionedUserIds: List<Long> = emptyList(),
-    val mentionedKitchenIds: List<Long> = emptyList()
+    val mentionedKitchenIds: List<Long> = emptyList(),
+    val quotedPostId: Long? = null
 )

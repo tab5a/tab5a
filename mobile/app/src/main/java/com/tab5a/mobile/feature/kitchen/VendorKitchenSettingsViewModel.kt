@@ -17,6 +17,7 @@ import retrofit2.HttpException
 data class VendorKitchenSettingsUiState(
     val isLoading: Boolean = false,
     val isSaving: Boolean = false,
+    val isUploadingPhoto: Boolean = false,
     val settings: VendorKitchenSettingsDto? = null,
     val needsLocationReminder: Boolean = false,
     val errorMessage: String? = null,
@@ -75,6 +76,87 @@ class VendorKitchenSettingsViewModel(
 
     fun reset() {
         _uiState.value = VendorKitchenSettingsUiState()
+    }
+
+    fun uploadPhoto(
+        bytes: ByteArray,
+        fileName: String,
+        mimeType: String = "image/jpeg",
+        onSuccess: (VendorKitchenSettingsDto) -> Unit = {},
+        onError: (String) -> Unit = {}
+    ) {
+        if (_uiState.value.isUploadingPhoto) return
+        if (bytes.isEmpty()) {
+            onError("Selected image is empty")
+            return
+        }
+        viewModelScope.launch {
+            _uiState.update { it.copy(isUploadingPhoto = true, formErrorMessage = null) }
+            try {
+                val updated = repository.uploadPhoto(bytes, fileName, mimeType)
+                _uiState.update { it.copy(isUploadingPhoto = false, settings = updated, formErrorMessage = null) }
+                onSuccess(updated)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                val msg = extractError(e, "Failed to upload kitchen photo")
+                _uiState.update { it.copy(isUploadingPhoto = false, formErrorMessage = msg) }
+                onError(msg)
+            }
+        }
+    }
+
+    fun removePhoto(
+        onSuccess: (VendorKitchenSettingsDto) -> Unit = {},
+        onError: (String) -> Unit = {}
+    ) {
+        if (_uiState.value.isUploadingPhoto) return
+        viewModelScope.launch {
+            _uiState.update { it.copy(isUploadingPhoto = true, formErrorMessage = null) }
+            try {
+                val updated = repository.removePhoto()
+                _uiState.update { it.copy(isUploadingPhoto = false, settings = updated, formErrorMessage = null) }
+                onSuccess(updated)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                val msg = extractError(e, "Failed to remove kitchen photo")
+                _uiState.update { it.copy(isUploadingPhoto = false, formErrorMessage = msg) }
+                onError(msg)
+            }
+        }
+    }
+
+    fun saveHours(
+        opensAtText: String,
+        closesAtText: String,
+        onSuccess: () -> Unit = {},
+        onError: (String) -> Unit = {}
+    ) {
+        val cleanOpens = opensAtText.trim().take(5).takeIf { it.isNotEmpty() }
+        val cleanCloses = closesAtText.trim().take(5).takeIf { it.isNotEmpty() }
+        if ((cleanOpens == null) != (cleanCloses == null)) {
+            onError("Set both opening and closing times, or clear both")
+            return
+        }
+        if (cleanOpens != null && (!TIME_HH_MM_REGEX.matches(cleanOpens) || !TIME_HH_MM_REGEX.matches(cleanCloses!!))) {
+            onError("Times must use HH:mm format")
+            return
+        }
+        viewModelScope.launch {
+            _uiState.update { it.copy(isSaving = true, formErrorMessage = null) }
+            try {
+                val updated = repository.updateHours(cleanOpens, cleanCloses)
+                _uiState.update { it.copy(isSaving = false, settings = updated, formErrorMessage = null) }
+                onSuccess()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                val msg = extractError(e, "Failed to save operating hours")
+                _uiState.update { it.copy(isSaving = false, formErrorMessage = msg) }
+                onError(msg)
+            }
+        }
     }
 
     fun saveSettings(
@@ -223,7 +305,7 @@ class VendorKitchenSettingsViewModel(
         if (e is HttpException) {
             val raw = e.response()?.errorBody()?.string()
             if (!raw.isNullOrBlank()) {
-                val match = Regex("\"message\"\\s*:\\s*\"([^\"]+)\"").find(raw)
+                val match = Regex("\"(?:error|message)\"\\s*:\\s*\"([^\"]+)\"").find(raw)
                 if (match != null) return match.groupValues[1]
             }
         }

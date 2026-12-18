@@ -88,8 +88,17 @@ class CartControllerTest {
     }
 
     @Test
-    fun `GET api cart returns 403 for VENDOR`() {
+    fun `GET api cart returns 200 for VENDOR dual-role ordering`() {
+        `when`(cartService.getCart(2L)).thenReturn(CartResponse.empty())
+
         mockMvc.perform(get("/api/cart").with(authentication(authAs(2L, Role.VENDOR))))
+            .andExpect(status().isOk)
+            .andExpect(jsonPath("$.itemCount").value(0))
+    }
+
+    @Test
+    fun `GET api cart returns 403 for ADMIN`() {
+        mockMvc.perform(get("/api/cart").with(authentication(authAs(99L, Role.ADMIN))))
             .andExpect(status().isForbidden)
     }
 

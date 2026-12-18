@@ -3,8 +3,8 @@ package com.tab5a.backend.community.service
 import com.tab5a.backend.community.dto.FollowActionResponse
 import com.tab5a.backend.community.exception.CommunityException
 import com.tab5a.backend.community.model.FollowStatus
-import com.tab5a.backend.community.model.UserFollow
 import com.tab5a.backend.community.repository.UserFollowRepository
+import com.tab5a.backend.discovery.repository.KitchenRepository
 import com.tab5a.backend.identity.repository.UserRepository
 import org.springframework.http.HttpStatus
 import org.springframework.stereotype.Service
@@ -14,7 +14,8 @@ import java.time.Instant
 @Service
 class FollowService(
     private val userFollowRepository: UserFollowRepository,
-    private val userRepository: UserRepository
+    private val userRepository: UserRepository,
+    private val kitchenRepository: KitchenRepository
 ) {
 
     @Transactional
@@ -27,8 +28,8 @@ class FollowService(
             )
         }
 
-        val currentUser = userRepository.findById(currentUserId).orElseThrow {
-            CommunityException(
+        if (!userRepository.existsById(currentUserId)) {
+            throw CommunityException(
                 status = HttpStatus.NOT_FOUND,
                 code = "USER_NOT_FOUND",
                 message = "Follow failed: user with id $currentUserId was not found"
@@ -61,56 +62,59 @@ class FollowService(
         }
 
         val newStatus = if (targetUser.isPrivate) FollowStatus.PENDING else FollowStatus.ACCEPTED
+        val now = Instant.now()
 
-        val savedFollow = if (existing != null) {
-            // كان REJECTED قبل كده، فنحدّث نفس الصف
-            existing.status = newStatus
-            existing.updatedAt = Instant.now()
-            userFollowRepository.save(existing)
+        val activated = if (existing != null && existing.status == FollowStatus.REJECTED) {
+            userFollowRepository.transitionStatus(
+                followerId = currentUserId,
+                followingId = targetUserId,
+                expectedStatus = FollowStatus.REJECTED,
+                nextStatus = newStatus,
+                now = now
+            ) > 0
         } else {
-            userFollowRepository.save(
-                UserFollow(
-                    followerId = currentUserId,
-                    followingId = targetUserId,
-                    status = newStatus
-                )
-            )
+            userFollowRepository.insertIgnore(
+                followerId = currentUserId,
+                followingId = targetUserId,
+                status = newStatus.name,
+                now = now
+            ) > 0
         }
 
-        if (newStatus == FollowStatus.ACCEPTED) {
-            currentUser.followingCount += 1
-            targetUser.followersCount += 1
-            userRepository.saveAll(listOf(currentUser, targetUser))
+        if (activated && newStatus == FollowStatus.ACCEPTED) {
+            userFollowRepository.incrementFollowingCount(currentUserId)
+            userFollowRepository.incrementFollowersCount(targetUserId)
+            kitchenRepository.incrementFollowerCount(targetUserId)
+        }
+
+        val resolvedStatus = if (activated) {
+            newStatus
+        } else {
+            userFollowRepository.findByFollowerIdAndFollowingId(currentUserId, targetUserId)?.status ?: newStatus
         }
 
         return FollowActionResponse(
-            followerId = savedFollow.followerId,
-            followingId = savedFollow.followingId,
-            status = savedFollow.status
+            followerId = currentUserId,
+            followingId = targetUserId,
+            status = resolvedStatus
         )
     }
 
     @Transactional
     fun unfollowUser(currentUserId: Long, targetUserId: Long) {
-        val existing = userFollowRepository.findByFollowerIdAndFollowingId(currentUserId, targetUserId)
-            ?: return
-
-        val wasAccepted = existing.status == FollowStatus.ACCEPTED
-        userFollowRepository.delete(existing)
-
-        if (wasAccepted) {
-            val currentUser = userRepository.findById(currentUserId).orElse(null)
-            val targetUser = userRepository.findById(targetUserId).orElse(null)
-
-            if (currentUser != null) {
-                currentUser.followingCount = (currentUser.followingCount - 1).coerceAtLeast(0)
-                userRepository.save(currentUser)
-            }
-            if (targetUser != null) {
-                targetUser.followersCount = (targetUser.followersCount - 1).coerceAtLeast(0)
-                userRepository.save(targetUser)
-            }
+        val deletedAccepted = userFollowRepository.deletePairWithStatus(
+            followerId = currentUserId,
+            followingId = targetUserId,
+            status = FollowStatus.ACCEPTED
+        )
+        if (deletedAccepted > 0) {
+            userFollowRepository.decrementFollowingCount(currentUserId)
+            userFollowRepository.decrementFollowersCount(targetUserId)
+            kitchenRepository.decrementFollowerCount(targetUserId)
+            return
         }
+        // Remove any remaining PENDING or REJECTED row without touching counters.
+        userFollowRepository.deletePair(currentUserId, targetUserId)
     }
 
     @Transactional
@@ -122,6 +126,14 @@ class FollowService(
                 message = "Accept failed: no follow request found from user $followerId"
             )
 
+        if (followRequest.status == FollowStatus.ACCEPTED) {
+            return FollowActionResponse(
+                followerId = followRequest.followerId,
+                followingId = followRequest.followingId,
+                status = FollowStatus.ACCEPTED
+            )
+        }
+
         if (followRequest.status != FollowStatus.PENDING) {
             throw CommunityException(
                 status = HttpStatus.BAD_REQUEST,
@@ -130,26 +142,24 @@ class FollowService(
             )
         }
 
-        followRequest.status = FollowStatus.ACCEPTED
-        followRequest.updatedAt = Instant.now()
-        userFollowRepository.save(followRequest)
+        val updated = userFollowRepository.transitionStatus(
+            followerId = followerId,
+            followingId = currentUserId,
+            expectedStatus = FollowStatus.PENDING,
+            nextStatus = FollowStatus.ACCEPTED,
+            now = Instant.now()
+        )
 
-        val follower = userRepository.findById(followerId).orElse(null)
-        val currentUser = userRepository.findById(currentUserId).orElse(null)
-
-        if (follower != null) {
-            follower.followingCount += 1
-            userRepository.save(follower)
-        }
-        if (currentUser != null) {
-            currentUser.followersCount += 1
-            userRepository.save(currentUser)
+        if (updated > 0) {
+            userFollowRepository.incrementFollowingCount(followerId)
+            userFollowRepository.incrementFollowersCount(currentUserId)
+            kitchenRepository.incrementFollowerCount(currentUserId)
         }
 
         return FollowActionResponse(
-            followerId = followRequest.followerId,
-            followingId = followRequest.followingId,
-            status = followRequest.status
+            followerId = followerId,
+            followingId = currentUserId,
+            status = FollowStatus.ACCEPTED
         )
     }
 
@@ -162,6 +172,10 @@ class FollowService(
                 message = "Reject failed: no follow request found from user $followerId"
             )
 
+        if (followRequest.status == FollowStatus.REJECTED) {
+            return
+        }
+
         if (followRequest.status != FollowStatus.PENDING) {
             throw CommunityException(
                 status = HttpStatus.BAD_REQUEST,
@@ -170,8 +184,12 @@ class FollowService(
             )
         }
 
-        followRequest.status = FollowStatus.REJECTED
-        followRequest.updatedAt = Instant.now()
-        userFollowRepository.save(followRequest)
+        userFollowRepository.transitionStatus(
+            followerId = followerId,
+            followingId = currentUserId,
+            expectedStatus = FollowStatus.PENDING,
+            nextStatus = FollowStatus.REJECTED,
+            now = Instant.now()
+        )
     }
 }

@@ -16,8 +16,10 @@ class CustomerComplaintService(
 ) {
     @Transactional
     fun submit(customerId: Long, request: SubmitCustomerComplaintRequest): CustomerComplaintDto {
-        if (!kitchenRepository.findByIdAndIsActiveTrue(request.kitchenId).isPresent) {
-            throw ResponseStatusException(HttpStatus.NOT_FOUND, "Kitchen not found")
+        val kitchen = kitchenRepository.findByIdAndIsActiveTrue(request.kitchenId)
+            .orElseThrow { ResponseStatusException(HttpStatus.NOT_FOUND, "Kitchen not found") }
+        if (kitchen.ownerUserId == customerId) {
+            throw ResponseStatusException(HttpStatus.FORBIDDEN, "You cannot submit a complaint against your own kitchen")
         }
         val id = repository.create(customerId, request.kitchenId, request.category, request.description)
         return getMine(customerId, id)
