@@ -334,8 +334,14 @@ class MainActivity : ComponentActivity() {
                                                 onAddCategoryClick = {
                                                     vendorMenuViewModel.clearFormError()
                                                     showCreateCategory = true
+                                                },
+                                                onLogoutClick = {
+                                                    adminIdentityViewModel.clearIdentity()
+                                                    adminUsersViewModel.clear()
+                                                    authViewModel.logout()
                                                 }
                                             )
+
                                         }
                                     }
                                 }

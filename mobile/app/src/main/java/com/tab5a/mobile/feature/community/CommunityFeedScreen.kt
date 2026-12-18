@@ -35,15 +35,21 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.tab5a.mobile.feature.community.components.CommentsBottomSheet
+import com.tab5a.mobile.feature.community.components.CommunitySearchSheet
 import com.tab5a.mobile.feature.community.components.PostCard
 import com.tab5a.mobile.ui.theme.HarissaRed
 import com.tab5a.mobile.ui.theme.PotBrown
@@ -55,15 +61,21 @@ import com.tab5a.mobile.ui.theme.Tab5aSurface
 import com.tab5a.mobile.ui.theme.Tab5aTextPrimary
 import com.tab5a.mobile.ui.theme.Tab5aTextSecondary
 import com.tab5a.mobile.ui.theme.TahiniIvory
+import com.tab5a.mobile.R
+import androidx.compose.ui.res.painterResource
+import androidx.compose.material.icons.filled.Search
+
 
 @Composable
 fun CommunityFeedScreen(
     onNewPostClick: () -> Unit = {},
-    viewModel: CommunityFeedViewModel = viewModel()
+    viewModel: CommunityFeedViewModel = viewModel(),
+    showTitleRow: Boolean = true
 ) {
     val uiState by viewModel.uiState.collectAsState()
     val listState = rememberLazyListState()
     val snackbarHostState = remember { SnackbarHostState() }
+    var showSearchSheet by remember { mutableStateOf(false) }
 
     val isFabExpanded by remember {
         derivedStateOf {
@@ -127,7 +139,8 @@ fun CommunityFeedScreen(
             CommunityTopHeader(
                 selectedTab = uiState.selectedTab,
                 onTabSelected = viewModel::selectTab,
-                onRefreshClick = viewModel::refresh
+                onSearchClick = { showSearchSheet = true },
+                showTitleRow = showTitleRow
             )
 
             // 2. Topics Quick Strip
@@ -221,13 +234,24 @@ fun CommunityFeedScreen(
             onSendComment = viewModel::addComment
         )
     }
+
+    if (showSearchSheet) {
+        CommunitySearchSheet(
+            onDismiss = { showSearchSheet = false },
+            onSearch = { target, query ->
+                showSearchSheet = false
+            }
+        )
+    }
+
 }
 
 @Composable
 private fun CommunityTopHeader(
     selectedTab: FeedTab,
     onTabSelected: (FeedTab) -> Unit,
-    onRefreshClick: () -> Unit
+    onSearchClick: () -> Unit,
+    showTitleRow: Boolean = true
 ) {
     Surface(
         color = Tab5aSurface,
@@ -239,30 +263,43 @@ private fun CommunityTopHeader(
                 .padding(horizontal = 16.dp, vertical = 12.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                Text(
-                    text = "Food Community",
-                    style = MaterialTheme.typography.titleLarge,
-                    color = Tab5aTextPrimary
-                )
-
-                IconButton(
-                    onClick = onRefreshClick,
-                    modifier = Modifier
-                        .size(38.dp)
-                        .clip(CircleShape)
-                        .background(Tab5aFieldBackground)
+            if (showTitleRow) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
                 ) {
-                    Icon(
-                        imageVector = Icons.Filled.Refresh,
-                        contentDescription = "Refresh feed",
-                        tint = Tab5aTextPrimary,
-                        modifier = Modifier.size(20.dp)
-                    )
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Icon(
+                            painter = painterResource(R.drawable.ic_community_groups),
+                            contentDescription = null,
+                            tint = HarissaRed,
+                            modifier = Modifier.size(26.dp)
+                        )
+                        Text(
+                            text = "Food Community",
+                            style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
+                            color = Tab5aTextPrimary
+                        )
+                    }
+
+                    IconButton(
+                        onClick = onSearchClick,
+                        modifier = Modifier
+                            .size(40.dp)
+                            .clip(CircleShape)
+                            .background(Tab5aFieldBackground)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Search,
+                            contentDescription = "Search",
+                            tint = Tab5aTextPrimary,
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
                 }
             }
 
@@ -294,6 +331,7 @@ private fun CommunityTopHeader(
         }
     }
 }
+
 
 @Composable
 private fun TopicsStrip(

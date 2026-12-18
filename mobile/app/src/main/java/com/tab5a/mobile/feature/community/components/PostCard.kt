@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -30,6 +31,10 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -70,6 +75,11 @@ fun PostCard(
     onShareClick: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
+    var viewerStartIndex by remember { mutableStateOf<Int?>(null) }
+    val imageUrls = remember(post.images) {
+        post.images.mapNotNull { (it.imageUrl ?: it.thumbnailUrl)?.takeIf(String::isNotBlank) }
+    }
+
     Surface(
         modifier = modifier
             .fillMaxWidth()
@@ -110,22 +120,17 @@ fun PostCard(
                 }
             }
 
-            // 4. Post Image + Prep Time Badge
-            val mainImage = post.images.firstOrNull()
-            if (mainImage != null) {
-                val imageUrl = mainImage.imageUrl ?: mainImage.thumbnailUrl
+            // 4. Post Images Grid (Facebook Style) + Prep Time Badge
+            if (imageUrls.isNotEmpty()) {
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(250.dp)
                         .clip(RoundedCornerShape(12.dp))
                         .background(Tab5aFieldBackground)
                 ) {
-                    AsyncImage(
-                        model = imageUrl,
-                        contentDescription = post.caption ?: "Post image",
-                        contentScale = ContentScale.Crop,
-                        modifier = Modifier.fillMaxSize()
+                    PostMediaGrid(
+                        imageUrls = imageUrls,
+                        onImageClick = { index -> viewerStartIndex = index }
                     )
 
                     if (!post.prepTimeBadge.isNullOrBlank()) {
@@ -176,7 +181,17 @@ fun PostCard(
             }
         }
     }
+
+    // Full-screen swipeable viewer (Instagram Style)
+    viewerStartIndex?.let { startIndex ->
+        PostImageViewerDialog(
+            imageUrls = imageUrls,
+            initialIndex = startIndex,
+            onDismiss = { viewerStartIndex = null }
+        )
+    }
 }
+
 
 @Composable
 private fun AuthorHeaderRow(
@@ -507,3 +522,169 @@ private fun formatRelativeTime(isoDate: String): String {
         "Recently"
     }
 }
+
+@Composable
+private fun PostMediaGrid(
+    imageUrls: List<String>,
+    onImageClick: (Int) -> Unit
+) {
+    val spacing = 3.dp
+    when (imageUrls.size) {
+        1 -> {
+            AsyncImage(
+                model = imageUrls[0],
+                contentDescription = "Post image 1",
+                contentScale = ContentScale.Crop,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(240.dp)
+                    .clickable { onImageClick(0) }
+            )
+        }
+        2 -> {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(220.dp),
+                horizontalArrangement = Arrangement.spacedBy(spacing)
+            ) {
+                imageUrls.forEachIndexed { index, url ->
+                    AsyncImage(
+                        model = url,
+                        contentDescription = "Post image ${index + 1}",
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxHeight()
+                            .clickable { onImageClick(index) }
+                    )
+                }
+            }
+        }
+        3 -> {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(240.dp),
+                horizontalArrangement = Arrangement.spacedBy(spacing)
+            ) {
+                AsyncImage(
+                    model = imageUrls[0],
+                    contentDescription = "Post image 1",
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier
+                        .weight(1.2f)
+                        .fillMaxHeight()
+                        .clickable { onImageClick(0) }
+                )
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxHeight(),
+                    verticalArrangement = Arrangement.spacedBy(spacing)
+                ) {
+                    AsyncImage(
+                        model = imageUrls[1],
+                        contentDescription = "Post image 2",
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .weight(1f)
+                            .clickable { onImageClick(1) }
+                    )
+                    AsyncImage(
+                        model = imageUrls[2],
+                        contentDescription = "Post image 3",
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .weight(1f)
+                            .clickable { onImageClick(2) }
+                    )
+                }
+            }
+        }
+        else -> {
+            // 4 صور أو أكتر (شبكة 2×2 مع +N على آخر صورة لو أكتر من 4)
+            val extraCount = imageUrls.size - 4
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(260.dp),
+                verticalArrangement = Arrangement.spacedBy(spacing)
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .weight(1f),
+                    horizontalArrangement = Arrangement.spacedBy(spacing)
+                ) {
+                    AsyncImage(
+                        model = imageUrls[0],
+                        contentDescription = "Post image 1",
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxHeight()
+                            .clickable { onImageClick(0) }
+                    )
+                    AsyncImage(
+                        model = imageUrls[1],
+                        contentDescription = "Post image 2",
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxHeight()
+                            .clickable { onImageClick(1) }
+                    )
+                }
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .weight(1f),
+                    horizontalArrangement = Arrangement.spacedBy(spacing)
+                ) {
+                    AsyncImage(
+                        model = imageUrls[2],
+                        contentDescription = "Post image 3",
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxHeight()
+                            .clickable { onImageClick(2) }
+                    )
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxHeight()
+                            .clickable { onImageClick(3) }
+                    ) {
+                        AsyncImage(
+                            model = imageUrls[3],
+                            contentDescription = "Post image 4",
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier.fillMaxSize()
+                        )
+                        if (extraCount > 0) {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .background(Color.Black.copy(alpha = 0.55f)),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    text = "+$extraCount",
+                                    style = MaterialTheme.typography.headlineSmall.copy(
+                                        fontWeight = FontWeight.Bold
+                                    ),
+                                    color = Color.White
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+

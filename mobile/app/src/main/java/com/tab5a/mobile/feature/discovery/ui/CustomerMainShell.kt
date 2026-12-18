@@ -636,40 +636,7 @@ private fun CustomerShellTopBar(
                 }
             }
 
-            // Community tab
-            selectedTab == CustomerBottomTab.COMMUNITY -> {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 12.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Text(
-                        text = "Community",
-                        fontSize = 20.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = Tab5aTextPrimary
-                    )
-                    IconButton(onClick = onOpenCartClick) {
-                        BadgedBox(
-                            badge = {
-                                if (cartItemCount > 0) {
-                                    Badge(containerColor = HarissaRed) {
-                                        Text(text = "$cartItemCount", fontSize = 10.sp)
-                                    }
-                                }
-                            }
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.ShoppingCart,
-                                contentDescription = "Cart",
-                                tint = Tab5aTextPrimary
-                            )
-                        }
-                    }
-                }
-            }
+            selectedTab == CustomerBottomTab.COMMUNITY -> Unit
 
             // Profile tab
             selectedTab == CustomerBottomTab.PROFILE -> {
