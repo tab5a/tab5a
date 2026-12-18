@@ -16,8 +16,13 @@ class VendorEarningsService(
 ) {
 
     companion object {
+        // Every order placed with the kitchen that wasn't stopped (rejected, expired, cancelled, refused).
+        // Same orders as before TAB-304, when these were PAID / CONFIRMED / DELIVERED.
         val COUNTED_STATUSES: Set<OrderStatus> = setOf(
             OrderStatus.PLACED,
+            OrderStatus.PREPARING,
+            OrderStatus.READY,
+            OrderStatus.OUT_FOR_DELIVERY,
             OrderStatus.DELIVERED
         )
         val CAIRO_ZONE: ZoneId = ZoneId.of("Africa/Cairo")
