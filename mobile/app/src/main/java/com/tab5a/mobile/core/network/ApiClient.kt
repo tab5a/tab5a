@@ -87,4 +87,7 @@ object ApiClient {
 
     val customerOrdersApi: CustomerOrdersApi =
         retrofit.create(CustomerOrdersApi::class.java)
+
+    val deviceTokenApi: DeviceTokenApi =
+        retrofit.create(DeviceTokenApi::class.java)
 }

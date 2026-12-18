@@ -133,6 +133,12 @@ data class PaymentReturnEvent(
     val timestamp: Long = System.currentTimeMillis()
 )
 
+/** ORD-06 (TAB-329): an order notification was tapped. */
+data class OrderPushOpenEvent(
+    val orderId: Long?,
+    val timestamp: Long = System.currentTimeMillis()
+)
+
 /**
  * Unified 4-tab bottom navigation shell shared by CUSTOMER and VENDOR accounts:
  * - Customer: Home, Orders, Community, Profile (plus Cart & Checkout).
@@ -160,7 +166,10 @@ fun CustomerMainShell(
     vendorOrdersContent: @Composable () -> Unit = {},
     // ORD-05 (TAB-324 / TAB-325): the customer's orders and tracking
     customerOrdersViewModel: CustomerOrdersViewModel? = null,
-    orderTrackingViewModel: OrderTrackingViewModel? = null
+    orderTrackingViewModel: OrderTrackingViewModel? = null,
+    // ORD-06 (TAB-329): a tapped order notification
+    orderPushOpenEvent: OrderPushOpenEvent? = null,
+    onOrderPushOpenConsumed: () -> Unit = {}
 ) {
     var selectedTab by rememberSaveable {
         mutableStateOf(if (isVendor) MainShellTab.ORDERS else MainShellTab.HOME)
@@ -201,6 +210,17 @@ fun CustomerMainShell(
         if (prev != null && prev != isVendor) {
             profileViewModel.loadProfileAndActiveSegment(isRefresh = false)
         }
+    }
+
+    // ORD-06 (TAB-329): a tapped notification opens Orders; a customer lands on that order's tracking.
+    // Only allowed outside checkout, so a half-filled checkout isn't thrown away.
+    LaunchedEffect(orderPushOpenEvent?.timestamp) {
+        val event = orderPushOpenEvent ?: return@LaunchedEffect
+        onOrderPushOpenConsumed()
+        if (checkoutStep != CheckoutStep.NONE) return@LaunchedEffect
+        openKitchenId = null
+        selectedTab = MainShellTab.ORDERS
+        if (!isVendor && event.orderId != null) openOrderId = event.orderId
     }
 
     // Handle direct deep-link return from Paymob (tab5a://payment-return?success=...&orderId=...)

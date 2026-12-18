@@ -2,7 +2,17 @@
 
 package com.tab5a.mobile
 
+import android.Manifest
 import android.content.Intent
+import android.content.pm.PackageManager
+import android.os.Build
+import androidx.core.content.ContextCompat
+import androidx.lifecycle.lifecycleScope
+import com.tab5a.mobile.core.push.OrderNotifications
+import com.tab5a.mobile.core.push.OrderPushEvents
+import com.tab5a.mobile.core.push.PushTokens
+import com.tab5a.mobile.feature.discovery.ui.OrderPushOpenEvent
+import kotlinx.coroutines.launch
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
@@ -132,6 +142,41 @@ class MainActivity : ComponentActivity() {
 
     private var paymentReturnEventState by mutableStateOf<PaymentReturnEvent?>(null)
 
+    // ORD-06 (TAB-329): a tapped order notification, handed to the main shell
+    private var orderPushOpenEventState by mutableStateOf<OrderPushOpenEvent?>(null)
+
+    // ORD-06 (TAB-328): Android 13+ asks before showing notifications; the app works without them
+    private val notificationPermissionLauncher = registerForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { }
+
+    private fun askForNotifications() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+        ) {
+            notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+        }
+    }
+
+    // ORD-06 (TAB-328): stop this phone's pushes while still signed in, then sign out
+    private fun signOut() {
+        lifecycleScope.launch {
+            PushTokens.unregister()
+            authViewModel.logout(googleSignInClient)
+        }
+    }
+
+    /** ORD-06 (TAB-329): a tapped notification carries `{ type, orderId }` as extras. */
+    private fun handleOrderPushIntent(intent: Intent?) {
+        val push = OrderPushEvents.parse(
+            intent?.getStringExtra(OrderNotifications.EXTRA_TYPE),
+            intent?.getStringExtra(OrderNotifications.EXTRA_ORDER_ID)
+        ) ?: return
+        intent?.removeExtra(OrderNotifications.EXTRA_TYPE)
+        OrderPushEvents.emit(push)
+        orderPushOpenEventState = OrderPushOpenEvent(push.orderId)
+    }
+
     private fun handlePaymentReturnIntent(intent: Intent?) {
         val uri = intent?.data ?: return
         if (uri.scheme == "tab5a" && uri.host == "payment-return") {
@@ -145,11 +190,14 @@ class MainActivity : ComponentActivity() {
         super.onNewIntent(intent)
         setIntent(intent)
         handlePaymentReturnIntent(intent)
+        handleOrderPushIntent(intent)
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        OrderNotifications.createChannels(this)
         handlePaymentReturnIntent(intent)
+        if (savedInstanceState == null) handleOrderPushIntent(intent)
         setContent {
             val state by authViewModel.uiState.collectAsState()
             var showSignUp by rememberSaveable { mutableStateOf(false) }
@@ -166,6 +214,11 @@ class MainActivity : ComponentActivity() {
                         cartViewModel.loadCart()
                     } else if (state.userRole.equals("VENDOR", ignoreCase = true)) {
                         vendorKitchenSettingsViewModel.loadSettings()
+                    }
+                    // ORD-06 (TAB-328): this phone gets order pushes for whoever is signed in
+                    if (state.userRole.isNotBlank()) {
+                        PushTokens.registerCurrent()
+                        askForNotifications()
                     }
                     if (state.userRole.equals("VENDOR", ignoreCase = true)) {
                         vendorNotificationsViewModel.loadNotifications()
@@ -197,7 +250,7 @@ class MainActivity : ComponentActivity() {
                         onLogout = {
                             adminIdentityViewModel.clearIdentity()
                             adminUsersViewModel.clear()
-                            authViewModel.logout(googleSignInClient)
+                            signOut()
                         }
                     )
                 } else if (state.userRole.equals("ADMIN", ignoreCase = true)) {
@@ -212,7 +265,7 @@ class MainActivity : ComponentActivity() {
                             adminContentModerationViewModel.clear()
                             vendorNotificationsViewModel.clear()
                             profileViewModel.reset()
-                            authViewModel.logout(googleSignInClient)
+                            signOut()
                         }
                     )
                 } else {
@@ -344,6 +397,8 @@ class MainActivity : ComponentActivity() {
                             cartItemCount = if (isVendor) 0 else cartState.cart.itemCount,
                             paymentReturnEvent = paymentReturnEventState,
                             onPaymentReturnConsumed = { paymentReturnEventState = null },
+                            orderPushOpenEvent = orderPushOpenEventState,
+                            onOrderPushOpenConsumed = { orderPushOpenEventState = null },
                             onBecomeVendorClick = {
                                 vendorOnboardingViewModel.clearMessages()
                                 showBecomeVendor = true
@@ -353,7 +408,7 @@ class MainActivity : ComponentActivity() {
                                 adminIdentityViewModel.clearIdentity()
                                 adminUsersViewModel.clear()
                                 profileViewModel.reset()
-                                authViewModel.logout(googleSignInClient)
+                                signOut()
                             },
                             vendorOrdersContent = { VendorOrdersScreen(viewModel = vendorOrdersViewModel) },
                             customerOrdersViewModel = customerOrdersViewModel,
@@ -395,7 +450,7 @@ class MainActivity : ComponentActivity() {
                                         vendorKitchenSettingsViewModel.reset()
                                         vendorNotificationsViewModel.clear()
                                         profileViewModel.reset()
-                                        authViewModel.logout(googleSignInClient)
+                                        signOut()
                                     }
                                 )
                             }

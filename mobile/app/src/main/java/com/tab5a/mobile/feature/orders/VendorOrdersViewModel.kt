@@ -3,6 +3,9 @@ package com.tab5a.mobile.feature.orders
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.tab5a.mobile.core.network.ApiClient
+import com.tab5a.mobile.core.push.OrderPush
+import com.tab5a.mobile.core.push.OrderPushEvents
+import kotlinx.coroutines.flow.Flow
 import com.tab5a.mobile.core.network.VendorKitchenAvailabilityDto
 import com.tab5a.mobile.core.network.VendorOrderDto
 import com.tab5a.mobile.data.repository.OrderActionException
@@ -81,11 +84,19 @@ data class VendorOrdersUiState(
  */
 class VendorOrdersViewModel(
     private val repository: VendorOrdersRepository =
-        VendorOrdersRepository(ApiClient.vendorOrdersApi, ApiClient.vendorAvailabilityApi)
+        VendorOrdersRepository(ApiClient.vendorOrdersApi, ApiClient.vendorAvailabilityApi),
+    pushes: Flow<OrderPush> = OrderPushEvents.events
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(VendorOrdersUiState())
     val uiState: StateFlow<VendorOrdersUiState> = _uiState.asStateFlow()
+
+    init {
+        // ORD-06: a push about any order re-fetches the queue once it's on screen
+        viewModelScope.launch {
+            pushes.collect { if (_uiState.value.hasLoaded) refresh() }
+        }
+    }
 
     // bumped on reset (logout) so a late answer for the previous vendor is dropped
     private var generation = 0L
