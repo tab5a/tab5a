@@ -1,5 +1,7 @@
 package com.tab5a.backend.checkout.service
 
+import com.tab5a.backend.checkout.model.CancellationReason
+import com.tab5a.backend.checkout.model.OrderActor
 import com.tab5a.backend.cart.model.Cart
 import com.tab5a.backend.cart.model.CartItem
 import com.tab5a.backend.cart.repository.CartRepository
@@ -71,10 +73,11 @@ class CheckoutServiceTest {
         dailyBatchService = mockk(relaxed = true)
         every { optionRepository.findAllById(any()) } returns emptyList()
         every { orderStatusHistoryRepository.save(any()) } answers { firstArg() }
+        every { orderRepository.saveAndFlush(any()) } answers { firstArg() }
         checkoutService = CheckoutService(
             cartRepository,
             orderRepository,
-            orderStatusHistoryRepository,
+            OrderStatusService(orderRepository, orderStatusHistoryRepository),
             kitchenRepository,
             menuItemRepository,
             dailyBatchService,
@@ -204,7 +207,7 @@ class CheckoutServiceTest {
     }
 
     @Test
-    fun `selectPaymentMethod with COD confirms order and clears cart`() {
+    fun `selectPaymentMethod with COD places the order unpaid, records history and clears cart`() {
         val order = sampleOrder()
         every { orderRepository.findFirstByUserIdAndStatusForUpdate(1L, OrderStatus.PENDING) } returns order
         every { orderRepository.save(any()) } answers { firstArg() }
@@ -212,9 +215,17 @@ class CheckoutServiceTest {
 
         val result = checkoutService.selectPaymentMethod(1L, SelectPaymentMethodRequest("cod"))
 
-        assertEquals(OrderStatus.CONFIRMED, order.status)
+        assertEquals(OrderStatus.PLACED, order.status)
+        // cash is paid at the door
+        assertEquals(PaymentStatus.PENDING, order.paymentStatus)
         assertNull(result.redirectUrl)
         verify(exactly = 1) { cartRepository.deleteByUserId(1L) }
+        verify(exactly = 1) {
+            orderStatusHistoryRepository.save(match {
+                it.fromStatus == OrderStatus.PENDING && it.toStatus == OrderStatus.PLACED &&
+                    it.changedByType == OrderActor.CUSTOMER && it.changedByUserId == 1L
+            })
+        }
     }
 
     @Test
@@ -230,7 +241,7 @@ class CheckoutServiceTest {
     }
 
     @Test
-    fun `processSimulatedPayment SUCCESS charges gateway, marks PAID, and clears cart`() {
+    fun `processSimulatedPayment SUCCESS charges gateway, places the order as paid, and clears cart`() {
         val order = sampleOrder()
         every { orderRepository.findByIdAndUserIdForUpdate(55L, 1L) } returns order
         every { paymentGateway.charge(55L, BigDecimal("405.00")) } returns
@@ -240,7 +251,8 @@ class CheckoutServiceTest {
 
         val result = checkoutService.processSimulatedPayment(1L, 55L, "SUCCESS")
 
-        assertEquals("PAID", result.status)
+        assertEquals("PLACED", result.status)
+        assertEquals(PaymentStatus.PAID, order.paymentStatus)
         assertEquals("SIM-PAY-55", result.gatewayReference)
         verify(exactly = 1) { cartRepository.deleteByUserId(1L) }
     }
@@ -255,5 +267,33 @@ class CheckoutServiceTest {
         assertEquals("PENDING", result.status)
         assertNull(result.gatewayReference)
         verify(exactly = 0) { cartRepository.deleteByUserId(any()) }
+    }
+
+    @Test
+    fun `cancelOrder cancels a PLACED order, records who and why, and frees its daily portions`() {
+        val order = sampleOrder(OrderStatus.PLACED)
+        every { orderRepository.findByIdAndUserIdForUpdate(55L, 1L) } returns order
+
+        checkoutService.cancelOrder(1L, 55L, CancellationReason.CUSTOMER_REQUEST)
+
+        assertEquals(OrderStatus.CANCELLED, order.status)
+        assertEquals(OrderActor.CUSTOMER, order.cancelledBy)
+        assertEquals("CUSTOMER_REQUEST", order.reasonCode)
+        verify(exactly = 1) {
+            orderStatusHistoryRepository.save(match {
+                it.fromStatus == OrderStatus.PLACED && it.toStatus == OrderStatus.CANCELLED
+            })
+        }
+        verify(exactly = 1) { dailyBatchService.reconcileCancelledOrder(order, any()) }
+    }
+
+    @Test
+    fun `cancelOrder refuses once the kitchen is preparing`() {
+        every { orderRepository.findByIdAndUserIdForUpdate(55L, 1L) } returns sampleOrder(OrderStatus.PREPARING)
+
+        val ex = assertThrows(ResponseStatusException::class.java) { checkoutService.cancelOrder(1L, 55L) }
+
+        assertEquals(HttpStatus.CONFLICT, ex.statusCode)
+        verify(exactly = 0) { orderStatusHistoryRepository.save(any()) }
     }
 }

@@ -1,5 +1,9 @@
 package com.tab5a.backend.checkout.controller
 
+import com.tab5a.backend.checkout.repository.OrderStatusHistoryRepository
+import com.tab5a.backend.checkout.service.OrderStatusService
+import com.tab5a.backend.checkout.model.OrderActor
+import com.tab5a.backend.checkout.model.PaymentStatus
 import com.tab5a.backend.cart.repository.CartRepository
 import com.tab5a.backend.checkout.model.Order
 import com.tab5a.backend.checkout.model.OrderStatus
@@ -24,6 +28,7 @@ import javax.crypto.spec.SecretKeySpec
 
 class PaymobWebhookControllerTest {
 
+    private lateinit var historyRepository: OrderStatusHistoryRepository
     private lateinit var orderRepository: OrderRepository
     private lateinit var cartRepository: CartRepository
     private lateinit var paymentTransactionRepository: PaymentTransactionRepository
@@ -38,11 +43,15 @@ class PaymobWebhookControllerTest {
         cartRepository = mockk()
         paymentTransactionRepository = mockk()
         savedPaymentMethodRepository = mockk()
+        historyRepository = mockk()
+        every { historyRepository.save(any()) } answers { firstArg() }
+        every { orderRepository.saveAndFlush(any()) } answers { firstArg() }
         controller = PaymobWebhookController(
             orderRepository,
             cartRepository,
             paymentTransactionRepository,
             savedPaymentMethodRepository,
+            OrderStatusService(orderRepository, historyRepository),
             testHmacSecret
         )
     }
@@ -99,7 +108,7 @@ class PaymobWebhookControllerTest {
     }
 
     @Test
-    fun `valid SUCCESS webhook marks order PAID, clears cart, and saves verified card`() {
+    fun `valid SUCCESS webhook places the order as paid, clears cart, and saves verified card`() {
         val obj = sampleObj(success = true)
         val hmac = computeHmac(obj)
         val order = Order(
@@ -118,8 +127,12 @@ class PaymobWebhookControllerTest {
 
         val response = controller.handleWebhook(hmac, null, mapOf("obj" to obj))
 
-        assertEquals(OrderStatus.PAID, order.status)
-        assertEquals("PAID", response.body?.get("orderStatus"))
+        assertEquals(OrderStatus.PLACED, order.status)
+        assertEquals(PaymentStatus.PAID, order.paymentStatus)
+        assertEquals("PLACED", response.body?.get("orderStatus"))
+        verify(exactly = 1) {
+            historyRepository.save(match { it.toStatus == OrderStatus.PLACED && it.changedByType == OrderActor.SYSTEM })
+        }
         verify(exactly = 1) { cartRepository.deleteByUserId(1L) }
     }
 

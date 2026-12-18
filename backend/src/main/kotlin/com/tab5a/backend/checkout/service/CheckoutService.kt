@@ -19,12 +19,11 @@ import com.tab5a.backend.checkout.model.OrderItem
 import com.tab5a.backend.checkout.model.OrderStatus
 import com.tab5a.backend.checkout.model.CancellationReason
 import com.tab5a.backend.checkout.model.OrderActor
-import com.tab5a.backend.checkout.model.OrderStatusHistory
+import com.tab5a.backend.checkout.model.PaymentStatus
 import com.tab5a.backend.checkout.model.PaymentTransaction
 import com.tab5a.backend.checkout.model.PaymentTransactionStatus
 import com.tab5a.backend.checkout.repository.CustomerSavedPaymentMethodRepository
 import com.tab5a.backend.checkout.repository.OrderRepository
-import com.tab5a.backend.checkout.repository.OrderStatusHistoryRepository
 import com.tab5a.backend.checkout.repository.PaymentTransactionRepository
 import com.tab5a.backend.discovery.model.PaymentMethod
 import com.tab5a.backend.discovery.repository.KitchenRepository
@@ -50,7 +49,7 @@ import kotlin.math.sqrt
 class CheckoutService(
     private val cartRepository: CartRepository,
     private val orderRepository: OrderRepository,
-    private val orderStatusHistoryRepository: OrderStatusHistoryRepository,
+    private val orderStatusService: OrderStatusService,
     private val kitchenRepository: KitchenRepository,
     private val menuItemRepository: MenuItemRepository,
     private val dailyBatchService: DailyBatchService,
@@ -172,9 +171,9 @@ class CheckoutService(
         order.updatedAt = Instant.now()
 
         if (requestedEnum == PaymentMethod.CASH_ON_DELIVERY) {
-            order.status = OrderStatus.CONFIRMED
+            // cash: the order is placed now and paid at the door (payment_status stays PENDING)
             order.redirectUrl = null
-            orderRepository.save(order)
+            orderStatusService.move(order, OrderStatus.PLACED, OrderActor.CUSTOMER, userId)
             cartRepository.deleteByUserId(userId)
             return SelectPaymentMethodResponse(
                 paymentMethodId = normalizedId,
@@ -246,9 +245,8 @@ class CheckoutService(
                 if (!result.success) {
                     throw ResponseStatusException(HttpStatus.BAD_GATEWAY, result.message)
                 }
-                order.status = OrderStatus.PAID
-                order.updatedAt = Instant.now()
-                orderRepository.save(order)
+                order.paymentStatus = PaymentStatus.PAID
+                orderStatusService.move(order, OrderStatus.PLACED, OrderActor.CUSTOMER, userId)
                 cartRepository.deleteByUserId(userId)
                 ProcessSimulatedPaymentResponse(
                     orderId = order.id,
@@ -281,31 +279,19 @@ class CheckoutService(
         val order = orderRepository.findByIdAndUserIdForUpdate(orderId, userId)
             ?: throw ResponseStatusException(HttpStatus.NOT_FOUND, "Order not found")
         if (order.status == OrderStatus.CANCELLED) return
-        if (order.status !in setOf(OrderStatus.PENDING, OrderStatus.PLACED, OrderStatus.CONFIRMED)) {
+        // the customer can only cancel before the kitchen starts (ORD-05 TAB-323 adds the 2-minute window)
+        if (order.status !in setOf(OrderStatus.PENDING, OrderStatus.PLACED)) {
             throw ResponseStatusException(
                 HttpStatus.CONFLICT,
                 "Order $orderId cannot be cancelled while it is ${order.status}"
             )
         }
 
-        val previousStatus = order.status
         val now = Instant.now()
-        order.status = OrderStatus.CANCELLED
         order.cancellationReason = reason
-        order.reasonCode = reason.name
-        order.cancelledBy = OrderActor.CUSTOMER
-        order.updatedAt = now
-        orderRepository.saveAndFlush(order)
-        orderStatusHistoryRepository.save(
-            OrderStatusHistory(
-                orderId = order.id,
-                fromStatus = previousStatus,
-                toStatus = OrderStatus.CANCELLED,
-                changedByType = OrderActor.CUSTOMER,
-                changedByUserId = userId,
-                reasonCode = reason.name,
-                changedAt = now
-            )
+        orderStatusService.move(
+            order, OrderStatus.CANCELLED, OrderActor.CUSTOMER, userId,
+            reasonCode = reason.name, at = now
         )
         dailyBatchService.reconcileCancelledOrder(order, now)
     }
