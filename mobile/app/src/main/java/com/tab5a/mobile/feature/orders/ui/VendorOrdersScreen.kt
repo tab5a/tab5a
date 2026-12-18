@@ -26,6 +26,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.LocationOn
+import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Phone
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -40,6 +41,7 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -65,7 +67,9 @@ import com.tab5a.mobile.core.network.VendorOrderDto
 import com.tab5a.mobile.feature.kitchen.KitchenFormatters
 import com.tab5a.mobile.feature.orders.AvailabilityChoice
 import com.tab5a.mobile.feature.orders.OrderSection
-import com.tab5a.mobile.feature.orders.RejectReasonOption
+import com.tab5a.mobile.feature.orders.EXTRA_MINUTE_CHOICES
+import com.tab5a.mobile.feature.orders.OrderReasons
+import com.tab5a.mobile.feature.orders.ReasonOption
 import com.tab5a.mobile.feature.orders.TimerTone
 import com.tab5a.mobile.feature.orders.VendorOrderFormatters
 import com.tab5a.mobile.feature.orders.VendorOrdersViewModel
@@ -103,7 +107,7 @@ fun VendorOrdersScreen(viewModel: VendorOrdersViewModel) {
     }
 
     var accepting by remember { mutableStateOf<VendorOrderDto?>(null) }
-    var rejecting by remember { mutableStateOf<VendorOrderDto?>(null) }
+    var asking by remember { mutableStateOf<ReasonAsk?>(null) }
     accepting?.let { order ->
         AcceptSheet(
             order = order,
@@ -114,13 +118,17 @@ fun VendorOrdersScreen(viewModel: VendorOrdersViewModel) {
             }
         )
     }
-    rejecting?.let { order ->
-        RejectDialog(
-            order = order,
-            onDismiss = { rejecting = null },
-            onReject = { reason, note ->
-                rejecting = null
-                viewModel.reject(order.id, reason, note)
+    asking?.let { ask ->
+        ReasonDialog(
+            ask = ask,
+            onDismiss = { asking = null },
+            onConfirm = { reason, note ->
+                asking = null
+                when (ask.kind) {
+                    ReasonKind.REJECT -> viewModel.reject(ask.order.id, reason, note)
+                    ReasonKind.CANCEL -> viewModel.cancel(ask.order.id, reason, note)
+                    ReasonKind.REFUSED -> viewModel.markRefused(ask.order.id, reason, note)
+                }
             }
         )
     }
@@ -183,12 +191,33 @@ fun VendorOrdersScreen(viewModel: VendorOrdersViewModel) {
                         item { MessageCard(emptyText(state.selectedSection), isError = false) }
                     }
                     items(orders, key = { it.id }) { order ->
+                        val busy = order.id in state.busyOrderIds
                         OrderCard(order = order, now = now) {
-                            if (order.status == "PLACED") {
-                                NewOrderActions(
-                                    busy = order.id in state.busyOrderIds,
+                            when (order.status) {
+                                "PLACED" -> NewOrderActions(
+                                    busy = busy,
                                     onAccept = { accepting = order },
-                                    onReject = { rejecting = order }
+                                    onReject = { asking = ReasonAsk(order, ReasonKind.REJECT) }
+                                )
+                                "PREPARING" -> ProgressActions(
+                                    label = "Mark ready",
+                                    busy = busy,
+                                    onPrimary = { viewModel.markReady(order.id) },
+                                    onAddTime = { viewModel.extendEta(order.id, it) },
+                                    onCancel = { asking = ReasonAsk(order, ReasonKind.CANCEL) }
+                                )
+                                "READY" -> ProgressActions(
+                                    label = "Out for delivery",
+                                    busy = busy,
+                                    onPrimary = { viewModel.markOutForDelivery(order.id) },
+                                    onAddTime = { viewModel.extendEta(order.id, it) },
+                                    onCancel = { asking = ReasonAsk(order, ReasonKind.CANCEL) }
+                                )
+                                "OUT_FOR_DELIVERY" -> ProgressActions(
+                                    label = "Delivered",
+                                    busy = busy,
+                                    onPrimary = { viewModel.markDelivered(order.id) },
+                                    onRefused = { asking = ReasonAsk(order, ReasonKind.REFUSED) }
                                 )
                             }
                         }
@@ -499,25 +528,112 @@ private fun AcceptSheet(order: VendorOrderDto, onDismiss: () -> Unit, onAccept: 
     }
 }
 
-/** ORD-03: a reason is required; Other needs a note for the customer. */
+/**
+ * ORD-04: the one-tap next step, with the rarer actions in a ⋮ menu: add time and cancel while in the kitchen,
+ * refused while on the way.
+ */
 @Composable
-private fun RejectDialog(
-    order: VendorOrderDto,
-    onDismiss: () -> Unit,
-    onReject: (RejectReasonOption, String?) -> Unit
+private fun ProgressActions(
+    label: String,
+    busy: Boolean,
+    onPrimary: () -> Unit,
+    onAddTime: ((Int) -> Unit)? = null,
+    onCancel: (() -> Unit)? = null,
+    onRefused: (() -> Unit)? = null
 ) {
-    var reason by remember(order.id) { mutableStateOf<RejectReasonOption?>(null) }
-    var note by remember(order.id) { mutableStateOf("") }
-    val canReject = reason != null && (reason != RejectReasonOption.OTHER || note.isNotBlank())
+    var menuOpen by remember { mutableStateOf(false) }
+    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+        Button(
+            onClick = onPrimary,
+            enabled = !busy,
+            colors = ButtonDefaults.buttonColors(containerColor = PomegranateRuby),
+            modifier = Modifier.weight(1f)
+        ) {
+            if (busy) {
+                CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp, color = Tab5aSurface)
+            } else {
+                Text(label)
+            }
+        }
+        Box {
+            IconButton(onClick = { menuOpen = true }, enabled = !busy) {
+                Icon(Icons.Default.MoreVert, contentDescription = "More actions", tint = Tab5aTextSecondary)
+            }
+            DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                onAddTime?.let { addTime ->
+                    EXTRA_MINUTE_CHOICES.forEach { minutes ->
+                        DropdownMenuItem(
+                            text = { Text("Add $minutes min") },
+                            onClick = {
+                                menuOpen = false
+                                addTime(minutes)
+                            }
+                        )
+                    }
+                }
+                onCancel?.let { cancel ->
+                    DropdownMenuItem(
+                        text = { Text("Cancel order", color = PomegranateRuby) },
+                        onClick = {
+                            menuOpen = false
+                            cancel()
+                        }
+                    )
+                }
+                onRefused?.let { refused ->
+                    DropdownMenuItem(
+                        text = { Text("Customer refused / unreachable", color = PomegranateRuby) },
+                        onClick = {
+                            menuOpen = false
+                            refused()
+                        }
+                    )
+                }
+            }
+        }
+    }
+}
+
+/** Which reason dialog is open and for what order. */
+private data class ReasonAsk(val order: VendorOrderDto, val kind: ReasonKind)
+
+private enum class ReasonKind(
+    val title: String,
+    val subtitle: String,
+    val confirm: String,
+    val keep: String,
+    val reasons: List<ReasonOption>
+) {
+    REJECT("Reject order", "The customer will see the reason.", "Reject order", "Keep it", OrderReasons.REJECT),
+    CANCEL(
+        "Cancel order", "The customer is told, and an online payment is refunded in full.",
+        "Cancel order", "Keep it", OrderReasons.CANCEL
+    ),
+    REFUSED(
+        "Delivery didn't go through", "The order is closed and kept with this reason.",
+        "Mark as refused", "Go back", OrderReasons.REFUSED
+    )
+}
+
+/** Reject (ORD-03), cancel and refused (ORD-04): a reason is required; Other needs a note. */
+@Composable
+private fun ReasonDialog(
+    ask: ReasonAsk,
+    onDismiss: () -> Unit,
+    onConfirm: (ReasonOption, String?) -> Unit
+) {
+    var reason by remember(ask) { mutableStateOf<ReasonOption?>(null) }
+    var note by remember(ask) { mutableStateOf("") }
+    val canConfirm = reason?.let { !it.needsNote || note.isNotBlank() } ?: false
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Reject order #${order.id}?") },
+        title = { Text("${ask.kind.title} #${ask.order.id}?") },
         text = {
             Column {
-                Text("The customer will see the reason.", fontSize = 13.sp, color = Tab5aTextSecondary)
+                Text(ask.kind.subtitle, fontSize = 13.sp, color = Tab5aTextSecondary)
                 Spacer(Modifier.height(8.dp))
-                RejectReasonOption.entries.forEach { option ->
+                ask.kind.reasons.forEach { option ->
                     Row(
                         modifier = Modifier.fillMaxWidth().clickable { reason = option },
                         verticalAlignment = Alignment.CenterVertically
@@ -526,7 +642,7 @@ private fun RejectDialog(
                         Text(option.label, fontSize = 14.sp, color = Tab5aTextPrimary)
                     }
                 }
-                if (reason == RejectReasonOption.OTHER) {
+                if (reason?.needsNote == true) {
                     OutlinedTextField(
                         value = note,
                         onValueChange = { note = it.take(MAX_NOTE) },
@@ -537,12 +653,12 @@ private fun RejectDialog(
             }
         },
         confirmButton = {
-            TextButton(onClick = { reason?.let { onReject(it, note) } }, enabled = canReject) {
-                Text("Reject order", color = if (canReject) PomegranateRuby else Tab5aTextSecondary)
+            TextButton(onClick = { reason?.let { onConfirm(it, note) } }, enabled = canConfirm) {
+                Text(ask.kind.confirm, color = if (canConfirm) PomegranateRuby else Tab5aTextSecondary)
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text("Keep it") }
+            TextButton(onClick = onDismiss) { Text(ask.kind.keep) }
         }
     )
 }

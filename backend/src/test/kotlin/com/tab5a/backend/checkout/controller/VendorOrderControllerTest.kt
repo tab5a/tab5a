@@ -96,4 +96,24 @@ class VendorOrderControllerTest {
         )
             .andExpect(status().isForbidden)
     }
+
+    @Test
+    fun `a bad extra-minutes value gets 400 with its code`() {
+        `when`(vendorOrderActionService.extendEta(20L, 7L, 20)).thenThrow(
+            OrderApiException(HttpStatus.BAD_REQUEST, "INVALID_EXTRA_MINUTES", "Add 10, 15 or 30 minutes")
+        )
+
+        mockMvc.perform(
+            post("/api/vendor/orders/7/extend-eta").with(authAs(Role.VENDOR))
+                .contentType(MediaType.APPLICATION_JSON).content("""{"extraMinutes":20}""")
+        )
+            .andExpect(status().isBadRequest)
+            .andExpect(jsonPath("$.code").value("INVALID_EXTRA_MINUTES"))
+    }
+
+    @Test
+    fun `a customer can't mark an order delivered`() {
+        mockMvc.perform(post("/api/vendor/orders/7/delivered").with(authAs(Role.CUSTOMER)))
+            .andExpect(status().isForbidden)
+    }
 }

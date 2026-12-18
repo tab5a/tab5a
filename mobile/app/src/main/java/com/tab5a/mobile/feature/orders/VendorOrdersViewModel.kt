@@ -22,14 +22,39 @@ enum class AvailabilityChoice(val label: String, val status: String, val busyMin
     CLOSED("Closed", "CLOSED", null)
 }
 
-/** Why a vendor turns an order down (ORD-03). OTHER needs a note. */
-enum class RejectReasonOption(val code: String, val label: String) {
-    OUT_OF_INGREDIENT("OUT_OF_INGREDIENT", "Out of an ingredient"),
-    TOO_BUSY("TOO_BUSY", "Too busy"),
-    CLOSING_EARLY("CLOSING_EARLY", "Closing early"),
-    OUTSIDE_DELIVERY_AREA("OUTSIDE_DELIVERY_AREA", "Outside delivery area"),
-    OTHER("OTHER", "Other")
+/** One choice in a reason dialog; the code is what the backend expects. OTHER needs a note. */
+data class ReasonOption(val code: String, val label: String) {
+    val needsNote: Boolean get() = code == "OTHER"
 }
+
+/** The reason lists for reject (ORD-03), cancel and refused (ORD-04). */
+object OrderReasons {
+    private val OTHER = ReasonOption("OTHER", "Other")
+
+    val REJECT = listOf(
+        ReasonOption("OUT_OF_INGREDIENT", "Out of an ingredient"),
+        ReasonOption("TOO_BUSY", "Too busy"),
+        ReasonOption("CLOSING_EARLY", "Closing early"),
+        ReasonOption("OUTSIDE_DELIVERY_AREA", "Outside delivery area"),
+        OTHER
+    )
+
+    val CANCEL = listOf(
+        ReasonOption("OUT_OF_INGREDIENT", "Out of an ingredient"),
+        ReasonOption("KITCHEN_PROBLEM", "Kitchen problem"),
+        OTHER
+    )
+
+    val REFUSED = listOf(
+        ReasonOption("CUSTOMER_REFUSED", "Customer refused"),
+        ReasonOption("CUSTOMER_UNREACHABLE", "Customer unreachable"),
+        ReasonOption("WRONG_ADDRESS", "Wrong address"),
+        OTHER
+    )
+}
+
+/** How much time a vendor can add to an order in the kitchen (ORD-04). */
+val EXTRA_MINUTE_CHOICES = listOf(10, 15, 30)
 
 data class VendorOrdersUiState(
     val orders: List<VendorOrderDto> = emptyList(),
@@ -101,10 +126,49 @@ class VendorOrdersViewModel(
     }
 
     /** ORD-03: PLACED → REJECTED; the card leaves the queue. */
-    fun reject(orderId: Long, reason: RejectReasonOption, note: String?) = act(orderId) {
-        repository.reject(orderId, reason.code, note?.trim()?.takeIf { it.isNotEmpty() })
-        _uiState.update { state -> state.copy(orders = state.orders.filterNot { it.id == orderId }) }
+    fun reject(orderId: Long, reason: ReasonOption, note: String?) = act(orderId) {
+        repository.reject(orderId, reason.code, clean(note))
+        remove(orderId)
         "Order #$orderId rejected"
+    }
+
+    /** ORD-04: PREPARING → READY. */
+    fun markReady(orderId: Long) = act(orderId) {
+        replace(repository.markReady(orderId))
+        "Order #$orderId is ready"
+    }
+
+    /** ORD-04: READY → OUT_FOR_DELIVERY. */
+    fun markOutForDelivery(orderId: Long) = act(orderId) {
+        replace(repository.markOutForDelivery(orderId))
+        "Order #$orderId is on its way"
+    }
+
+    /** ORD-04: OUT_FOR_DELIVERY → DELIVERED; the card leaves the queue. */
+    fun markDelivered(orderId: Long) = act(orderId) {
+        repository.markDelivered(orderId)
+        remove(orderId)
+        "Order #$orderId delivered"
+    }
+
+    /** ORD-04: OUT_FOR_DELIVERY → REFUSED; the card leaves the queue. */
+    fun markRefused(orderId: Long, reason: ReasonOption, note: String?) = act(orderId) {
+        repository.markRefused(orderId, reason.code, clean(note))
+        remove(orderId)
+        "Order #$orderId marked as refused"
+    }
+
+    /** ORD-04: PREPARING / READY → CANCELLED; the card leaves the queue. */
+    fun cancel(orderId: Long, reason: ReasonOption, note: String?) = act(orderId) {
+        repository.cancel(orderId, reason.code, clean(note))
+        remove(orderId)
+        "Order #$orderId cancelled"
+    }
+
+    /** ORD-04: pushes the promised time back by 10, 15 or 30 minutes. */
+    fun extendEta(orderId: Long, extraMinutes: Int) = act(orderId) {
+        replace(repository.extendEta(orderId, extraMinutes))
+        "Added $extraMinutes min to order #$orderId"
     }
 
     fun clearMessage() {
@@ -135,6 +199,12 @@ class VendorOrdersViewModel(
             if (token != generation) return@launch
             _uiState.update { it.copy(busyOrderIds = it.busyOrderIds - orderId, message = message) }
         }
+    }
+
+    private fun clean(note: String?): String? = note?.trim()?.takeIf { it.isNotEmpty() }
+
+    private fun remove(orderId: Long) {
+        _uiState.update { state -> state.copy(orders = state.orders.filterNot { it.id == orderId }) }
     }
 
     private fun replace(updated: VendorOrderDto) {
