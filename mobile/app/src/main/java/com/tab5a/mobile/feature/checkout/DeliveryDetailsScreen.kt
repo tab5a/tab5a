@@ -89,7 +89,9 @@ private val DeliveryOrange = PomegranateRuby
 fun DeliveryDetailsScreen(
     viewModel: DeliveryDetailsViewModel,
     onBackClick: () -> Unit,
-    onDeliveryDetailsSubmitted: (DeliveryDetailsResponseDto) -> Unit
+    onDeliveryDetailsSubmitted: (DeliveryDetailsResponseDto) -> Unit,
+    // TAB-307: reloads the cart so the unavailable dishes show
+    onBackToCart: () -> Unit = onBackClick
 ) {
     val uiState by viewModel.uiState.collectAsState()
     val context = LocalContext.current
@@ -97,6 +99,8 @@ fun DeliveryDetailsScreen(
     var showAreaPicker by remember { mutableStateOf(false) }
     var showErrorDialog by remember { mutableStateOf(false) }
     var errorMessage by remember { mutableStateOf("") }
+    var errorTitle by remember { mutableStateOf("Error") }
+    var errorAction by remember { mutableStateOf(CheckoutErrorAction.NONE) }
 
     LaunchedEffect(Unit) {
         viewModel.loadSavedAddresses()
@@ -109,6 +113,8 @@ fun DeliveryDetailsScreen(
             if (loc == null) {
                 viewModel.setFetchingLocation(false)
                 errorMessage = "Could not get your GPS location. Please enable location or enter your address."
+                errorTitle = "Error"
+                errorAction = CheckoutErrorAction.NONE
                 showErrorDialog = true
             } else {
                 val resolved = withContext(Dispatchers.IO) {
@@ -133,6 +139,8 @@ fun DeliveryDetailsScreen(
             fetchCurrentLocation()
         } else {
             errorMessage = "Location permission is required to use your current GPS location."
+            errorTitle = "Error"
+            errorAction = CheckoutErrorAction.NONE
             showErrorDialog = true
         }
     }
@@ -147,6 +155,8 @@ fun DeliveryDetailsScreen(
     LaunchedEffect(uiState.errorMessage) {
         if (uiState.errorMessage != null) {
             errorMessage = uiState.errorMessage!!
+            errorTitle = uiState.errorTitle ?: "Error"
+            errorAction = uiState.errorAction
             showErrorDialog = true
         }
     }
@@ -291,11 +301,18 @@ fun DeliveryDetailsScreen(
     if (showErrorDialog) {
         AlertDialog(
             onDismissRequest = { showErrorDialog = false },
-            title = { Text("Error", fontWeight = FontWeight.Bold) },
+            title = { Text(errorTitle, fontWeight = FontWeight.Bold) },
             text = { Text(errorMessage) },
             confirmButton = {
-                TextButton(onClick = { showErrorDialog = false }) {
-                    Text("OK", fontWeight = FontWeight.Bold, color = HarissaRed)
+                // TAB-307: a dish that's gone sends the customer back to the cart to remove it
+                if (errorAction == CheckoutErrorAction.BACK_TO_CART) {
+                    TextButton(onClick = { showErrorDialog = false; onBackToCart() }) {
+                        Text("Back to cart", fontWeight = FontWeight.Bold, color = HarissaRed)
+                    }
+                } else {
+                    TextButton(onClick = { showErrorDialog = false }) {
+                        Text("OK", fontWeight = FontWeight.Bold, color = HarissaRed)
+                    }
                 }
             },
             dismissButton = {

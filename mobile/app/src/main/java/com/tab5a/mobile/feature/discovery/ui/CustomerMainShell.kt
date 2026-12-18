@@ -544,6 +544,10 @@ fun CustomerMainShell(
                                 onDeliveryDetailsSubmitted = { response ->
                                     deliveryDetailsResponse = response
                                     checkoutStep = CheckoutStep.PAYMENT_METHOD
+                                },
+                                onBackToCart = {
+                                    checkoutStep = CheckoutStep.CART
+                                    cartViewModel.loadCart()
                                 }
                             )
                         }
@@ -622,6 +626,11 @@ fun CustomerMainShell(
                                     viewModel = paymentMethodViewModel,
                                     deliverySummary = response,
                                     onBackClick = { checkoutStep = CheckoutStep.DELIVERY_DETAILS },
+                                    onBackToCart = {
+                                        checkoutStep = CheckoutStep.CART
+                                        cartViewModel.loadCart()
+                                    },
+                                    onChangeAddress = { checkoutStep = CheckoutStep.DELIVERY_DETAILS },
                                     onPaymentConfirmed = { paymentResponse ->
                                         val url = paymentResponse.redirectUrl
                                         if (!url.isNullOrBlank()) {

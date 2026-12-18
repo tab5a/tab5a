@@ -29,6 +29,9 @@ data class DeliveryDetailsUiState(
     val isFetchingLocation: Boolean = false,
     val isLoading: Boolean = false,
     val errorMessage: String? = null,
+    // TAB-307: the dialog's title and its extra button for a refused checkout
+    val errorTitle: String? = null,
+    val errorAction: CheckoutErrorAction = CheckoutErrorAction.NONE,
     val isValid: Boolean = false
 )
 
@@ -154,7 +157,7 @@ class DeliveryDetailsViewModel(
         )
 
         viewModelScope.launch {
-            _uiState.update { it.copy(isLoading = true, errorMessage = null) }
+            _uiState.update { it.copy(isLoading = true, errorMessage = null, errorTitle = null, errorAction = CheckoutErrorAction.NONE) }
             try {
                 val response = repository.submitDeliveryDetails(request)
                 _uiState.update { it.copy(isLoading = false) }
@@ -162,10 +165,13 @@ class DeliveryDetailsViewModel(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
+                val problem = CheckoutProblems.from(e, "Failed to save delivery details")
                 _uiState.update {
                     it.copy(
                         isLoading = false,
-                        errorMessage = e.message ?: "Failed to save delivery details"
+                        errorMessage = problem.message,
+                        errorTitle = problem.title,
+                        errorAction = problem.action
                     )
                 }
             }

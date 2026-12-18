@@ -34,7 +34,8 @@ class CheckoutRepository(
         return try {
             checkoutApi.submitDeliveryDetails(request)
         } catch (e: HttpException) {
-            throw RuntimeException("Server error ${e.code()}: ${e.message()}")
+            // TAB-307: keep the backend's code and message (kitchen closed, dish gone, too far)
+            throw e.toCheckoutException()
         } catch (e: JsonSyntaxException) {
             throw RuntimeException("Failed to parse delivery response: ${e.message}")
         }
@@ -56,7 +57,8 @@ class CheckoutRepository(
         return try {
             checkoutApi.selectPaymentMethod(request)
         } catch (e: HttpException) {
-            throw RuntimeException("Server error ${e.code()}: ${e.message()}")
+            // TAB-307: keep the backend's code and message (kitchen closed, dish gone, too far)
+            throw e.toCheckoutException()
         } catch (e: JsonSyntaxException) {
             throw RuntimeException("Failed to parse payment selection: ${e.message}")
         }
@@ -72,7 +74,8 @@ class CheckoutRepository(
                 request = ProcessSimulatedPaymentRequestDto(outcome = outcome)
             )
         } catch (e: HttpException) {
-            throw RuntimeException("Server error ${e.code()}: ${e.message()}")
+            // TAB-307: keep the backend's code and message (kitchen closed, dish gone, too far)
+            throw e.toCheckoutException()
         } catch (e: JsonSyntaxException) {
             throw RuntimeException("Failed to parse payment result: ${e.message}")
         }
