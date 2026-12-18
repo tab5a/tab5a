@@ -1,5 +1,8 @@
 package com.tab5a.backend.community.service
 
+import com.tab5a.backend.community.dto.CommunitySearchRequest
+import com.tab5a.backend.community.dto.CommunitySearchResultDto
+import com.tab5a.backend.community.dto.CommunitySearchType
 import com.tab5a.backend.community.dto.PagedFeedResponse
 import com.tab5a.backend.community.exception.CommunityException
 import com.tab5a.backend.community.mapper.PostResponseMapper
@@ -13,7 +16,9 @@ import com.tab5a.backend.community.repository.PostImageRepository
 import com.tab5a.backend.community.repository.PostLikeRepository
 import com.tab5a.backend.community.repository.PostMentionRepository
 import com.tab5a.backend.community.repository.PostRepository
+import com.tab5a.backend.discovery.repository.KitchenRepository
 import com.tab5a.backend.identity.repository.UserRepository
+import com.tab5a.backend.image.service.ImageStorageService
 import org.springframework.data.domain.Page
 import org.springframework.data.domain.PageRequest
 import org.springframework.http.HttpStatus
@@ -31,7 +36,9 @@ class CommunityFeedService(
     private val postBookmarkRepository: PostBookmarkRepository,
     private val postCommentRepository: PostCommentRepository,
     private val userRepository: UserRepository,
-    private val postResponseMapper: PostResponseMapper
+    private val postResponseMapper: PostResponseMapper,
+    private val kitchenRepository: KitchenRepository,
+    private val imageStorageService: ImageStorageService
 ) {
 
     @Transactional(readOnly = true)
@@ -78,6 +85,46 @@ class CommunityFeedService(
         )
 
         return buildPagedFeedResponse(postsPage, currentUserId)
+    }
+
+    @Transactional(readOnly = true)
+    fun search(request: CommunitySearchRequest , currentUserId: Long): List<CommunitySearchResultDto> {
+        val query = request.q.trim()
+        if (query.isBlank()) return emptyList()
+
+        val limit = PageRequest.of(0, 15)
+
+        return when (request.type) {
+            CommunitySearchType.USER -> {
+                userRepository
+                    .findByNameContainingIgnoreCaseAndDeletedAtIsNullAndIsBannedFalseAndIdNot(
+                        name = query,
+                        id = currentUserId,
+                        pageable = limit
+                    )
+                    .map { user ->
+                        CommunitySearchResultDto(
+                            id = user.id,
+                            name = user.name,
+                            avatarUrl = imageStorageService.resolveUrl(user.profileImageKey),
+                            type = CommunitySearchType.USER
+                        )
+                    }
+            }
+
+            CommunitySearchType.VENDOR -> {
+                kitchenRepository
+                    .findByNameContainingIgnoreCaseAndIsActiveTrue(query, limit)
+                    .map { kitchen ->
+                        CommunitySearchResultDto(
+                            id = kitchen.id,
+                            name = kitchen.name,
+                            avatarUrl = imageStorageService.resolveUrl(kitchen.imageUrl),
+                            type = CommunitySearchType.VENDOR
+                        )
+                    }
+            }
+        }
     }
 
     private fun buildPagedFeedResponse(postsPage: Page<Post>, currentUserId: Long?): PagedFeedResponse {

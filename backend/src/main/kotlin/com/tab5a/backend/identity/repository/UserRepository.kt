@@ -33,4 +33,11 @@ interface UserRepository : JpaRepository<User, Long> {
         @Param("isBanned") isBanned: Boolean?,
         pageable: Pageable
     ): Page<User>
+
+    fun findByNameContainingIgnoreCaseAndDeletedAtIsNullAndIsBannedFalseAndIdNot(
+        name: String,
+        id: Long,
+        pageable: Pageable
+    ): List<User>
+
 }

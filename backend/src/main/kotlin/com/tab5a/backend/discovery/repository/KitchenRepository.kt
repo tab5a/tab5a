@@ -40,4 +40,9 @@ interface KitchenRepository : JpaRepository<Kitchen, Long> {
     fun findByOwnerUserId(ownerUserId: Long): Kitchen?
 
     fun findAllByOwnerUserIdIn(ownerUserIds: Collection<Long>): List<Kitchen>
+
+    fun findByNameContainingIgnoreCaseAndIsActiveTrue(
+        name: String,
+        pageable: Pageable
+    ): List<Kitchen>
 }

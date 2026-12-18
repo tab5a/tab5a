@@ -1,5 +1,7 @@
 package com.tab5a.backend.community.controller
 
+import com.tab5a.backend.community.dto.CommunitySearchRequest
+import com.tab5a.backend.community.dto.CommunitySearchResultDto
 import com.tab5a.backend.community.dto.PagedFeedResponse
 import com.tab5a.backend.community.model.FeedSort
 import com.tab5a.backend.community.model.PostCategory
@@ -12,6 +14,7 @@ import org.springframework.web.bind.annotation.RestController
 import com.tab5a.backend.community.exception.CommunityException
 import com.tab5a.backend.security.AuthenticatedUser
 import com.tab5a.backend.security.CurrentUser
+import jakarta.validation.Valid
 import org.springframework.http.HttpStatus
 
 @RestController
@@ -48,5 +51,19 @@ class CommunityFeedController(
 
         val feed = communityFeedService.getFollowingFeed(userId, category, page, size)
         return ResponseEntity.ok(feed)
+    }
+    @GetMapping("/search")
+    fun search(
+        @Valid request: CommunitySearchRequest,
+        @CurrentUser currentUser: AuthenticatedUser
+    ): ResponseEntity<List<CommunitySearchResultDto>> {
+        val userId = currentUser.userId ?: throw CommunityException(
+            status = HttpStatus.UNAUTHORIZED,
+            code = "COMMUNITY_USER_ID_MISSING",
+            message = "Community search failed: userId for the current user is null"
+        )
+
+        val results = communityFeedService.search(request, userId)
+        return ResponseEntity.ok(results)
     }
 }
