@@ -1,5 +1,6 @@
 package com.tab5a.backend.checkout.service
 
+import com.tab5a.backend.config.OrderProperties
 import java.time.ZoneOffset
 import java.time.Instant
 import java.time.Clock
@@ -87,6 +88,10 @@ class CheckoutServiceTest {
             cartRepository,
             orderRepository,
             OrderStatusService(orderRepository, orderStatusHistoryRepository),
+            OrderPlacementService(
+                orderRepository, OrderStatusService(orderRepository, orderStatusHistoryRepository), cartRepository,
+                OrderProperties(), Clock.fixed(now, ZoneOffset.UTC)
+            ),
             kitchenRepository,
             menuItemRepository,
             dailyBatchService,
@@ -277,11 +282,15 @@ class CheckoutServiceTest {
         val order = sampleOrder()
         every { orderRepository.findByIdAndUserIdForUpdate(55L, 1L) } returns order
 
+        every { orderRepository.save(any()) } answers { firstArg() }
+
         val result = checkoutService.processSimulatedPayment(1L, 55L, "FAIL")
 
         assertEquals("PENDING", result.status)
+        assertEquals(PaymentStatus.FAILED, order.paymentStatus)
         assertNull(result.gatewayReference)
         verify(exactly = 0) { cartRepository.deleteByUserId(any()) }
+        verify(exactly = 0) { orderStatusHistoryRepository.save(any()) }
     }
 
     @Test

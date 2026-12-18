@@ -1,5 +1,7 @@
 package com.tab5a.backend.checkout.controller
 
+import com.tab5a.backend.checkout.service.OrderPlacementService
+import com.tab5a.backend.config.OrderProperties
 import com.tab5a.backend.checkout.repository.OrderStatusHistoryRepository
 import com.tab5a.backend.checkout.service.OrderStatusService
 import com.tab5a.backend.checkout.model.OrderActor
@@ -48,10 +50,11 @@ class PaymobWebhookControllerTest {
         every { orderRepository.saveAndFlush(any()) } answers { firstArg() }
         controller = PaymobWebhookController(
             orderRepository,
-            cartRepository,
             paymentTransactionRepository,
             savedPaymentMethodRepository,
-            OrderStatusService(orderRepository, historyRepository),
+            OrderPlacementService(
+                orderRepository, OrderStatusService(orderRepository, historyRepository), cartRepository, OrderProperties()
+            ),
             testHmacSecret
         )
     }
@@ -134,6 +137,31 @@ class PaymobWebhookControllerTest {
             historyRepository.save(match { it.toStatus == OrderStatus.PLACED && it.changedByType == OrderActor.SYSTEM })
         }
         verify(exactly = 1) { cartRepository.deleteByUserId(1L) }
+    }
+
+    @Test
+    fun `failed webhook keeps the order PENDING for a retry and marks the payment FAILED`() {
+        val obj = sampleObj(success = false)
+        val hmac = computeHmac(obj)
+        val order = Order(
+            id = 55L, userId = 1L, vendorId = 20L, status = OrderStatus.PENDING,
+            subtotal = BigDecimal("380.00"), deliveryFee = BigDecimal("25.00"),
+            total = BigDecimal("405.00"), paymentMethodId = "card",
+            phone = "01065894432", address = "Sidi Gaber", estimatedDeliveryMinutes = 40
+        )
+        every { paymentTransactionRepository.existsByProviderTxnId("998877") } returns false
+        every { orderRepository.findByIdForUpdate(55L) } returns order
+        every { paymentTransactionRepository.save(any()) } answers { firstArg() }
+        every { orderRepository.save(any()) } answers { firstArg() }
+        every { savedPaymentMethodRepository.save(any()) } answers { firstArg() }
+
+        val response = controller.handleWebhook(hmac, null, mapOf("obj" to obj))
+
+        assertEquals(OrderStatus.PENDING, order.status)
+        assertEquals(PaymentStatus.FAILED, order.paymentStatus)
+        assertEquals("PENDING", response.body?.get("orderStatus"))
+        verify(exactly = 0) { cartRepository.deleteByUserId(any()) }
+        verify(exactly = 0) { historyRepository.save(any()) }
     }
 
     @Test
