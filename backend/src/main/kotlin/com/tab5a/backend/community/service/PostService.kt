@@ -44,7 +44,8 @@ class PostService(
     private val postResponseMapper: PostResponseMapper,
     private val imageValidationService: ImageValidationService,
     private val imageProcessingService: ImageProcessingService,
-    private val imageStorageService: ImageStorageService
+    private val imageStorageService: ImageStorageService,
+    private val postHydrator: PostHydrator? = null
 ) {
     companion object {
         const val MAX_POST_IMAGES = 5
@@ -85,8 +86,8 @@ class PostService(
 
     @Transactional
     fun createPost(userId: Long, request: CreatePostRequest): PostResponse {
-        val cleanTitle = request.title?.trim()?.takeIf { it.isNotEmpty() }
-        val cleanCaption = request.caption?.trim()?.takeIf { it.isNotEmpty() }
+        val cleanTitle = request.title?.let(CommunityTextSanitizer::sanitize)?.takeIf { it.isNotEmpty() }
+        val cleanCaption = request.caption?.let(CommunityTextSanitizer::sanitize)?.takeIf { it.isNotEmpty() }
 
         if (cleanTitle == null && cleanCaption == null && request.images.isEmpty()) {
             throw CommunityException(
@@ -124,6 +125,31 @@ class PostService(
             null
         }
 
+        val quotedPost = request.quotedPostId?.let { qId ->
+            val target = postRepository.findById(qId).orElseThrow {
+                CommunityException(
+                    status = HttpStatus.NOT_FOUND,
+                    code = "QUOTED_POST_NOT_FOUND",
+                    message = "Quoted post with id $qId was not found"
+                )
+            }
+            val targetAuthor = userRepository.findById(target.authorId).orElseThrow {
+                CommunityException(
+                    status = HttpStatus.NOT_FOUND,
+                    code = "QUOTED_POST_NOT_FOUND",
+                    message = "Quoted post with id $qId was not found"
+                )
+            }
+            if (targetAuthor.isDeleted || targetAuthor.isBanned || !canViewPost(target, targetAuthor, userId)) {
+                throw CommunityException(
+                    status = HttpStatus.FORBIDDEN,
+                    code = "QUOTED_POST_FORBIDDEN",
+                    message = "You do not have permission to quote post $qId"
+                )
+            }
+            target to targetAuthor
+        }
+
         val savedPost = postRepository.save(
             Post(
                 authorId = userId,
@@ -133,9 +159,15 @@ class PostService(
                 isPublic = resolvedIsPublic,
                 prepTimeBadge = cleanPrepTimeBadge,
                 kitchenId = if (request.category == PostCategory.REVIEWS) request.kitchenId else null,
-                isRecommended = if (request.category == PostCategory.REVIEWS) request.isRecommended else null
+                isRecommended = if (request.category == PostCategory.REVIEWS) request.isRecommended else null,
+                quotedPostId = quotedPost?.first?.id,
+                hasQuotedPost = quotedPost != null
             )
         )
+
+        quotedPost?.first?.id?.let { qId ->
+            postRepository.incrementQuotesCount(qId)
+        }
 
         val postId = checkNotNull(savedPost.id) {
             "Post was saved but generated ID is null"
@@ -165,7 +197,19 @@ class PostService(
             postMentionRepository.saveAll(allMentions)
         }
 
-        return postResponseMapper.toPostResponse(savedPost, author, savedImages, allMentions)
+        val quotedSummary = quotedPost?.let { (target, targetAuthor) ->
+            val qId = checkNotNull(target.id)
+            val qImages = postImageRepository.findAllByPostIdOrderByDisplayOrderAsc(qId)
+            postResponseMapper.toQuotedPostSummary(target, postResponseMapper.toAuthorResponse(targetAuthor), qImages)
+        }
+
+        return postResponseMapper.toPostResponse(
+            post = savedPost,
+            author = author,
+            images = savedImages,
+            mentions = allMentions,
+            quotedPost = quotedSummary
+        )
     }
 
 
@@ -191,16 +235,24 @@ class PostService(
         val keysToDelete = images.flatMap { listOfNotNull(it.imageKey, it.thumbnailKey) }
 
 
+        val quotedPostId = post.quotedPostId
         postMentionRepository.deleteAllByPostId(postId)
         postImageRepository.deleteAllByPostId(postId)
         postRepository.delete(post)
+        if (quotedPostId != null) {
+            postRepository.decrementQuotesCount(quotedPostId)
+        }
 
         if (keysToDelete.isNotEmpty()) {
-            TransactionSynchronizationManager.registerSynchronization(object : TransactionSynchronization {
-                override fun afterCommit() {
-                    imageStorageService.deleteImagesSafely(*keysToDelete.toTypedArray())
-                }
-            })
+            if (TransactionSynchronizationManager.isSynchronizationActive()) {
+                TransactionSynchronizationManager.registerSynchronization(object : TransactionSynchronization {
+                    override fun afterCommit() {
+                        imageStorageService.deleteImagesSafely(*keysToDelete.toTypedArray())
+                    }
+                })
+            } else {
+                imageStorageService.deleteImagesSafely(*keysToDelete.toTypedArray())
+            }
         }
     }
 
@@ -222,8 +274,8 @@ class PostService(
             )
         }
 
-        val cleanTitle = request.title?.trim()?.takeIf { it.isNotEmpty() }
-        val cleanCaption = request.caption?.trim()?.takeIf { it.isNotEmpty() }
+        val cleanTitle = request.title?.let(CommunityTextSanitizer::sanitize)?.takeIf { it.isNotEmpty() }
+        val cleanCaption = request.caption?.let(CommunityTextSanitizer::sanitize)?.takeIf { it.isNotEmpty() }
 
         if (cleanTitle == null && cleanCaption == null && request.images.isEmpty()) {
             throw CommunityException(
@@ -367,12 +419,24 @@ class PostService(
             )
         }
 
+        if (author.isDeleted || author.isBanned) {
+            throw CommunityException(
+                status = HttpStatus.NOT_FOUND,
+                code = "POST_NOT_FOUND",
+                message = "Get post failed: post with id $postId was not found"
+            )
+        }
+
         if (!canViewPost(post, author, currentUserId)) {
             throw CommunityException(
                 status = HttpStatus.FORBIDDEN,
                 code = "POST_ACCESS_FORBIDDEN",
                 message = "Get post failed: you do not have permission to view post $postId"
             )
+        }
+
+        if (postHydrator != null) {
+            return postHydrator.hydrateSingle(post, currentUserId)
         }
 
         val images = postImageRepository.findAllByPostIdOrderByDisplayOrderAsc(postId)
@@ -388,14 +452,25 @@ class PostService(
             }
         }
 
+        val authorFollowStatus = if (currentUserId != null && currentUserId != post.authorId) {
+            userFollowRepository.findByFollowerIdAndFollowingId(currentUserId, post.authorId)
+                ?.status
+                ?.takeIf { it == FollowStatus.ACCEPTED || it == FollowStatus.PENDING }
+                ?.name
+        } else {
+            null
+        }
+
         return postResponseMapper.toPostResponse(
             post = post,
             author = author,
             images = images,
-            mentions = mentions,
+            mentionedUserIds = mentions.mapNotNull { it.mentionedUserId },
+            mentionedKitchenIds = mentions.mapNotNull { it.mentionedKitchenId },
             isLikedByMe = isLikedByMe,
             isBookmarked = isBookmarked,
-            topComment = topComment
+            topComment = topComment,
+            authorFollowStatus = authorFollowStatus
         )
     }
 

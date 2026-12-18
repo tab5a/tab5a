@@ -93,6 +93,13 @@ import com.tab5a.mobile.feature.orders.ActiveOrderFilter
 import com.tab5a.mobile.feature.orders.EXTRA_MINUTE_CHOICES
 import com.tab5a.mobile.feature.orders.OrderReasons
 import com.tab5a.mobile.feature.orders.OrderSection
+import com.tab5a.mobile.ui.components.Tab5aCard
+import com.tab5a.mobile.ui.components.Tab5aEmptyStateCard
+import com.tab5a.mobile.ui.components.Tab5aErrorStateCard
+import com.tab5a.mobile.ui.components.Tab5aFilterPill
+import com.tab5a.mobile.ui.components.Tab5aSearchField
+import com.tab5a.mobile.ui.components.Tab5aSkeletonBox
+import com.tab5a.mobile.ui.components.Tab5aTokens
 import com.tab5a.mobile.feature.orders.PastOrderFilter
 import com.tab5a.mobile.feature.orders.ReasonOption
 import com.tab5a.mobile.feature.orders.TimerTone
@@ -188,7 +195,7 @@ fun VendorOrdersScreen(
                 shape = CircleShape,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 10.dp)
+                    .padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 8.dp)
             ) {
                 Row(
                     modifier = Modifier
@@ -400,8 +407,13 @@ private fun ActiveOrdersTabBody(
     ) {
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+            contentPadding = PaddingValues(
+                start = Tab5aTokens.ScreenHorizontalPadding,
+                end = Tab5aTokens.ScreenHorizontalPadding,
+                top = 4.dp,
+                bottom = Tab5aTokens.BottomNavClearance
+            ),
+            verticalArrangement = Arrangement.spacedBy(Tab5aTokens.SectionSpacing)
         ) {
             // Prep speed & area row (gracefully omitted when metrics not yet available)
             val prepSpeed = state.summary?.prepSpeedPercent
@@ -437,53 +449,34 @@ private fun ActiveOrdersTabBody(
                 }
             }
 
-            // Search input + tune filter button
+            // Search input + tune filter button (canonical Home search field)
             item(key = "active_search") {
-                OutlinedTextField(
+                Tab5aSearchField(
                     value = searchInput,
                     onValueChange = onSearchChange,
-                    placeholder = { Text("Search Order #, area, customer...", fontSize = 13.sp, color = Tab5aTextSecondary) },
-                    leadingIcon = {
-                        Icon(Icons.Default.Search, contentDescription = null, tint = PomegranateRuby, modifier = Modifier.size(20.dp))
-                    },
-                    trailingIcon = {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            if (searchInput.isNotEmpty()) {
-                                IconButton(onClick = { onSearchChange("") }, modifier = Modifier.size(36.dp)) {
-                                    Icon(Icons.Default.Clear, contentDescription = "Clear search", tint = Tab5aTextSecondary, modifier = Modifier.size(18.dp))
-                                }
+                    placeholder = "Search Order #, area, customer...",
+                    trailingExtra = {
+                        Box {
+                            IconButton(onClick = onOpenTune, modifier = Modifier.size(44.dp)) {
+                                Icon(
+                                    painter = painterResource(id = R.drawable.ic_tune),
+                                    contentDescription = "Extra order filters",
+                                    tint = if (extraFilterCount > 0) PomegranateRuby else Tab5aTextSecondary,
+                                    modifier = Modifier.size(19.dp)
+                                )
                             }
-                            Box {
-                                IconButton(onClick = onOpenTune, modifier = Modifier.size(40.dp)) {
-                                    Icon(
-                                        painter = painterResource(id = R.drawable.ic_tune),
-                                        contentDescription = "Extra order filters",
-                                        tint = if (extraFilterCount > 0) PomegranateRuby else Tab5aTextSecondary,
-                                        modifier = Modifier.size(19.dp)
-                                    )
-                                }
-                                if (extraFilterCount > 0) {
-                                    Box(
-                                        modifier = Modifier
-                                            .align(Alignment.TopEnd)
-                                            .padding(6.dp)
-                                            .size(8.dp)
-                                            .clip(CircleShape)
-                                            .background(PomegranateRuby)
-                                    )
-                                }
+                            if (extraFilterCount > 0) {
+                                Box(
+                                    modifier = Modifier
+                                        .align(Alignment.TopEnd)
+                                        .padding(8.dp)
+                                        .size(8.dp)
+                                        .clip(CircleShape)
+                                        .background(PomegranateRuby)
+                                )
                             }
                         }
-                    },
-                    singleLine = true,
-                    shape = CircleShape,
-                    colors = OutlinedTextFieldDefaults.colors(
-                        focusedContainerColor = Tab5aSurface,
-                        unfocusedContainerColor = Tab5aSurface,
-                        focusedBorderColor = PomegranateRuby,
-                        unfocusedBorderColor = Tab5aBorder
-                    ),
-                    modifier = Modifier.fillMaxWidth()
+                    }
                 )
             }
 
@@ -565,61 +558,34 @@ private fun ActiveOrdersTabBody(
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     chips.forEach { (filter, count) ->
-                        val selected = state.activeStatusFilter == filter
-                        Surface(
-                            color = if (selected) Tab5aTextPrimary else Tab5aSurface,
-                            shape = CircleShape,
-                            border = if (selected) null else BorderStroke(1.dp, Tab5aBorder),
-                            modifier = Modifier
-                                .heightIn(min = 38.dp)
-                                .clip(CircleShape)
-                                .clickable { onSelectFilter(filter) }
-                        ) {
-                            Row(
-                                modifier = Modifier.padding(horizontal = 13.dp, vertical = 8.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(6.dp)
-                            ) {
-                                Text(
-                                    text = if (filter == ActiveOrderFilter.NEW) "New" else "${filter.label} ($count)",
-                                    fontSize = 12.sp,
-                                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                                    color = if (selected) Tab5aSurface else Tab5aTextSecondary
-                                )
-                                if (filter == ActiveOrderFilter.NEW && count > 0) {
-                                    Box(
-                                        modifier = Modifier
-                                            .widthIn(min = 18.dp)
-                                            .height(18.dp)
-                                            .clip(CircleShape)
-                                            .background(PomegranateRuby)
-                                            .padding(horizontal = 4.dp),
-                                        contentAlignment = Alignment.Center
-                                    ) {
-                                        Text(
-                                            text = "$count",
-                                            fontSize = 10.sp,
-                                            fontWeight = FontWeight.Bold,
-                                            color = Tab5aSurface
-                                        )
-                                    }
-                                }
-                            }
-                        }
+                        Tab5aFilterPill(
+                            label = if (filter == ActiveOrderFilter.NEW) "New" else "${filter.label} ($count)",
+                            selected = state.activeStatusFilter == filter,
+                            badgeCount = if (filter == ActiveOrderFilter.NEW) count else null,
+                            onClick = { onSelectFilter(filter) }
+                        )
                     }
                 }
             }
 
             when {
                 state.isLoading && !state.hasLoaded -> {
-                    item(key = "active_loading") {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(vertical = 40.dp),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            CircularProgressIndicator(color = PomegranateRuby)
+                    items(2) {
+                        Tab5aCard {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Tab5aSkeletonBox(modifier = Modifier.width(110.dp).height(18.dp))
+                                Tab5aSkeletonBox(shape = CircleShape, modifier = Modifier.width(86.dp).height(24.dp))
+                            }
+                            Spacer(Modifier.height(12.dp))
+                            Tab5aSkeletonBox(shape = RoundedCornerShape(10.dp), modifier = Modifier.fillMaxWidth().height(48.dp))
+                            Spacer(Modifier.height(12.dp))
+                            Tab5aSkeletonBox(modifier = Modifier.fillMaxWidth(0.75f).height(14.dp))
+                            Spacer(Modifier.height(6.dp))
+                            Tab5aSkeletonBox(modifier = Modifier.fillMaxWidth(0.5f).height(14.dp))
                         }
                     }
                 }
@@ -1175,33 +1141,19 @@ private fun PastOrdersTabBody(
     ) {
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+            contentPadding = PaddingValues(
+                start = Tab5aTokens.ScreenHorizontalPadding,
+                end = Tab5aTokens.ScreenHorizontalPadding,
+                top = 4.dp,
+                bottom = Tab5aTokens.BottomNavClearance
+            ),
+            verticalArrangement = Arrangement.spacedBy(Tab5aTokens.SectionSpacing)
         ) {
             item(key = "past_search") {
-                OutlinedTextField(
+                Tab5aSearchField(
                     value = state.pastSearchQuery,
                     onValueChange = onSearchChange,
-                    placeholder = { Text("Search past orders or customers...", fontSize = 13.sp, color = Tab5aTextSecondary) },
-                    leadingIcon = {
-                        Icon(Icons.Default.Search, contentDescription = null, tint = PomegranateRuby, modifier = Modifier.size(20.dp))
-                    },
-                    trailingIcon = {
-                        if (state.pastSearchQuery.isNotEmpty()) {
-                            IconButton(onClick = { onSearchChange("") }, modifier = Modifier.size(36.dp)) {
-                                Icon(Icons.Default.Clear, contentDescription = "Clear search", tint = Tab5aTextSecondary, modifier = Modifier.size(18.dp))
-                            }
-                        }
-                    },
-                    singleLine = true,
-                    shape = CircleShape,
-                    colors = OutlinedTextFieldDefaults.colors(
-                        focusedContainerColor = Tab5aSurface,
-                        unfocusedContainerColor = Tab5aSurface,
-                        focusedBorderColor = PomegranateRuby,
-                        unfocusedBorderColor = Tab5aBorder
-                    ),
-                    modifier = Modifier.fillMaxWidth()
+                    placeholder = "Search past orders or customers..."
                 )
             }
 
@@ -1213,28 +1165,11 @@ private fun PastOrdersTabBody(
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     PastOrderFilter.entries.forEach { filter ->
-                        val selected = state.pastFilter == filter
-                        Surface(
-                            color = if (selected) PomegranateRuby else Tab5aSurface,
-                            shape = CircleShape,
-                            border = if (selected) null else BorderStroke(1.dp, Tab5aBorder),
-                            modifier = Modifier
-                                .heightIn(min = 38.dp)
-                                .clip(CircleShape)
-                                .clickable { onSelectFilter(filter) }
-                        ) {
-                            Box(
-                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Text(
-                                    text = filter.label,
-                                    fontSize = 12.sp,
-                                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                                    color = if (selected) Tab5aSurface else Tab5aTextSecondary
-                                )
-                            }
-                        }
+                        Tab5aFilterPill(
+                            label = filter.label,
+                            selected = state.pastFilter == filter,
+                            onClick = { onSelectFilter(filter) }
+                        )
                     }
                 }
             }
@@ -1723,45 +1658,20 @@ private fun ActiveOrdersTuneSheet(
 
 @Composable
 private fun ErrorRetryCard(message: String, onRetry: () -> Unit) {
-    Surface(color = Tab5aErrorContainer, shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth()) {
-        Column(
-            modifier = Modifier.padding(20.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
-            Text(message, color = Tab5aOnError, fontSize = 13.5.sp, fontWeight = FontWeight.Medium)
-            Button(
-                onClick = onRetry,
-                colors = ButtonDefaults.buttonColors(containerColor = PomegranateRuby),
-                shape = CircleShape
-            ) {
-                Icon(Icons.Default.Refresh, contentDescription = null, modifier = Modifier.size(16.dp))
-                Spacer(Modifier.width(6.dp))
-                Text("Retry")
-            }
-        }
-    }
+    Tab5aErrorStateCard(
+        title = "Could not load orders",
+        message = message,
+        onRetry = onRetry
+    )
 }
 
 @Composable
 private fun EmptyOrdersCard(title: String, subtitle: String) {
-    Surface(
-        color = Tab5aSurface,
-        shape = RoundedCornerShape(16.dp),
-        border = BorderStroke(1.dp, Tab5aBorder),
-        modifier = Modifier.fillMaxWidth()
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(28.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(6.dp)
-        ) {
-            Text(title, fontSize = 15.sp, fontWeight = FontWeight.Bold, color = Tab5aTextPrimary)
-            Text(subtitle, fontSize = 13.sp, color = Tab5aTextSecondary)
-        }
-    }
+    Tab5aEmptyStateCard(
+        iconRes = R.drawable.ic_receipt_long,
+        title = title,
+        subtitle = subtitle
+    )
 }
 
 private fun formatOrderDate(iso: String?): String {

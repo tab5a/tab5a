@@ -15,6 +15,13 @@ data class BookmarkStatusResponse(
     val bookmarked: Boolean
 )
 
+data class RepostStatusResponse(
+    val postId: Long,
+    val reposted: Boolean,
+    val repostsCount: Int,
+    val quotesCount: Int
+)
+
 data class CreateCommentRequest(
     @field:NotBlank(message = "Comment content cannot be blank")
     @field:Size(max = 1000, message = "Comment cannot exceed 1000 characters")

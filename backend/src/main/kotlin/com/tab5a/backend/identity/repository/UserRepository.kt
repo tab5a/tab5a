@@ -36,4 +36,23 @@ interface UserRepository : JpaRepository<User, Long> {
         @Param("isBanned") isBanned: Boolean?,
         pageable: Pageable
     ): Page<User>
+
+    @Query(
+        """
+        SELECT u FROM User u
+        WHERE u.deletedAt IS NULL
+          AND u.isBanned = false
+          AND u.role <> com.tab5a.backend.identity.model.Role.ADMIN
+          AND (
+              :pattern IS NULL
+              OR LOWER(u.name) LIKE :pattern ESCAPE '!'
+              OR LOWER(COALESCE(u.handle, '')) LIKE :pattern ESCAPE '!'
+          )
+        ORDER BY u.isVerified DESC, u.followersCount DESC, u.id ASC
+        """
+    )
+    fun searchCommunityUsers(
+        @Param("pattern") pattern: String?,
+        pageable: Pageable
+    ): Page<User>
 }

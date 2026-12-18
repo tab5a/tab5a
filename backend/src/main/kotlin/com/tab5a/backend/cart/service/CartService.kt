@@ -73,6 +73,10 @@ class CartService(
                 ResponseStatusException(HttpStatus.NOT_FOUND, "Menu item not found")
             }
 
+        if (menuItem.vendorId == userId) {
+            throw ResponseStatusException(HttpStatus.FORBIDDEN, "You can't order from your own kitchen")
+        }
+
         val dailyBatch = dailyBatchService.getCurrentStates(listOf(menuItem))[menuItem.id]
         validateMenuItemOrderable(menuItem, dailyBatch)
         val chosenOptions = resolveOptions(menuItem, request.optionIds)

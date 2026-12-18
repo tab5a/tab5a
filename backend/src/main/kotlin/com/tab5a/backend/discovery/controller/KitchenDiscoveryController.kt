@@ -6,6 +6,8 @@ import com.tab5a.backend.discovery.dto.PopularKitchensPageResponse
 import com.tab5a.backend.discovery.service.KitchenDetailsService
 import com.tab5a.backend.discovery.service.KitchenDiscoveryService
 import com.tab5a.backend.discovery.service.KitchenMenuService
+import com.tab5a.backend.security.AuthenticatedUser
+import com.tab5a.backend.security.CurrentUser
 import org.springframework.http.ResponseEntity
 import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.PathVariable
@@ -46,9 +48,10 @@ class KitchenDiscoveryController(
     fun getKitchenDetails(
         @PathVariable id: Long,
         @RequestParam(required = false) lat: Double?,
-        @RequestParam(required = false) lng: Double?
+        @RequestParam(required = false) lng: Double?,
+        @CurrentUser currentUser: AuthenticatedUser? = null
     ): ResponseEntity<KitchenDetailsResponse> {
-        return ResponseEntity.ok(kitchenDetailsService.getKitchenDetails(id, lat, lng))
+        return ResponseEntity.ok(kitchenDetailsService.getKitchenDetails(id, lat, lng, currentUser?.userId))
     }
 
     /** Public kitchen menu grouped into sections (KIT-02). 404 when the kitchen is missing or inactive. */

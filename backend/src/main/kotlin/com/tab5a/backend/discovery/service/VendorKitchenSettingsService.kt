@@ -5,10 +5,16 @@ import com.tab5a.backend.discovery.dto.UpdateVendorKitchenSettingsRequest
 import com.tab5a.backend.discovery.dto.VendorKitchenSettingsResponse
 import com.tab5a.backend.discovery.model.Kitchen
 import com.tab5a.backend.discovery.repository.KitchenRepository
+import com.tab5a.backend.image.service.ImageProcessingService
+import com.tab5a.backend.image.service.ImageStorageService
+import com.tab5a.backend.image.service.ImageValidationService
 import com.tab5a.backend.menu.service.DailyBatchService
 import org.springframework.http.HttpStatus
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
+import org.springframework.transaction.support.TransactionSynchronization
+import org.springframework.transaction.support.TransactionSynchronizationManager
+import org.springframework.web.multipart.MultipartFile
 import org.springframework.web.server.ResponseStatusException
 import java.math.BigDecimal
 import java.time.Instant
@@ -17,7 +23,10 @@ import java.time.Instant
 @Service
 class VendorKitchenSettingsService(
     private val kitchenRepository: KitchenRepository,
-    private val dailyBatchService: DailyBatchService
+    private val dailyBatchService: DailyBatchService,
+    private val imageValidationService: ImageValidationService,
+    private val imageProcessingService: ImageProcessingService,
+    private val imageStorageService: ImageStorageService
 ) {
     companion object {
         private val EGYPT_PHONE_REGEX = Regex("^01[0125][0-9]{8}$")
@@ -85,11 +94,23 @@ class VendorKitchenSettingsService(
             )
         }
 
+        val currentStoredKey = kitchen.imageUrl?.trim()?.takeIf { it.isNotEmpty() }
+        val currentResolvedUrl = currentStoredKey?.let { imageStorageService.resolveUrl(it) }
+        val nextImageUrl = when {
+            trimmedImageUrl != null &&
+                currentStoredKey != null &&
+                isManagedKitchenKey(currentStoredKey) &&
+                trimmedImageUrl == currentResolvedUrl -> currentStoredKey
+            else -> trimmedImageUrl
+        }
+        val replacedManagedKey = currentStoredKey
+            ?.takeIf { isManagedKitchenKey(it) && it != nextImageUrl }
+
         kitchen.name = trimmedName
         kitchen.bio = trimmedBio
         kitchen.phoneNumber = trimmedPhone
         kitchen.neighborhoodArea = trimmedArea
-        kitchen.imageUrl = trimmedImageUrl
+        kitchen.imageUrl = nextImageUrl
         kitchen.latitude = request.latitude
         kitchen.longitude = request.longitude
         kitchen.baseDeliveryFee = request.baseDeliveryFee
@@ -101,9 +122,107 @@ class VendorKitchenSettingsService(
         kitchen.acceptedPaymentMethods = request.acceptedPaymentMethods.toMutableSet()
         kitchen.updatedAt = Instant.now()
 
+        if (replacedManagedKey != null) {
+            scheduleDeleteAfterCommit(replacedManagedKey)
+        }
         val saved = kitchenRepository.save(kitchen)
+        if (replacedManagedKey != null && !TransactionSynchronizationManager.isSynchronizationActive()) {
+            imageStorageService.deleteImagesSafely(replacedManagedKey)
+        }
         dailyBatchService.noteKitchenBecameAvailable(vendorUserId, kitchen.updatedAt)
         return toResponse(saved)
+    }
+
+    @Transactional
+    fun uploadPhoto(vendorUserId: Long, file: MultipartFile): VendorKitchenSettingsResponse {
+        val kitchen = kitchenRepository.findByOwnerUserId(vendorUserId)
+            ?: throw ResponseStatusException(HttpStatus.NOT_FOUND, "Kitchen not found")
+
+        val validated = imageValidationService.validate(file)
+        // Preserve aspect ratio (up to 1080px) so the Home KitchenCard banner stays crisp while circular views center-crop.
+        val processed = imageProcessingService.processImage(validated.bytes)
+        val previousKey = kitchen.imageUrl?.trim()?.takeIf { it.isNotEmpty() }
+        val previousManagedKey = previousKey?.takeIf { isManagedKitchenKey(it) }
+        val newKey = imageStorageService.uploadKitchenImage(vendorUserId, processed)
+
+        val saved = if (TransactionSynchronizationManager.isSynchronizationActive()) {
+            TransactionSynchronizationManager.registerSynchronization(
+                object : TransactionSynchronization {
+                    override fun afterCommit() {
+                        if (previousManagedKey != null && previousManagedKey != newKey) {
+                            imageStorageService.deleteImagesSafely(previousManagedKey)
+                        }
+                    }
+
+                    override fun afterCompletion(status: Int) {
+                        if (status != TransactionSynchronization.STATUS_COMMITTED) {
+                            imageStorageService.deleteImagesSafely(newKey)
+                        }
+                    }
+                }
+            )
+            kitchen.imageUrl = newKey
+            kitchen.updatedAt = Instant.now()
+            kitchenRepository.save(kitchen)
+        } else {
+            val persisted = try {
+                kitchen.imageUrl = newKey
+                kitchen.updatedAt = Instant.now()
+                kitchenRepository.save(kitchen)
+            } catch (ex: RuntimeException) {
+                imageStorageService.deleteImagesSafely(newKey)
+                throw ex
+            }
+            if (previousManagedKey != null && previousManagedKey != newKey) {
+                imageStorageService.deleteImagesSafely(previousManagedKey)
+            }
+            persisted
+        }
+
+        return toResponse(saved)
+    }
+
+    @Transactional
+    fun removePhoto(vendorUserId: Long): VendorKitchenSettingsResponse {
+        val kitchen = kitchenRepository.findByOwnerUserId(vendorUserId)
+            ?: throw ResponseStatusException(HttpStatus.NOT_FOUND, "Kitchen not found")
+
+        val previousKey = kitchen.imageUrl?.trim()?.takeIf { it.isNotEmpty() }
+        val previousManagedKey = previousKey?.takeIf { isManagedKitchenKey(it) }
+        if (previousKey == null) {
+            return toResponse(kitchen)
+        }
+
+        kitchen.imageUrl = null
+        kitchen.updatedAt = Instant.now()
+        val saved = if (TransactionSynchronizationManager.isSynchronizationActive()) {
+            if (previousManagedKey != null) {
+                scheduleDeleteAfterCommit(previousManagedKey)
+            }
+            kitchenRepository.save(kitchen)
+        } else {
+            val persisted = kitchenRepository.save(kitchen)
+            if (previousManagedKey != null) {
+                imageStorageService.deleteImagesSafely(previousManagedKey)
+            }
+            persisted
+        }
+
+        return toResponse(saved)
+    }
+
+    private fun isManagedKitchenKey(key: String): Boolean =
+        key.startsWith("${ImageStorageService.PREFIX_KITCHEN_IMAGES}/")
+
+    private fun scheduleDeleteAfterCommit(key: String) {
+        if (!TransactionSynchronizationManager.isSynchronizationActive()) return
+        TransactionSynchronizationManager.registerSynchronization(
+            object : TransactionSynchronization {
+                override fun afterCommit() {
+                    imageStorageService.deleteImagesSafely(key)
+                }
+            }
+        )
     }
 
     @Transactional
@@ -157,7 +276,7 @@ class VendorKitchenSettingsService(
         bio = kitchen.bio,
         phoneNumber = kitchen.phoneNumber,
         neighborhoodArea = kitchen.neighborhoodArea,
-        imageUrl = kitchen.imageUrl,
+        imageUrl = imageStorageService.resolveUrl(kitchen.imageUrl),
         latitude = kitchen.latitude,
         longitude = kitchen.longitude,
         baseDeliveryFee = kitchen.baseDeliveryFee,

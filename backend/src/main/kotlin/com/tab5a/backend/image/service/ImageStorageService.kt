@@ -26,6 +26,7 @@ class ImageStorageService(
     companion object {
         const val PREFIX_MENU_ITEMS = "menu-items"
         const val PREFIX_PROFILE_IMAGES = "profile-images"
+        const val PREFIX_KITCHEN_IMAGES = "kitchen-images"
         const val PREFIX_COMMUNITY_POSTS = "community-posts"
         const val PREFIX_DONATIONS = "donations"
         const val IMMUTABLE_CACHE_CONTROL = "public, max-age=31536000, immutable"
@@ -33,6 +34,7 @@ class ImageStorageService(
         val PUBLIC_PREFIXES = setOf(
             PREFIX_MENU_ITEMS,
             PREFIX_PROFILE_IMAGES,
+            PREFIX_KITCHEN_IMAGES,
             PREFIX_COMMUNITY_POSTS,
             PREFIX_DONATIONS
         )
@@ -182,6 +184,16 @@ class ImageStorageService(
             return key
         } catch (ex: SdkException) {
             throw ImageStorageException("Failed to upload profile image to storage", ex)
+        }
+    }
+
+    fun uploadKitchenImage(vendorId: Long, processed: ProcessedImage): String {
+        val key = "$PREFIX_KITCHEN_IMAGES/$vendorId/${UUID.randomUUID()}.jpg"
+        try {
+            putBytes(key, processed.displayBytes, processed.contentType)
+            return key
+        } catch (ex: SdkException) {
+            throw ImageStorageException("Failed to upload kitchen image to storage", ex)
         }
     }
 

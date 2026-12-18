@@ -66,6 +66,9 @@ class CheckoutService(
         if (cart.items.isEmpty()) {
             throw ResponseStatusException(HttpStatus.BAD_REQUEST, "Your cart is empty")
         }
+        if (cart.vendorId == userId) {
+            throw ResponseStatusException(HttpStatus.FORBIDDEN, "You can't order from your own kitchen")
+        }
 
         // A new checkout replaces any unfinished one (the customer went back from payment, or an online payment
         // was never finished), so there is only ever one PENDING order and its reserved portions are given back.
@@ -175,6 +178,9 @@ class CheckoutService(
     fun selectPaymentMethod(userId: Long, request: SelectPaymentMethodRequest): SelectPaymentMethodResponse {
         val order = orderRepository.findByUserIdAndStatusForUpdate(userId, OrderStatus.PENDING).firstOrNull()
             ?: throw ResponseStatusException(HttpStatus.NOT_FOUND, "No pending order found for checkout")
+        if (order.vendorId == userId) {
+            throw ResponseStatusException(HttpStatus.FORBIDDEN, "You can't order from your own kitchen")
+        }
 
         val requestedEnum = parseMethodId(request.paymentMethodId)
             ?: throw ResponseStatusException(HttpStatus.BAD_REQUEST, "Unsupported payment method: ${request.paymentMethodId}")
@@ -246,6 +252,9 @@ class CheckoutService(
     ): ProcessSimulatedPaymentResponse {
         val order = orderRepository.findByIdAndUserIdForUpdate(orderId, userId)
             ?: throw ResponseStatusException(HttpStatus.NOT_FOUND, "Order not found")
+        if (order.vendorId == userId) {
+            throw ResponseStatusException(HttpStatus.FORBIDDEN, "You can't order from your own kitchen")
+        }
 
         if (order.status != OrderStatus.PENDING) {
             throw ResponseStatusException(

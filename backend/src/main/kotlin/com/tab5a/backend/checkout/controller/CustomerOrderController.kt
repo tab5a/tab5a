@@ -22,7 +22,7 @@ import org.springframework.web.server.ResponseStatusException
 /** The customer's orders: list, tracking and cancel (ORD-05, TAB-322 / TAB-323). */
 @RestController
 @RequestMapping("/api/orders")
-@PreAuthorize("hasRole('CUSTOMER')")
+@PreAuthorize("hasAnyRole('CUSTOMER', 'VENDOR')")
 class CustomerOrderController(
     private val customerOrderService: CustomerOrderService
 ) {

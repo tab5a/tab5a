@@ -37,18 +37,25 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.runtime.remember
 import coil.compose.AsyncImage
 import com.tab5a.mobile.core.network.CulinaryCategoryOption
+import com.tab5a.mobile.core.network.MediaUrlResolver
 import com.tab5a.mobile.core.network.PopularKitchenDto
+import com.tab5a.mobile.ui.components.Tab5aTokens
 import com.tab5a.mobile.ui.theme.HarissaRed
 import com.tab5a.mobile.ui.theme.PotBrown
+import com.tab5a.mobile.ui.theme.RosewaterWash
+import com.tab5a.mobile.ui.theme.SaffronGold
 import com.tab5a.mobile.ui.theme.SteamCream
 import com.tab5a.mobile.ui.theme.Tab5aBorder
+import com.tab5a.mobile.ui.theme.Tab5aSurface
 import com.tab5a.mobile.ui.theme.Tab5aTextPrimary
 import com.tab5a.mobile.ui.theme.Tab5aTextSecondary
+import com.tab5a.mobile.ui.theme.TahiniIvory
 import java.util.Locale
 
-private val CardRatingAmber = Color(0xFFF59E0B)
+private val CardRatingAmber = SaffronGold
 
 /**
  * Reusable Kitchen Card Component (DISC-01.1 / TAB-194, reused in DISC-02).
@@ -63,10 +70,10 @@ fun KitchenCard(
     // ORD-01 (TAB-311): a kitchen that isn't taking orders is greyed out with a badge; it still opens
     val badge = KitchenAvailabilityLabels.badge(kitchen.availability)
     Card(
-        shape = RoundedCornerShape(20.dp),
-        colors = CardDefaults.cardColors(containerColor = Color.White),
-        border = BorderStroke(1.dp, Tab5aBorder),
-        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
+        shape = RoundedCornerShape(Tab5aTokens.CardRadius),
+        colors = CardDefaults.cardColors(containerColor = Tab5aSurface),
+        border = BorderStroke(1.dp, Tab5aTokens.CardBorderColor),
+        elevation = CardDefaults.cardElevation(defaultElevation = Tab5aTokens.CardElevation),
         modifier = modifier
             .fillMaxWidth()
             .clickable(onClick = onClick)
@@ -79,13 +86,16 @@ fun KitchenCard(
                     .height(148.dp)
                     .background(
                         Brush.linearGradient(
-                            colors = listOf(Color(0xFFFFE4CC), SteamCream, Color(0xFFFDE68A))
+                            colors = listOf(RosewaterWash, TahiniIvory, SteamCream)
                         )
                     )
             ) {
-                if (!kitchen.imageUrl.isNullOrBlank()) {
+                val resolvedImageUrl = remember(kitchen.imageUrl) {
+                    MediaUrlResolver.resolve(kitchen.imageUrl)
+                }
+                if (!resolvedImageUrl.isNullOrBlank()) {
                     AsyncImage(
-                        model = kitchen.imageUrl,
+                        model = resolvedImageUrl,
                         contentDescription = kitchen.name,
                         contentScale = ContentScale.Crop,
                         colorFilter = if (badge != null) GreyedOut else null,
@@ -100,7 +110,7 @@ fun KitchenCard(
                 ) {
                     // Top-left: Rating pill ★ 4.9 (184)
                     Surface(
-                        color = Color.White.copy(alpha = 0.95f),
+                        color = Tab5aSurface.copy(alpha = 0.95f),
                         shape = RoundedCornerShape(50),
                         modifier = Modifier.align(Alignment.TopStart)
                     ) {
@@ -131,7 +141,7 @@ fun KitchenCard(
 
                     // Top-right: Primary category pill
                     Surface(
-                        color = Color.White.copy(alpha = 0.95f),
+                        color = Tab5aSurface.copy(alpha = 0.95f),
                         shape = RoundedCornerShape(50),
                         modifier = Modifier.align(Alignment.TopEnd)
                     ) {
@@ -147,7 +157,7 @@ fun KitchenCard(
                     // Bottom-right: Circular kitchen emblem
                     Surface(
                         shape = CircleShape,
-                        color = Color.White,
+                        color = Tab5aSurface,
                         shadowElevation = 3.dp,
                         border = BorderStroke(1.dp, Tab5aBorder),
                         modifier = Modifier
@@ -169,7 +179,7 @@ fun KitchenCard(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 14.dp, vertical = 12.dp),
+                    .padding(horizontal = 16.dp, vertical = 14.dp),
                 verticalArrangement = Arrangement.spacedBy(5.dp)
             ) {
                 Text(

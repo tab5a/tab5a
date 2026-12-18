@@ -111,8 +111,19 @@ data class CommunityPostDto(
     val images: List<PostImageDto> = emptyList(),
     val mentionedUserIds: List<Long> = emptyList(),
     val mentionedKitchenIds: List<Long> = emptyList(),
-    val createdAt: String = ""
-)
+    val createdAt: String = "",
+    val repostsCount: Int = 0,
+    val quotesCount: Int = 0,
+    val isRepostedByMe: Boolean = false,
+    val hasQuotedPost: Boolean = false,
+    val quotedPost: QuotedPostSummaryDto? = null,
+    val repostedBy: PostAuthorResponse? = null,
+    val repostedAt: String? = null,
+    val feedItemKey: String? = null
+) {
+    val stableKey: String get() = feedItemKey ?: "post_$id"
+    val totalSharesCount: Int get() = repostsCount + quotesCount
+}
 
 data class PostsPageResponseDto(
     val content: List<CommunityPostDto> = emptyList(),

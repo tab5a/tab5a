@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -24,6 +25,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
@@ -52,6 +54,11 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -99,10 +106,16 @@ data class PickedAvatarData(
     }
 }
 
+enum class AvatarPreviewShape {
+    CIRCLE,
+    BANNER
+}
+
 @Composable
 fun rememberGalleryAvatarPicker(
     onPicked: (PickedAvatarData) -> Unit,
-    onError: (String) -> Unit
+    onError: (String) -> Unit,
+    cropSquare: Boolean = true
 ): () -> Unit {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -117,7 +130,7 @@ fun rememberGalleryAvatarPicker(
         isPreparing = true
         scope.launch {
             try {
-                when (val result = withContext(Dispatchers.IO) { AvatarImagePreparer.prepare(context, uri) }) {
+                when (val result = withContext(Dispatchers.IO) { AvatarImagePreparer.prepare(context, uri, cropSquare = cropSquare) }) {
                     is AvatarPrepareResult.Success -> currentOnPicked(result.data)
                     is AvatarPrepareResult.Failure -> currentOnError(result.message)
                 }
@@ -147,10 +160,15 @@ fun AvatarViewerDialog(
     isOwnProfile: Boolean,
     isUploading: Boolean,
     onDismiss: () -> Unit,
-    onChangePhotoClick: () -> Unit,
-    onConfirmPending: (PickedAvatarData) -> Unit,
-    onCancelPending: () -> Unit,
-    onRemovePhotoClick: () -> Unit
+    onChangePhotoClick: () -> Unit = {},
+    onConfirmPending: (PickedAvatarData) -> Unit = {},
+    onCancelPending: () -> Unit = {},
+    onRemovePhotoClick: () -> Unit = {},
+    photoLabel: String = "profile photo",
+    cropShape: AvatarPreviewShape = AvatarPreviewShape.CIRCLE,
+    pendingHint: String = "Your photo will be center-cropped into a square.",
+    removeConfirmMessage: String = "Your profile will show your initial until you upload a new photo.",
+    onViewProfile: (() -> Unit)? = null
 ) {
     var showRemoveConfirm by remember { mutableStateOf(false) }
 
@@ -165,17 +183,26 @@ fun AvatarViewerDialog(
             modifier = Modifier
                 .fillMaxSize()
                 .background(Color.Black)
+                .onPreviewKeyEvent { event ->
+                    if (!isUploading && event.type == KeyEventType.KeyUp && event.key == Key.Escape) {
+                        onDismiss()
+                        true
+                    } else {
+                        false
+                    }
+                }
         ) {
             if (pendingAvatar != null) {
                 AvatarCropPreview(
                     bytes = pendingAvatar.bytes,
+                    cropShape = cropShape,
                     modifier = Modifier.fillMaxSize()
                 )
             } else if (!imageUrl.isNullOrBlank()) {
                 ZoomableAvatarImage(
                     displayName = displayName,
                     imageUrl = imageUrl,
-                    contentDescription = "$displayName profile photo",
+                    contentDescription = "$displayName $photoLabel",
                     modifier = Modifier.fillMaxSize()
                 )
             } else {
@@ -239,7 +266,7 @@ fun AvatarViewerDialog(
                 ) {
                     if (pendingAvatar != null) {
                         Text(
-                            text = "Your photo will be center-cropped into a square.",
+                            text = pendingHint,
                             color = Color.White.copy(alpha = 0.8f),
                             fontSize = 12.5.sp
                         )
@@ -320,6 +347,28 @@ fun AvatarViewerDialog(
                         }
                     }
                 }
+            } else if (onViewProfile != null) {
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .navigationBarsPadding()
+                        .padding(bottom = 28.dp)
+                ) {
+                    OutlinedButton(
+                        onClick = {
+                            onDismiss()
+                            onViewProfile()
+                        },
+                        shape = CircleShape,
+                        colors = ButtonDefaults.outlinedButtonColors(
+                            containerColor = Color.White.copy(alpha = 0.14f),
+                            contentColor = Color.White
+                        ),
+                        modifier = Modifier.height(44.dp)
+                    ) {
+                        Text("View Profile", fontWeight = FontWeight.SemiBold)
+                    }
+                }
             }
 
             if (isUploading) {
@@ -347,8 +396,8 @@ fun AvatarViewerDialog(
     if (showRemoveConfirm) {
         AlertDialog(
             onDismissRequest = { showRemoveConfirm = false },
-            title = { Text("Remove profile photo?") },
-            text = { Text("Your profile will show your initial until you upload a new photo.") },
+            title = { Text("Remove $photoLabel?") },
+            text = { Text(removeConfirmMessage) },
             confirmButton = {
                 TextButton(
                     onClick = {
@@ -484,6 +533,7 @@ private fun ZoomableAvatarImage(
 @Composable
 private fun AvatarCropPreview(
     bytes: ByteArray,
+    cropShape: AvatarPreviewShape = AvatarPreviewShape.CIRCLE,
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -504,7 +554,24 @@ private fun AvatarCropPreview(
         modifier = modifier,
         contentAlignment = Alignment.Center
     ) {
-        val diameter = minOf(300.dp, minOf(maxWidth, maxHeight) * 0.88f)
+        val previewModifier = when (cropShape) {
+            AvatarPreviewShape.CIRCLE -> {
+                val diameter = minOf(300.dp, minOf(maxWidth, maxHeight) * 0.88f)
+                Modifier
+                    .size(diameter)
+                    .clip(CircleShape)
+                    .border(2.dp, Color.White.copy(alpha = 0.85f), CircleShape)
+            }
+            AvatarPreviewShape.BANNER -> {
+                val bannerShape = RoundedCornerShape(16.dp)
+                Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp)
+                    .aspectRatio(16f / 7f)
+                    .clip(bannerShape)
+                    .border(2.dp, Color.White.copy(alpha = 0.85f), bannerShape)
+            }
+        }
         SubcomposeAsyncImage(
             model = request,
             contentDescription = "Selected photo preview",
@@ -530,10 +597,7 @@ private fun AvatarCropPreview(
                     )
                 }
             },
-            modifier = Modifier
-                .size(diameter)
-                .clip(CircleShape)
-                .border(2.dp, Color.White.copy(alpha = 0.85f), CircleShape)
+            modifier = previewModifier
         )
     }
 }

@@ -35,6 +35,7 @@ import coil.compose.AsyncImage
 import com.tab5a.mobile.R
 import com.tab5a.mobile.core.network.CommunityPostDto
 import com.tab5a.mobile.core.network.MediaUrlResolver
+import com.tab5a.mobile.feature.community.components.QuotedPostPreview
 import com.tab5a.mobile.feature.profile.ProfileFormatters
 import com.tab5a.mobile.ui.theme.PistachioWash
 import com.tab5a.mobile.ui.theme.PomegranateRuby
@@ -56,6 +57,11 @@ fun ProfilePostCard(
     onLikeClick: () -> Unit,
     onCommentClick: () -> Unit,
     onBookmarkClick: () -> Unit,
+    onShareClick: () -> Unit = {},
+    onPostClick: () -> Unit = {},
+    onAuthorClick: ((Long) -> Unit)? = null,
+    onQuotedPostClick: ((Long) -> Unit)? = null,
+    onRepostedByClick: ((Long) -> Unit)? = null,
     onKitchenClick: ((Long) -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
@@ -80,16 +86,54 @@ fun ProfilePostCard(
         shape = RoundedCornerShape(16.dp),
         border = BorderStroke(1.dp, Tab5aBorder.copy(alpha = 0.7f)),
         elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
-        modifier = modifier.fillMaxWidth()
+        modifier = modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(16.dp))
+            .clickable(onClick = onPostClick)
     ) {
         Column(modifier = Modifier.fillMaxWidth()) {
+            post.repostedBy?.let { reposter ->
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    modifier = Modifier
+                        .padding(start = 14.dp, end = 14.dp, top = 10.dp)
+                        .clip(RoundedCornerShape(6.dp))
+                        .clickable(enabled = onRepostedByClick != null) {
+                            onRepostedByClick?.invoke(reposter.id)
+                        }
+                ) {
+                    Icon(
+                        painter = painterResource(id = R.drawable.ic_repeat),
+                        contentDescription = null,
+                        tint = Tab5aTextSecondary,
+                        modifier = Modifier.size(13.dp)
+                    )
+                    Text(
+                        text = "${reposter.name} reposted",
+                        fontSize = 11.5.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = Tab5aTextSecondary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            }
             val author = post.author
-            if (author != null && (showAuthorHeader || author.ownedKitchen != null)) {
+            if (author != null && (showAuthorHeader || post.repostedBy != null || author.ownedKitchen != null)) {
                 AuthorIdentityLine(
                     author = author,
                     avatarSize = 32.dp,
                     onKitchenClick = onKitchenClick,
-                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp)
+                    modifier = Modifier
+                        .padding(horizontal = 14.dp, vertical = 10.dp)
+                        .then(
+                            if (onAuthorClick != null && author.id > 0L) {
+                                Modifier.clickable { onAuthorClick(author.id) }
+                            } else {
+                                Modifier
+                            }
+                        )
                 )
             }
 
@@ -205,6 +249,14 @@ fun ProfilePostCard(
                     )
                 }
 
+                if (post.hasQuotedPost) {
+                    QuotedPostPreview(
+                        quoted = post.quotedPost,
+                        onClick = onQuotedPostClick,
+                        modifier = Modifier.padding(top = 4.dp)
+                    )
+                }
+
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -258,6 +310,30 @@ fun ProfilePostCard(
                                 fontWeight = FontWeight.SemiBold,
                                 color = Tab5aTextSecondary
                             )
+                        }
+
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(5.dp),
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(50))
+                                .clickable(onClick = onShareClick)
+                                .padding(horizontal = 4.dp, vertical = 4.dp)
+                        ) {
+                            Icon(
+                                painter = painterResource(id = R.drawable.ic_repeat),
+                                contentDescription = "Repost or share",
+                                tint = if (post.isRepostedByMe) PomegranateRuby else Tab5aTextSecondary,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            if (post.totalSharesCount > 0) {
+                                Text(
+                                    text = ProfileFormatters.formatCompactCount(post.totalSharesCount.toLong()),
+                                    fontSize = 12.5.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = if (post.isRepostedByMe) PomegranateRuby else Tab5aTextSecondary
+                                )
+                            }
                         }
                     }
 

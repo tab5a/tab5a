@@ -41,6 +41,15 @@
                     android:scheme="tab5a"
                     android:host="payment-return" />
             </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data
+                    android:scheme="tab5a"
+                    android:host="community"
+                    android:pathPrefix="/posts/" />
+            </intent-filter>
         </activity>
 
         <!-- ORD-06: receives order pushes and new FCM tokens -->

@@ -26,7 +26,7 @@ import org.springframework.web.server.ResponseStatusException
 
 @RestController
 @RequestMapping("/api/checkout")
-@PreAuthorize("hasRole('CUSTOMER')")
+@PreAuthorize("hasAnyRole('CUSTOMER', 'VENDOR')")
 class CheckoutController(
     private val checkoutService: CheckoutService
 ) {
@@ -82,7 +82,7 @@ class CheckoutController(
 
 @RestController
 @RequestMapping("/api/orders")
-@PreAuthorize("hasRole('CUSTOMER')")
+@PreAuthorize("hasAnyRole('CUSTOMER', 'VENDOR')")
 class OrderPaymentController(
     private val checkoutService: CheckoutService
 ) {

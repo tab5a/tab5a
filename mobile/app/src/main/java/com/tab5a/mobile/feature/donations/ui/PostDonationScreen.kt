@@ -629,7 +629,7 @@ fun PostDonationScreen(
                         Text("Select Recipient", fontSize = 13.5.sp, fontWeight = FontWeight.Bold, color = Tab5aTextPrimary)
                         RecipientRadioRow(
                             title = "Nearest Verified Charity (Recommended)",
-                            subtitle = "Auto-matches the closest verified Alexandria hub",
+                            subtitle = "Auto-matches the closest verified partner hub",
                             trailing = null,
                             verified = true,
                             selected = draft.recipientType == "NEAREST_CHARITY",

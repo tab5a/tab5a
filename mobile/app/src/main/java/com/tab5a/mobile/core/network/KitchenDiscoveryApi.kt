@@ -62,7 +62,9 @@ data class KitchenDetailsDto(
     @SerializedName("followerCount") val followerCount: Int,
     @SerializedName("dishCount") val dishCount: Long,
     @SerializedName("delivery") val delivery: DeliveryQuoteDto,
-    @SerializedName("availability") val availability: KitchenAvailabilityDto? = null
+    @SerializedName("availability") val availability: KitchenAvailabilityDto? = null,
+    @SerializedName("ownerUserId") val ownerUserId: Long? = null,
+    @SerializedName("followStatusByMe") val followStatusByMe: String? = null
 )
 
 /** Kitchen menu (KIT-02 / TAB-181): ordered sections of dishes. */

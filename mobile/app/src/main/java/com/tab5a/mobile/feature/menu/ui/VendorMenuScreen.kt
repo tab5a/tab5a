@@ -9,9 +9,11 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -43,6 +45,7 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -96,6 +99,12 @@ import com.tab5a.mobile.feature.menu.VendorMenuViewModel
 import com.tab5a.mobile.feature.notifications.VendorNotificationsUiState
 import com.tab5a.mobile.feature.notifications.VendorRemovalNotificationsCard
 import com.tab5a.mobile.ui.components.DishImage
+import com.tab5a.mobile.ui.components.Tab5aCard
+import com.tab5a.mobile.ui.components.Tab5aEmptyStateCard
+import com.tab5a.mobile.ui.components.Tab5aErrorStateCard
+import com.tab5a.mobile.ui.components.Tab5aFilterPill
+import com.tab5a.mobile.ui.components.Tab5aSkeletonBox
+import com.tab5a.mobile.ui.components.Tab5aTokens
 import com.tab5a.mobile.ui.theme.PistachioWash
 import com.tab5a.mobile.ui.theme.PomegranateDark
 import com.tab5a.mobile.ui.theme.PomegranateRuby
@@ -150,7 +159,8 @@ fun VendorMenuScreen(
     onAddDishClick: () -> Unit,
     onEditDishClick: (MenuItemDto) -> Unit,
     onSaveHours: (opensAt: String, closesAt: String, onDone: (String?) -> Unit) -> Unit = { _, _, done -> done(null) },
-    onRefreshLiveOrders: () -> Unit = {}
+    onRefreshLiveOrders: () -> Unit = {},
+    onKitchenPhotoClick: () -> Unit = {}
 ) {
     val state by viewModel.uiState.collectAsState()
     val snackbarHostState = remember { SnackbarHostState() }
@@ -221,8 +231,8 @@ fun VendorMenuScreen(
         ) {
             LazyColumn(
                 modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
-                verticalArrangement = Arrangement.spacedBy(14.dp)
+                contentPadding = Tab5aTokens.ScreenContentPadding,
+                verticalArrangement = Arrangement.spacedBy(Tab5aTokens.SectionSpacing)
             ) {
                 item(key = "notifications") {
                     VendorRemovalNotificationsCard(
@@ -314,21 +324,25 @@ fun VendorMenuScreen(
                         onToggleTakingOrders = onToggleTakingOrders,
                         onPreviewKitchen = onPreviewKitchen,
                         onOpenCommunity = onOpenCommunity,
-                        onOpenSettings = onOpenSettings
+                        onOpenSettings = onOpenSettings,
+                        onKitchenPhotoClick = onKitchenPhotoClick
                     )
                 }
 
                 // 2. Quick Actions (+ New Dish & + Flash Offer)
                 item(key = "quick_actions") {
                     Row(
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(IntrinsicSize.Max),
                         horizontalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
                         Box(
                             modifier = Modifier
                                 .weight(1f)
-                                .heightIn(min = 120.dp)
-                                .clip(RoundedCornerShape(16.dp))
+                                .fillMaxHeight()
+                                .heightIn(min = 118.dp)
+                                .clip(RoundedCornerShape(Tab5aTokens.CardRadius))
                                 .background(Brush.linearGradient(listOf(PomegranateRuby, PomegranateDark)))
                                 .clickable(enabled = state.isVendorApproved, onClick = onAddDishClick)
                                 .padding(14.dp)
@@ -383,13 +397,14 @@ fun VendorMenuScreen(
 
                         Surface(
                             color = Tab5aSurface,
-                            shape = RoundedCornerShape(16.dp),
-                            border = BorderStroke(1.dp, Tab5aBorder),
-                            shadowElevation = 1.dp,
+                            shape = RoundedCornerShape(Tab5aTokens.CardRadius),
+                            border = BorderStroke(1.dp, Tab5aTokens.CardBorderColor),
+                            shadowElevation = Tab5aTokens.CardElevation,
                             modifier = Modifier
                                 .weight(1f)
-                                .heightIn(min = 120.dp)
-                                .clip(RoundedCornerShape(16.dp))
+                                .fillMaxHeight()
+                                .heightIn(min = 118.dp)
+                                .clip(RoundedCornerShape(Tab5aTokens.CardRadius))
                                 .clickable(
                                     enabled = state.isVendorApproved && state.items.isNotEmpty(),
                                     onClick = { showFlashOfferSheet = true }
@@ -454,13 +469,15 @@ fun VendorMenuScreen(
                 item(key = "kpi_strip") {
                     Surface(
                         color = Tab5aSurface,
-                        shape = RoundedCornerShape(16.dp),
-                        border = BorderStroke(1.dp, Tab5aBorder),
+                        shape = RoundedCornerShape(Tab5aTokens.CardRadius),
+                        border = BorderStroke(1.dp, Tab5aTokens.CardBorderColor),
+                        shadowElevation = Tab5aTokens.CardElevation,
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
+                                .height(IntrinsicSize.Max)
                                 .padding(horizontal = 10.dp, vertical = 8.dp),
                             horizontalArrangement = Arrangement.spacedBy(6.dp),
                             verticalAlignment = Alignment.CenterVertically
@@ -469,13 +486,16 @@ fun VendorMenuScreen(
                                 label = "ACTIVE DISHES",
                                 value = activeDishesCount.toString(),
                                 valueColor = Tab5aTextPrimary,
-                                modifier = Modifier.weight(1f)
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .fillMaxHeight()
                             )
                             Surface(
                                 color = RosewaterWash,
                                 shape = RoundedCornerShape(12.dp),
                                 modifier = Modifier
                                     .weight(1f)
+                                    .fillMaxHeight()
                                     .clip(RoundedCornerShape(12.dp))
                                     .clickable(onClick = onOpenActiveOrders)
                                     .semantics { contentDescription = "Active orders: $activeOrdersCount. Tap to view." }
@@ -516,7 +536,9 @@ fun VendorMenuScreen(
                                 label = "LIVE OFFERS",
                                 value = liveOffersCount.toString(),
                                 valueColor = ToastedPistachio,
-                                modifier = Modifier.weight(1f)
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .fillMaxHeight()
                             )
                         }
                     }
@@ -554,33 +576,11 @@ fun VendorMenuScreen(
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             filterPills.forEach { pill ->
-                                val selected = state.selectedCategory == pill.key
-                                Surface(
-                                    color = if (selected) PomegranateRuby else Tab5aSurface,
-                                    shape = CircleShape,
-                                    border = if (selected) null else BorderStroke(1.dp, Tab5aBorder),
-                                    modifier = Modifier
-                                        .heightIn(min = 38.dp)
-                                        .clip(CircleShape)
-                                        .clickable { viewModel.selectCategory(pill.key) }
-                                        .semantics {
-                                            role = Role.Tab
-                                            this.selected = selected
-                                        }
-                                ) {
-                                    Box(
-                                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
-                                        contentAlignment = Alignment.Center
-                                    ) {
-                                        Text(
-                                            text = "${pill.label} (${pill.count})",
-                                            fontSize = 12.sp,
-                                            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                                            color = if (selected) Tab5aSurface else Tab5aTextSecondary,
-                                            maxLines = 1
-                                        )
-                                    }
-                                }
+                                Tab5aFilterPill(
+                                    label = "${pill.label} (${pill.count})",
+                                    selected = state.selectedCategory == pill.key,
+                                    onClick = { viewModel.selectCategory(pill.key) }
+                                )
                             }
                         }
                     }
@@ -589,91 +589,32 @@ fun VendorMenuScreen(
                 // States: Loading / Error / Empty / List
                 when {
                     state.isLoading && state.items.isEmpty() -> {
-                        item(key = "menu_loading") {
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(vertical = 36.dp),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                CircularProgressIndicator(color = PomegranateRuby)
-                            }
-                        }
+                        items(2) { VendorDishSkeletonCard() }
                     }
 
                     state.errorMessage != null && state.items.isEmpty() -> {
                         item(key = "menu_error") {
-                            Surface(
-                                color = Tab5aErrorContainer,
-                                shape = RoundedCornerShape(16.dp),
-                                modifier = Modifier.fillMaxWidth()
-                            ) {
-                                Column(
-                                    modifier = Modifier.padding(18.dp),
-                                    horizontalAlignment = Alignment.CenterHorizontally,
-                                    verticalArrangement = Arrangement.spacedBy(10.dp)
-                                ) {
-                                    Text(
-                                        text = state.errorMessage!!,
-                                        color = Tab5aOnError,
-                                        fontSize = 13.5.sp,
-                                        fontWeight = FontWeight.Medium
-                                    )
-                                    Button(
-                                        onClick = { viewModel.loadMenu(isRefresh = false) },
-                                        colors = ButtonDefaults.buttonColors(containerColor = PomegranateRuby),
-                                        shape = CircleShape
-                                    ) {
-                                        Icon(Icons.Default.Refresh, contentDescription = null, modifier = Modifier.size(16.dp))
-                                        Spacer(Modifier.width(6.dp))
-                                        Text("Retry")
-                                    }
-                                }
-                            }
+                            Tab5aErrorStateCard(
+                                title = "Could not load your menu",
+                                message = state.errorMessage!!,
+                                onRetry = { viewModel.loadMenu(isRefresh = false) }
+                            )
                         }
                     }
 
                     visibleItems.isEmpty() -> {
                         item(key = "menu_empty") {
-                            Surface(
-                                color = Tab5aSurface,
-                                shape = RoundedCornerShape(16.dp),
-                                border = BorderStroke(1.dp, Tab5aBorder),
-                                modifier = Modifier.fillMaxWidth()
-                            ) {
-                                Column(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(24.dp),
-                                    horizontalAlignment = Alignment.CenterHorizontally,
-                                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                                ) {
-                                    Text(
-                                        text = if (state.items.isEmpty()) "No dishes published yet" else "No dishes in this filter",
-                                        fontSize = 15.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        color = Tab5aTextPrimary
-                                    )
-                                    Text(
-                                        text = if (state.items.isEmpty()) {
-                                            "Add your first homemade dish or family tray to start receiving orders."
-                                        } else {
-                                            "Try another category filter or publish a new dish."
-                                        },
-                                        fontSize = 13.sp,
-                                        color = Tab5aTextSecondary
-                                    )
-                                    if (state.items.isEmpty() && state.isVendorApproved) {
-                                        Button(
-                                            onClick = onAddDishClick,
-                                            colors = ButtonDefaults.buttonColors(containerColor = PomegranateRuby),
-                                            shape = CircleShape
-                                        ) {
-                                            Text("+ New Dish", fontWeight = FontWeight.Bold)
-                                        }
-                                    }
-                                }
-                            }
+                            Tab5aEmptyStateCard(
+                                iconRes = R.drawable.ic_restaurant_menu,
+                                title = if (state.items.isEmpty()) "No dishes published yet" else "No dishes in this filter",
+                                subtitle = if (state.items.isEmpty()) {
+                                    "Add your first homemade dish or family tray to start receiving orders."
+                                } else {
+                                    "Try another category filter or publish a new dish."
+                                },
+                                actionLabel = if (state.items.isEmpty() && state.isVendorApproved) "+ New Dish" else null,
+                                onAction = if (state.items.isEmpty() && state.isVendorApproved) onAddDishClick else null
+                            )
                         }
                     }
 
@@ -817,6 +758,20 @@ private fun MenuItemDto.hasActiveOffer(now: Instant): Boolean {
 }
 
 @Composable
+private fun VendorDishSkeletonCard() {
+    Tab5aCard {
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Tab5aSkeletonBox(shape = RoundedCornerShape(12.dp), modifier = Modifier.size(76.dp))
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Tab5aSkeletonBox(modifier = Modifier.fillMaxWidth(0.65f).height(16.dp))
+                Tab5aSkeletonBox(modifier = Modifier.fillMaxWidth(0.9f).height(12.dp))
+                Tab5aSkeletonBox(modifier = Modifier.fillMaxWidth(0.4f).height(14.dp))
+            }
+        }
+    }
+}
+
+@Composable
 private fun KitchenProfileStatusCard(
     kitchenName: String,
     kitchenBio: String?,
@@ -828,189 +783,268 @@ private fun KitchenProfileStatusCard(
     onToggleTakingOrders: (Boolean) -> Unit,
     onPreviewKitchen: () -> Unit,
     onOpenCommunity: () -> Unit,
-    onOpenSettings: () -> Unit
+    onOpenSettings: () -> Unit,
+    onKitchenPhotoClick: () -> Unit
 ) {
+    val hasPhoto = !kitchenImageUrl.isNullOrBlank()
     Surface(
         color = Tab5aSurface,
-        shape = RoundedCornerShape(16.dp),
-        border = BorderStroke(1.dp, Tab5aBorder),
-        shadowElevation = 1.dp,
+        shape = RoundedCornerShape(Tab5aTokens.CardRadius),
+        border = BorderStroke(1.dp, Tab5aTokens.CardBorderColor),
+        shadowElevation = Tab5aTokens.CardElevation,
         modifier = Modifier.fillMaxWidth()
     ) {
-        Column(
-            modifier = Modifier.padding(14.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
+        Column(modifier = Modifier.fillMaxWidth()) {
+            // Banner photo matching Home's KitchenCard framing (118.dp, ContentScale.Crop)
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(118.dp)
+                    .background(Brush.linearGradient(listOf(RosewaterWash, TahiniIvory, SteamCream)))
+                    .clickable(role = Role.Button, onClick = onKitchenPhotoClick)
+                    .semantics {
+                        contentDescription = if (hasPhoto) "Preview or edit kitchen photo" else "Add kitchen photo"
+                    }
             ) {
-                Box(modifier = Modifier.size(48.dp)) {
-                    if (!kitchenImageUrl.isNullOrBlank()) {
-                        DishImage(
-                            imageUrl = kitchenImageUrl,
-                            contentDescription = kitchenName,
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .clip(CircleShape)
-                        )
-                    } else {
+                if (hasPhoto) {
+                    DishImage(
+                        imageUrl = kitchenImageUrl,
+                        contentDescription = "$kitchenName photo",
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.fillMaxSize()
+                    )
+                } else {
+                    Column(
+                        modifier = Modifier.align(Alignment.Center),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
                         Box(
                             modifier = Modifier
-                                .fillMaxSize()
+                                .size(40.dp)
                                 .clip(CircleShape)
-                                .background(RosewaterWash),
+                                .background(Tab5aSurface.copy(alpha = 0.85f)),
                             contentAlignment = Alignment.Center
                         ) {
                             Icon(
-                                painter = painterResource(id = R.drawable.ic_soup_kitchen),
+                                painter = painterResource(id = R.drawable.ic_storefront),
                                 contentDescription = null,
                                 tint = PomegranateRuby,
-                                modifier = Modifier.size(24.dp)
+                                modifier = Modifier.size(22.dp)
                             )
                         }
+                        Text(
+                            text = "Add a kitchen photo for Home & storefront",
+                            fontSize = 11.5.sp,
+                            fontWeight = FontWeight.Medium,
+                            color = PotBrown.copy(alpha = 0.82f)
+                        )
                     }
-                    if (isVerified) {
-                        Box(
-                            modifier = Modifier
-                                .align(Alignment.BottomEnd)
-                                .size(18.dp)
-                                .clip(CircleShape)
-                                .background(ToastedPistachio)
-                                .padding(2.dp),
-                            contentAlignment = Alignment.Center
+                }
+
+                if (isVerified) {
+                    Surface(
+                        color = Tab5aSurface.copy(alpha = 0.94f),
+                        shape = CircleShape,
+                        modifier = Modifier
+                            .align(Alignment.TopStart)
+                            .padding(10.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
                         ) {
                             Icon(
                                 painter = painterResource(id = R.drawable.ic_verified),
-                                contentDescription = "Verified Home Chef",
-                                tint = Tab5aSurface,
-                                modifier = Modifier.size(12.dp)
+                                contentDescription = null,
+                                tint = ToastedPistachio,
+                                modifier = Modifier.size(13.dp)
+                            )
+                            Text(
+                                text = "Verified",
+                                fontSize = 10.5.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = ToastedPistachio
                             )
                         }
                     }
                 }
 
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = kitchenName.ifBlank { "My Kitchen" },
-                        fontSize = 16.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = Tab5aTextPrimary,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                    Text(
-                        text = kitchenBio?.takeIf { it.isNotBlank() } ?: "Home-cooked meals made fresh to order",
-                        fontSize = 12.sp,
-                        color = Tab5aTextSecondary,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
-
-                IconButton(
-                    onClick = onOpenCommunity,
-                    modifier = Modifier.size(40.dp)
+                Surface(
+                    color = Tab5aSurface.copy(alpha = 0.94f),
+                    shape = CircleShape,
+                    shadowElevation = 2.dp,
+                    border = BorderStroke(1.dp, Tab5aBorder.copy(alpha = 0.7f)),
+                    modifier = Modifier
+                        .align(Alignment.BottomEnd)
+                        .padding(10.dp)
                 ) {
-                    Icon(
-                        painter = painterResource(id = R.drawable.ic_forum),
-                        contentDescription = "Open Community Feed",
-                        tint = Tab5aTextSecondary,
-                        modifier = Modifier.size(20.dp)
-                    )
-                }
-
-                IconButton(
-                    onClick = onOpenSettings,
-                    modifier = Modifier.size(40.dp)
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.Settings,
-                        contentDescription = "Kitchen Settings",
-                        tint = Tab5aTextSecondary,
-                        modifier = Modifier.size(20.dp)
-                    )
+                    Row(
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(5.dp)
+                    ) {
+                        Icon(
+                            painter = painterResource(id = R.drawable.ic_camera_alt),
+                            contentDescription = null,
+                            tint = PomegranateRuby,
+                            modifier = Modifier.size(14.dp)
+                        )
+                        Text(
+                            text = if (hasPhoto) "Edit photo" else "Add photo",
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = Tab5aTextPrimary
+                        )
+                    }
                 }
             }
 
-            Surface(
-                color = Tab5aFieldBackground,
-                shape = RoundedCornerShape(12.dp),
-                modifier = Modifier.fillMaxWidth()
+            Column(
+                modifier = Modifier.padding(Tab5aTokens.CardPadding),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 12.dp, vertical = 8.dp),
+                    modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
-                        modifier = Modifier.weight(1f)
-                    ) {
-                        Switch(
-                            checked = isTakingOrders,
-                            onCheckedChange = onToggleTakingOrders,
-                            enabled = !isUpdatingAvailability,
-                            colors = SwitchDefaults.colors(
-                                checkedThumbColor = Tab5aSurface,
-                                checkedTrackColor = ToastedPistachio,
-                                uncheckedThumbColor = Tab5aSurface,
-                                uncheckedTrackColor = Tab5aTextSecondary.copy(alpha = 0.45f)
-                            )
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = kitchenName.ifBlank { "My Kitchen" },
+                            style = MaterialTheme.typography.titleMedium.copy(
+                                fontSize = 17.sp,
+                                fontWeight = FontWeight.Bold
+                            ),
+                            color = Tab5aTextPrimary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = if (isTakingOrders) "Taking Orders" else "Kitchen Paused",
-                                fontSize = 13.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = if (isTakingOrders) ToastedPistachio else Tab5aTextSecondary
-                            )
-                            Text(
-                                text = when {
-                                    isUpdatingAvailability -> "Updating status..."
-                                    isTakingOrders && availability?.effectiveStatus == "CLOSED" -> "Outside opening hours"
-                                    isTakingOrders -> "Tap to pause rush"
-                                    else -> "Tap to reopen kitchen"
-                                },
-                                fontSize = 10.5.sp,
-                                color = Tab5aTextSecondary,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        }
+                        Text(
+                            text = kitchenBio?.takeIf { it.isNotBlank() } ?: "Home-cooked meals made fresh to order",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = Tab5aTextSecondary,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis
+                        )
                     }
 
-                    Surface(
-                        color = Tab5aSurface,
-                        shape = CircleShape,
-                        border = BorderStroke(1.dp, Tab5aBorder),
+                    IconButton(
+                        onClick = onOpenCommunity,
                         modifier = Modifier
-                            .heightIn(min = 38.dp)
+                            .size(44.dp)
                             .clip(CircleShape)
-                            .clickable(onClick = onPreviewKitchen)
+                            .background(Tab5aFieldBackground)
+                    ) {
+                        Icon(
+                            painter = painterResource(id = R.drawable.ic_forum),
+                            contentDescription = "Open Community Feed",
+                            tint = Tab5aTextPrimary,
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
+
+                    IconButton(
+                        onClick = onOpenSettings,
+                        modifier = Modifier
+                            .size(44.dp)
+                            .clip(CircleShape)
+                            .background(Tab5aFieldBackground)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Settings,
+                            contentDescription = "Kitchen Settings",
+                            tint = Tab5aTextPrimary,
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
+                }
+
+                Surface(
+                    color = Tab5aFieldBackground,
+                    shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 12.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
                     ) {
                         Row(
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(5.dp)
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            modifier = Modifier.weight(1f)
                         ) {
-                            Icon(
-                                painter = painterResource(id = R.drawable.ic_visibility),
-                                contentDescription = null,
-                                tint = PomegranateRuby,
-                                modifier = Modifier.size(16.dp)
+                            Switch(
+                                checked = isTakingOrders,
+                                onCheckedChange = onToggleTakingOrders,
+                                enabled = !isUpdatingAvailability,
+                                colors = SwitchDefaults.colors(
+                                    checkedThumbColor = Tab5aSurface,
+                                    checkedTrackColor = ToastedPistachio,
+                                    uncheckedThumbColor = Tab5aSurface,
+                                    uncheckedTrackColor = Tab5aTextSecondary.copy(alpha = 0.45f)
+                                )
                             )
-                            Text(
-                                text = "Preview Kitchen",
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = Tab5aTextPrimary,
-                                maxLines = 1
-                            )
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = if (isTakingOrders) "Taking Orders" else "Kitchen Paused",
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = if (isTakingOrders) ToastedPistachio else Tab5aTextSecondary,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                Text(
+                                    text = when {
+                                        isUpdatingAvailability -> "Updating status..."
+                                        isTakingOrders && availability?.effectiveStatus == "CLOSED" -> "Outside opening hours"
+                                        isTakingOrders -> "Tap to pause rush"
+                                        else -> "Tap to reopen kitchen"
+                                    },
+                                    fontSize = 10.5.sp,
+                                    color = Tab5aTextSecondary,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                        }
+
+                        Spacer(modifier = Modifier.width(8.dp))
+
+                        Surface(
+                            color = Tab5aSurface,
+                            shape = CircleShape,
+                            border = BorderStroke(1.dp, Tab5aBorder),
+                            modifier = Modifier
+                                .heightIn(min = Tab5aTokens.MinTouchTarget)
+                                .clip(CircleShape)
+                                .clickable(onClick = onPreviewKitchen)
+                                .semantics { contentDescription = "Preview Kitchen storefront" }
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(5.dp)
+                            ) {
+                                Icon(
+                                    painter = painterResource(id = R.drawable.ic_visibility),
+                                    contentDescription = null,
+                                    tint = PomegranateRuby,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                                Text(
+                                    text = "Preview",
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = Tab5aTextPrimary,
+                                    maxLines = 1,
+                                    softWrap = false
+                                )
+                            }
                         }
                     }
                 }
@@ -1027,8 +1061,9 @@ private fun KpiTile(
     modifier: Modifier = Modifier
 ) {
     Column(
-        modifier = modifier.padding(vertical = 6.dp, horizontal = 4.dp),
-        horizontalAlignment = Alignment.CenterHorizontally
+        modifier = modifier.padding(vertical = 8.dp, horizontal = 4.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center
     ) {
         Text(
             text = label,

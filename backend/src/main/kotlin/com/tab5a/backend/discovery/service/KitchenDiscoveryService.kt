@@ -3,6 +3,7 @@ package com.tab5a.backend.discovery.service
 import com.tab5a.backend.discovery.dto.PopularKitchenResponse
 import com.tab5a.backend.discovery.dto.PopularKitchensPageResponse
 import com.tab5a.backend.discovery.repository.KitchenRepository
+import com.tab5a.backend.image.service.ImageStorageService
 import org.springframework.data.domain.PageRequest
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
@@ -12,7 +13,8 @@ import java.time.Clock
 class KitchenDiscoveryService(
     private val kitchenRepository: KitchenRepository,
     // availability depends on "now"; tests pass a fixed clock
-    private val clock: Clock = Clock.systemUTC()
+    private val clock: Clock = Clock.systemUTC(),
+    private val imageStorageService: ImageStorageService? = null
 ) {
 
     @Transactional(readOnly = true)
@@ -39,7 +41,13 @@ class KitchenDiscoveryService(
         val now = clock.instant()
         // closed and busy kitchens stay in the list; the app greys them out
         return PopularKitchensPageResponse(
-            content = kitchenPage.content.map { PopularKitchenResponse.from(it, KitchenAvailability.evaluate(it, now)) },
+            content = kitchenPage.content.map {
+                PopularKitchenResponse.from(
+                    it,
+                    KitchenAvailability.evaluate(it, now),
+                    imageStorageService?.resolveUrl(it.imageUrl) ?: it.imageUrl
+                )
+            },
             page = kitchenPage.number,
             size = kitchenPage.size,
             totalElements = kitchenPage.totalElements,

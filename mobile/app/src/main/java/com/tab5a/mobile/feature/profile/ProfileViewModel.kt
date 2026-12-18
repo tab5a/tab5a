@@ -7,6 +7,8 @@ import com.tab5a.mobile.core.network.ApiClient
 import com.tab5a.mobile.core.network.CommunityPostDto
 import com.tab5a.mobile.core.network.UserProfileDto
 import com.tab5a.mobile.data.repository.ProfileRepository
+import com.tab5a.mobile.feature.community.CommunityPostSync
+import com.tab5a.mobile.feature.community.PostSyncEvent
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -59,6 +61,78 @@ class ProfileViewModel(
     val uiState: StateFlow<ProfileUiState> = _uiState.asStateFlow()
 
     private var generation: Long = 0L
+
+    init {
+        viewModelScope.launch {
+            CommunityPostSync.events.collect { event ->
+                applySyncEvent(event)
+            }
+        }
+    }
+
+    private fun applySyncEvent(event: PostSyncEvent) {
+        when (event) {
+            is PostSyncEvent.InteractionUpdated -> {
+                _uiState.update { state ->
+                    fun updateList(list: List<CommunityPostDto>) = list.map { p ->
+                        if (p.id != event.postId) p else p.copy(
+                            isLiked = event.isLikedByMe ?: p.isLiked,
+                            likesCount = event.likesCount ?: p.likesCount,
+                            isBookmarked = event.isBookmarked ?: p.isBookmarked,
+                            isRepostedByMe = event.isRepostedByMe ?: p.isRepostedByMe,
+                            repostsCount = event.repostsCount ?: p.repostsCount,
+                            quotesCount = event.quotesCount ?: p.quotesCount,
+                            commentsCount = event.commentsCount
+                                ?: event.commentsCountDelta?.let { (p.commentsCount + it).coerceAtLeast(0) }
+                                ?: p.commentsCount
+                        )
+                    }
+
+                    val nextMyPosts = updateList(state.myPosts)
+                    val wasInSaved = state.savedPosts.any { it.id == event.postId }
+                    val nextSavedPosts = when (event.isBookmarked) {
+                        false -> state.savedPosts.filterNot { it.id == event.postId }
+                        else -> updateList(state.savedPosts)
+                    }
+                    val nextSavedLoaded = if (event.isBookmarked == true && !wasInSaved) false else state.savedPostsLoaded
+                    val nextProfile = state.profile?.let { prof ->
+                        val delta = when (event.isBookmarked) {
+                            true -> 1
+                            false -> -1
+                            null -> 0
+                        }
+                        if (delta != 0) {
+                            prof.copy(savedPostsCount = (prof.savedPostsCount + delta).coerceAtLeast(0))
+                        } else prof
+                    }
+                    val nextMyLoaded = if (event.isRepostedByMe != null && state.profile != null) false else state.myPostsLoaded
+                    state.copy(
+                        myPosts = nextMyPosts,
+                        myPostsLoaded = nextMyLoaded,
+                        savedPosts = nextSavedPosts,
+                        savedPostsLoaded = nextSavedLoaded,
+                        profile = nextProfile
+                    )
+                }
+            }
+            is PostSyncEvent.PostDeleted -> {
+                _uiState.update { state ->
+                    val removedFromSaved = state.savedPosts.any { it.id == event.postId }
+                    state.copy(
+                        myPosts = state.myPosts.filterNot { it.id == event.postId },
+                        savedPosts = state.savedPosts.filterNot { it.id == event.postId },
+                        profile = state.profile?.let { prof ->
+                            if (removedFromSaved) {
+                                prof.copy(savedPostsCount = (prof.savedPostsCount - 1).coerceAtLeast(0))
+                            } else prof
+                        }
+                    )
+                }
+            }
+            PostSyncEvent.PostCreated -> refreshAfterPostCreated()
+            is PostSyncEvent.FollowUpdated -> Unit
+        }
+    }
 
     fun loadIfNeeded() {
         val state = _uiState.value

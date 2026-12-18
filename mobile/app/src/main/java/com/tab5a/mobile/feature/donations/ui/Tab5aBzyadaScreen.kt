@@ -71,6 +71,12 @@ import com.tab5a.mobile.feature.donations.DonationFormDraft
 import com.tab5a.mobile.feature.donations.DonationStatusGroup
 import com.tab5a.mobile.feature.donations.VendorDonationsViewModel
 import com.tab5a.mobile.ui.components.DishImage
+import com.tab5a.mobile.ui.components.Tab5aCard
+import com.tab5a.mobile.ui.components.Tab5aEmptyStateCard
+import com.tab5a.mobile.ui.components.Tab5aErrorStateCard
+import com.tab5a.mobile.ui.components.Tab5aFilterPill
+import com.tab5a.mobile.ui.components.Tab5aSkeletonBox
+import com.tab5a.mobile.ui.components.Tab5aTokens
 import com.tab5a.mobile.ui.theme.PistachioWash
 import com.tab5a.mobile.ui.theme.PomegranateRuby
 import com.tab5a.mobile.ui.theme.PotBrown
@@ -127,8 +133,8 @@ fun Tab5aBzyadaScreen(
         ) {
             LazyColumn(
                 modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
-                verticalArrangement = Arrangement.spacedBy(16.dp)
+                contentPadding = Tab5aTokens.ScreenContentPadding,
+                verticalArrangement = Arrangement.spacedBy(Tab5aTokens.SectionSpacing)
             ) {
                 // 1. Impact Hero Banner Card
                 item(key = "hero") {
@@ -225,28 +231,11 @@ fun Tab5aBzyadaScreen(
                                 DonationStatusGroup.COMPLETED to state.completedCount
                             )
                             tabs.forEach { (group, count) ->
-                                val selected = state.selectedGroup == group
-                                Surface(
-                                    color = if (selected) PomegranateRuby else Tab5aSurface,
-                                    shape = CircleShape,
-                                    border = if (selected) null else BorderStroke(1.dp, Tab5aBorder),
-                                    modifier = Modifier
-                                        .heightIn(min = 38.dp)
-                                        .clip(CircleShape)
-                                        .clickable { viewModel.selectGroup(group) }
-                                ) {
-                                    Box(
-                                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
-                                        contentAlignment = Alignment.Center
-                                    ) {
-                                        Text(
-                                            text = "${group.label} ($count)",
-                                            fontSize = 12.sp,
-                                            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                                            color = if (selected) Tab5aSurface else Tab5aTextSecondary
-                                        )
-                                    }
-                                }
+                                Tab5aFilterPill(
+                                    label = "${group.label} ($count)",
+                                    selected = state.selectedGroup == group,
+                                    onClick = { viewModel.selectGroup(group) }
+                                )
                             }
                         }
                     }
@@ -255,73 +244,41 @@ fun Tab5aBzyadaScreen(
                 // 4. Donation Cards
                 when {
                     state.isLoading && !state.hasLoaded -> {
-                        item(key = "don_loading") {
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(vertical = 32.dp),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                CircularProgressIndicator(color = PomegranateRuby)
-                            }
-                        }
-                    }
-
-                    state.errorMessage != null && state.donations.isEmpty() -> {
-                        item(key = "don_error") {
-                            Surface(color = Tab5aErrorContainer, shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth()) {
-                                Column(
-                                    modifier = Modifier.padding(18.dp),
-                                    horizontalAlignment = Alignment.CenterHorizontally,
-                                    verticalArrangement = Arrangement.spacedBy(10.dp)
-                                ) {
-                                    Text(state.errorMessage!!, color = Tab5aOnError, fontSize = 13.5.sp)
-                                    Button(
-                                        onClick = viewModel::refresh,
-                                        colors = ButtonDefaults.buttonColors(containerColor = PomegranateRuby),
-                                        shape = CircleShape
-                                    ) {
-                                        Icon(Icons.Default.Refresh, contentDescription = null, modifier = Modifier.size(16.dp))
-                                        Spacer(Modifier.width(6.dp))
-                                        Text("Retry")
+                        items(2) {
+                            Tab5aCard {
+                                Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                                    Tab5aSkeletonBox(shape = RoundedCornerShape(12.dp), modifier = Modifier.size(76.dp))
+                                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        Tab5aSkeletonBox(modifier = Modifier.fillMaxWidth(0.7f).height(16.dp))
+                                        Tab5aSkeletonBox(modifier = Modifier.width(96.dp).height(20.dp), shape = CircleShape)
+                                        Tab5aSkeletonBox(modifier = Modifier.fillMaxWidth(0.55f).height(12.dp))
                                     }
                                 }
                             }
                         }
                     }
 
+                    state.errorMessage != null && state.donations.isEmpty() -> {
+                        item(key = "don_error") {
+                            Tab5aErrorStateCard(
+                                title = "Could not load donations",
+                                message = state.errorMessage!!,
+                                onRetry = viewModel::refresh
+                            )
+                        }
+                    }
+
                     state.donations.isEmpty() -> {
                         item(key = "don_empty") {
-                            Surface(
-                                color = Tab5aSurface,
-                                shape = RoundedCornerShape(16.dp),
-                                border = BorderStroke(1.dp, Tab5aBorder),
-                                modifier = Modifier.fillMaxWidth()
-                            ) {
-                                Column(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(24.dp),
-                                    horizontalAlignment = Alignment.CenterHorizontally,
-                                    verticalArrangement = Arrangement.spacedBy(6.dp)
-                                ) {
-                                    Text(
-                                        text = when (state.selectedGroup) {
-                                            DonationStatusGroup.ACTIVE -> "No active donations"
-                                            DonationStatusGroup.SCHEDULED -> "No scheduled donations"
-                                            DonationStatusGroup.COMPLETED -> "No completed donations yet"
-                                        },
-                                        fontSize = 15.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        color = Tab5aTextPrimary
-                                    )
-                                    Text(
-                                        text = "Share extra freshly cooked meals with verified Alexandria partners.",
-                                        fontSize = 12.5.sp,
-                                        color = Tab5aTextSecondary
-                                    )
-                                }
-                            }
+                            Tab5aEmptyStateCard(
+                                iconRes = R.drawable.ic_volunteer_activism,
+                                title = when (state.selectedGroup) {
+                                    DonationStatusGroup.ACTIVE -> "No active donations"
+                                    DonationStatusGroup.SCHEDULED -> "No scheduled donations"
+                                    DonationStatusGroup.COMPLETED -> "No completed donations yet"
+                                },
+                                subtitle = "Share extra freshly cooked meals with verified charity partners."
+                            )
                         }
                     }
 
@@ -356,7 +313,7 @@ fun Tab5aBzyadaScreen(
                     }
                 }
 
-                // 5. Trusted Alexandria Partners Strip
+                // 5. Trusted Charity Partners Strip
                 if (state.partners.isNotEmpty()) {
                     item(key = "partners") {
                         TrustedPartnersStrip(partners = state.partners)
@@ -367,8 +324,8 @@ fun Tab5aBzyadaScreen(
                 item(key = "pledge") {
                     Surface(
                         color = Tab5aFieldBackground,
-                        shape = RoundedCornerShape(16.dp),
-                        border = BorderStroke(1.dp, Tab5aBorder),
+                        shape = RoundedCornerShape(Tab5aTokens.CardRadius),
+                        border = BorderStroke(1.dp, Tab5aTokens.CardBorderColor),
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Row(
@@ -507,7 +464,7 @@ private fun ImpactHeroBanner(impact: DonationImpactDto) {
                 }
             }
             Text(
-                text = "Share extra freshly cooked meals with verified charities & families across Alexandria.",
+                text = "Share extra freshly cooked meals with verified charities & families in need.",
                 fontSize = 12.5.sp,
                 color = Tab5aSurface.copy(alpha = 0.92f)
             )
@@ -569,9 +526,9 @@ private fun DonationBatchCard(
 
     Surface(
         color = Tab5aSurface,
-        shape = RoundedCornerShape(16.dp),
-        border = BorderStroke(1.dp, Tab5aBorder),
-        shadowElevation = 1.dp,
+        shape = RoundedCornerShape(Tab5aTokens.CardRadius),
+        border = BorderStroke(1.dp, Tab5aTokens.CardBorderColor),
+        shadowElevation = Tab5aTokens.CardElevation,
         modifier = Modifier.fillMaxWidth()
     ) {
         Column(
@@ -747,7 +704,7 @@ private fun DonationBatchCard(
 private fun TrustedPartnersStrip(partners: List<CharityPartnerDto>) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(
-            text = "Trusted Alexandria Partners",
+            text = "Trusted Charity Partners",
             fontSize = 16.sp,
             fontWeight = FontWeight.Bold,
             color = Tab5aTextPrimary
@@ -760,11 +717,12 @@ private fun TrustedPartnersStrip(partners: List<CharityPartnerDto>) {
         ) {
             partners.forEach { partner ->
                 val dist = partner.distanceKm?.let { String.format(Locale.US, " • %.1f km", it) }.orEmpty()
-                Surface(
-                    color = Tab5aSurface,
-                    shape = CircleShape,
-                    border = BorderStroke(1.dp, Tab5aBorder)
-                ) {
+                    Surface(
+                        color = Tab5aSurface,
+                        shape = CircleShape,
+                        border = BorderStroke(1.dp, Tab5aBorder),
+                        modifier = Modifier.heightIn(min = Tab5aTokens.MinTouchTarget)
+                    ) {
                     Row(
                         modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
                         verticalAlignment = Alignment.CenterVertically,

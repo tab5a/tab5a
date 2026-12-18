@@ -35,9 +35,11 @@ object AvatarImagePreparer {
     internal const val TARGET_DIMENSION = 1024
     internal const val MAX_DECODED_EDGE = 4096
     internal const val MAX_OUTPUT_BYTES = 5 * 1024 * 1024
+    internal const val BANNER_MAX_DIMENSION = 1080
+    internal const val MAX_ASPECT_RATIO = 2.5
     private val JPEG_QUALITY_STEPS = intArrayOf(90, 82, 72, 60)
 
-    fun prepare(context: Context, uri: Uri): AvatarPrepareResult {
+    fun prepare(context: Context, uri: Uri, cropSquare: Boolean = true): AvatarPrepareResult {
         return try {
             val mimeType = runCatching { context.contentResolver.getType(uri) }.getOrNull()
             if (mimeType.equals("image/svg+xml", ignoreCase = true)) {
@@ -52,7 +54,11 @@ object AvatarImagePreparer {
                 )
 
             val jpegBytes = try {
-                encodeNormalizedSquareJpeg(decoded)
+                if (cropSquare) {
+                    encodeNormalizedSquareJpeg(decoded)
+                } else {
+                    encodeNormalizedAspectJpeg(decoded)
+                }
             } finally {
                 if (!decoded.isRecycled) decoded.recycle()
             }
@@ -171,6 +177,71 @@ object AvatarImagePreparer {
         } finally {
             if (!square.isRecycled) square.recycle()
         }
+    }
+
+    /**
+     * Preserves aspect ratio (clamped gently to 2.5:1) and normalizes edges into 400..1080 px
+     * so kitchen banner photos satisfy backend ImageValidationService & stay sharp on Home's KitchenCard.
+     */
+    private fun encodeNormalizedAspectJpeg(source: Bitmap): ByteArray? {
+        val srcW = source.width.coerceAtLeast(1)
+        val srcH = source.height.coerceAtLeast(1)
+        val (cropW, cropH) = when {
+            srcW.toDouble() / srcH > MAX_ASPECT_RATIO -> (srcH * MAX_ASPECT_RATIO).toInt().coerceAtLeast(1) to srcH
+            srcH.toDouble() / srcW > MAX_ASPECT_RATIO -> srcW to (srcW * MAX_ASPECT_RATIO).toInt().coerceAtLeast(1)
+            else -> srcW to srcH
+        }
+        val left = (srcW - cropW) / 2
+        val top = (srcH - cropH) / 2
+        val (outW, outH) = computeOutputAspectSize(cropW, cropH)
+
+        val normalized = Bitmap.createBitmap(outW, outH, Bitmap.Config.ARGB_8888)
+        try {
+            val canvas = Canvas(normalized)
+            canvas.drawColor(Color.WHITE)
+            val srcRect = Rect(left, top, left + cropW, top + cropH)
+            val dstRect = Rect(0, 0, outW, outH)
+            val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+            canvas.drawBitmap(source, srcRect, dstRect, paint)
+
+            val output = ByteArrayOutputStream()
+            for (quality in JPEG_QUALITY_STEPS) {
+                output.reset()
+                if (normalized.compress(Bitmap.CompressFormat.JPEG, quality, output)) {
+                    val bytes = output.toByteArray()
+                    if (bytes.isNotEmpty() && bytes.size <= MAX_OUTPUT_BYTES) {
+                        return bytes
+                    }
+                }
+            }
+            return null
+        } finally {
+            if (!normalized.isRecycled) normalized.recycle()
+        }
+    }
+
+    internal fun computeOutputAspectSize(
+        width: Int,
+        height: Int,
+        minEdge: Int = MIN_BACKEND_DIMENSION,
+        maxEdge: Int = BANNER_MAX_DIMENSION
+    ): Pair<Int, Int> {
+        val w = width.coerceAtLeast(1).toDouble()
+        val h = height.coerceAtLeast(1).toDouble()
+        val minSide = minOf(w, h)
+        val maxSide = maxOf(w, h)
+        val scale = when {
+            maxSide > maxEdge -> maxEdge / maxSide
+            minSide < minEdge -> minEdge / minSide
+            else -> 1.0
+        }
+        var outW = (w * scale).toInt().coerceAtLeast(1)
+        var outH = (h * scale).toInt().coerceAtLeast(1)
+        if (outW < minEdge) outW = minEdge
+        if (outH < minEdge) outH = minEdge
+        if (outW > maxEdge) outW = maxEdge
+        if (outH > maxEdge) outH = maxEdge
+        return outW to outH
     }
 
     private fun readExifOrientation(context: Context, uri: Uri): Int {

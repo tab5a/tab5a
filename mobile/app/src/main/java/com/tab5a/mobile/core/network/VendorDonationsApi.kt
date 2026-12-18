@@ -30,7 +30,7 @@ data class CharityPartnerDto(
     val id: Long,
     val name: String,
     val branchArea: String,
-    val city: String = "Alexandria",
+    val city: String = "Egypt",
     val contactPhone: String? = null,
     val isVerified: Boolean = true,
     val distanceKm: Double? = null

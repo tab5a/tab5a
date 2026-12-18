@@ -58,7 +58,7 @@ class CharityPartner(
     var branchArea: String,
 
     @Column(nullable = false, length = 80)
-    var city: String = "Alexandria",
+    var city: String = "Egypt",
 
     @Column(precision = 9, scale = 6)
     var latitude: BigDecimal? = null,

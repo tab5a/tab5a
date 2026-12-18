@@ -29,7 +29,7 @@ enum class PostCategoryOption(
         apiValue = "RECIPES",
         emoji = "🍝",
         label = "Recipe",
-        placeholder = "Share your recipe, kitchen secret, or food review with the Alexandria community..."
+        placeholder = "Share your recipe, kitchen secret, or food review with the Tab5a community..."
     ),
     REVIEW(
         apiValue = "REVIEWS",
@@ -47,7 +47,7 @@ enum class PostCategoryOption(
         apiValue = "QA",
         emoji = "❓",
         label = "Q&A",
-        placeholder = "Ask the Alexandria food community a question..."
+        placeholder = "Ask the Tab5a food community a question..."
     ),
     HEALTHY(
         apiValue = "HEALTHY",

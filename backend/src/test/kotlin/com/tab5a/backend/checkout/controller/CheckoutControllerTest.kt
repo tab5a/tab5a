@@ -68,8 +68,18 @@ class CheckoutControllerTest {
     }
 
     @Test
-    fun `GET checkout payment-methods returns 403 for VENDOR`() {
+    fun `GET checkout payment-methods returns 200 for VENDOR dual-role ordering`() {
+        `when`(checkoutService.getPaymentMethods(2L)).thenReturn(
+            PaymentMethodsResponse(methods = emptyList(), defaultMethodId = "cod")
+        )
+
         mockMvc.perform(get("/api/checkout/payment-methods").with(authentication(authAs(2L, Role.VENDOR))))
+            .andExpect(status().isOk)
+    }
+
+    @Test
+    fun `GET checkout payment-methods returns 403 for ADMIN`() {
+        mockMvc.perform(get("/api/checkout/payment-methods").with(authentication(authAs(99L, Role.ADMIN))))
             .andExpect(status().isForbidden)
     }
 

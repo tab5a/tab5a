@@ -6,6 +6,7 @@ import com.tab5a.backend.community.exception.CommunityException
 import com.tab5a.backend.community.model.FollowStatus
 import com.tab5a.backend.community.model.UserFollow
 import com.tab5a.backend.community.repository.FollowGraphRepository
+import com.tab5a.backend.discovery.repository.KitchenRepository
 import com.tab5a.backend.identity.model.User
 import com.tab5a.backend.identity.repository.UserRepository
 import org.springframework.data.domain.Page
@@ -19,7 +20,8 @@ import java.util.Locale
 class FollowGraphService(
     private val userRepository: UserRepository,
     private val followGraphRepository: FollowGraphRepository,
-    private val authorSummaryResolver: AuthorSummaryResolver
+    private val authorSummaryResolver: AuthorSummaryResolver,
+    private val kitchenRepository: KitchenRepository? = null
 ) {
 
     companion object {
@@ -93,6 +95,7 @@ class FollowGraphService(
         if (wasAccepted) {
             followGraphRepository.decrementFollowersCount(currentUserId)
             followGraphRepository.decrementFollowingCount(followerId)
+            kitchenRepository?.decrementFollowerCount(currentUserId)
         }
     }
 

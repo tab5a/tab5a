@@ -17,6 +17,7 @@ import retrofit2.HttpException
 data class VendorKitchenSettingsUiState(
     val isLoading: Boolean = false,
     val isSaving: Boolean = false,
+    val isUploadingPhoto: Boolean = false,
     val settings: VendorKitchenSettingsDto? = null,
     val needsLocationReminder: Boolean = false,
     val errorMessage: String? = null,
@@ -75,6 +76,55 @@ class VendorKitchenSettingsViewModel(
 
     fun reset() {
         _uiState.value = VendorKitchenSettingsUiState()
+    }
+
+    fun uploadPhoto(
+        bytes: ByteArray,
+        fileName: String,
+        mimeType: String = "image/jpeg",
+        onSuccess: (VendorKitchenSettingsDto) -> Unit = {},
+        onError: (String) -> Unit = {}
+    ) {
+        if (_uiState.value.isUploadingPhoto) return
+        if (bytes.isEmpty()) {
+            onError("Selected image is empty")
+            return
+        }
+        viewModelScope.launch {
+            _uiState.update { it.copy(isUploadingPhoto = true, formErrorMessage = null) }
+            try {
+                val updated = repository.uploadPhoto(bytes, fileName, mimeType)
+                _uiState.update { it.copy(isUploadingPhoto = false, settings = updated, formErrorMessage = null) }
+                onSuccess(updated)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                val msg = extractError(e, "Failed to upload kitchen photo")
+                _uiState.update { it.copy(isUploadingPhoto = false, formErrorMessage = msg) }
+                onError(msg)
+            }
+        }
+    }
+
+    fun removePhoto(
+        onSuccess: (VendorKitchenSettingsDto) -> Unit = {},
+        onError: (String) -> Unit = {}
+    ) {
+        if (_uiState.value.isUploadingPhoto) return
+        viewModelScope.launch {
+            _uiState.update { it.copy(isUploadingPhoto = true, formErrorMessage = null) }
+            try {
+                val updated = repository.removePhoto()
+                _uiState.update { it.copy(isUploadingPhoto = false, settings = updated, formErrorMessage = null) }
+                onSuccess(updated)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                val msg = extractError(e, "Failed to remove kitchen photo")
+                _uiState.update { it.copy(isUploadingPhoto = false, formErrorMessage = msg) }
+                onError(msg)
+            }
+        }
     }
 
     fun saveHours(
@@ -255,7 +305,7 @@ class VendorKitchenSettingsViewModel(
         if (e is HttpException) {
             val raw = e.response()?.errorBody()?.string()
             if (!raw.isNullOrBlank()) {
-                val match = Regex("\"message\"\\s*:\\s*\"([^\"]+)\"").find(raw)
+                val match = Regex("\"(?:error|message)\"\\s*:\\s*\"([^\"]+)\"").find(raw)
                 if (match != null) return match.groupValues[1]
             }
         }

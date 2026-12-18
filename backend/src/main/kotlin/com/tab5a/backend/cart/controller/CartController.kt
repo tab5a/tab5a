@@ -25,7 +25,7 @@ import org.springframework.web.server.ResponseStatusException
 
 @RestController
 @RequestMapping("/api/cart")
-@PreAuthorize("hasRole('CUSTOMER')")
+@PreAuthorize("hasAnyRole('CUSTOMER', 'VENDOR')")
 class CartController(
     private val cartService: CartService
 ) {

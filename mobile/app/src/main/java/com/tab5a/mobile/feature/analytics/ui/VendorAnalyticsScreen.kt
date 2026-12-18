@@ -7,6 +7,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -36,6 +37,7 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -76,6 +78,10 @@ import com.tab5a.mobile.core.network.OrderedTogetherPairDto
 import com.tab5a.mobile.core.network.VendorAnalyticsOverviewResponseDto
 import com.tab5a.mobile.feature.analytics.AnalyticsPanelState
 import com.tab5a.mobile.feature.analytics.VendorAnalyticsViewModel
+import com.tab5a.mobile.ui.components.Tab5aCard
+import com.tab5a.mobile.ui.components.Tab5aErrorStateCard
+import com.tab5a.mobile.ui.components.Tab5aSkeletonBox
+import com.tab5a.mobile.ui.components.Tab5aTokens
 import com.tab5a.mobile.ui.theme.HarissaRed
 import com.tab5a.mobile.ui.theme.PistachioWash
 import com.tab5a.mobile.ui.theme.PomegranateDark
@@ -165,8 +171,8 @@ private fun VendorAnalyticsBody(
     ) {
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp)
+            contentPadding = Tab5aTokens.ScreenContentPadding,
+            verticalArrangement = Arrangement.spacedBy(Tab5aTokens.SectionSpacing)
         ) {
             // 1. Header & MoM | YoY selector
             item(key = "header") {
@@ -178,15 +184,14 @@ private fun VendorAnalyticsBody(
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
                             text = "Kitchen Analytics",
-                            fontSize = 20.sp,
-                            fontWeight = FontWeight.Bold,
+                            style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
                             color = Tab5aTextPrimary,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
                         Text(
                             text = "Performance & Margin Insights",
-                            fontSize = 12.sp,
+                            style = MaterialTheme.typography.bodyMedium,
                             color = Tab5aTextSecondary
                         )
                     }
@@ -204,7 +209,7 @@ private fun VendorAnalyticsBody(
                                     color = if (selected) PomegranateRuby else Color.Transparent,
                                     shape = CircleShape,
                                     modifier = Modifier
-                                        .heightIn(min = 36.dp)
+                                        .heightIn(min = 38.dp)
                                         .clip(CircleShape)
                                         .clickable(enabled = !state.isLoadingOverview) { viewModel.loadOverview(key) }
                                         .semantics {
@@ -233,41 +238,42 @@ private fun VendorAnalyticsBody(
             when {
                 state.isLoadingOverview && state.overview == null -> {
                     item(key = "overview_loading") {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(vertical = 36.dp),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            CircularProgressIndicator(color = PomegranateRuby)
+                        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                            repeat(2) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                ) {
+                                    repeat(2) {
+                                        Tab5aCard(
+                                            modifier = Modifier.weight(1f),
+                                            contentPadding = PaddingValues(14.dp)
+                                        ) {
+                                            Tab5aSkeletonBox(modifier = Modifier.fillMaxWidth(0.6f).height(12.dp))
+                                            Spacer(Modifier.height(14.dp))
+                                            Tab5aSkeletonBox(modifier = Modifier.fillMaxWidth(0.8f).height(20.dp))
+                                            Spacer(Modifier.height(8.dp))
+                                            Tab5aSkeletonBox(shape = CircleShape, modifier = Modifier.width(72.dp).height(16.dp))
+                                        }
+                                    }
+                                }
+                            }
+                            Tab5aCard {
+                                Tab5aSkeletonBox(modifier = Modifier.fillMaxWidth(0.65f).height(16.dp))
+                                Spacer(Modifier.height(14.dp))
+                                Tab5aSkeletonBox(shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth().height(140.dp))
+                            }
                         }
                     }
                 }
 
                 state.overviewError != null && state.overview == null -> {
                     item(key = "overview_error") {
-                        Surface(
-                            color = Tab5aErrorContainer,
-                            shape = RoundedCornerShape(16.dp),
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Column(
-                                modifier = Modifier.padding(18.dp),
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                                verticalArrangement = Arrangement.spacedBy(10.dp)
-                            ) {
-                                Text(state.overviewError!!, color = Tab5aOnError, fontSize = 13.5.sp)
-                                Button(
-                                    onClick = { viewModel.loadOverview(state.overviewPeriod) },
-                                    colors = ButtonDefaults.buttonColors(containerColor = PomegranateRuby),
-                                    shape = CircleShape
-                                ) {
-                                    Icon(Icons.Default.Refresh, contentDescription = null, modifier = Modifier.size(16.dp))
-                                    Spacer(Modifier.width(6.dp))
-                                    Text("Retry")
-                                }
-                            }
-                        }
+                        Tab5aErrorStateCard(
+                            title = "Could not load analytics",
+                            message = state.overviewError!!,
+                            onRetry = { viewModel.loadOverview(state.overviewPeriod) }
+                        )
                     }
                 }
 
@@ -280,7 +286,9 @@ private fun VendorAnalyticsBody(
                     item(key = "kpi_grid") {
                         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                             Row(
-                                modifier = Modifier.fillMaxWidth(),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(IntrinsicSize.Max),
                                 horizontalArrangement = Arrangement.spacedBy(10.dp)
                             ) {
                                 AnalyticsKpiCard(
@@ -325,7 +333,9 @@ private fun VendorAnalyticsBody(
                                 )
                             }
                             Row(
-                                modifier = Modifier.fillMaxWidth(),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(IntrinsicSize.Max),
                                 horizontalArrangement = Arrangement.spacedBy(10.dp)
                             ) {
                                 AnalyticsKpiCard(
@@ -451,7 +461,7 @@ private fun VendorAnalyticsBody(
                                                 color = PotBrown
                                             )
                                             Text(
-                                                text = "Add optional ingredient cost (COGS) when editing a dish in My Menu. Margins are never estimated.",
+                                                text = "Add optional ingredient cost (COGS) when editing a dish in Menu. Margins are never estimated.",
                                                 fontSize = 12.sp,
                                                 color = PotBrown.copy(alpha = 0.85f)
                                             )
@@ -555,10 +565,12 @@ private fun AnalyticsKpiCard(
 ) {
     Surface(
         color = Tab5aSurface,
-        shape = RoundedCornerShape(16.dp),
-        border = BorderStroke(1.dp, Tab5aBorder),
-        shadowElevation = 1.dp,
-        modifier = modifier.heightIn(min = 108.dp)
+        shape = RoundedCornerShape(Tab5aTokens.CardRadius),
+        border = BorderStroke(1.dp, Tab5aTokens.CardBorderColor),
+        shadowElevation = Tab5aTokens.CardElevation,
+        modifier = modifier
+            .fillMaxHeight()
+            .heightIn(min = 112.dp)
     ) {
         Column(
             modifier = Modifier.padding(12.dp),
@@ -641,9 +653,9 @@ private fun SalesVsProfitChartCard(
 ) {
     Surface(
         color = Tab5aSurface,
-        shape = RoundedCornerShape(16.dp),
-        border = BorderStroke(1.dp, Tab5aBorder),
-        shadowElevation = 1.dp,
+        shape = RoundedCornerShape(Tab5aTokens.CardRadius),
+        border = BorderStroke(1.dp, Tab5aTokens.CardBorderColor),
+        shadowElevation = Tab5aTokens.CardElevation,
         modifier = Modifier.fillMaxWidth()
     ) {
         Column(
@@ -723,7 +735,9 @@ private fun SalesVsProfitChartCard(
                 Row(modifier = Modifier.fillMaxWidth()) {
                     dishes.forEach { dish ->
                         Column(
-                            modifier = Modifier.weight(1f),
+                            modifier = Modifier
+                                .weight(1f)
+                                .padding(horizontal = 3.dp),
                             horizontalAlignment = Alignment.CenterHorizontally
                         ) {
                             Text(
@@ -753,9 +767,9 @@ private fun SalesVsProfitChartCard(
 private fun GrowthTrendChartCard(series: List<GrowthSeriesPointDto>) {
     Surface(
         color = Tab5aSurface,
-        shape = RoundedCornerShape(16.dp),
-        border = BorderStroke(1.dp, Tab5aBorder),
-        shadowElevation = 1.dp,
+        shape = RoundedCornerShape(Tab5aTokens.CardRadius),
+        border = BorderStroke(1.dp, Tab5aTokens.CardBorderColor),
+        shadowElevation = Tab5aTokens.CardElevation,
         modifier = Modifier.fillMaxWidth()
     ) {
         Column(
@@ -860,9 +874,9 @@ private fun FrequentlyOrderedTogetherCard(
 ) {
     Surface(
         color = Tab5aSurface,
-        shape = RoundedCornerShape(16.dp),
-        border = BorderStroke(1.dp, Tab5aBorder),
-        shadowElevation = 1.dp,
+        shape = RoundedCornerShape(Tab5aTokens.CardRadius),
+        border = BorderStroke(1.dp, Tab5aTokens.CardBorderColor),
+        shadowElevation = Tab5aTokens.CardElevation,
         modifier = Modifier.fillMaxWidth()
     ) {
         Column(

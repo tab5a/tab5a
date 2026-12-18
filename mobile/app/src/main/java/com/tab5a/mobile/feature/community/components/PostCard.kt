@@ -1,5 +1,8 @@
 package com.tab5a.mobile.feature.community.components
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -13,6 +16,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -31,6 +35,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -39,8 +44,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
@@ -51,8 +59,12 @@ import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import com.tab5a.mobile.R
 import com.tab5a.mobile.core.network.CommentResponse
+import com.tab5a.mobile.core.network.MediaUrlResolver
+import com.tab5a.mobile.core.network.OwnedKitchenSummaryDto
 import com.tab5a.mobile.core.network.PostResponse
+import com.tab5a.mobile.ui.components.rememberReducedMotion
 import com.tab5a.mobile.ui.theme.HarissaRed
+import com.tab5a.mobile.ui.theme.PomegranateRuby
 import com.tab5a.mobile.ui.theme.PotBrown
 import com.tab5a.mobile.ui.theme.SteamCream
 import com.tab5a.mobile.ui.theme.Tab5aBorder
@@ -73,16 +85,30 @@ fun PostCard(
     onCommentClick: () -> Unit,
     onBookmarkClick: () -> Unit,
     onShareClick: () -> Unit = {},
+    isOwnPost: Boolean = false,
+    isFollowPending: Boolean = false,
+    isLikePending: Boolean = false,
+    isBookmarkPending: Boolean = false,
+    onPostClick: () -> Unit = {},
+    onAuthorClick: (Long) -> Unit = {},
+    onAvatarClick: (displayName: String, imageUrl: String?, userId: Long) -> Unit = { _, _, _ -> },
+    onKitchenClick: (Long) -> Unit = {},
+    onQuotedPostClick: (Long) -> Unit = {},
+    onRepostedByClick: (Long) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     var viewerStartIndex by remember { mutableStateOf<Int?>(null) }
     val imageUrls = remember(post.images) {
-        post.images.mapNotNull { (it.imageUrl ?: it.thumbnailUrl)?.takeIf(String::isNotBlank) }
+        post.images.mapNotNull { img ->
+            MediaUrlResolver.resolve(img.imageUrl?.takeIf(String::isNotBlank) ?: img.thumbnailUrl?.takeIf(String::isNotBlank))
+        }
     }
 
     Surface(
         modifier = modifier
             .fillMaxWidth()
+            .clip(RoundedCornerShape(16.dp))
+            .clickable(onClick = onPostClick)
             .border(1.dp, Tab5aBorder.copy(alpha = 0.6f), RoundedCornerShape(16.dp)),
         shape = RoundedCornerShape(16.dp),
         color = Tab5aSurface,
@@ -92,14 +118,45 @@ fun PostCard(
             modifier = Modifier.padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
+            post.repostedBy?.let { reposter ->
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(6.dp))
+                        .clickable { onRepostedByClick(reposter.id) }
+                        .padding(vertical = 2.dp)
+                ) {
+                    Icon(
+                        painter = painterResource(R.drawable.ic_repeat),
+                        contentDescription = null,
+                        tint = Tab5aTextSecondary,
+                        modifier = Modifier.size(14.dp)
+                    )
+                    Text(
+                        text = "${reposter.name} reposted",
+                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                        color = Tab5aTextSecondary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            }
+
             // 1. Author Row
             AuthorHeaderRow(
                 authorName = post.author.name,
                 avatarUrl = post.author.profileImageUrl,
                 isVerified = post.author.isVerified,
                 isPrivate = post.author.isPrivate,
+                ownedKitchen = post.author.ownedKitchen,
                 createdAt = post.createdAt,
                 followStatus = followStatus,
+                isOwnPost = isOwnPost,
+                isFollowPending = isFollowPending,
+                onAuthorClick = { onAuthorClick(post.author.id) },
+                onAvatarClick = { onAvatarClick(post.author.name, post.author.profileImageUrl, post.author.id) },
+                onKitchenClick = onKitchenClick,
                 onFollowClick = onFollowClick
             )
 
@@ -160,12 +217,24 @@ fun PostCard(
                 }
             }
 
+            // 4b. Embedded Quoted Post (1 level deep, or unavailable fallback)
+            if (post.hasQuotedPost) {
+                QuotedPostPreview(
+                    quoted = post.quotedPost,
+                    onClick = onQuotedPostClick
+                )
+            }
+
             // 5. Interactions Bar
             InteractionsBar(
                 likesCount = post.likesCount,
                 commentsCount = post.commentsCount,
+                sharesCount = post.totalSharesCount,
                 isLiked = post.isLikedByMe,
+                isReposted = post.isRepostedByMe,
                 isBookmarked = post.isBookmarked,
+                isLikePending = isLikePending,
+                isBookmarkPending = isBookmarkPending,
                 onLikeClick = onLikeClick,
                 onCommentClick = onCommentClick,
                 onBookmarkClick = onBookmarkClick,
@@ -199,14 +268,23 @@ private fun AuthorHeaderRow(
     avatarUrl: String?,
     isVerified: Boolean,
     isPrivate: Boolean,
+    ownedKitchen: OwnedKitchenSummaryDto?,
     createdAt: String,
     followStatus: String?,
+    isOwnPost: Boolean,
+    isFollowPending: Boolean,
+    onAuthorClick: () -> Unit,
+    onAvatarClick: () -> Unit,
+    onKitchenClick: (Long) -> Unit,
     onFollowClick: () -> Unit
 ) {
+    val resolvedAvatarUrl = remember(avatarUrl) { MediaUrlResolver.resolve(avatarUrl) }
+    val activeKitchen = ownedKitchen?.takeIf { it.name.isNotBlank() }
+
     Row(
         modifier = Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.SpaceBetween
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
@@ -218,12 +296,13 @@ private fun AuthorHeaderRow(
                 modifier = Modifier
                     .size(44.dp)
                     .clip(CircleShape)
-                    .background(SteamCream),
+                    .background(SteamCream)
+                    .clickable(onClick = onAvatarClick),
                 contentAlignment = Alignment.Center
             ) {
-                if (!avatarUrl.isNullOrBlank()) {
+                if (!resolvedAvatarUrl.isNullOrBlank()) {
                     AsyncImage(
-                        model = avatarUrl,
+                        model = resolvedAvatarUrl,
                         contentDescription = authorName,
                         contentScale = ContentScale.Crop,
                         modifier = Modifier.fillMaxSize()
@@ -237,18 +316,22 @@ private fun AuthorHeaderRow(
                 }
             }
 
-            // Name + Time
+            // Name + (Optional Kitchen Name) + Time
             Column(modifier = Modifier.weight(1f)) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(4.dp))
+                        .clickable(onClick = onAuthorClick)
                 ) {
                     Text(
                         text = authorName,
                         style = MaterialTheme.typography.titleMedium,
                         color = Tab5aTextPrimary,
                         maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false)
                     )
                     if (isVerified) {
                         Icon(
@@ -266,36 +349,71 @@ private fun AuthorHeaderRow(
                         )
                     }
                 }
+                if (activeKitchen != null) {
+                    val kitchenId = activeKitchen.id
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(3.dp),
+                        modifier = if (kitchenId != null) {
+                            Modifier
+                                .clip(RoundedCornerShape(4.dp))
+                                .clickable { onKitchenClick(kitchenId) }
+                                .padding(vertical = 1.dp)
+                        } else {
+                            Modifier.padding(vertical = 1.dp)
+                        }
+                    ) {
+                        Icon(
+                            painter = painterResource(R.drawable.ic_storefront),
+                            contentDescription = null,
+                            tint = PomegranateRuby,
+                            modifier = Modifier.size(12.dp)
+                        )
+                        Text(
+                            text = activeKitchen.name,
+                            fontSize = 11.5.sp,
+                            lineHeight = 14.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = PomegranateRuby,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
                 Text(
                     text = formatRelativeTime(createdAt),
-                    style = MaterialTheme.typography.bodyMedium,
+                    style = MaterialTheme.typography.bodySmall,
                     color = Tab5aTextSecondary
                 )
             }
         }
 
-        // Follow Pill Button
-        val (btnLabel, btnBg, btnText) = when {
-            followStatus == "ACCEPTED" -> Triple("Following", Tab5aFieldBackground, Tab5aTextPrimary)
-            followStatus == "PENDING" -> Triple("Requested", Tab5aFieldBackground, Tab5aTextSecondary)
-            isPrivate -> Triple("Request Follow", Tab5aFieldBackground, Tab5aTextPrimary)
-            else -> Triple("+ Follow", HarissaRed, TahiniIvory)
-        }
+        if (!isOwnPost) {
+            val (btnLabel, btnBg, btnText) = when {
+                followStatus == "ACCEPTED" -> Triple("Following", Tab5aFieldBackground, Tab5aTextPrimary)
+                followStatus == "PENDING" -> Triple("Requested", Tab5aFieldBackground, Tab5aTextSecondary)
+                isPrivate -> Triple("Request", Tab5aFieldBackground, Tab5aTextPrimary)
+                else -> Triple("+ Follow", HarissaRed, TahiniIvory)
+            }
 
-        TextButton(
-            onClick = onFollowClick,
-            shape = CircleShape,
-            colors = ButtonDefaults.textButtonColors(
-                containerColor = btnBg,
-                contentColor = btnText
-            ),
-            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp),
-            modifier = Modifier.height(34.dp)
-        ) {
-            Text(
-                text = btnLabel,
-                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold)
-            )
+            TextButton(
+                onClick = onFollowClick,
+                enabled = !isFollowPending,
+                shape = CircleShape,
+                colors = ButtonDefaults.textButtonColors(
+                    containerColor = btnBg,
+                    contentColor = btnText
+                ),
+                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp),
+                modifier = Modifier.heightIn(min = 36.dp)
+            ) {
+                Text(
+                    text = btnLabel,
+                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                    maxLines = 1,
+                    softWrap = false
+                )
+            }
         }
     }
 }
@@ -305,7 +423,7 @@ private fun CategoryBadge(category: String) {
     val (emoji, label, bgColor, textColor) = when (category) {
         "RECIPES" -> Quad("🍝", "Recipe", SteamCream, PotBrown)
         "KITCHEN_HACKS" -> Quad("💡", "Kitchen Hack", SteamCream.copy(alpha = 0.7f), PotBrown)
-        "REVIEWS" -> Quad("⭐", "Alexandria Review", Tab5aFieldBackground, Tab5aTextPrimary)
+        "REVIEWS" -> Quad("⭐", "Review", Tab5aFieldBackground, Tab5aTextPrimary)
         "HEALTHY" -> Quad("🥗", "Healthy", Color(0xFFE6F4EA), Color(0xFF137333))
         else -> Quad("🍽️", category.lowercase().replaceFirstChar { it.uppercase() }, Tab5aFieldBackground, Tab5aTextPrimary)
     }
@@ -358,13 +476,35 @@ private fun KitchenHackHighlightBox(caption: String) {
 private fun InteractionsBar(
     likesCount: Int,
     commentsCount: Int,
+    sharesCount: Int,
     isLiked: Boolean,
+    isReposted: Boolean,
     isBookmarked: Boolean,
+    isLikePending: Boolean,
+    isBookmarkPending: Boolean,
     onLikeClick: () -> Unit,
     onCommentClick: () -> Unit,
     onBookmarkClick: () -> Unit,
     onShareClick: () -> Unit
 ) {
+    val reducedMotion = rememberReducedMotion()
+    val likeScale = remember { Animatable(1f) }
+    var previousLiked by remember { mutableStateOf(isLiked) }
+    LaunchedEffect(isLiked) {
+        if (isLiked && !previousLiked && !reducedMotion) {
+            likeScale.snapTo(0.8f)
+            likeScale.animateTo(
+                targetValue = 1.22f,
+                animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMedium)
+            )
+            likeScale.animateTo(
+                targetValue = 1f,
+                animationSpec = spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMediumLow)
+            )
+        }
+        previousLiked = isLiked
+    }
+
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -374,21 +514,28 @@ private fun InteractionsBar(
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(16.dp)
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             // Like
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier
+                    .heightIn(min = 44.dp)
                     .clip(CircleShape)
-                    .clickable(onClick = onLikeClick)
-                    .padding(vertical = 4.dp, horizontal = 4.dp)
+                    .clickable(enabled = !isLikePending, onClick = onLikeClick)
+                    .semantics { stateDescription = if (isLiked) "Liked" else "Not liked" }
+                    .padding(horizontal = 8.dp, vertical = 6.dp)
             ) {
                 Icon(
                     imageVector = if (isLiked) Icons.Filled.Favorite else Icons.Outlined.FavoriteBorder,
-                    contentDescription = "Like",
+                    contentDescription = if (isLiked) "Unlike" else "Like",
                     tint = if (isLiked) HarissaRed else Tab5aTextSecondary,
-                    modifier = Modifier.size(22.dp)
+                    modifier = Modifier
+                        .size(21.dp)
+                        .graphicsLayer {
+                            scaleX = likeScale.value
+                            scaleY = likeScale.value
+                        }
                 )
                 Spacer(modifier = Modifier.width(5.dp))
                 Text(
@@ -402,9 +549,10 @@ private fun InteractionsBar(
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier
+                    .heightIn(min = 44.dp)
                     .clip(CircleShape)
                     .clickable(onClick = onCommentClick)
-                    .padding(vertical = 4.dp, horizontal = 4.dp)
+                    .padding(horizontal = 8.dp, vertical = 6.dp)
             ) {
                 Icon(
                     painter = painterResource(R.drawable.ic_chat_bubble_outline),
@@ -420,32 +568,48 @@ private fun InteractionsBar(
                 )
             }
 
-            // Share
-            IconButton(
-                onClick = onShareClick,
-                modifier = Modifier.size(32.dp)
+            // Repost / Quote / Share
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier
+                    .heightIn(min = 44.dp)
+                    .clip(CircleShape)
+                    .clickable(onClick = onShareClick)
+                    .semantics { stateDescription = if (isReposted) "Reposted" else "Not reposted" }
+                    .padding(horizontal = 8.dp, vertical = 6.dp)
             ) {
                 Icon(
-                    imageVector = Icons.Outlined.Share,
-                    contentDescription = "Share",
-                    tint = Tab5aTextSecondary,
+                    painter = painterResource(R.drawable.ic_repeat),
+                    contentDescription = "Repost or share",
+                    tint = if (isReposted) HarissaRed else Tab5aTextSecondary,
                     modifier = Modifier.size(20.dp)
                 )
+                if (sharesCount > 0) {
+                    Spacer(modifier = Modifier.width(5.dp))
+                    Text(
+                        text = sharesCount.toString(),
+                        style = MaterialTheme.typography.labelLarge,
+                        color = if (isReposted) HarissaRed else Tab5aTextSecondary
+                    )
+                }
             }
         }
 
         // Bookmark
         IconButton(
             onClick = onBookmarkClick,
-            modifier = Modifier.size(32.dp)
+            enabled = !isBookmarkPending,
+            modifier = Modifier
+                .size(44.dp)
+                .semantics { stateDescription = if (isBookmarked) "Saved" else "Not saved" }
         ) {
             Icon(
                 painter = painterResource(
                     if (isBookmarked) R.drawable.ic_bookmark_filled else R.drawable.ic_bookmark_border
                 ),
-                contentDescription = "Bookmark",
+                contentDescription = if (isBookmarked) "Remove bookmark" else "Bookmark",
                 tint = if (isBookmarked) HarissaRed else Tab5aTextSecondary,
-                modifier = Modifier.size(22.dp)
+                modifier = Modifier.size(21.dp)
             )
         }
     }
@@ -466,6 +630,9 @@ private fun TopCommentPreview(
         verticalAlignment = Alignment.Top,
         horizontalArrangement = Arrangement.spacedBy(8.dp)
     ) {
+        val commentAvatar = remember(comment.author.profileImageUrl) {
+            MediaUrlResolver.resolve(comment.author.profileImageUrl)
+        }
         Box(
             modifier = Modifier
                 .size(24.dp)
@@ -473,9 +640,9 @@ private fun TopCommentPreview(
                 .background(SteamCream),
             contentAlignment = Alignment.Center
         ) {
-            if (!comment.author.profileImageUrl.isNullOrBlank()) {
+            if (!commentAvatar.isNullOrBlank()) {
                 AsyncImage(
-                    model = comment.author.profileImageUrl,
+                    model = commentAvatar,
                     contentDescription = comment.author.name,
                     contentScale = ContentScale.Crop,
                     modifier = Modifier.fillMaxSize()
@@ -524,7 +691,7 @@ private fun formatRelativeTime(isoDate: String): String {
 }
 
 @Composable
-private fun PostMediaGrid(
+internal fun PostMediaGrid(
     imageUrls: List<String>,
     onImageClick: (Int) -> Unit
 ) {

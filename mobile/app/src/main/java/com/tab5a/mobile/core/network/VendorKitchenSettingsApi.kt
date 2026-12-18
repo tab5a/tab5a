@@ -1,9 +1,13 @@
 package com.tab5a.mobile.core.network
 
+import okhttp3.MultipartBody
 import retrofit2.http.Body
+import retrofit2.http.DELETE
 import retrofit2.http.GET
+import retrofit2.http.Multipart
 import retrofit2.http.PATCH
 import retrofit2.http.PUT
+import retrofit2.http.Part
 
 // kit-06: DTOs and endpoints for GET and PUT /api/vendor/kitchen
 data class VendorKitchenSettingsDto(
@@ -55,4 +59,11 @@ interface VendorKitchenSettingsApi {
 
     @PATCH("/api/vendor/kitchen/hours")
     suspend fun updateHours(@Body request: UpdateKitchenHoursRequestDto): VendorKitchenSettingsDto
+
+    @Multipart
+    @PUT("/api/vendor/kitchen/photo")
+    suspend fun uploadPhoto(@Part file: MultipartBody.Part): VendorKitchenSettingsDto
+
+    @DELETE("/api/vendor/kitchen/photo")
+    suspend fun removePhoto(): VendorKitchenSettingsDto
 }

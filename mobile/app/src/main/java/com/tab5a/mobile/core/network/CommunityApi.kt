@@ -19,6 +19,8 @@ interface CommunityApi {
     suspend fun getForYouFeed(
         @Query("category") category: String? = null,
         @Query("sort") sort: String = "LATEST",
+        @Query("audience") audience: String = "ALL",
+        @Query("q") query: String? = null,
         @Query("page") page: Int = 0,
         @Query("size") size: Int = 10
     ): Response<PagedFeedResponse>
@@ -32,10 +34,36 @@ interface CommunityApi {
 
 
     @POST("api/community/posts/{postId}/like")
-    suspend fun toggleLike(@Path("postId") postId: Long): Response<LikeToggleResponse>
+    suspend fun likePost(@Path("postId") postId: Long): Response<LikeToggleResponse>
+
+    @DELETE("api/community/posts/{postId}/like")
+    suspend fun unlikePost(@Path("postId") postId: Long): Response<LikeToggleResponse>
 
     @POST("api/community/posts/{postId}/bookmark")
-    suspend fun toggleBookmark(@Path("postId") postId: Long): Response<BookmarkToggleResponse>
+    suspend fun bookmarkPost(@Path("postId") postId: Long): Response<BookmarkToggleResponse>
+
+    @DELETE("api/community/posts/{postId}/bookmark")
+    suspend fun unbookmarkPost(@Path("postId") postId: Long): Response<BookmarkToggleResponse>
+
+    @POST("api/community/posts/{postId}/repost")
+    suspend fun repostPost(@Path("postId") postId: Long): Response<RepostStatusResponse>
+
+    @DELETE("api/community/posts/{postId}/repost")
+    suspend fun unrepostPost(@Path("postId") postId: Long): Response<RepostStatusResponse>
+
+    @GET("api/community/search/users")
+    suspend fun searchUsers(
+        @Query("q") query: String,
+        @Query("page") page: Int = 0,
+        @Query("size") size: Int = 15
+    ): Response<CommunityUsersPageResponse>
+
+    @GET("api/community/search/kitchens")
+    suspend fun searchKitchens(
+        @Query("q") query: String,
+        @Query("page") page: Int = 0,
+        @Query("size") size: Int = 15
+    ): Response<CommunityKitchensPageResponse>
 
     @GET("api/community/posts/{postId}/comments")
     suspend fun getPostComments(
@@ -50,14 +78,20 @@ interface CommunityApi {
         @Body request: CreateCommentRequest
     ): Response<CommentResponse>
 
+    @DELETE("api/community/posts/{postId}/comments/{commentId}")
+    suspend fun deletePostComment(
+        @Path("postId") postId: Long,
+        @Path("commentId") commentId: Long
+    ): Response<Unit>
+
     @DELETE("api/community/comments/{commentId}")
     suspend fun deleteComment(@Path("commentId") commentId: Long): Response<Unit>
 
 
-    @POST("api/community/users/{targetUserId}/follow")
+    @POST("api/community/follows/{targetUserId}")
     suspend fun followUser(@Path("targetUserId") targetUserId: Long): Response<FollowActionResponse>
 
-    @DELETE("api/community/users/{targetUserId}/follow")
+    @DELETE("api/community/follows/{targetUserId}")
     suspend fun unfollowUser(@Path("targetUserId") targetUserId: Long): Response<Unit>
 
 
@@ -89,13 +123,13 @@ interface CommunityApi {
     ): Response<PagedFeedResponse>
 
 
-    @GET("api/community/follow-requests/pending")
+    @GET("api/profiles/me/follow-requests")
     suspend fun getPendingFollowRequests(): Response<List<FollowRequestResponse>>
 
-    @POST("api/community/follow-requests/{followerId}/accept")
+    @POST("api/community/follows/requests/{followerId}/accept")
     suspend fun acceptFollowRequest(@Path("followerId") followerId: Long): Response<Unit>
 
-    @POST("api/community/follow-requests/{followerId}/reject")
+    @POST("api/community/follows/requests/{followerId}/reject")
     suspend fun rejectFollowRequest(@Path("followerId") followerId: Long): Response<Unit>
 
 }
@@ -109,6 +143,19 @@ data class PagedFeedResponse(
     val totalElements: Long,
     val totalPages: Int,
     val hasNext: Boolean
+)
+
+data class QuotedPostSummaryDto(
+    val id: Long = 0,
+    val authorId: Long = 0,
+    val author: PostAuthorResponse? = null,
+    val category: String = "",
+    val title: String? = null,
+    val caption: String? = null,
+    val isPublic: Boolean = true,
+    val thumbnailUrl: String? = null,
+    val imageCount: Int = 0,
+    val createdAt: String = ""
 )
 
 data class PostResponse(
@@ -128,15 +175,29 @@ data class PostResponse(
     val createdAt: String,
     val isLikedByMe: Boolean = false,
     val isBookmarked: Boolean = false,
-    val topComment: CommentResponse? = null
-)
+    val topComment: CommentResponse? = null,
+    val authorFollowStatus: String? = null,
+    val title: String? = null,
+    val repostsCount: Int = 0,
+    val quotesCount: Int = 0,
+    val isRepostedByMe: Boolean = false,
+    val hasQuotedPost: Boolean = false,
+    val quotedPost: QuotedPostSummaryDto? = null,
+    val repostedBy: PostAuthorResponse? = null,
+    val repostedAt: String? = null,
+    val feedItemKey: String? = null
+) {
+    val stableKey: String get() = feedItemKey ?: "post_$id"
+    val totalSharesCount: Int get() = repostsCount + quotesCount
+}
 
 data class PostAuthorResponse(
     val id: Long,
     val name: String,
     val profileImageUrl: String?,
     val isVerified: Boolean,
-    val isPrivate: Boolean
+    val isPrivate: Boolean,
+    val ownedKitchen: OwnedKitchenSummaryDto? = null
 )
 
 data class PostImageResponse(
@@ -178,6 +239,61 @@ data class BookmarkToggleResponse(
     val bookmarked: Boolean
 )
 
+data class RepostStatusResponse(
+    val postId: Long = 0,
+    val reposted: Boolean = false,
+    val repostsCount: Int = 0,
+    val quotesCount: Int = 0
+)
+
+data class CommunityUserSearchItemDto(
+    val id: Long = 0,
+    val name: String = "",
+    val handle: String? = null,
+    val bio: String? = null,
+    val profileImageUrl: String? = null,
+    val isVerified: Boolean = false,
+    val isPrivate: Boolean = false,
+    val ownedKitchen: OwnedKitchenSummaryDto? = null,
+    val followersCount: Int = 0,
+    val isMe: Boolean = false,
+    val followStatusByMe: String? = null
+)
+
+data class CommunityUsersPageResponse(
+    val content: List<CommunityUserSearchItemDto> = emptyList(),
+    val page: Int = 0,
+    val size: Int = 15,
+    val totalElements: Long = 0,
+    val totalPages: Int = 0,
+    val hasNext: Boolean = false
+)
+
+data class CommunityKitchenSearchItemDto(
+    val id: Long = 0,
+    val ownerUserId: Long = 0,
+    val name: String = "",
+    val neighborhoodArea: String = "",
+    val primaryCategory: String = "",
+    val bio: String? = null,
+    val imageUrl: String? = null,
+    val rating: Double = 0.0,
+    val ratingCount: Int = 0,
+    val followerCount: Int = 0,
+    val isVerified: Boolean = false,
+    val isOwnKitchen: Boolean = false,
+    val followStatusByMe: String? = null
+)
+
+data class CommunityKitchensPageResponse(
+    val content: List<CommunityKitchenSearchItemDto> = emptyList(),
+    val page: Int = 0,
+    val size: Int = 15,
+    val totalElements: Long = 0,
+    val totalPages: Int = 0,
+    val hasNext: Boolean = false
+)
+
 data class FollowActionResponse(
     val status: String
 )
@@ -203,7 +319,8 @@ data class CreatePostRequest(
     val isRecommended: Boolean? = null,
     val images: List<PostImageInput> = emptyList(),
     val mentionedUserIds: List<Long> = emptyList(),
-    val mentionedKitchenIds: List<Long> = emptyList()
+    val mentionedKitchenIds: List<Long> = emptyList(),
+    val quotedPostId: Long? = null
 )
 
 data class UpdatePostRequest(
@@ -215,7 +332,8 @@ data class UpdatePostRequest(
     val isRecommended: Boolean? = null,
     val images: List<PostImageInput> = emptyList(),
     val mentionedUserIds: List<Long> = emptyList(),
-    val mentionedKitchenIds: List<Long> = emptyList()
+    val mentionedKitchenIds: List<Long> = emptyList(),
+    val quotedPostId: Long? = null
 )
 
 data class FollowRequestResponse(

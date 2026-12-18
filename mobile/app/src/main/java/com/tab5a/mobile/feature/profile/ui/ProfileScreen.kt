@@ -65,6 +65,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.tab5a.mobile.R
+import com.tab5a.mobile.core.network.CommunityPostDto
 import com.tab5a.mobile.core.network.OwnedKitchenSummaryDto
 import com.tab5a.mobile.core.network.VendorApplicationStatuses
 import com.tab5a.mobile.feature.onboarding.VendorOnboardingUiState
@@ -76,6 +77,8 @@ import com.tab5a.mobile.feature.profile.ProfileSegment
 import com.tab5a.mobile.feature.profile.ProfileUiState
 import com.tab5a.mobile.feature.profile.ProfileViewModel
 import com.tab5a.mobile.feature.profile.VendorEarningsViewModel
+import com.tab5a.mobile.ui.components.Tab5aFilterPill
+import com.tab5a.mobile.ui.components.Tab5aTokens
 import com.tab5a.mobile.ui.theme.PistachioWash
 import com.tab5a.mobile.ui.theme.PomegranateRuby
 import com.tab5a.mobile.ui.theme.PotBrown
@@ -109,7 +112,13 @@ fun ProfileScreen(
     onLogout: () -> Unit,
     onEditProfileClick: () -> Unit = {},
     onOpenFollowList: (FollowListTab) -> Unit = {},
-    onNewPostClick: () -> Unit = {}
+    onNewPostClick: () -> Unit = {},
+    onOpenPersonalOrders: () -> Unit = {},
+    onOpenPost: (postId: Long, focusComposer: Boolean) -> Unit = { _, _ -> },
+    onOpenUserProfile: (Long) -> Unit = {},
+    onLikePost: (CommunityPostDto) -> Unit = {},
+    onBookmarkPost: (CommunityPostDto) -> Unit = {},
+    onSharePost: (CommunityPostDto) -> Unit = {}
 ) {
     val context = LocalContext.current
     val uiState by profileViewModel.uiState.collectAsState()
@@ -214,12 +223,12 @@ fun ProfileScreen(
                     LazyColumn(
                         modifier = Modifier.fillMaxSize(),
                         contentPadding = PaddingValues(
-                            start = 16.dp,
-                            end = 16.dp,
-                            top = 10.dp,
-                            bottom = 96.dp
+                            start = Tab5aTokens.ScreenHorizontalPadding,
+                            end = Tab5aTokens.ScreenHorizontalPadding,
+                            top = 12.dp,
+                            bottom = Tab5aTokens.FabBottomClearance
                         ),
-                        verticalArrangement = Arrangement.spacedBy(14.dp)
+                        verticalArrangement = Arrangement.spacedBy(Tab5aTokens.SectionSpacing)
                     ) {
                         if (!authWarningMessage.isNullOrBlank()) {
                             item(key = "auth_warning") {
@@ -456,7 +465,7 @@ fun ProfileScreen(
                             else -> {
                                 itemsIndexed(
                                     items = activePosts,
-                                    key = { _, post -> "${uiState.selectedSegment.name}_${post.id}" }
+                                    key = { _, post -> "${uiState.selectedSegment.name}_${post.stableKey}" }
                                 ) { index, post ->
                                     if (index >= activePosts.lastIndex - 1 && hasNext && !isLoadingMore && postsError == null) {
                                         LaunchedEffect(uiState.selectedSegment, activePosts.size) {
@@ -466,9 +475,18 @@ fun ProfileScreen(
                                     ProfilePostCard(
                                         post = post,
                                         showAuthorHeader = uiState.selectedSegment == ProfileSegment.SAVED_POSTS,
-                                        onLikeClick = { showComingSoon("Likes") },
-                                        onCommentClick = { showComingSoon("Comments") },
-                                        onBookmarkClick = { showComingSoon("Bookmarks") },
+                                        onLikeClick = { onLikePost(post) },
+                                        onCommentClick = { onOpenPost(post.id, true) },
+                                        onBookmarkClick = { onBookmarkPost(post) },
+                                        onShareClick = { onSharePost(post) },
+                                        onPostClick = { onOpenPost(post.id, false) },
+                                        onAuthorClick = { authorId ->
+                                            if (profile?.id != authorId) onOpenUserProfile(authorId)
+                                        },
+                                        onQuotedPostClick = { quotedId -> onOpenPost(quotedId, false) },
+                                        onRepostedByClick = { reposterId ->
+                                            if (profile?.id != reposterId) onOpenUserProfile(reposterId)
+                                        },
                                         onKitchenClick = { kitchenId ->
                                             if (profile?.ownedKitchen?.id == kitchenId) {
                                                 onOpenOwnKitchen()
@@ -566,6 +584,7 @@ fun ProfileScreen(
             onTogglePrivacy = profileViewModel::togglePrivacy,
             onBecomeVendorClick = onBecomeVendorClick,
             onOpenKitchenSettings = onOpenKitchenSettings,
+            onOpenPersonalOrders = onOpenPersonalOrders,
             onLogout = onLogout,
             onDismiss = onDismissSettingsSheet
         )
@@ -671,7 +690,7 @@ private fun ProfileSubHeaderRow(
                 color = Tab5aFieldBackground,
                 shape = CircleShape,
                 modifier = Modifier
-                    .size(40.dp)
+                    .size(44.dp)
                     .clip(CircleShape)
                     .clickable(enabled = canShare, onClick = onShareClick)
             ) {
@@ -688,7 +707,7 @@ private fun ProfileSubHeaderRow(
                 color = Tab5aFieldBackground,
                 shape = CircleShape,
                 modifier = Modifier
-                    .size(40.dp)
+                    .size(44.dp)
                     .clip(CircleShape)
                     .clickable(onClick = onSettingsClick)
             ) {
@@ -818,9 +837,9 @@ internal fun ProfileIdentityCard(
 
     Card(
         colors = CardDefaults.cardColors(containerColor = Tab5aSurface),
-        shape = RoundedCornerShape(16.dp),
-        border = BorderStroke(1.dp, Tab5aBorder.copy(alpha = 0.7f)),
-        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
+        shape = RoundedCornerShape(Tab5aTokens.CardRadius),
+        border = BorderStroke(1.dp, Tab5aTokens.CardBorderColor),
+        elevation = CardDefaults.cardElevation(defaultElevation = Tab5aTokens.CardElevation),
         modifier = Modifier.fillMaxWidth()
     ) {
         Box(modifier = Modifier.fillMaxWidth()) {
@@ -1121,36 +1140,19 @@ private fun SegmentPill(
     selected: Boolean,
     onClick: () -> Unit
 ) {
-    Surface(
-        color = if (selected) PomegranateRuby else Tab5aSurface,
-        shape = CircleShape,
-        border = if (selected) null else BorderStroke(1.dp, Tab5aBorder.copy(alpha = 0.7f)),
-        shadowElevation = if (selected) 2.dp else 0.dp,
-        modifier = Modifier
-            .height(38.dp)
-            .clip(CircleShape)
-            .clickable(onClick = onClick)
-    ) {
-        Row(
-            modifier = Modifier.padding(horizontal = 14.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp)
-        ) {
+    Tab5aFilterPill(
+        label = label,
+        selected = selected,
+        onClick = onClick,
+        leadingContent = {
             Icon(
                 painter = painterResource(id = iconRes),
                 contentDescription = null,
                 tint = if (selected) Tab5aSurface else Tab5aTextSecondary,
                 modifier = Modifier.size(16.dp)
             )
-            Text(
-                text = label,
-                fontSize = 12.5.sp,
-                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                color = if (selected) Tab5aSurface else Tab5aTextSecondary,
-                maxLines = 1
-            )
         }
-    }
+    )
 }
 
 @Composable

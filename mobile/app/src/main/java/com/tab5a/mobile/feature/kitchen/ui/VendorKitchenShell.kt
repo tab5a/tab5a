@@ -12,15 +12,16 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
@@ -28,6 +29,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -37,6 +39,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
@@ -54,6 +58,7 @@ import androidx.lifecycle.repeatOnLifecycle
 import com.tab5a.mobile.R
 import com.tab5a.mobile.core.network.VendorKitchenAvailabilityDto
 import com.tab5a.mobile.ui.components.DishImage
+import com.tab5a.mobile.ui.components.Tab5aTokens
 import com.tab5a.mobile.ui.theme.PomegranateDark
 import com.tab5a.mobile.ui.theme.PomegranateRuby
 import com.tab5a.mobile.ui.theme.RosewaterWash
@@ -67,9 +72,9 @@ import com.tab5a.mobile.ui.theme.ToastedPistachio
 import kotlinx.coroutines.delay
 
 enum class VendorKitchenTab(val label: String, val iconRes: Int) {
-    MENU("My Menu", R.drawable.ic_restaurant_menu),
-    ORDERS("My Orders", R.drawable.ic_receipt_long),
-    ANALYTICS("My Analytics", R.drawable.ic_monitoring),
+    MENU("Menu", R.drawable.ic_restaurant_menu),
+    ORDERS("Orders", R.drawable.ic_receipt_long),
+    ANALYTICS("Analytics", R.drawable.ic_monitoring),
     BZYADA("Tab5a Bzyada", R.drawable.ic_volunteer_activism)
 }
 
@@ -90,6 +95,7 @@ fun VendorKitchenShell(
     onSelectTab: (VendorKitchenTab) -> Unit,
     onEnterCustomerMode: () -> Unit,
     onPollLiveOrders: () -> Unit,
+    onKitchenPhotoClick: () -> Unit = {},
     content: @Composable (VendorKitchenTab) -> Unit
 ) {
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -108,9 +114,9 @@ fun VendorKitchenShell(
     val isOpen = effectiveStatus == "OPEN"
     val isBusy = effectiveStatus == "BUSY"
     val statusText = when {
-        isOpen -> "OPEN · ACCEPTING ORDERS"
+        isOpen -> "OPEN · TAKING ORDERS"
         isBusy -> "BUSY · PAUSED"
-        availability?.closedReason == "OUTSIDE_HOURS" -> "PAUSED · OUTSIDE HOURS"
+        availability?.closedReason == "OUTSIDE_HOURS" -> "OUTSIDE HOURS"
         else -> "PAUSED"
     }
     val statusColor = when {
@@ -150,36 +156,35 @@ fun VendorKitchenShell(
             .fillMaxSize()
             .background(Tab5aBackground)
     ) {
-        // Persistent sticky top shell (zero geometry shift across tabs)
+        // Persistent sticky top shell (aligned with Home & Community; no duplicate statusBarsPadding)
         Surface(
             color = Tab5aSurface,
-            shadowElevation = 2.dp,
+            shadowElevation = Tab5aTokens.TopBarElevation,
             modifier = Modifier.fillMaxWidth()
         ) {
-            Column(modifier = Modifier.statusBarsPadding()) {
+            Column(modifier = Modifier.fillMaxWidth()) {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(64.dp)
-                        .padding(horizontal = 14.dp),
+                        .padding(horizontal = Tab5aTokens.ScreenHorizontalPadding, vertical = 10.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
+                    val avatarModifier = Modifier
+                        .size(40.dp)
+                        .clip(CircleShape)
+                        .clickable(role = Role.Button, onClick = onKitchenPhotoClick)
+                        .semantics { contentDescription = "View or update kitchen photo" }
                     if (!kitchenImageUrl.isNullOrBlank()) {
                         DishImage(
                             imageUrl = kitchenImageUrl,
                             contentDescription = kitchenName,
                             contentScale = ContentScale.Crop,
-                            modifier = Modifier
-                                .size(38.dp)
-                                .clip(CircleShape)
+                            modifier = avatarModifier
                         )
                     } else {
                         Box(
-                            modifier = Modifier
-                                .size(38.dp)
-                                .clip(CircleShape)
-                                .background(RosewaterWash),
+                            modifier = avatarModifier.background(RosewaterWash),
                             contentAlignment = Alignment.Center
                         ) {
                             Icon(
@@ -197,8 +202,7 @@ fun VendorKitchenShell(
                     ) {
                         Text(
                             text = kitchenName.ifBlank { "My Kitchen" },
-                            fontSize = 15.sp,
-                            fontWeight = FontWeight.Bold,
+                            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
                             color = Tab5aTextPrimary,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
@@ -216,9 +220,9 @@ fun VendorKitchenShell(
                             )
                             Text(
                                 text = statusText,
-                                fontSize = 9.5.sp,
+                                fontSize = 10.sp,
                                 fontWeight = FontWeight.Bold,
-                                letterSpacing = 0.4.sp,
+                                letterSpacing = 0.35.sp,
                                 color = statusColor,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
@@ -229,7 +233,7 @@ fun VendorKitchenShell(
                     Surface(
                         color = RosewaterWash,
                         shape = CircleShape,
-                        border = BorderStroke(1.dp, PomegranateRuby.copy(alpha = 0.14f)),
+                        border = BorderStroke(1.dp, PomegranateRuby.copy(alpha = 0.16f)),
                         modifier = Modifier
                             .heightIn(min = 40.dp)
                             .clip(CircleShape)
@@ -237,7 +241,7 @@ fun VendorKitchenShell(
                             .semantics { contentDescription = "Switch to Customer Mode" }
                     ) {
                         Row(
-                            modifier = Modifier.padding(horizontal = 11.dp, vertical = 8.dp),
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(5.dp)
                         ) {
@@ -248,7 +252,7 @@ fun VendorKitchenShell(
                                 modifier = Modifier.size(16.dp)
                             )
                             Text(
-                                text = "Customer Mode",
+                                text = "Customer",
                                 fontSize = 11.5.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = PomegranateDark,
@@ -259,23 +263,51 @@ fun VendorKitchenShell(
                     }
                 }
 
-                // Level-1 horizontally scrollable single-row underline tabs
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .horizontalScroll(tabScrollState)
-                        .padding(horizontal = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(4.dp)
-                ) {
-                    VendorKitchenTab.entries.forEach { tab ->
-                        val isSelected = tab == selectedTab
-                        val badgeCount = if (tab == VendorKitchenTab.ORDERS) activeOrdersCount else 0
-                        KitchenUnderlineTabItem(
-                            tab = tab,
-                            selected = isSelected,
-                            badgeCount = badgeCount,
-                            onClick = { onSelectTab(tab) }
+                // Level-1 horizontally scrollable single-row underline tabs with dynamic edge fades
+                Box(modifier = Modifier.fillMaxWidth()) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(tabScrollState)
+                            .padding(horizontal = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(2.dp)
+                    ) {
+                        VendorKitchenTab.entries.forEach { tab ->
+                            val isSelected = tab == selectedTab
+                            val badgeCount = if (tab == VendorKitchenTab.ORDERS) activeOrdersCount else 0
+                            KitchenUnderlineTabItem(
+                                tab = tab,
+                                selected = isSelected,
+                                badgeCount = badgeCount,
+                                onClick = { onSelectTab(tab) }
+                            )
+                        }
+                    }
+                    if (tabScrollState.canScrollBackward) {
+                        Box(
+                            modifier = Modifier
+                                .align(Alignment.CenterStart)
+                                .width(24.dp)
+                                .height(46.dp)
+                                .background(
+                                    Brush.horizontalGradient(
+                                        colors = listOf(Tab5aSurface, Color.Transparent)
+                                    )
+                                )
+                        )
+                    }
+                    if (tabScrollState.canScrollForward) {
+                        Box(
+                            modifier = Modifier
+                                .align(Alignment.CenterEnd)
+                                .width(28.dp)
+                                .height(46.dp)
+                                .background(
+                                    Brush.horizontalGradient(
+                                        colors = listOf(Color.Transparent, Tab5aSurface)
+                                    )
+                                )
                         )
                     }
                 }
@@ -301,9 +333,10 @@ private fun KitchenUnderlineTabItem(
     onClick: () -> Unit
 ) {
     val contentColor = if (selected) PomegranateRuby else Tab5aTextSecondary
-    Box(
+    Column(
         modifier = Modifier
-            .height(48.dp)
+            .width(IntrinsicSize.Max)
+            .height(46.dp)
             .clip(RoundedCornerShape(topStart = 8.dp, topEnd = 8.dp))
             .clickable(onClick = onClick)
             .semantics {
@@ -311,12 +344,15 @@ private fun KitchenUnderlineTabItem(
                 this.selected = selected
                 contentDescription = if (badgeCount > 0) "${tab.label}, $badgeCount active" else tab.label
             }
-            .padding(horizontal = 10.dp),
-        contentAlignment = Alignment.Center
+            .padding(horizontal = 9.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Row(
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxHeight(),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(5.dp)
+            horizontalArrangement = Arrangement.spacedBy(4.dp)
         ) {
             Icon(
                 painter = painterResource(id = tab.iconRes),
@@ -326,7 +362,7 @@ private fun KitchenUnderlineTabItem(
             )
             Text(
                 text = tab.label,
-                fontSize = 12.5.sp,
+                fontSize = 12.sp,
                 fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
                 color = contentColor,
                 maxLines = 1,
@@ -335,8 +371,8 @@ private fun KitchenUnderlineTabItem(
             if (badgeCount > 0) {
                 Box(
                     modifier = Modifier
-                        .widthIn(min = 18.dp)
-                        .height(18.dp)
+                        .widthIn(min = 17.dp)
+                        .height(17.dp)
                         .clip(CircleShape)
                         .background(PomegranateRuby)
                         .padding(horizontal = 4.dp),
@@ -353,21 +389,12 @@ private fun KitchenUnderlineTabItem(
                 }
             }
         }
-        if (selected) {
-            Box(
-                modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .fillMaxWidth()
-                    .height(3.dp)
-                    .clip(RoundedCornerShape(topStart = 3.dp, topEnd = 3.dp))
-                    .background(PomegranateRuby)
-            )
-        } else {
-            Spacer(
-                modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .height(3.dp)
-            )
-        }
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(3.dp)
+                .clip(RoundedCornerShape(topStart = 3.dp, topEnd = 3.dp))
+                .background(if (selected) PomegranateRuby else Color.Transparent)
+        )
     }
 }
