@@ -107,7 +107,14 @@ class VendorKycServiceTest {
 
         assertArrayEquals(bytes, content.bytes)
         assertEquals("image/jpeg", content.contentType)
-        verify(exactly = 1) { auditLogService.record(actorId = 1L, action = AuditAction.VENDOR_KYC_DOCUMENT_VIEWED, targetUserId = 10L) }
+        verify(exactly = 1) {
+            auditLogService.record(
+                actorId = 1L,
+                action = AuditAction.VENDOR_KYC_DOCUMENT_VIEWED,
+                targetUserId = 10L,
+                createdAt = any()
+            )
+        }
     }
 
     @Test

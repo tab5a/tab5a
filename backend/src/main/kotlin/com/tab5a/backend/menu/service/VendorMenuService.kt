@@ -10,6 +10,7 @@ import com.tab5a.backend.menu.dto.UpdateMenuItemRequest
 import com.tab5a.backend.menu.dto.UploadedImageUrls
 import com.tab5a.backend.menu.dto.VendorOptionDto
 import com.tab5a.backend.menu.dto.VendorOptionGroupDto
+import com.tab5a.backend.menu.model.DailyBatchSnapshot
 import com.tab5a.backend.menu.model.MenuCategory
 import com.tab5a.backend.menu.model.MenuItem
 import com.tab5a.backend.menu.model.MenuItemOption
@@ -37,7 +38,8 @@ class VendorMenuService(
     private val menuItemOptionRepository: MenuItemOptionRepository,
     private val imageStorageService: ImageStorageService,
     private val imageProcessingService: ImageProcessingService,
-    private val vendorApplicationRepository: VendorApplicationRepository
+    private val vendorApplicationRepository: VendorApplicationRepository,
+    private val dailyBatchService: DailyBatchService
 ) {
     companion object {
         val DEFAULT_CATEGORIES = listOf("Single Portions", "Trays & Feasts", "Desserts")
@@ -58,12 +60,12 @@ class VendorMenuService(
         }
     }
 
-    @Transactional(readOnly = true)
+    @Transactional
     fun getVendorMenu(vendorId: Long): List<MenuItemResponse> {
         requireApprovedVendor(vendorId)
-        return menuItemRepository
-            .findAllByVendorIdAndDeletedAtIsNullOrderByCreatedAtDesc(vendorId)
-            .map { toResponse(it) }
+        val items = menuItemRepository.findAllByVendorIdAndDeletedAtIsNullOrderByCreatedAtDesc(vendorId)
+        val batches = dailyBatchService.getCurrentStates(items)
+        return items.map { toResponse(it, batches[it.id]) }
     }
 
     @Transactional
@@ -92,18 +94,20 @@ class VendorMenuService(
             offerEndsAt = request.offerEndsAt,
             category = trimmedCategory,
             maxQuantityPerOrder = request.maxQuantityPerOrder,
+            dailyBatchLimit = request.dailyBatchLimit,
             isSoldOut = !request.isAvailable,
             isAvailable = request.isAvailable,
             allergens = request.allergens.toMutableSet()
         )
 
-        return toResponse(menuItemRepository.save(item))
+        val saved = menuItemRepository.save(item)
+        return toResponse(saved, dailyBatchService.getCurrentStates(listOf(saved))[saved.id])
     }
 
     @Transactional
     fun updateMenuItem(vendorId: Long, itemId: Long, request: UpdateMenuItemRequest): MenuItemResponse {
         requireApprovedVendor(vendorId)
-        val item = menuItemRepository.findByIdAndDeletedAtIsNull(itemId)
+        val item = menuItemRepository.findActiveByIdForUpdate(itemId)
             .orElseThrow { ResponseStatusException(HttpStatus.NOT_FOUND, "Menu item not found") }
 
         if (item.vendorId != vendorId) {
@@ -128,6 +132,10 @@ class VendorMenuService(
         }
         validateOffer(request.price, request.offerPrice, request.offerEndsAt)
 
+        val now = Instant.now()
+        val wasManuallyOrderable = item.isAvailable && !item.isSoldOut
+        dailyBatchService.updateCurrentLimit(item, request.dailyBatchLimit, now)
+
         item.name = trimmedName
         item.description = request.description.trim()
         item.price = request.price
@@ -135,12 +143,17 @@ class VendorMenuService(
         item.offerEndsAt = request.offerEndsAt
         item.category = trimmedCategory
         item.maxQuantityPerOrder = request.maxQuantityPerOrder
+        item.dailyBatchLimit = request.dailyBatchLimit
         item.isAvailable = request.isAvailable
         item.isSoldOut = !request.isAvailable
         item.allergens = request.allergens.toMutableSet()
-        item.updatedAt = Instant.now()
+        item.updatedAt = now
 
-        return toResponse(menuItemRepository.save(item))
+        val saved = menuItemRepository.save(item)
+        if (!wasManuallyOrderable && saved.isAvailable && !saved.isSoldOut) {
+            dailyBatchService.noteItemBecameAvailable(saved, now)
+        }
+        return toResponse(saved, dailyBatchService.getCurrentStates(listOf(saved), now)[saved.id])
     }
 
     // menu-11: validate optional dish offer price (< regular price, > 0) and future end time
@@ -165,7 +178,7 @@ class VendorMenuService(
     @Transactional
     fun deleteMenuItem(vendorId: Long, itemId: Long) {
         requireApprovedVendor(vendorId)
-        val item = menuItemRepository.findByIdAndDeletedAtIsNull(itemId)
+        val item = menuItemRepository.findActiveByIdForUpdate(itemId)
             .orElseThrow { ResponseStatusException(HttpStatus.NOT_FOUND, "Menu item not found") }
 
         if (item.vendorId != vendorId) {
@@ -195,11 +208,17 @@ class VendorMenuService(
             throw ResponseStatusException(HttpStatus.FORBIDDEN, "You do not own this menu item")
         }
 
+        val wasManuallyOrderable = item.isAvailable && !item.isSoldOut
         item.isAvailable = request.isAvailable
         item.isSoldOut = !request.isAvailable
-        item.updatedAt = Instant.now()
+        val now = Instant.now()
+        item.updatedAt = now
 
-        return toResponse(menuItemRepository.save(item))
+        val saved = menuItemRepository.save(item)
+        if (!wasManuallyOrderable && saved.isAvailable && !saved.isSoldOut) {
+            dailyBatchService.noteItemBecameAvailable(saved, now)
+        }
+        return toResponse(saved, dailyBatchService.getCurrentStates(listOf(saved), now)[saved.id])
     }
 
     @Transactional(readOnly = true)
@@ -419,11 +438,12 @@ class VendorMenuService(
         }
     }
 
-    private fun toResponse(item: MenuItem): MenuItemResponse {
+    private fun toResponse(item: MenuItem, dailyBatch: DailyBatchSnapshot? = null): MenuItemResponse {
         return MenuItemResponse.from(
             item = item,
             imageUrl = imageStorageService.resolveUrl(item.imageKey),
-            thumbnailUrl = imageStorageService.resolveUrl(item.thumbnailKey)
+            thumbnailUrl = imageStorageService.resolveUrl(item.thumbnailKey),
+            dailyBatch = dailyBatch ?: dailyBatchService.getCurrentStates(listOf(item))[item.id]
         )
     }
 

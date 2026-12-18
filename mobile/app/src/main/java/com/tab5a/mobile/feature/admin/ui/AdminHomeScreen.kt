@@ -22,6 +22,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ExitToApp
 import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
@@ -64,6 +65,8 @@ import androidx.compose.ui.unit.sp
 import com.tab5a.mobile.core.network.AdminUserDirectoryItemDto
 import com.tab5a.mobile.feature.admin.applications.AdminVendorApplicationsViewModel
 import com.tab5a.mobile.feature.admin.applications.ui.AdminVendorApplicationsScreen
+import com.tab5a.mobile.feature.admin.content.AdminContentModerationViewModel
+import com.tab5a.mobile.feature.admin.content.ui.AdminContentModerationScreen
 import com.tab5a.mobile.feature.admin.identity.AdminIdentityUiState
 import com.tab5a.mobile.feature.admin.identity.AdminIdentityViewModel
 import com.tab5a.mobile.feature.admin.users.AdminUsersUiState
@@ -87,13 +90,14 @@ private val AdminPageBorder = Tab5aBorder
 private val AdminPageGreen = ToastedPistachio
 private val AdminPageGreenSoft = PistachioWash
 
-private enum class AdminHomePage { DETAILS, USERS, APPLICATIONS }
+private enum class AdminHomePage { DETAILS, USERS, APPLICATIONS, CONTENT }
 
 @Composable
 fun AdminHomeScreen(
     identityViewModel: AdminIdentityViewModel,
     usersViewModel: AdminUsersViewModel,
     applicationsViewModel: AdminVendorApplicationsViewModel,
+    contentModerationViewModel: AdminContentModerationViewModel,
     onLogoutClick: () -> Unit
 ) {
     val identityState by identityViewModel.uiState.collectAsState()
@@ -138,6 +142,12 @@ fun AdminHomeScreen(
                         icon = { Icon(Icons.Default.CheckCircle, contentDescription = null) },
                         label = { Text("Applications") }
                     )
+                    NavigationBarItem(
+                        selected = selectedPage == AdminHomePage.CONTENT,
+                        onClick = { selectedPageIndex = AdminHomePage.CONTENT.ordinal },
+                        icon = { Icon(Icons.Default.Menu, contentDescription = null) },
+                        label = { Text("Content") }
+                    )
                 }
             }
         ) { innerPadding ->
@@ -159,6 +169,10 @@ fun AdminHomeScreen(
                     onLogoutClick = onLogoutClick,
                     modifier = Modifier.padding(innerPadding),
                     showPortalChrome = false
+                )
+                AdminHomePage.CONTENT -> AdminContentModerationScreen(
+                    viewModel = contentModerationViewModel,
+                    modifier = Modifier.padding(innerPadding)
                 )
             }
         }

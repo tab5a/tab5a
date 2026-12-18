@@ -176,6 +176,18 @@ class VendorMenuViewModel(
     // remembers a saved dish whose photo upload failed
     private var createdItemId: Long? = null
 
+    // tab-364: validate optional positive integer daily batch limit (blank = unlimited)
+    private fun parseAndValidateDailyBatchLimit(limitText: String): Pair<Boolean, Int?> {
+        val trimmed = limitText.trim()
+        if (trimmed.isEmpty()) return true to null
+        val parsed = trimmed.toIntOrNull()
+        if (parsed == null || parsed <= 0) {
+            _uiState.update { it.copy(formErrorMessage = "Daily preparation limit must be a positive whole number") }
+            return false to null
+        }
+        return true to parsed
+    }
+
     fun createMenuItem(
         name: String,
         description: String,
@@ -186,6 +198,7 @@ class VendorMenuViewModel(
         image: DishImage? = null,
         offerPriceText: String = "",
         offerEndsAtText: String = "",
+        dailyBatchLimitText: String = "",
         optionGroups: List<VendorOptionGroupDto> = emptyList(),
         onSuccess: () -> Unit
     ) {
@@ -202,6 +215,8 @@ class VendorMenuViewModel(
         }
 
         val offer = parseAndValidateOffer(price, offerPriceText, offerEndsAtText) ?: return
+        val (limitValid, dailyBatchLimit) = parseAndValidateDailyBatchLimit(dailyBatchLimitText)
+        if (!limitValid) return
         val optionError = validateOptionGroups(optionGroups)
         if (optionError != null) {
             _uiState.update { it.copy(formErrorMessage = optionError) }
@@ -226,6 +241,7 @@ class VendorMenuViewModel(
                             offerPrice = offer.first,
                             offerEndsAt = offer.second,
                             category = cleanCategory,
+                            dailyBatchLimit = dailyBatchLimit,
                             isAvailable = isAvailable,
                             allergens = allergens
                         )
@@ -240,6 +256,7 @@ class VendorMenuViewModel(
                             offerPrice = offer.first,
                             offerEndsAt = offer.second,
                             category = cleanCategory,
+                            dailyBatchLimit = dailyBatchLimit,
                             isAvailable = isAvailable,
                             allergens = allergens
                         )
@@ -307,6 +324,7 @@ class VendorMenuViewModel(
         image: DishImage? = null,
         offerPriceText: String = "",
         offerEndsAtText: String = "",
+        dailyBatchLimitText: String = "",
         optionGroups: List<VendorOptionGroupDto> = emptyList(),
         onSuccess: () -> Unit
     ) {
@@ -323,6 +341,8 @@ class VendorMenuViewModel(
         }
 
         val offer = parseAndValidateOffer(price, offerPriceText, offerEndsAtText) ?: return
+        val (limitValid, dailyBatchLimit) = parseAndValidateDailyBatchLimit(dailyBatchLimitText)
+        if (!limitValid) return
         val optionError = validateOptionGroups(optionGroups)
         if (optionError != null) {
             _uiState.update { it.copy(formErrorMessage = optionError) }
@@ -341,6 +361,7 @@ class VendorMenuViewModel(
                         offerPrice = offer.first,
                         offerEndsAt = offer.second,
                         category = category.trim().ifEmpty { "Single Portions" },
+                        dailyBatchLimit = dailyBatchLimit,
                         isAvailable = isAvailable,
                         allergens = allergens,
                         version = version

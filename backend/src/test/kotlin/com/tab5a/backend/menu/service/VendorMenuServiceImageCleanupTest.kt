@@ -31,6 +31,7 @@ class VendorMenuServiceImageCleanupTest {
     private val imageStorageService: ImageStorageService = mock(ImageStorageService::class.java)
     private val imageProcessingService: ImageProcessingService = mock(ImageProcessingService::class.java)
     private val vendorApplicationRepository: VendorApplicationRepository = mock(VendorApplicationRepository::class.java)
+    private val dailyBatchService: DailyBatchService = mock(DailyBatchService::class.java)
     private val vendorMenuService = VendorMenuService(
         menuItemRepository = menuItemRepository,
         menuCategoryRepository = menuCategoryRepository,
@@ -38,7 +39,8 @@ class VendorMenuServiceImageCleanupTest {
         menuItemOptionRepository = menuItemOptionRepository,
         vendorApplicationRepository = vendorApplicationRepository,
         imageStorageService = imageStorageService,
-        imageProcessingService = imageProcessingService
+        imageProcessingService = imageProcessingService,
+        dailyBatchService = dailyBatchService
     )
 
     @BeforeEach

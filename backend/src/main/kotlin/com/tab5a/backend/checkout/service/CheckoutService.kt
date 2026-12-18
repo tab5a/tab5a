@@ -17,15 +17,22 @@ import com.tab5a.backend.checkout.model.CustomerSavedPaymentMethod
 import com.tab5a.backend.checkout.model.Order
 import com.tab5a.backend.checkout.model.OrderItem
 import com.tab5a.backend.checkout.model.OrderStatus
+import com.tab5a.backend.checkout.model.CancellationReason
+import com.tab5a.backend.checkout.model.OrderActor
+import com.tab5a.backend.checkout.model.OrderStatusHistory
 import com.tab5a.backend.checkout.model.PaymentTransaction
 import com.tab5a.backend.checkout.model.PaymentTransactionStatus
 import com.tab5a.backend.checkout.repository.CustomerSavedPaymentMethodRepository
 import com.tab5a.backend.checkout.repository.OrderRepository
+import com.tab5a.backend.checkout.repository.OrderStatusHistoryRepository
 import com.tab5a.backend.checkout.repository.PaymentTransactionRepository
 import com.tab5a.backend.discovery.model.PaymentMethod
 import com.tab5a.backend.discovery.repository.KitchenRepository
 import com.tab5a.backend.identity.repository.UserRepository
+import com.tab5a.backend.menu.model.MenuItemOption
+import com.tab5a.backend.menu.repository.MenuItemOptionRepository
 import com.tab5a.backend.menu.repository.MenuItemRepository
+import com.tab5a.backend.menu.service.DailyBatchService
 import org.springframework.http.HttpStatus
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
@@ -43,13 +50,16 @@ import kotlin.math.sqrt
 class CheckoutService(
     private val cartRepository: CartRepository,
     private val orderRepository: OrderRepository,
+    private val orderStatusHistoryRepository: OrderStatusHistoryRepository,
     private val kitchenRepository: KitchenRepository,
     private val menuItemRepository: MenuItemRepository,
+    private val dailyBatchService: DailyBatchService,
     private val userRepository: UserRepository,
     private val savedPaymentMethodRepository: CustomerSavedPaymentMethodRepository,
     private val paymentTransactionRepository: PaymentTransactionRepository,
     private val paymobIntentionService: PaymobIntentionService,
-    private val paymentGateway: PaymentGateway
+    private val paymentGateway: PaymentGateway,
+    private val optionRepository: MenuItemOptionRepository
 ) {
 
     @Transactional
@@ -67,7 +77,18 @@ class CheckoutService(
             ?: setOf(PaymentMethod.CASH_ON_DELIVERY)
         val defaultMethodId = pickDefaultMethodId(acceptedMethods)
 
-        val menuItemsById = menuItemRepository.findAllById(cart.items.map { it.menuItemId })
+        val itemIds = cart.items.map { it.menuItemId }.distinct().sorted()
+        val lockedMenuItems = menuItemRepository.findAllByIdsForUpdate(itemIds)
+        val menuItemsById = lockedMenuItems.associateBy { it.id }
+        if (menuItemsById.size != itemIds.size || lockedMenuItems.any { it.deletedAt != null }) {
+            throw ResponseStatusException(HttpStatus.CONFLICT, "A dish in your cart is no longer available")
+        }
+        val portionsByMenuItemId = cart.items.groupBy { it.menuItemId }
+            .mapValues { (_, lines) -> lines.sumOf { it.quantity } }
+        val now = Instant.now()
+        dailyBatchService.reserveForCheckout(lockedMenuItems, portionsByMenuItemId, now)
+
+        val optionsById = optionRepository.findAllById(cart.items.flatMap { it.optionIds }.toSet())
             .associateBy { it.id }
 
         val subtotal = cart.items.fold(BigDecimal.ZERO) { acc, item ->
@@ -75,7 +96,6 @@ class CheckoutService(
         }
         val total = subtotal.add(deliveryFee)
 
-        val now = Instant.now()
         val order = Order(
             userId = userId,
             vendorId = cart.vendorId,
@@ -88,6 +108,7 @@ class CheckoutService(
             address = request.address.trim(),
             deliveryLat = request.deliveryLat,
             deliveryLng = request.deliveryLng,
+            fulfillmentType = request.fulfillmentType,
             buildingFloor = request.buildingFloor?.trim()?.takeIf { it.isNotEmpty() },
             notes = request.notes?.trim()?.takeIf { it.isNotEmpty() },
             estimatedDeliveryMinutes = etaMinutes,
@@ -104,6 +125,7 @@ class CheckoutService(
                     menuItemId = cartItem.menuItemId,
                     menuItemName = menuItem?.name ?: "Menu Item #${cartItem.menuItemId}",
                     optionIds = cartItem.optionIds.toMutableSet(),
+                    optionsText = optionsTextOf(cartItem.optionIds, optionsById),
                     quantity = cartItem.quantity,
                     unitPrice = cartItem.unitPrice,
                     totalPrice = lineTotal,
@@ -139,7 +161,7 @@ class CheckoutService(
 
     @Transactional
     fun selectPaymentMethod(userId: Long, request: SelectPaymentMethodRequest): SelectPaymentMethodResponse {
-        val order = orderRepository.findFirstByUserIdAndStatusOrderByCreatedAtDesc(userId, OrderStatus.PENDING)
+        val order = orderRepository.findFirstByUserIdAndStatusForUpdate(userId, OrderStatus.PENDING)
             ?: throw ResponseStatusException(HttpStatus.NOT_FOUND, "No pending order found for checkout")
 
         val requestedEnum = parseMethodId(request.paymentMethodId)
@@ -208,7 +230,7 @@ class CheckoutService(
         orderId: Long,
         outcome: String
     ): ProcessSimulatedPaymentResponse {
-        val order = orderRepository.findByIdAndUserId(orderId, userId)
+        val order = orderRepository.findByIdAndUserIdForUpdate(orderId, userId)
             ?: throw ResponseStatusException(HttpStatus.NOT_FOUND, "Order not found")
 
         if (order.status != OrderStatus.PENDING) {
@@ -250,6 +272,44 @@ class CheckoutService(
         }
     }
 
+    @Transactional
+    fun cancelOrder(
+        userId: Long,
+        orderId: Long,
+        reason: CancellationReason = CancellationReason.CUSTOMER_REQUEST
+    ) {
+        val order = orderRepository.findByIdAndUserIdForUpdate(orderId, userId)
+            ?: throw ResponseStatusException(HttpStatus.NOT_FOUND, "Order not found")
+        if (order.status == OrderStatus.CANCELLED) return
+        if (order.status !in setOf(OrderStatus.PENDING, OrderStatus.PLACED, OrderStatus.CONFIRMED)) {
+            throw ResponseStatusException(
+                HttpStatus.CONFLICT,
+                "Order $orderId cannot be cancelled while it is ${order.status}"
+            )
+        }
+
+        val previousStatus = order.status
+        val now = Instant.now()
+        order.status = OrderStatus.CANCELLED
+        order.cancellationReason = reason
+        order.reasonCode = reason.name
+        order.cancelledBy = OrderActor.CUSTOMER
+        order.updatedAt = now
+        orderRepository.saveAndFlush(order)
+        orderStatusHistoryRepository.save(
+            OrderStatusHistory(
+                orderId = order.id,
+                fromStatus = previousStatus,
+                toStatus = OrderStatus.CANCELLED,
+                changedByType = OrderActor.CUSTOMER,
+                changedByUserId = userId,
+                reasonCode = reason.name,
+                changedAt = now
+            )
+        )
+        dailyBatchService.reconcileCancelledOrder(order, now)
+    }
+
     @Transactional(readOnly = true)
     fun getOrder(userId: Long, orderId: Long): CheckoutOrderResponse {
         val order = orderRepository.findByIdAndUserId(orderId, userId)
@@ -266,7 +326,8 @@ class CheckoutService(
                 phone = order.phone,
                 address = order.address,
                 buildingFloor = order.buildingFloor,
-                notes = order.notes
+                notes = order.notes,
+                fulfillmentType = order.fulfillmentType
             ),
             createdAt = order.createdAt.toString()
         )
@@ -321,6 +382,14 @@ class CheckoutService(
         val calculated = kitchen.baseDeliveryFee.add(extra).setScale(2, RoundingMode.HALF_UP)
         return calculated.min(MAX_DELIVERY_FEE)
     }
+
+    /** The chosen options as one line of text, in menu order ("Large, Extra cheese"); null when none. */
+    private fun optionsTextOf(optionIds: Collection<Long>, optionsById: Map<Long, MenuItemOption>): String? =
+        optionIds.mapNotNull { optionsById[it] }
+            .sortedWith(compareBy({ it.groupId }, { it.sortOrder }, { it.id }))
+            .joinToString(", ") { it.name }
+            .takeIf { it.isNotEmpty() }
+            ?.take(OPTIONS_TEXT_MAX_LENGTH)
 
     private fun haversineKm(lat1: Double, lon1: Double, lat2: Double, lon2: Double): Double {
         val earthRadiusKm = 6371.0
@@ -398,5 +467,6 @@ class CheckoutService(
         val DEFAULT_DELIVERY_FEE: BigDecimal = BigDecimal("25.00")
         val MAX_DELIVERY_FEE: BigDecimal = BigDecimal("70.00")
         const val DEFAULT_ETA_MINUTES = 40
+        private const val OPTIONS_TEXT_MAX_LENGTH = 500
     }
 }

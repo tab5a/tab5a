@@ -65,7 +65,7 @@ class SecurityConfigRoleTest {
         @GetMapping("/api/orders/my")
         fun customerOrders(): ResponseEntity<String> = ResponseEntity.ok("orders")
 
-        @GetMapping("/api/vendor/kitchen")
+        @GetMapping("/api/vendor/role-probe")
         fun vendorKitchen(): ResponseEntity<String> = ResponseEntity.ok("vendor-kitchen")
 
         @GetMapping("/api/admin/security-test")
@@ -171,7 +171,7 @@ class SecurityConfigRoleTest {
         @Test
         fun `customer gets 403 on vendor endpoint`() {
             mockMvc.perform(
-                get("/api/vendor/kitchen")
+                get("/api/vendor/role-probe")
                     .header("Authorization", "Bearer customer-token")
             ).andExpect(status().isForbidden)
         }
@@ -179,7 +179,7 @@ class SecurityConfigRoleTest {
         @Test
         fun `vendor can access vendor endpoint`() {
             mockMvc.perform(
-                get("/api/vendor/kitchen")
+                get("/api/vendor/role-probe")
                     .header("Authorization", "Bearer vendor-token")
             ).andExpect(status().isOk)
         }

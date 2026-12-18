@@ -43,6 +43,7 @@ import com.google.android.gms.auth.api.signin.GoogleSignInStatusCodes
 import com.google.android.gms.common.api.ApiException
 import com.tab5a.mobile.feature.admin.applications.AdminVendorApplicationsViewModel
 import com.tab5a.mobile.feature.admin.applications.ui.AdminVendorApplicationsScreen
+import com.tab5a.mobile.feature.admin.content.AdminContentModerationViewModel
 import com.tab5a.mobile.feature.admin.identity.AdminIdentityViewModel
 import com.tab5a.mobile.feature.admin.ui.AdminHomeScreen
 import com.tab5a.mobile.feature.admin.users.AdminUsersViewModel
@@ -64,16 +65,23 @@ import com.tab5a.mobile.feature.menu.VendorMenuViewModel
 import com.tab5a.mobile.feature.menu.ui.AddEditDishScreen
 import com.tab5a.mobile.feature.menu.ui.CreateCategoryScreen
 import com.tab5a.mobile.feature.menu.ui.VendorMenuScreen
+import com.tab5a.mobile.feature.analytics.VendorAnalyticsViewModel
+import com.tab5a.mobile.feature.analytics.ui.VendorAnalyticsScreen
 import com.tab5a.mobile.feature.onboarding.VendorOnboardingViewModel
 import com.tab5a.mobile.feature.onboarding.ui.BecomeVendorScreen
+import com.tab5a.mobile.feature.notifications.VendorNotificationsViewModel
+import com.tab5a.mobile.feature.notifications.VendorRemovalNotificationsCard
 
 class MainActivity : ComponentActivity() {
     private val authViewModel: AuthViewModel by viewModels()
     private val vendorMenuViewModel: VendorMenuViewModel by viewModels()
+    private val vendorAnalyticsViewModel: VendorAnalyticsViewModel by viewModels()
     private val vendorOnboardingViewModel: VendorOnboardingViewModel by viewModels()
     private val adminIdentityViewModel: AdminIdentityViewModel by viewModels()
     private val adminUsersViewModel: AdminUsersViewModel by viewModels()
     private val adminVendorApplicationsViewModel: AdminVendorApplicationsViewModel by viewModels()
+    private val adminContentModerationViewModel: AdminContentModerationViewModel by viewModels()
+    private val vendorNotificationsViewModel: VendorNotificationsViewModel by viewModels()
     private val cartViewModel: CartViewModel by viewModels()
     private val customerHomeViewModel: CustomerHomeViewModel by viewModels()
     private val kitchenDetailsViewModel: KitchenDetailsViewModel by viewModels()
@@ -140,12 +148,18 @@ class MainActivity : ComponentActivity() {
                     } else if (state.userRole.equals("VENDOR", ignoreCase = true)) {
                         vendorKitchenSettingsViewModel.loadSettings()
                     }
+                    if (state.userRole.equals("VENDOR", ignoreCase = true)) {
+                        vendorNotificationsViewModel.loadNotifications()
+                    } else {
+                        vendorNotificationsViewModel.clear()
+                    }
                 } else {
                     showBecomeVendor = false
                     showCreateCategory = false
                     vendorOnboardingViewModel.reset()
                     cartViewModel.reset()
                     vendorKitchenSettingsViewModel.reset()
+                    vendorNotificationsViewModel.clear()
                 }
             }
 
@@ -163,11 +177,19 @@ class MainActivity : ComponentActivity() {
                     )
                 } else if (state.userRole.equals("VENDOR", ignoreCase = true)) {
                     var showDishForm by rememberSaveable { mutableStateOf(false) }
+                    var showVendorAnalytics by rememberSaveable { mutableStateOf(false) }
                     var editingItemId by rememberSaveable { mutableStateOf<Long?>(null) }
                     val menuState by vendorMenuViewModel.uiState.collectAsState()
+                    val notificationState by vendorNotificationsViewModel.uiState.collectAsState()
                     val editingItem = editingItemId?.let { id -> menuState.items.find { it.id == id } }
 
-                    if (showDishForm) {
+                    if (showVendorAnalytics) {
+                        BackHandler { showVendorAnalytics = false }
+                        VendorAnalyticsScreen(
+                            viewModel = vendorAnalyticsViewModel,
+                            onBackClick = { showVendorAnalytics = false }
+                        )
+                    } else if (showDishForm) {
                         val leaveDishForm = {
                             vendorMenuViewModel.clearFormError()
                             vendorMenuViewModel.clearOptionGroups()
@@ -198,7 +220,7 @@ class MainActivity : ComponentActivity() {
                             },
                             initialOptionGroups = menuState.optionGroups,
                             isLoadingOptions = menuState.isLoadingOptions,
-                            onSubmit = { name, description, priceText, category, isAvailable, image, allergens, offerPriceText, offerEndsAtText, optionGroups ->
+                            onSubmit = { name, description, priceText, category, isAvailable, image, allergens, offerPriceText, offerEndsAtText, dailyBatchLimitText, optionGroups ->
                                 if (editingItem == null) {
                                     vendorMenuViewModel.createMenuItem(
                                         name = name,
@@ -210,6 +232,7 @@ class MainActivity : ComponentActivity() {
                                         image = image,
                                         offerPriceText = offerPriceText,
                                         offerEndsAtText = offerEndsAtText,
+                                        dailyBatchLimitText = dailyBatchLimitText,
                                         optionGroups = optionGroups,
                                         onSuccess = leaveDishForm
                                     )
@@ -226,6 +249,7 @@ class MainActivity : ComponentActivity() {
                                         image = image,
                                         offerPriceText = offerPriceText,
                                         offerEndsAtText = offerEndsAtText,
+                                        dailyBatchLimitText = dailyBatchLimitText,
                                         optionGroups = optionGroups,
                                         onSuccess = leaveDishForm
                                     )
@@ -262,6 +286,11 @@ class MainActivity : ComponentActivity() {
                                     .fillMaxSize()
                                     .padding(innerPadding)
                             ) {
+                                VendorRemovalNotificationsCard(
+                                    state = notificationState,
+                                    onRefresh = vendorNotificationsViewModel::loadNotifications,
+                                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
+                                )
                                 if (settingsState.needsLocationReminder && vendorTab != "SETTINGS") {
                                     Surface(
                                         color = Color(0xFFFFF3CD),
@@ -318,7 +347,8 @@ class MainActivity : ComponentActivity() {
                                             onAddCategoryClick = {
                                                 vendorMenuViewModel.clearFormError()
                                                 showCreateCategory = true
-                                            }
+                                            },
+                                            onAnalyticsClick = { showVendorAnalytics = true }
                                         )
                                     }
                                 }
@@ -330,9 +360,12 @@ class MainActivity : ComponentActivity() {
                         identityViewModel = adminIdentityViewModel,
                         usersViewModel = adminUsersViewModel,
                         applicationsViewModel = adminVendorApplicationsViewModel,
+                        contentModerationViewModel = adminContentModerationViewModel,
                         onLogoutClick = {
                             adminIdentityViewModel.clearIdentity()
                             adminUsersViewModel.clear()
+                            adminContentModerationViewModel.clear()
+                            vendorNotificationsViewModel.clear()
                             authViewModel.logout()
                         }
                     )

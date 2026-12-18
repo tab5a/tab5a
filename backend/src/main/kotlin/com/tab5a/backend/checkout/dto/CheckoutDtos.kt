@@ -1,5 +1,6 @@
 package com.tab5a.backend.checkout.dto
 
+import com.tab5a.backend.checkout.model.FulfillmentType
 import jakarta.validation.constraints.NotBlank
 import jakarta.validation.constraints.Pattern
 import jakarta.validation.constraints.Size
@@ -24,7 +25,8 @@ data class DeliveryDetailsRequest(
     val notes: String? = null,
 
     val deliveryLat: Double? = null,
-    val deliveryLng: Double? = null
+    val deliveryLng: Double? = null,
+    val fulfillmentType: FulfillmentType = FulfillmentType.DELIVERY
 )
 
 data class DeliveryDetailsResponse(
