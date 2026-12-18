@@ -6,7 +6,9 @@ import org.springframework.data.domain.Pageable
 import org.springframework.data.jpa.repository.JpaRepository
 
 interface PostCommentRepository : JpaRepository<PostComment, Long> {
-    fun findAllByPostIdAndDeletedAtIsNullOrderByCreatedAtAscIdAsc(
+    fun findAllByPostIdOrderByCreatedAtDesc(postId: Long, pageable: Pageable): Page<PostComment>
+    fun findFirstByPostIdOrderByCreatedAtDesc(postId: Long): PostComment?
+    fun findAllByPostIdOrderByCreatedAtAscIdAsc(
         postId: Long,
         pageable: Pageable
     ): Page<PostComment>

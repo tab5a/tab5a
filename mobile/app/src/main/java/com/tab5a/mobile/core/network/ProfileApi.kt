@@ -1,5 +1,6 @@
 package com.tab5a.mobile.core.network
 
+import com.google.gson.annotations.SerializedName
 import okhttp3.MultipartBody
 import retrofit2.http.Body
 import retrofit2.http.DELETE
@@ -104,6 +105,7 @@ data class CommunityPostDto(
     val isRecommended: Boolean? = null,
     val likesCount: Int = 0,
     val commentsCount: Int = 0,
+    @SerializedName("isLikedByMe")
     val isLiked: Boolean = false,
     val isBookmarked: Boolean = false,
     val images: List<PostImageDto> = emptyList(),

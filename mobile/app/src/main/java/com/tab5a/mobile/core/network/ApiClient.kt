@@ -75,4 +75,7 @@ object ApiClient {
 
     val vendorEarningsApi: VendorEarningsApi =
         retrofit.create(VendorEarningsApi::class.java)
+
+    val communityApi: CommunityApi =
+        retrofit.create(CommunityApi::class.java)
 }

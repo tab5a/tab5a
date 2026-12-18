@@ -116,7 +116,7 @@ class ProfileServiceTest {
         val user = activeUser(role = Role.VENDOR)
         val kitchen = OwnedKitchenSummaryDto(10L, "Mama's Kitchen", "Smouha", null, true)
         every { userRepository.findById(1L) } returns Optional.of(user)
-        every { postRepository.countByAuthorIdAndDeletedAtIsNull(1L) } returns 14L
+        every { postRepository.countByAuthorId(1L) } returns 14L
         every { postBookmarkRepository.countVisibleByUserId(1L) } returns 5L
         every { authorSummaryResolver.resolveOwnedKitchen(user) } returns kitchen
 
@@ -154,7 +154,7 @@ class ProfileServiceTest {
         val pageableSlot = slot<Pageable>()
         every { userRepository.findById(1L) } returns Optional.of(user)
         every {
-            postRepository.findAllByAuthorIdAndDeletedAtIsNullOrderByCreatedAtDescIdDesc(1L, capture(pageableSlot))
+            postRepository.findAllByAuthorIdOrderByCreatedAtDescIdDesc(1L, capture(pageableSlot))
         } returns PageImpl(emptyList(), PageRequest.of(0, 50), 0)
 
         val page = profileService.getMyPosts(1L, page = -3, size = 500)
@@ -191,7 +191,7 @@ class ProfileServiceTest {
         )
         every { userRepository.findById(1L) } returns Optional.of(user)
         every {
-            postRepository.findAllByAuthorIdAndDeletedAtIsNullOrderByCreatedAtDescIdDesc(1L, PageRequest.of(0, 10))
+            postRepository.findAllByAuthorIdOrderByCreatedAtDescIdDesc(1L, PageRequest.of(0, 10))
         } returns PageImpl(listOf(post), PageRequest.of(0, 10), 15)
         every { postImageRepository.findAllByPostIdInOrderByPostIdAscDisplayOrderAsc(listOf(100L)) } returns listOf(
             PostImage(id = 1L, postId = 100L, imageKey = "p/1.jpg", thumbnailKey = "p/1_t.jpg", displayOrder = 0)
@@ -211,7 +211,7 @@ class ProfileServiceTest {
         assertEquals(15L, result.totalElements)
         val item = result.content.single()
         assertEquals("Spiced Hawawshi", item.title)
-        assertTrue(item.isLiked)
+        assertTrue(item.isLikedByMe)
         assertFalse(item.isBookmarked)
         assertEquals("Salma's Oven", item.author?.ownedKitchen?.name)
         assertEquals(listOf(7L), item.mentionedUserIds)
@@ -253,7 +253,7 @@ class ProfileServiceTest {
         val user = activeUser(isPrivate = false)
         every { userRepository.findById(1L) } returns Optional.of(user)
         every { userRepository.save(user) } returns user
-        every { postRepository.countByAuthorIdAndDeletedAtIsNull(1L) } returns 0L
+        every { postRepository.countByAuthorId(1L) } returns 0L
         every { postBookmarkRepository.countVisibleByUserId(1L) } returns 0L
         every { authorSummaryResolver.resolveOwnedKitchen(user) } returns null
 
@@ -270,7 +270,7 @@ class ProfileServiceTest {
         every { userRepository.findById(1L) } returns Optional.of(user)
         every { userRepository.existsByHandleAndIdNot("new_salma", 1L) } returns false
         every { userRepository.saveAndFlush(user) } returns user
-        every { postRepository.countByAuthorIdAndDeletedAtIsNull(1L) } returns 0L
+        every { postRepository.countByAuthorId(1L) } returns 0L
         every { postBookmarkRepository.countVisibleByUserId(1L) } returns 0L
         every { authorSummaryResolver.resolveOwnedKitchen(user) } returns null
 
@@ -345,7 +345,7 @@ class ProfileServiceTest {
         every { imageProcessingService.processAvatar(any()) } returns processed
         every { imageStorageService.uploadProfileImage(1L, processed) } returns "profile-images/1/new.jpg"
         every { userRepository.save(user) } returns user
-        every { postRepository.countByAuthorIdAndDeletedAtIsNull(1L) } returns 0L
+        every { postRepository.countByAuthorId(1L) } returns 0L
         every { postBookmarkRepository.countVisibleByUserId(1L) } returns 0L
         every { authorSummaryResolver.resolveOwnedKitchen(user) } returns null
 
@@ -379,7 +379,7 @@ class ProfileServiceTest {
         val user = activeUser()
         every { userRepository.findById(1L) } returns Optional.of(user)
         every { userRepository.save(user) } returns user
-        every { postRepository.countByAuthorIdAndDeletedAtIsNull(1L) } returns 0L
+        every { postRepository.countByAuthorId(1L) } returns 0L
         every { postBookmarkRepository.countVisibleByUserId(1L) } returns 0L
         every { authorSummaryResolver.resolveOwnedKitchen(user) } returns null
 
@@ -397,7 +397,7 @@ class ProfileServiceTest {
             followerId = 1L, followingId = 2L, status = FollowStatus.PENDING
         )
         every { followGraphRepository.existsByFollowerIdAndFollowingIdAndStatus(2L, 1L, FollowStatus.ACCEPTED) } returns true
-        every { postRepository.countByAuthorIdAndDeletedAtIsNull(2L) } returns 3L
+        every { postRepository.countByAuthorId(2L) } returns 3L
         every { authorSummaryResolver.resolveOwnedKitchen(privateOwner) } returns null
 
         val pub = profileService.getPublicProfile(viewerId = 1L, targetUserId = 2L)

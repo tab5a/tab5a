@@ -96,6 +96,7 @@ class AuthorSummaryResolver(
             role = user.role,
             profileImageUrl = imageStorageService.resolveUrl(user.profileImageKey),
             isVerified = user.isVerified,
+            isPrivate = user.isPrivate,
             ownedKitchen = ownedKitchen
         )
 }

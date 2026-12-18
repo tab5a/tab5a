@@ -88,6 +88,8 @@ import com.tab5a.mobile.feature.checkout.DeliveryDetailsScreen
 import com.tab5a.mobile.feature.checkout.DeliveryDetailsViewModel
 import com.tab5a.mobile.feature.checkout.PaymentMethodScreen
 import com.tab5a.mobile.feature.checkout.PaymentMethodViewModel
+import com.tab5a.mobile.feature.community.CommunityFeedScreen
+import com.tab5a.mobile.feature.community.CommunityFeedViewModel
 import com.tab5a.mobile.feature.discovery.CustomerHomeViewModel
 import com.tab5a.mobile.ui.components.AnimatedTab5aLogo
 import com.tab5a.mobile.feature.kitchen.KitchenDetailsViewModel
@@ -139,6 +141,8 @@ fun CustomerMainShell(
     kitchenDetailsViewModel: KitchenDetailsViewModel,
     cartViewModel: CartViewModel,
     profileViewModel: ProfileViewModel,
+    communityFeedViewModel: CommunityFeedViewModel,
+    onOpenCreatePost: () -> Unit,
     isVendor: Boolean = false,
     cartItemCount: Int = 0,
     paymentReturnEvent: PaymentReturnEvent? = null,
@@ -684,7 +688,10 @@ fun CustomerMainShell(
                             }
 
                             MainShellTab.COMMUNITY -> {
-                                CommunityPlaceholderScreen()
+                                CommunityFeedScreen(
+                                    viewModel = communityFeedViewModel,
+                                    onNewPostClick = onOpenCreatePost
+                                )
                             }
 
                             MainShellTab.PROFILE -> {
@@ -986,29 +993,8 @@ private fun CustomerShellTopBar(
                 }
             }
 
-            // Community tab
-            selectedTab == MainShellTab.COMMUNITY -> {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 12.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Text(
-                        text = "Community",
-                        fontSize = 20.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = Tab5aTextPrimary
-                    )
-                    if (!isVendor) {
-                        ShellCartIconButton(
-                            cartItemCount = cartItemCount,
-                            onClick = onOpenCartClick
-                        )
-                    }
-                }
-            }
+            // Community tab (CommunityFeedScreen renders its own Stitch top header)
+            selectedTab == MainShellTab.COMMUNITY -> Unit
 
             // Profile tab — Settings gear lives in ProfileScreen's header row beside Share
             selectedTab == MainShellTab.PROFILE -> {
@@ -1157,34 +1143,3 @@ private fun OrdersPlaceholderScreen() {
     }
 }
 
-@Composable
-private fun CommunityPlaceholderScreen() {
-    Box(
-        modifier = Modifier.fillMaxSize(),
-        contentAlignment = Alignment.Center
-    ) {
-        Column(
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-            modifier = Modifier.padding(24.dp)
-        ) {
-            Icon(
-                imageVector = Icons.Default.Favorite,
-                contentDescription = null,
-                tint = HarissaRed,
-                modifier = Modifier.size(44.dp)
-            )
-            Text(
-                text = "Community Feed",
-                fontSize = 20.sp,
-                fontWeight = FontWeight.Bold,
-                color = Tab5aTextPrimary
-            )
-            Text(
-                text = "Follow your favorite home kitchens and explore updates here soon.",
-                fontSize = 13.5.sp,
-                color = Tab5aTextSecondary
-            )
-        }
-    }
-}

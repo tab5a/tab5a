@@ -17,8 +17,7 @@ class VendorEarningsService(
 
     companion object {
         val COUNTED_STATUSES: Set<OrderStatus> = setOf(
-            OrderStatus.PAID,
-            OrderStatus.CONFIRMED,
+            OrderStatus.PLACED,
             OrderStatus.DELIVERED
         )
         val CAIRO_ZONE: ZoneId = ZoneId.of("Africa/Cairo")

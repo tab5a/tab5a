@@ -43,8 +43,9 @@ import com.tab5a.mobile.feature.menu.VendorMenuViewModel
 import com.tab5a.mobile.ui.theme.*
 import java.time.Instant
 import java.util.Locale
-import androidx.compose.ui.layout.ContentScale
-import coil.compose.AsyncImage
+import androidx.compose.material.icons.automirrored.filled.ExitToApp
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import com.tab5a.mobile.ui.components.DishImage
 
 private val WarmBackground = Color(0xFFFAF8F5)
@@ -65,7 +66,8 @@ fun VendorMenuScreen(
     onAnalyticsClick: () -> Unit = {},
     onAddDishClick: () -> Unit = {},
     onEditDishClick: (MenuItemDto) -> Unit = {},
-    onAddCategoryClick: () -> Unit = {}
+    onAddCategoryClick: () -> Unit = {},
+    onLogoutClick: () -> Unit = {}
 ) {
     val uiState by viewModel.uiState.collectAsState()
 
@@ -80,7 +82,8 @@ fun VendorMenuScreen(
         onAddDishClick = onAddDishClick,
         onEditDishClick = onEditDishClick,
         onDeleteDishConfirm = { item -> viewModel.deleteMenuItem(item.id) },
-        onToggleAvailability = { item, isAvailable -> viewModel.toggleAvailability(item.id, isAvailable) }
+        onToggleAvailability = { item, isAvailable -> viewModel.toggleAvailability(item.id, isAvailable) },
+        onLogoutClick = onLogoutClick
     )
 }
 
@@ -97,7 +100,8 @@ private fun VendorMenuContent(
     onAddDishClick: () -> Unit = {},
     onEditDishClick: (MenuItemDto) -> Unit = {},
     onDeleteDishConfirm: (MenuItemDto) -> Unit = {},
-    onToggleAvailability: (MenuItemDto, Boolean) -> Unit = { _, _ -> }
+    onToggleAvailability: (MenuItemDto, Boolean) -> Unit = { _, _ -> },
+    onLogoutClick: () -> Unit = {}
 ) {
     var itemToDelete by remember { mutableStateOf<MenuItemDto?>(null) }
 
@@ -130,9 +134,11 @@ private fun VendorMenuContent(
             ) {
                 item {
                     KitchenHeaderCard(
-                        kitchenName = kitchenName.ifBlank { "My Kitchen" }
+                        kitchenName = kitchenName.ifBlank { "My Kitchen" },
+                        onLogoutClick = onLogoutClick
                     )
                 }
+
 
                 if (!uiState.isVendorApproved) {
                     item {
@@ -267,7 +273,10 @@ private fun AnalyticsActionCard(onClick: () -> Unit) {
 }
 
 @Composable
-private fun KitchenHeaderCard(kitchenName: String) {
+private fun KitchenHeaderCard(
+    kitchenName: String,
+    onLogoutClick: () -> Unit = {}
+) {
     Card(
         colors = CardDefaults.cardColors(containerColor = Color.White),
         shape = RoundedCornerShape(18.dp),
@@ -295,7 +304,7 @@ private fun KitchenHeaderCard(kitchenName: String) {
                 )
             }
             Spacer(modifier = Modifier.width(12.dp))
-            Column {
+            Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = kitchenName,
                     fontSize = 18.sp,
@@ -309,6 +318,13 @@ private fun KitchenHeaderCard(kitchenName: String) {
                     text = "Vendor Menu Management",
                     fontSize = 13.sp,
                     color = Tab5aTextSecondary
+                )
+            }
+            IconButton(onClick = onLogoutClick) {
+                Icon(
+                    imageVector = Icons.AutoMirrored.Filled.ExitToApp,
+                    contentDescription = "Sign out",
+                    tint = HarissaRed
                 )
             }
         }

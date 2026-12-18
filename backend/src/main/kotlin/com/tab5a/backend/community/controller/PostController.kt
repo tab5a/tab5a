@@ -3,6 +3,7 @@ package com.tab5a.backend.community.controller
 import com.tab5a.backend.community.dto.CreatePostRequest
 import com.tab5a.backend.community.dto.PostResponse
 import com.tab5a.backend.community.dto.UploadedPostImageResponse
+import com.tab5a.backend.community.dto.UpdatePostRequest
 import com.tab5a.backend.community.exception.CommunityException
 import com.tab5a.backend.community.service.PostService
 import com.tab5a.backend.security.AuthenticatedUser
@@ -64,5 +65,30 @@ class PostController(
         return ResponseEntity.noContent().build()
     }
 
+    @PutMapping("/{postId}")
+    fun updatePost(
+        @CurrentUser currentUser: AuthenticatedUser,
+        @PathVariable postId: Long,
+        @Valid @RequestBody request: UpdatePostRequest
+    ): ResponseEntity<PostResponse> {
+        val userId = currentUser.userId ?: throw CommunityException(
+            status = HttpStatus.UNAUTHORIZED,
+            code = "COMMUNITY_USER_ID_MISSING",
+            message = "Update post failed: userId for the current user is null"
+        )
+
+        val updatedPost = postService.updatePost(userId, postId, request)
+        return ResponseEntity.ok(updatedPost)
+    }
+
+
+    @GetMapping("/{postId}")
+    fun getPostById(
+        @CurrentUser currentUser: AuthenticatedUser,
+        @PathVariable postId: Long
+    ): ResponseEntity<PostResponse> {
+        val post = postService.getPostById(postId, currentUser.userId)
+        return ResponseEntity.ok(post)
+    }
 
 }
