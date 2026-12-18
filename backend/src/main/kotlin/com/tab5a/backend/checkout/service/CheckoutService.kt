@@ -45,6 +45,7 @@ class CheckoutService(
     private val cartRepository: CartRepository,
     private val orderRepository: OrderRepository,
     private val orderStatusService: OrderStatusService,
+    private val orderPlacementService: OrderPlacementService,
     private val kitchenRepository: KitchenRepository,
     private val menuItemRepository: MenuItemRepository,
     private val dailyBatchService: DailyBatchService,
@@ -173,8 +174,7 @@ class CheckoutService(
         if (requestedEnum == PaymentMethod.CASH_ON_DELIVERY) {
             // cash: the order is placed now and paid at the door (payment_status stays PENDING)
             order.redirectUrl = null
-            orderStatusService.move(order, OrderStatus.PLACED, OrderActor.CUSTOMER, userId)
-            cartRepository.deleteByUserId(userId)
+            orderPlacementService.place(order, PaymentStatus.PENDING, OrderActor.CUSTOMER, userId)
             return SelectPaymentMethodResponse(
                 paymentMethodId = normalizedId,
                 redirectUrl = null,
@@ -245,9 +245,7 @@ class CheckoutService(
                 if (!result.success) {
                     throw ResponseStatusException(HttpStatus.BAD_GATEWAY, result.message)
                 }
-                order.paymentStatus = PaymentStatus.PAID
-                orderStatusService.move(order, OrderStatus.PLACED, OrderActor.CUSTOMER, userId)
-                cartRepository.deleteByUserId(userId)
+                orderPlacementService.place(order, PaymentStatus.PAID, OrderActor.CUSTOMER, userId)
                 ProcessSimulatedPaymentResponse(
                     orderId = order.id,
                     status = order.status.name,
@@ -256,6 +254,7 @@ class CheckoutService(
                 )
             }
             "FAIL" -> {
+                orderPlacementService.recordFailedPayment(order)
                 ProcessSimulatedPaymentResponse(
                     orderId = order.id,
                     status = order.status.name,
