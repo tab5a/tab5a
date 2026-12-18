@@ -83,6 +83,25 @@ data class FulfillmentRevenueResponseDto(
     val methods: List<FulfillmentRevenueDto> = emptyList()
 )
 
+data class OrderTimingTrendDto(
+    val label: String,
+    val startDate: String,
+    val endDate: String,
+    val preparationOrderCount: Long,
+    val averagePreparationMinutes: Double?,
+    val deliveryOrderCount: Long,
+    val averageDeliveryMinutes: Double?
+)
+
+data class OrderTimingAnalyticsResponseDto(
+    val period: AnalyticsPeriodDto,
+    val averagePreparationMinutes: Double?,
+    val medianPreparationMinutes: Double?,
+    val averageDeliveryMinutes: Double?,
+    val medianDeliveryMinutes: Double?,
+    val trend: List<OrderTimingTrendDto> = emptyList()
+)
+
 data class AverageOrderValueBucketDto(
     val label: String,
     val startDate: String,
@@ -143,6 +162,11 @@ interface VendorAnalyticsApi {
     suspend fun getFulfillmentRevenue(
         @Query("periodDays") periodDays: Int
     ): FulfillmentRevenueResponseDto
+
+    @GET("/api/vendor/analytics/order-preparation-delivery-time")
+    suspend fun getOrderTimingAnalytics(
+        @Query("periodDays") periodDays: Int
+    ): OrderTimingAnalyticsResponseDto
 
     @GET("/api/vendor/analytics/average-order-value")
     suspend fun getAverageOrderValueTrend(

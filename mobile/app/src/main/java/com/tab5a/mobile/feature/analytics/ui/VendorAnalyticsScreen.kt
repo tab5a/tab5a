@@ -68,6 +68,7 @@ fun VendorAnalyticsScreen(
         viewModel.loadDishSalesRanking()
         viewModel.loadNewVsReturningCustomers()
         viewModel.loadFulfillmentRevenue()
+        viewModel.loadOrderTiming()
         viewModel.loadAverageOrderValue()
         viewModel.loadRevenueOverTime()
     }
@@ -137,6 +138,13 @@ fun VendorAnalyticsScreen(
                     state = state.fulfillmentRevenue,
                     onPeriodChange = viewModel::loadFulfillmentRevenue,
                     onRetry = { viewModel.loadFulfillmentRevenue(state.fulfillmentRevenue.periodDays) }
+                )
+            }
+            item {
+                OrderTimingWidget(
+                    state = state.orderTiming,
+                    onPeriodChange = viewModel::loadOrderTiming,
+                    onRetry = { viewModel.loadOrderTiming(state.orderTiming.periodDays) }
                 )
             }
             item {
@@ -364,6 +372,76 @@ private fun FulfillmentRevenueWidget(
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun OrderTimingWidget(
+    state: AnalyticsPanelState<com.tab5a.mobile.core.network.OrderTimingAnalyticsResponseDto>,
+    onPeriodChange: (Int) -> Unit,
+    onRetry: () -> Unit
+) {
+    AnalyticsCard("Order preparation and delivery time", "Durations use order status history. Delivery includes delivery orders only.") {
+        PeriodSelector(state.periodDays, state.isLoading, onPeriodChange)
+        when {
+            state.isLoading -> AnalyticsLoading()
+            state.errorMessage != null -> AnalyticsError(state.errorMessage, onRetry)
+            state.data == null || (state.data.averagePreparationMinutes == null && state.data.averageDeliveryMinutes == null) ->
+                AnalyticsEmpty("There are no complete preparation or delivery timings for this period yet.")
+            else -> {
+                TimingMetric("Preparation", state.data.averagePreparationMinutes, state.data.medianPreparationMinutes, HarissaRed)
+                TimingMetric("Delivery", state.data.averageDeliveryMinutes, state.data.medianDeliveryMinutes, Color(0xFF52765A))
+                AnalyticsDualLineChart(
+                    state.data.trend.map { it.averagePreparationMinutes },
+                    state.data.trend.map { it.averageDeliveryMinutes }
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                    Text("● Preparation", color = HarissaRed, fontSize = 11.sp)
+                    Text("● Delivery", color = Color(0xFF52765A), fontSize = 11.sp)
+                }
+                Text("Trend by ${if (state.periodDays == 7) "day" else "week"} (minutes)", color = Tab5aTextSecondary, fontSize = 11.sp)
+            }
+        }
+    }
+}
+
+@Composable
+private fun TimingMetric(title: String, average: Double?, median: Double?, color: Color) {
+    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Text(title, color = color, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+        Text("Average ${average?.let { String.format(Locale.US, "%.1f min", it) } ?: "Not enough data"}  ·  Median ${median?.let { String.format(Locale.US, "%.1f min", it) } ?: "Not enough data"}",
+            color = Tab5aTextPrimary, fontSize = 12.sp)
+    }
+}
+
+@Composable
+private fun AnalyticsDualLineChart(preparation: List<Double?>, delivery: List<Double?>) {
+    val maximum = (preparation + delivery).filterNotNull().filter { it.isFinite() }.maxOrNull()?.coerceAtLeast(0.01) ?: return
+    Canvas(Modifier.fillMaxWidth().height(116.dp)) {
+        val left = 8f
+        val right = size.width - 8f
+        val top = 10f
+        val bottom = size.height - 10f
+        for (line in 0..2) {
+            val y = top + (bottom - top) * line / 2f
+            drawLine(AnalyticsBorder, Offset(left, y), Offset(right, y), strokeWidth = 1f)
+        }
+        fun drawSeries(values: List<Double?>, color: Color) {
+            val points = values.mapIndexedNotNull { index, value ->
+                value?.takeIf { it.isFinite() }?.let { valid ->
+                    val x = if (values.size <= 1) (left + right) / 2f else left + (right - left) * index / (values.size - 1)
+                    index to Offset(x, bottom - ((valid / maximum).toFloat().coerceIn(0f, 1f) * (bottom - top)))
+                }
+            }.toMap()
+            values.indices.forEach { index ->
+                val start = points[index]
+                val end = points[index + 1]
+                if (start != null && end != null) drawLine(color, start, end, strokeWidth = 3f)
+            }
+            points.values.forEach { drawCircle(color, 4f, it) }
+        }
+        drawSeries(preparation, HarissaRed)
+        drawSeries(delivery, Color(0xFF52765A))
     }
 }
 

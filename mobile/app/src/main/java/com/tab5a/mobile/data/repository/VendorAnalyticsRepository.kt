@@ -24,6 +24,9 @@ class VendorAnalyticsRepository(
     suspend fun getFulfillmentRevenue(periodDays: Int) =
         vendorAnalyticsApi.getFulfillmentRevenue(periodDays)
 
+    suspend fun getOrderTimingAnalytics(periodDays: Int) =
+        vendorAnalyticsApi.getOrderTimingAnalytics(periodDays)
+
     suspend fun getAverageOrderValueTrend(periodDays: Int) =
         vendorAnalyticsApi.getAverageOrderValueTrend(periodDays)
 
