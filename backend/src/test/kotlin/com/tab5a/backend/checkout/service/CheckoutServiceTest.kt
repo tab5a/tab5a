@@ -1,5 +1,14 @@
 package com.tab5a.backend.checkout.service
 
+import java.time.ZoneOffset
+import java.time.Instant
+import java.time.Clock
+import com.tab5a.backend.checkout.model.OrderItem
+import com.tab5a.backend.checkout.model.FulfillmentType
+import com.tab5a.backend.discovery.dto.KitchenAvailabilityResponse
+import com.tab5a.backend.discovery.model.KitchenAvailabilityStatus
+import com.tab5a.backend.discovery.service.DeliveryQuoteCalculator
+import com.tab5a.backend.common.OrderApiException
 import com.tab5a.backend.checkout.model.CancellationReason
 import com.tab5a.backend.checkout.model.OrderActor
 import com.tab5a.backend.cart.model.Cart
@@ -86,9 +95,15 @@ class CheckoutServiceTest {
             paymentTransactionRepository,
             paymobIntentionService,
             paymentGateway,
-            optionRepository
+            optionRepository,
+            OrderChecks(DeliveryQuoteCalculator(), Clock.fixed(now, ZoneOffset.UTC))
         )
+        // the kitchen is open and the order's dishes are still on the menu unless a test says otherwise
+        every { kitchenRepository.findByOwnerUserId(20L) } returns sampleKitchen()
+        every { menuItemRepository.findAllById(any()) } returns emptyList()
     }
+
+    private val now: Instant = Instant.parse("2026-12-18T10:00:00Z")
 
     private fun sampleKitchen(
         methods: MutableSet<PaymentMethod> = mutableSetOf(PaymentMethod.CASH_ON_DELIVERY, PaymentMethod.INSTAPAY)
@@ -295,5 +310,161 @@ class CheckoutServiceTest {
 
         assertEquals(HttpStatus.CONFLICT, ex.statusCode)
         verify(exactly = 0) { orderStatusHistoryRepository.save(any()) }
+    }
+
+    // ---- TAB-305: checks before an order is placed ----
+
+    private fun cartWithMahshi(): Cart {
+        val cart = Cart(id = 5L, userId = 1L, vendorId = 20L)
+        cart.items.add(CartItem(id = 100L, cart = cart, menuItemId = 10L, quantity = 2, unitPrice = BigDecimal("190.00")))
+        return cart
+    }
+
+    private fun mahshi() = MenuItem(id = 10L, vendorId = 20L, name = "Mahshi Tray", price = BigDecimal("190.00"))
+
+    private fun pendingOrderWithMahshi(): Order = sampleOrder().also { order ->
+        order.items.add(
+            OrderItem(
+                order = order, menuItemId = 10L, menuItemName = "Mahshi Tray", quantity = 2,
+                unitPrice = BigDecimal("190.00"), totalPrice = BigDecimal("380.00")
+            )
+        )
+    }
+
+    private fun details(lat: Double? = null, lng: Double? = null, type: FulfillmentType = FulfillmentType.DELIVERY) =
+        DeliveryDetailsRequest(
+            phone = "+201065894432", address = "Sidi Gaber, Alexandria",
+            deliveryLat = lat, deliveryLng = lng, fulfillmentType = type
+        )
+
+    @Test
+    fun `delivery details refuses a busy kitchen with the availability and saves nothing`() {
+        every { cartRepository.findByUserId(1L) } returns cartWithMahshi()
+        every { kitchenRepository.findByOwnerUserId(20L) } returns sampleKitchen().apply {
+            availabilityStatus = KitchenAvailabilityStatus.BUSY
+            busyUntil = now.plusSeconds(1800)
+        }
+
+        val ex = assertThrows(OrderApiException::class.java) { checkoutService.submitDeliveryDetails(1L, details()) }
+
+        assertEquals(HttpStatus.CONFLICT, ex.status)
+        assertEquals("KITCHEN_UNAVAILABLE", ex.code)
+        assertEquals(KitchenAvailabilityStatus.BUSY, (ex.details["availability"] as KitchenAvailabilityResponse).status)
+        verify(exactly = 0) { orderRepository.save(any()) }
+        verify(exactly = 0) { dailyBatchService.reserveForCheckout(any(), any(), any()) }
+    }
+
+    @Test
+    fun `delivery details names every dish that is sold out or gone`() {
+        val cart = cartWithMahshi()
+        cart.items.add(CartItem(id = 101L, cart = cart, menuItemId = 11L, quantity = 1, unitPrice = BigDecimal("60.00")))
+        every { cartRepository.findByUserId(1L) } returns cart
+        every { menuItemRepository.findAllByIdsForUpdate(listOf(10L, 11L)) } returns listOf(
+            mahshi().apply { isSoldOut = true },
+            MenuItem(id = 11L, vendorId = 20L, name = "Om Ali", price = BigDecimal("60.00"), isAvailable = false)
+        )
+
+        val ex = assertThrows(OrderApiException::class.java) { checkoutService.submitDeliveryDetails(1L, details()) }
+
+        assertEquals("ITEM_UNAVAILABLE", ex.code)
+        assertEquals(listOf("Mahshi Tray", "Om Ali"), ex.details["items"])
+        verify(exactly = 0) { orderRepository.save(any()) }
+    }
+
+    @Test
+    fun `delivery details refuses an address the kitchen doesn't deliver to`() {
+        every { cartRepository.findByUserId(1L) } returns cartWithMahshi()
+        every { kitchenRepository.findByOwnerUserId(20L) } returns sampleKitchen().apply {
+            latitude = BigDecimal("31.2001"); longitude = BigDecimal("29.9187"); maxDeliveryKm = BigDecimal("5.00")
+        }
+        every { menuItemRepository.findAllByIdsForUpdate(listOf(10L)) } returns listOf(mahshi())
+
+        // Cairo is ~180 km from this Alexandria kitchen
+        val ex = assertThrows(OrderApiException::class.java) {
+            checkoutService.submitDeliveryDetails(1L, details(lat = 30.0444, lng = 31.2357))
+        }
+
+        assertEquals(HttpStatus.BAD_REQUEST, ex.status)
+        assertEquals("OUT_OF_RANGE", ex.code)
+        verify(exactly = 0) { orderRepository.save(any()) }
+    }
+
+    @Test
+    fun `delivery details charges the same fee the kitchen page quoted`() {
+        val kitchen = sampleKitchen().apply {
+            latitude = BigDecimal("31.2001"); longitude = BigDecimal("29.9187")
+            deliveryFeePerKm = BigDecimal("5.00")
+        }
+        every { cartRepository.findByUserId(1L) } returns cartWithMahshi()
+        every { kitchenRepository.findByOwnerUserId(20L) } returns kitchen
+        every { menuItemRepository.findAllByIdsForUpdate(listOf(10L)) } returns listOf(mahshi())
+        val saved = slot<Order>()
+        every { orderRepository.save(capture(saved)) } answers { firstArg() }
+
+        checkoutService.submitDeliveryDetails(1L, details(lat = 31.2156, lng = 29.9553))
+
+        val quoted = DeliveryQuoteCalculator().quote(kitchen, 31.2156, 29.9553).fee
+        assertEquals(quoted, saved.captured.deliveryFee)
+    }
+
+    @Test
+    fun `pickup isn't range checked`() {
+        every { cartRepository.findByUserId(1L) } returns cartWithMahshi()
+        every { kitchenRepository.findByOwnerUserId(20L) } returns sampleKitchen().apply {
+            latitude = BigDecimal("31.2001"); longitude = BigDecimal("29.9187"); maxDeliveryKm = BigDecimal("5.00")
+        }
+        every { menuItemRepository.findAllByIdsForUpdate(listOf(10L)) } returns listOf(mahshi())
+        every { orderRepository.save(any()) } answers { firstArg() }
+
+        checkoutService.submitDeliveryDetails(1L, details(lat = 30.0444, lng = 31.2357, type = FulfillmentType.PICKUP))
+
+        verify(exactly = 1) { orderRepository.save(any()) }
+    }
+
+    @Test
+    fun `select payment refuses a kitchen that closed in the meantime and starts no payment`() {
+        val order = pendingOrderWithMahshi()
+        every { orderRepository.findFirstByUserIdAndStatusForUpdate(1L, OrderStatus.PENDING) } returns order
+        every { kitchenRepository.findByOwnerUserId(20L) } returns sampleKitchen().apply {
+            availabilityStatus = KitchenAvailabilityStatus.CLOSED
+        }
+
+        val ex = assertThrows(OrderApiException::class.java) {
+            checkoutService.selectPaymentMethod(1L, SelectPaymentMethodRequest("card"))
+        }
+
+        assertEquals("KITCHEN_UNAVAILABLE", ex.code)
+        assertEquals(OrderStatus.PENDING, order.status)
+        verify(exactly = 0) { paymobIntentionService.createIntention(any(), any(), any(), any(), any()) }
+        verify(exactly = 0) { cartRepository.deleteByUserId(any()) }
+    }
+
+    @Test
+    fun `select payment refuses a dish sold out since delivery details, even for cash`() {
+        val order = pendingOrderWithMahshi()
+        every { orderRepository.findFirstByUserIdAndStatusForUpdate(1L, OrderStatus.PENDING) } returns order
+        every { menuItemRepository.findAllById(listOf(10L)) } returns listOf(mahshi().apply { isSoldOut = true })
+
+        val ex = assertThrows(OrderApiException::class.java) {
+            checkoutService.selectPaymentMethod(1L, SelectPaymentMethodRequest("cod"))
+        }
+
+        assertEquals("ITEM_UNAVAILABLE", ex.code)
+        assertEquals(listOf("Mahshi Tray"), ex.details["items"])
+        assertEquals(OrderStatus.PENDING, order.status)
+        verify(exactly = 0) { orderStatusHistoryRepository.save(any()) }
+    }
+
+    @Test
+    fun `select payment names a dish deleted since delivery details by its order line`() {
+        val order = pendingOrderWithMahshi()
+        every { orderRepository.findFirstByUserIdAndStatusForUpdate(1L, OrderStatus.PENDING) } returns order
+        every { menuItemRepository.findAllById(listOf(10L)) } returns emptyList()
+
+        val ex = assertThrows(OrderApiException::class.java) {
+            checkoutService.selectPaymentMethod(1L, SelectPaymentMethodRequest("cod"))
+        }
+
+        assertEquals(listOf("Mahshi Tray"), ex.details["items"])
     }
 }
