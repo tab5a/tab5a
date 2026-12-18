@@ -43,6 +43,7 @@ import com.tab5a.mobile.core.network.CulinaryCategoryOption
 import com.tab5a.mobile.core.network.VendorApplicationResponseDto
 import com.tab5a.mobile.core.network.VendorApplicationStatuses
 import com.tab5a.mobile.ui.theme.HarissaRed
+import com.tab5a.mobile.ui.theme.RosewaterWash
 import com.tab5a.mobile.ui.theme.Tab5aOnError
 import com.tab5a.mobile.ui.theme.Tab5aTextPrimary
 import com.tab5a.mobile.ui.theme.Tab5aTextSecondary
@@ -154,7 +155,7 @@ fun ApplicationStatusCard(
                     modifier = Modifier
                         .size(48.dp)
                         .clip(RoundedCornerShape(14.dp))
-                        .background(Color(0xFFFDF1EA)),
+                        .background(RosewaterWash),
                     contentAlignment = Alignment.Center
                 ) {
                     Text(text = category.emoji, fontSize = 22.sp)
@@ -214,6 +215,35 @@ fun ApplicationStatusCard(
                             fontSize = 13.sp,
                             color = Tab5aTextPrimary
                         )
+                        if (!application.phoneVerifiedAt.isNullOrBlank()) {
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Surface(color = ApprovedPillBg, shape = CircleShape) {
+                                Text(
+                                    text = "WhatsApp Verified",
+                                    fontSize = 10.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = ApprovedPillText,
+                                    modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
+                                )
+                            }
+                        }
+                    }
+                    if (application.hasNationalIdFront && application.hasNationalIdBack && application.hasSelfie) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(
+                                imageVector = Icons.Default.Check,
+                                contentDescription = null,
+                                tint = ApprovedPillText,
+                                modifier = Modifier.size(16.dp)
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(
+                                text = "National ID & selfie submitted for review",
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = ApprovedPillText
+                            )
+                        }
                     }
                     if (!application.kitchenBio.isNullOrBlank()) {
                         HorizontalDivider(color = CardWarmBorder)
@@ -346,7 +376,7 @@ private fun PendingReviewTimeline() {
             TimelineStepRow(
                 completed = true,
                 active = false,
-                label = "Application received by Tab5a Alexandria"
+                label = "Application received by tab5a"
             )
             TimelineStepRow(
                 completed = false,

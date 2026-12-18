@@ -2,11 +2,21 @@ package com.tab5a.backend.checkout.repository
 
 import com.tab5a.backend.checkout.model.Order
 import com.tab5a.backend.checkout.model.OrderStatus
+import jakarta.persistence.LockModeType
 import org.springframework.data.jpa.repository.JpaRepository
+import org.springframework.data.jpa.repository.Lock
 import org.springframework.data.jpa.repository.Query
 import org.springframework.data.repository.query.Param
 import org.springframework.stereotype.Repository
-import java.util.List
+import java.math.BigDecimal
+import java.time.Instant
+
+interface VendorSalesAggregate {
+    val totalSales: BigDecimal?
+    val completedOrders: Long
+    val firstOrderAt: Instant?
+    val lastOrderAt: Instant?
+}
 
 @Repository
 interface OrderRepository : JpaRepository<Order, Long> {
@@ -23,4 +33,50 @@ interface OrderRepository : JpaRepository<Order, Long> {
     fun findFirstByUserIdAndStatusOrderByCreatedAtDesc(userId: Long, status: OrderStatus): Order?
 
     fun findByIdAndUserId(id: Long, userId: Long): Order?
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT o FROM Order o WHERE o.id = :id AND o.userId = :userId")
+    fun findByIdAndUserIdForUpdate(@Param("id") id: Long, @Param("userId") userId: Long): Order?
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT o FROM Order o WHERE o.id = :id")
+    fun findByIdForUpdate(@Param("id") id: Long): Order?
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT o FROM Order o WHERE o.userId = :userId AND o.status = :status ORDER BY o.createdAt DESC")
+    fun findFirstByUserIdAndStatusForUpdate(
+        @Param("userId") userId: Long,
+        @Param("status") status: OrderStatus
+    ): Order?
+
+    @Query(
+        """
+        SELECT SUM(o.subtotal) AS totalSales,
+               COUNT(o) AS completedOrders,
+               MIN(o.createdAt) AS firstOrderAt,
+               MAX(o.createdAt) AS lastOrderAt
+        FROM Order o
+        WHERE o.vendorId = :vendorId
+          AND o.status IN :statuses
+        """
+    )
+    fun aggregateVendorSales(
+        @Param("vendorId") vendorId: Long,
+        @Param("statuses") statuses: Collection<OrderStatus>
+    ): VendorSalesAggregate
+
+    @Query(
+        """
+        SELECT SUM(o.subtotal)
+        FROM Order o
+        WHERE o.vendorId = :vendorId
+          AND o.status IN :statuses
+          AND o.createdAt >= :from
+        """
+    )
+    fun sumVendorSalesSince(
+        @Param("vendorId") vendorId: Long,
+        @Param("statuses") statuses: Collection<OrderStatus>,
+        @Param("from") from: Instant
+    ): BigDecimal?
 }

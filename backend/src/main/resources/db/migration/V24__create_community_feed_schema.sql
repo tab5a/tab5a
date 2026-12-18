@@ -11,6 +11,7 @@ CREATE TABLE posts (
                        comments_count INT NOT NULL DEFAULT 0,
                        created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
                        updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                       deleted_at TIMESTAMP NULL,
                        CONSTRAINT fk_posts_author FOREIGN KEY (author_id) REFERENCES users(id) ON DELETE CASCADE,
                        CONSTRAINT fk_posts_kitchen FOREIGN KEY (kitchen_id) REFERENCES kitchens(id) ON DELETE SET NULL,
                        CONSTRAINT chk_posts_category CHECK (category IN ('RECIPES', 'KITCHEN_HACKS', 'REVIEWS', 'QA', 'HEALTHY'))

@@ -12,6 +12,9 @@ import java.time.Instant
 
 interface PostRepository : JpaRepository<Post, Long> {
 
+    fun findAllByAuthorIdOrderByCreatedAtDescIdDesc(authorId: Long, pageable: Pageable): Page<Post>
+    fun countByAuthorId(authorId: Long): Long
+
     @Query(
         """
         SELECT p FROM Post p

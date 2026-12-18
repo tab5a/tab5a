@@ -17,6 +17,9 @@ class Post(
     @Column(name = "category", nullable = false, length = 32)
     var category: PostCategory,
 
+    @Column(name = "title", length = 150)
+    var title: String? = null,
+
     @Column(name = "caption", length = 1000)
     var caption: String? = null,
 

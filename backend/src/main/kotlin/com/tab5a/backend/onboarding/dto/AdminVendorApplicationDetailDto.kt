@@ -26,7 +26,11 @@ data class AdminVendorApplicationDetailDto(
     val reviewedByAdminId: Long?,
     val reviewedByAdminName: String?,
     val reviewedAt: Instant?,
-    val rejectionReason: String?
+    val rejectionReason: String?,
+    val phoneVerifiedAt: Instant? = null,
+    val hasNationalIdFront: Boolean = false,
+    val hasNationalIdBack: Boolean = false,
+    val hasSelfie: Boolean = false
 ) {
     companion object {
         fun from(
@@ -52,7 +56,11 @@ data class AdminVendorApplicationDetailDto(
                 reviewedByAdminId = application.reviewedByAdminId,
                 reviewedByAdminName = reviewer?.name?.ifBlank { reviewer.email },
                 reviewedAt = application.reviewedAt,
-                rejectionReason = application.rejectionReason
+                rejectionReason = application.rejectionReason,
+                phoneVerifiedAt = application.phoneVerifiedAt,
+                hasNationalIdFront = !application.nationalIdFrontKey.isNullOrBlank(),
+                hasNationalIdBack = !application.nationalIdBackKey.isNullOrBlank(),
+                hasSelfie = !application.selfieKey.isNullOrBlank()
             )
     }
 }

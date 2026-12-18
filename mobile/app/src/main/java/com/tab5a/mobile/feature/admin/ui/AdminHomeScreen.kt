@@ -22,6 +22,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ExitToApp
 import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
@@ -64,30 +65,39 @@ import androidx.compose.ui.unit.sp
 import com.tab5a.mobile.core.network.AdminUserDirectoryItemDto
 import com.tab5a.mobile.feature.admin.applications.AdminVendorApplicationsViewModel
 import com.tab5a.mobile.feature.admin.applications.ui.AdminVendorApplicationsScreen
+import com.tab5a.mobile.feature.admin.content.AdminContentModerationViewModel
+import com.tab5a.mobile.feature.admin.content.ui.AdminContentModerationScreen
 import com.tab5a.mobile.feature.admin.identity.AdminIdentityUiState
 import com.tab5a.mobile.feature.admin.identity.AdminIdentityViewModel
 import com.tab5a.mobile.feature.admin.users.AdminUsersUiState
 import com.tab5a.mobile.feature.admin.users.AdminUsersViewModel
 import com.tab5a.mobile.ui.theme.Tab5aErrorContainer
+import com.tab5a.mobile.ui.theme.PistachioWash
+import com.tab5a.mobile.ui.theme.PomegranateRuby
+import com.tab5a.mobile.ui.theme.RosewaterWash
+import com.tab5a.mobile.ui.theme.Tab5aBackground
+import com.tab5a.mobile.ui.theme.Tab5aBorder
 import com.tab5a.mobile.ui.theme.Tab5aOnError
 import com.tab5a.mobile.ui.theme.Tab5aTextPrimary
 import com.tab5a.mobile.ui.theme.Tab5aTextSecondary
 import com.tab5a.mobile.ui.theme.Tab5aTheme
+import com.tab5a.mobile.ui.theme.ToastedPistachio
 
-private val AdminPageBackground = Color(0xFFFAF8F5)
-private val AdminPageOrange = Color(0xFFB83B00)
-private val AdminPageOrangeSoft = Color(0xFFFCE7DC)
-private val AdminPageBorder = Color(0xFFECE6DF)
-private val AdminPageGreen = Color(0xFF047857)
-private val AdminPageGreenSoft = Color(0xFFD1FAE5)
+private val AdminPageBackground = Tab5aBackground
+private val AdminPageOrange = PomegranateRuby
+private val AdminPageOrangeSoft = RosewaterWash
+private val AdminPageBorder = Tab5aBorder
+private val AdminPageGreen = ToastedPistachio
+private val AdminPageGreenSoft = PistachioWash
 
-private enum class AdminHomePage { DETAILS, USERS, APPLICATIONS }
+private enum class AdminHomePage { DETAILS, USERS, APPLICATIONS, CONTENT }
 
 @Composable
 fun AdminHomeScreen(
     identityViewModel: AdminIdentityViewModel,
     usersViewModel: AdminUsersViewModel,
     applicationsViewModel: AdminVendorApplicationsViewModel,
+    contentModerationViewModel: AdminContentModerationViewModel,
     onLogoutClick: () -> Unit
 ) {
     val identityState by identityViewModel.uiState.collectAsState()
@@ -132,6 +142,12 @@ fun AdminHomeScreen(
                         icon = { Icon(Icons.Default.CheckCircle, contentDescription = null) },
                         label = { Text("Applications") }
                     )
+                    NavigationBarItem(
+                        selected = selectedPage == AdminHomePage.CONTENT,
+                        onClick = { selectedPageIndex = AdminHomePage.CONTENT.ordinal },
+                        icon = { Icon(Icons.Default.Menu, contentDescription = null) },
+                        label = { Text("Content") }
+                    )
                 }
             }
         ) { innerPadding ->
@@ -153,6 +169,10 @@ fun AdminHomeScreen(
                     onLogoutClick = onLogoutClick,
                     modifier = Modifier.padding(innerPadding),
                     showPortalChrome = false
+                )
+                AdminHomePage.CONTENT -> AdminContentModerationScreen(
+                    viewModel = contentModerationViewModel,
+                    modifier = Modifier.padding(innerPadding)
                 )
             }
         }

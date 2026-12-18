@@ -1,14 +1,17 @@
 package com.tab5a.backend.checkout.controller
 
 import com.tab5a.backend.checkout.dto.CheckoutOrderResponse
+import com.tab5a.backend.checkout.dto.CancelOrderRequest
 import com.tab5a.backend.checkout.dto.DeliveryDetailsRequest
 import com.tab5a.backend.checkout.dto.DeliveryDetailsResponse
 import com.tab5a.backend.checkout.dto.PaymentMethodsResponse
 import com.tab5a.backend.checkout.dto.ProcessSimulatedPaymentRequest
 import com.tab5a.backend.checkout.dto.ProcessSimulatedPaymentResponse
+import com.tab5a.backend.checkout.dto.SavedAddressResponse
 import com.tab5a.backend.checkout.dto.SelectPaymentMethodRequest
 import com.tab5a.backend.checkout.dto.SelectPaymentMethodResponse
 import com.tab5a.backend.checkout.service.CheckoutService
+import com.tab5a.backend.checkout.model.CancellationReason
 import com.tab5a.backend.security.AuthenticatedUser
 import com.tab5a.backend.security.CurrentUser
 import jakarta.validation.Valid
@@ -29,6 +32,14 @@ import org.springframework.web.server.ResponseStatusException
 class CheckoutController(
     private val checkoutService: CheckoutService
 ) {
+
+    @GetMapping("/saved-addresses")
+    fun getSavedAddresses(
+        @CurrentUser currentUser: AuthenticatedUser? = null
+    ): ResponseEntity<List<SavedAddressResponse>> {
+        val userId = requireUserId(currentUser)
+        return ResponseEntity.ok(checkoutService.getSavedAddresses(userId))
+    }
 
     @PostMapping("/delivery-details")
     fun submitDeliveryDetails(
@@ -77,6 +88,18 @@ class CheckoutController(
 class OrderPaymentController(
     private val checkoutService: CheckoutService
 ) {
+
+    @PostMapping("/{orderId}/cancel")
+    fun cancelOrder(
+        @PathVariable orderId: Long,
+        @RequestBody(required = false) request: CancelOrderRequest? = null,
+        @CurrentUser currentUser: AuthenticatedUser? = null
+    ): ResponseEntity<Void> {
+        val userId = currentUser?.userId
+            ?: throw ResponseStatusException(HttpStatus.UNAUTHORIZED, "User not authenticated")
+        checkoutService.cancelOrder(userId, orderId, request?.reason ?: CancellationReason.CUSTOMER_REQUEST)
+        return ResponseEntity.noContent().build()
+    }
 
     @PostMapping("/{orderId}/payment")
     fun processSimulatedPayment(

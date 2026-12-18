@@ -24,7 +24,8 @@ data class CreateCommentRequest(
 data class CommentResponse(
     val id: Long,
     val postId: Long,
-    val author: PostAuthorResponse,
+    val author: AuthorSummaryDto,
+    val authorId: Long = author.id,
     val content: String,
     val createdAt: Instant
 )

@@ -4,8 +4,10 @@ import com.tab5a.backend.community.model.PostCategory
 
 data class PostResponse(
     val id: Long,
-    val author: PostAuthorResponse,
+    val authorId: Long,
+    val author: AuthorSummaryDto? = null,
     val category: PostCategory,
+    val title: String? = null,
     val caption: String?,
     val isPublic: Boolean,
     val prepTimeBadge: String?,

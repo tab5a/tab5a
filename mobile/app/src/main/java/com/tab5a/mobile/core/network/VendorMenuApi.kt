@@ -21,6 +21,7 @@ data class CreateMenuItemRequestDto(
     val offerEndsAt: String? = null,
     val category: String = "Single Portions",
     val maxQuantityPerOrder: Int? = null,
+    val dailyBatchLimit: Int? = null,
     val isAvailable: Boolean = true,
     val allergens: List<String> = emptyList()
 )
@@ -34,6 +35,7 @@ data class UpdateMenuItemRequestDto(
     val offerEndsAt: String? = null,
     val category: String = "Single Portions",
     val maxQuantityPerOrder: Int? = null,
+    val dailyBatchLimit: Int? = null,
     val isAvailable: Boolean = true,
     val allergens: List<String> = emptyList(),
     // optimistic locking version for conflict detection (menu-09)
@@ -89,7 +91,11 @@ data class MenuItemDto(
     val imageUrl: String? = null,
     val thumbnailUrl: String? = null,
     val maxQuantityPerOrder: Int?,
+    val dailyBatchLimit: Int? = null,
+    val portionsOrderedToday: Int = 0,
+    val remainingDailyPortions: Int? = null,
     val isSoldOut: Boolean,
+    val isManuallySoldOut: Boolean = false,
     val isAvailable: Boolean,
     val allergens: List<String> = emptyList(),
     val version: Long,

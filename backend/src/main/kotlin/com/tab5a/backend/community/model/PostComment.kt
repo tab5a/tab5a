@@ -1,6 +1,11 @@
 package com.tab5a.backend.community.model
 
-import jakarta.persistence.*
+import jakarta.persistence.Column
+import jakarta.persistence.Entity
+import jakarta.persistence.GeneratedValue
+import jakarta.persistence.GenerationType
+import jakarta.persistence.Id
+import jakarta.persistence.Table
 import java.time.Instant
 
 @Entity
@@ -16,7 +21,7 @@ class PostComment(
     @Column(name = "author_id", nullable = false)
     val authorId: Long,
 
-    @Column(nullable = false, length = 1000)
+    @Column(name = "content", nullable = false, length = 1000)
     var content: String,
 
     @Column(name = "created_at", nullable = false, updatable = false)

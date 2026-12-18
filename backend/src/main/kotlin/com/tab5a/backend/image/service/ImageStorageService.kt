@@ -85,6 +85,16 @@ class ImageStorageService(
             }
     }
 
+    fun uploadProfileImage(userId: Long, processed: ProcessedImage): String {
+        val key = "profile-images/$userId/${UUID.randomUUID()}.jpg"
+        try {
+            putBytes(key, processed.displayBytes, processed.contentType)
+            return key
+        } catch (ex: SdkException) {
+            throw ImageStorageException("Failed to upload profile image to storage", ex)
+        }
+    }
+
     fun uploadPostImages(userId: Long, processedImages: List<ProcessedImage>): List<UploadedImageKeys> {
         val uploadedResults = mutableListOf<UploadedImageKeys>()
         val uploadedKeysForCleanup = mutableListOf<String>()

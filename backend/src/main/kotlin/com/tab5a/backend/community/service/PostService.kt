@@ -36,17 +36,16 @@ class PostService(
     private val postRepository: PostRepository,
     private val postImageRepository: PostImageRepository,
     private val postMentionRepository: PostMentionRepository,
-    private val imageValidationService: ImageValidationService,
-    private val imageProcessingService: ImageProcessingService,
-    private val imageStorageService: ImageStorageService,
-    private val userRepository: UserRepository,
-    private val postResponseMapper : PostResponseMapper,
-    private val userFollowRepository : UserFollowRepository,
     private val postLikeRepository: PostLikeRepository,
     private val postBookmarkRepository: PostBookmarkRepository,
     private val postCommentRepository: PostCommentRepository,
-
-    ) {
+    private val userFollowRepository: UserFollowRepository,
+    private val userRepository: UserRepository,
+    private val postResponseMapper: PostResponseMapper,
+    private val imageValidationService: ImageValidationService,
+    private val imageProcessingService: ImageProcessingService,
+    private val imageStorageService: ImageStorageService
+) {
     companion object {
         const val MAX_POST_IMAGES = 5
     }
@@ -86,13 +85,14 @@ class PostService(
 
     @Transactional
     fun createPost(userId: Long, request: CreatePostRequest): PostResponse {
+        val cleanTitle = request.title?.trim()?.takeIf { it.isNotEmpty() }
         val cleanCaption = request.caption?.trim()?.takeIf { it.isNotEmpty() }
 
-        if (cleanCaption == null && request.images.isEmpty()) {
+        if (cleanTitle == null && cleanCaption == null && request.images.isEmpty()) {
             throw CommunityException(
                 status = HttpStatus.BAD_REQUEST,
                 code = "POST_CONTENT_EMPTY",
-                message = "Create post failed: both caption and images are empty; you must provide at least one of them"
+                message = "Create post failed: title, caption, and images are empty; you must provide at least one of them"
             )
         }
 
@@ -128,6 +128,7 @@ class PostService(
             Post(
                 authorId = userId,
                 category = request.category,
+                title = cleanTitle,
                 caption = cleanCaption,
                 isPublic = resolvedIsPublic,
                 prepTimeBadge = cleanPrepTimeBadge,
@@ -221,13 +222,14 @@ class PostService(
             )
         }
 
+        val cleanTitle = request.title?.trim()?.takeIf { it.isNotEmpty() }
         val cleanCaption = request.caption?.trim()?.takeIf { it.isNotEmpty() }
 
-        if (cleanCaption == null && request.images.isEmpty()) {
+        if (cleanTitle == null && cleanCaption == null && request.images.isEmpty()) {
             throw CommunityException(
                 status = HttpStatus.BAD_REQUEST,
                 code = "POST_CONTENT_EMPTY",
-                message = "Update post failed: both caption and images are empty; you must provide at least one of them"
+                message = "Update post failed: title, caption, and images are empty; you must provide at least one of them"
             )
         }
 
@@ -249,6 +251,7 @@ class PostService(
         }
 
         post.category = request.category
+        post.title = cleanTitle
         post.caption = cleanCaption
         post.isPublic = if (author.isPrivate) {
             request.isPublic ?: post.isPublic
@@ -332,12 +335,17 @@ class PostService(
             })
         }
 
+        val isLikedByMe = postLikeRepository.existsByUserIdAndPostId(userId, postId)
+        val isBookmarked = postBookmarkRepository.existsByUserIdAndPostId(userId, postId)
+
         return postResponseMapper.toPostResponse(
             post = savedPost,
             author = author,
             images = savedImages,
             mentionedUserIds = newUserIds.toList(),
-            mentionedKitchenIds = newKitchenIds.toList()
+            mentionedKitchenIds = newKitchenIds.toList(),
+            isLikedByMe = isLikedByMe,
+            isBookmarked = isBookmarked
         )
     }
 

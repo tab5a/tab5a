@@ -12,11 +12,13 @@ import com.tab5a.backend.cart.repository.CartRepository
 import com.tab5a.backend.discovery.service.MenuOffers
 import com.tab5a.backend.identity.repository.UserRepository
 import com.tab5a.backend.menu.model.MenuItem
+import com.tab5a.backend.menu.model.DailyBatchSnapshot
 import com.tab5a.backend.menu.model.MenuItemOption
 import com.tab5a.backend.menu.model.MenuItemOptionGroup
 import com.tab5a.backend.menu.repository.MenuItemOptionGroupRepository
 import com.tab5a.backend.menu.repository.MenuItemOptionRepository
 import com.tab5a.backend.menu.repository.MenuItemRepository
+import com.tab5a.backend.menu.service.DailyBatchService
 import com.tab5a.backend.onboarding.model.VendorApplicationStatus
 import com.tab5a.backend.onboarding.repository.VendorApplicationRepository
 import org.springframework.http.HttpStatus
@@ -43,11 +45,12 @@ class CartService(
     private val userRepository: UserRepository,
     private val optionGroupRepository: MenuItemOptionGroupRepository,
     private val optionRepository: MenuItemOptionRepository,
+    private val dailyBatchService: DailyBatchService,
     // offer prices are checked against UTC "now"; tests pass a fixed clock
     private val clock: Clock = Clock.systemUTC()
 ) {
 
-    @Transactional(readOnly = true)
+    @Transactional
     fun getCart(userId: Long): CartResponse {
         val cart = cartRepository.findByUserId(userId) ?: return CartResponse.empty()
         if (cart.items.isEmpty()) return CartResponse.empty()
@@ -65,7 +68,8 @@ class CartService(
                 ResponseStatusException(HttpStatus.NOT_FOUND, "Menu item not found")
             }
 
-        validateMenuItemOrderable(menuItem)
+        val dailyBatch = dailyBatchService.getCurrentStates(listOf(menuItem))[menuItem.id]
+        validateMenuItemOrderable(menuItem, dailyBatch)
         val chosenOptions = resolveOptions(menuItem, request.optionIds)
         val optionsKey = optionsKeyOf(chosenOptions.map { it.id })
 
@@ -90,7 +94,11 @@ class CartService(
         // same dish + same options adds to that line; other options make a new line
         val existingItem = cart.items.firstOrNull { it.menuItemId == menuItem.id && it.optionsKey == optionsKey }
         val newQuantity = (existingItem?.quantity ?: 0) + request.quantity
-        validateBatchCapacity(menuItem, quantityOfDishInOtherLines(cart, menuItem.id, existingItem) + newQuantity)
+        validateBatchCapacity(
+            menuItem,
+            dailyBatch,
+            quantityOfDishInOtherLines(cart, menuItem.id, existingItem) + newQuantity
+        )
 
         val now = Instant.now()
         val unitPrice = unitPriceOf(menuItem, chosenOptions, clock.instant())
@@ -133,8 +141,13 @@ class CartService(
                 ResponseStatusException(HttpStatus.NOT_FOUND, "Menu item is no longer available")
             }
 
-        validateMenuItemOrderable(menuItem)
-        validateBatchCapacity(menuItem, quantityOfDishInOtherLines(cart, menuItem.id, cartItem) + quantity)
+        val dailyBatch = dailyBatchService.getCurrentStates(listOf(menuItem))[menuItem.id]
+        validateMenuItemOrderable(menuItem, dailyBatch)
+        validateBatchCapacity(
+            menuItem,
+            dailyBatch,
+            quantityOfDishInOtherLines(cart, menuItem.id, cartItem) + quantity
+        )
 
         val now = Instant.now()
         val options = optionRepository.findAllById(cartItem.optionIds)
@@ -171,8 +184,8 @@ class CartService(
         return toResponse(cartRepository.save(cart))
     }
 
-    private fun validateMenuItemOrderable(menuItem: MenuItem) {
-        if (!menuItem.isAvailable || menuItem.isSoldOut) {
+    private fun validateMenuItemOrderable(menuItem: MenuItem, dailyBatch: DailyBatchSnapshot?) {
+        if (!menuItem.isAvailable || menuItem.isSoldOut || dailyBatch?.isDailyLimitReached == true) {
             throw ResponseStatusException(
                 HttpStatus.CONFLICT,
                 "${menuItem.name} is currently sold out or unavailable"
@@ -227,12 +240,23 @@ class CartService(
         return options.fold(base) { total, option -> total.add(option.extraPrice) }
     }
 
-    private fun validateBatchCapacity(menuItem: MenuItem, requestedQuantity: Int) {
-        val max = menuItem.maxQuantityPerOrder ?: return
-        if (requestedQuantity > max) {
+    private fun validateBatchCapacity(
+        menuItem: MenuItem,
+        dailyBatch: DailyBatchSnapshot?,
+        requestedQuantity: Int
+    ) {
+        val maxPerOrder = menuItem.maxQuantityPerOrder
+        if (maxPerOrder != null && requestedQuantity > maxPerOrder) {
             throw ResponseStatusException(
                 HttpStatus.BAD_REQUEST,
-                "Only $max portions per order allowed for ${menuItem.name}"
+                "Only $maxPerOrder portions per order allowed for ${menuItem.name}"
+            )
+        }
+        val dailyRemaining = dailyBatch?.remainingDailyPortions
+        if (dailyRemaining != null && requestedQuantity > dailyRemaining) {
+            throw ResponseStatusException(
+                HttpStatus.CONFLICT,
+                "Only $dailyRemaining portions left today for ${menuItem.name}"
             )
         }
     }
@@ -240,6 +264,8 @@ class CartService(
     private fun toResponse(cart: Cart): CartResponse {
         val menuItemsById = menuItemRepository.findAllById(cart.items.map { it.menuItemId })
             .associateBy { it.id }
+        val now = clock.instant()
+        val dailyBatches = dailyBatchService.getCurrentStates(menuItemsById.values, now)
         // options and their groups for every line, in menu order; deleted options simply drop off
         val pickedIds = cart.items.flatMap { it.optionIds }.toSet()
         val options = if (pickedIds.isEmpty()) emptyList() else optionRepository.findAllById(pickedIds)
@@ -248,17 +274,16 @@ class CartService(
         val optionsById = options.sortedWith(
             compareBy<MenuItemOption>({ groupsById[it.groupId]?.sortOrder ?: 0 }, { it.groupId }, { it.sortOrder }, { it.id })
         ).associateBy { it.id }
-        val now = clock.instant()
-
         val itemResponses = cart.items.map { item ->
             val menuItem = menuItemsById[item.menuItemId]
+            val dailyBatch = dailyBatches[item.menuItemId]
             val lineOptions = optionsById.values.filter { it.id in item.optionIds }
             // re-priced on every read, so an offer that has ended goes back to the normal price
             val unitPrice = menuItem?.let { unitPriceOf(it, lineOptions, now) } ?: item.unitPrice
             val lineTotal = unitPrice.multiply(BigDecimal(item.quantity))
             val isDeleted = menuItem?.deletedAt != null
-            val isAvailable = menuItem?.isAvailable == true && !isDeleted
-            val isSoldOut = menuItem?.isSoldOut == true || isDeleted
+            val isSoldOut = menuItem?.isSoldOut == true || isDeleted || dailyBatch?.isDailyLimitReached == true
+            val isAvailable = menuItem?.isAvailable == true && !isDeleted && !isSoldOut
             CartItemResponse(
                 id = item.id,
                 menuItemId = item.menuItemId,
@@ -268,6 +293,8 @@ class CartService(
                 quantity = item.quantity,
                 lineTotal = if (isAvailable) lineTotal else BigDecimal.ZERO,
                 maxQuantityPerOrder = menuItem?.maxQuantityPerOrder,
+                dailyBatchLimit = dailyBatch?.dailyBatchLimit ?: menuItem?.dailyBatchLimit,
+                remainingDailyPortions = dailyBatch?.remainingDailyPortions,
                 isSoldOut = isSoldOut,
                 isAvailable = isAvailable,
                 imageKey = menuItem?.imageKey,
@@ -313,7 +340,7 @@ class CartService(
             return approvedApp.kitchenName to approvedApp.neighborhoodArea
         }
         val userName = userRepository.findById(vendorId).map { it.name }.orElse(null)
-        return (userName?.takeIf { it.isNotBlank() } ?: "Home Kitchen") to "Alexandria"
+        return (userName?.takeIf { it.isNotBlank() } ?: "Home Kitchen") to ""
     }
 
     companion object {

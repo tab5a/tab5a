@@ -1,0 +1,180 @@
+package com.tab5a.mobile.feature.analytics
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.tab5a.mobile.core.network.ApiClient
+import com.tab5a.mobile.core.network.CancellationAnalyticsResponseDto
+import com.tab5a.mobile.core.network.DishSalesRankingResponseDto
+import com.tab5a.mobile.core.network.FulfillmentRevenueResponseDto
+import com.tab5a.mobile.core.network.AverageOrderValueTrendResponseDto
+import com.tab5a.mobile.core.network.SelloutDurationAnalyticsResponseDto
+import com.tab5a.mobile.data.repository.VendorAnalyticsRepository
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import retrofit2.HttpException
+import java.io.IOException
+
+data class AnalyticsPanelState<T>(
+    val periodDays: Int = 7,
+    val isLoading: Boolean = false,
+    val data: T? = null,
+    val errorMessage: String? = null
+)
+
+data class VendorAnalyticsUiState(
+    val selloutDuration: AnalyticsPanelState<SelloutDurationAnalyticsResponseDto> = AnalyticsPanelState(),
+    val cancellations: AnalyticsPanelState<CancellationAnalyticsResponseDto> = AnalyticsPanelState(),
+    val dishRankings: AnalyticsPanelState<DishSalesRankingResponseDto> = AnalyticsPanelState(),
+    val fulfillmentRevenue: AnalyticsPanelState<FulfillmentRevenueResponseDto> = AnalyticsPanelState(),
+    val averageOrderValue: AnalyticsPanelState<AverageOrderValueTrendResponseDto> = AnalyticsPanelState()
+)
+
+class VendorAnalyticsViewModel(
+    private val repository: VendorAnalyticsRepository = VendorAnalyticsRepository(ApiClient.vendorAnalyticsApi)
+) : ViewModel() {
+    private val _uiState = MutableStateFlow(VendorAnalyticsUiState())
+    val uiState: StateFlow<VendorAnalyticsUiState> = _uiState.asStateFlow()
+
+    fun loadSelloutDurations(periodDays: Int = _uiState.value.selloutDuration.periodDays) {
+        if (periodDays != 7 && periodDays != 30) return
+        _uiState.update { state ->
+            state.copy(selloutDuration = state.selloutDuration.copy(periodDays = periodDays, isLoading = true, errorMessage = null))
+        }
+        viewModelScope.launch {
+            try {
+                val response = repository.getSelloutDurations(periodDays)
+                _uiState.update { state ->
+                    if (state.selloutDuration.periodDays == periodDays) {
+                        state.copy(selloutDuration = state.selloutDuration.copy(isLoading = false, data = response))
+                    } else state
+                }
+            } catch (exception: CancellationException) {
+                throw exception
+            } catch (exception: Exception) {
+                val message = analyticsErrorMessage(exception)
+                _uiState.update { state ->
+                    if (state.selloutDuration.periodDays == periodDays) {
+                        state.copy(selloutDuration = state.selloutDuration.copy(isLoading = false, errorMessage = message))
+                    } else state
+                }
+            }
+        }
+    }
+
+    fun loadCancellationAnalytics(periodDays: Int = _uiState.value.cancellations.periodDays) {
+        if (periodDays != 7 && periodDays != 30) return
+        _uiState.update { state ->
+            state.copy(cancellations = state.cancellations.copy(periodDays = periodDays, isLoading = true, errorMessage = null))
+        }
+        viewModelScope.launch {
+            try {
+                val response = repository.getCancellationAnalytics(periodDays)
+                _uiState.update { state ->
+                    if (state.cancellations.periodDays == periodDays) {
+                        state.copy(cancellations = state.cancellations.copy(isLoading = false, data = response))
+                    } else state
+                }
+            } catch (exception: CancellationException) {
+                throw exception
+            } catch (exception: Exception) {
+                val message = analyticsErrorMessage(exception)
+                _uiState.update { state ->
+                    if (state.cancellations.periodDays == periodDays) {
+                        state.copy(cancellations = state.cancellations.copy(isLoading = false, errorMessage = message))
+                    } else state
+                }
+            }
+        }
+    }
+
+    fun loadDishSalesRanking(periodDays: Int = _uiState.value.dishRankings.periodDays) {
+        if (periodDays != 7 && periodDays != 30) return
+        _uiState.update { state ->
+            state.copy(dishRankings = state.dishRankings.copy(periodDays = periodDays, isLoading = true, errorMessage = null))
+        }
+        viewModelScope.launch {
+            try {
+                val response = repository.getDishSalesRanking(periodDays)
+                _uiState.update { state ->
+                    if (state.dishRankings.periodDays == periodDays) {
+                        state.copy(dishRankings = state.dishRankings.copy(isLoading = false, data = response))
+                    } else state
+                }
+            } catch (exception: CancellationException) {
+                throw exception
+            } catch (exception: Exception) {
+                val message = analyticsErrorMessage(exception)
+                _uiState.update { state ->
+                    if (state.dishRankings.periodDays == periodDays) {
+                        state.copy(dishRankings = state.dishRankings.copy(isLoading = false, errorMessage = message))
+                    } else state
+                }
+            }
+        }
+    }
+
+    fun loadFulfillmentRevenue(periodDays: Int = _uiState.value.fulfillmentRevenue.periodDays) {
+        if (periodDays != 7 && periodDays != 30) return
+        _uiState.update { state ->
+            state.copy(fulfillmentRevenue = state.fulfillmentRevenue.copy(periodDays = periodDays, isLoading = true, errorMessage = null))
+        }
+        viewModelScope.launch {
+            try {
+                val response = repository.getFulfillmentRevenue(periodDays)
+                _uiState.update { state ->
+                    if (state.fulfillmentRevenue.periodDays == periodDays) {
+                        state.copy(fulfillmentRevenue = state.fulfillmentRevenue.copy(isLoading = false, data = response))
+                    } else state
+                }
+            } catch (exception: CancellationException) {
+                throw exception
+            } catch (exception: Exception) {
+                val message = analyticsErrorMessage(exception)
+                _uiState.update { state ->
+                    if (state.fulfillmentRevenue.periodDays == periodDays) {
+                        state.copy(fulfillmentRevenue = state.fulfillmentRevenue.copy(isLoading = false, errorMessage = message))
+                    } else state
+                }
+            }
+        }
+    }
+
+    fun loadAverageOrderValue(periodDays: Int = _uiState.value.averageOrderValue.periodDays) {
+        if (periodDays != 7 && periodDays != 30) return
+        _uiState.update { state ->
+            state.copy(averageOrderValue = state.averageOrderValue.copy(periodDays = periodDays, isLoading = true, errorMessage = null))
+        }
+        viewModelScope.launch {
+            try {
+                val response = repository.getAverageOrderValueTrend(periodDays)
+                _uiState.update { state ->
+                    if (state.averageOrderValue.periodDays == periodDays) {
+                        state.copy(averageOrderValue = state.averageOrderValue.copy(isLoading = false, data = response))
+                    } else state
+                }
+            } catch (exception: CancellationException) {
+                throw exception
+            } catch (exception: Exception) {
+                val message = analyticsErrorMessage(exception)
+                _uiState.update { state ->
+                    if (state.averageOrderValue.periodDays == periodDays) {
+                        state.copy(averageOrderValue = state.averageOrderValue.copy(isLoading = false, errorMessage = message))
+                    } else state
+                }
+            }
+        }
+    }
+
+    private fun analyticsErrorMessage(exception: Exception): String = when (exception) {
+        is HttpException -> when (exception.code()) {
+            401, 403 -> "You need an approved vendor account to view analytics."
+            else -> "Analytics could not be loaded. Please try again."
+        }
+        is IOException -> "Check your connection and try again."
+        else -> "Analytics could not be loaded. Please try again."
+    }
+}

@@ -1,9 +1,10 @@
 package com.tab5a.backend.community.mapper
 
+import com.tab5a.backend.community.dto.AuthorSummaryDto
 import com.tab5a.backend.community.dto.CommentResponse
-import com.tab5a.backend.community.dto.PostAuthorResponse
 import com.tab5a.backend.community.dto.PostImageResponse
 import com.tab5a.backend.community.dto.PostResponse
+import com.tab5a.backend.community.service.AuthorSummaryResolver
 import com.tab5a.backend.community.model.Post
 import com.tab5a.backend.community.model.PostComment
 import com.tab5a.backend.community.model.PostImage
@@ -14,15 +15,10 @@ import org.springframework.stereotype.Component
 
 @Component
 class PostResponseMapper(
-    private val imageStorageService: ImageStorageService
+    private val imageStorageService: ImageStorageService,
+    private val authorSummaryResolver: AuthorSummaryResolver
 ) {
-    fun toAuthorResponse(user: User): PostAuthorResponse = PostAuthorResponse(
-        id = user.id,
-        name = user.name,
-        profileImageUrl = imageStorageService.resolveUrl(user.profileImageKey),
-        isVerified = user.isVerified,
-        isPrivate = user.isPrivate
-    )
+    fun toAuthorResponse(user: User): AuthorSummaryDto = authorSummaryResolver.resolveOne(user)
 
     fun toCommentResponse(comment: PostComment, author: User): CommentResponse = CommentResponse(
         id = checkNotNull(comment.id) { "Comment ID cannot be null" },
@@ -65,8 +61,10 @@ class PostResponseMapper(
 
         return PostResponse(
             id = postId,
+            authorId = post.authorId,
             author = toAuthorResponse(author),
             category = post.category,
+            title = post.title,
             caption = post.caption,
             isPublic = post.isPublic,
             prepTimeBadge = post.prepTimeBadge,

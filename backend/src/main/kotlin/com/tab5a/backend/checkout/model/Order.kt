@@ -12,6 +12,7 @@ import jakarta.persistence.Id
 import jakarta.persistence.OneToMany
 import jakarta.persistence.OrderBy
 import jakarta.persistence.Table
+import jakarta.persistence.Version
 import java.math.BigDecimal
 import java.time.Instant
 
@@ -32,6 +33,14 @@ class Order(
     @Enumerated(EnumType.STRING)
     var status: OrderStatus = OrderStatus.PENDING,
 
+    @Column(name = "cancellation_reason", length = 32)
+    @Enumerated(EnumType.STRING)
+    var cancellationReason: CancellationReason? = null,
+
+    @Column(name = "fulfillment_type", nullable = false, length = 24)
+    @Enumerated(EnumType.STRING)
+    var fulfillmentType: FulfillmentType = FulfillmentType.DELIVERY,
+
     @Column(name = "subtotal", nullable = false, precision = 10, scale = 2)
     val subtotal: BigDecimal,
 
@@ -50,6 +59,12 @@ class Order(
     @Column(name = "address", nullable = false, length = 500)
     val address: String,
 
+    @Column(name = "delivery_lat")
+    val deliveryLat: Double? = null,
+
+    @Column(name = "delivery_lng")
+    val deliveryLng: Double? = null,
+
     @Column(name = "building_floor", length = 200)
     val buildingFloor: String? = null,
 
@@ -61,6 +76,51 @@ class Order(
 
     @Column(name = "redirect_url", length = 500)
     var redirectUrl: String? = null,
+
+    // CART-05 (TAB-189): how the customer paid is tracked here, separate from where the order is.
+    @Column(name = "payment_status", nullable = false, length = 20)
+    @Enumerated(EnumType.STRING)
+    var paymentStatus: PaymentStatus = PaymentStatus.PENDING,
+
+    // Order timeline. sent_to_kitchen_at = placed + 2 min grace; the kitchen doesn't see the order before it.
+    @Column(name = "placed_at")
+    var placedAt: Instant? = null,
+
+    @Column(name = "sent_to_kitchen_at")
+    var sentToKitchenAt: Instant? = null,
+
+    @Column(name = "accept_deadline")
+    var acceptDeadline: Instant? = null,
+
+    @Column(name = "vendor_notified_at")
+    var vendorNotifiedAt: Instant? = null,
+
+    @Column(name = "accepted_at")
+    var acceptedAt: Instant? = null,
+
+    @Column(name = "promised_at")
+    var promisedAt: Instant? = null,
+
+    @Column(name = "delivered_at")
+    var deliveredAt: Instant? = null,
+
+    @Column(name = "commission_amount", precision = 10, scale = 2)
+    var commissionAmount: BigDecimal? = null,
+
+    // Why an order was rejected, cancelled or refused, and by whom.
+    @Column(name = "reason_code", length = 40)
+    var reasonCode: String? = null,
+
+    @Column(name = "reason_note", length = 500)
+    var reasonNote: String? = null,
+
+    @Column(name = "cancelled_by", length = 20)
+    @Enumerated(EnumType.STRING)
+    var cancelledBy: OrderActor? = null,
+
+    @Version
+    @Column(name = "version", nullable = false)
+    var version: Long = 0,
 
     @OneToMany(
         mappedBy = "order",
@@ -78,6 +138,22 @@ class Order(
     var updatedAt: Instant = Instant.now()
 )
 
+/**
+ * PENDING = checkout not finished (the kitchen never sees it). PLACED onwards follows the flow in epic TAB-296.
+ * CONFIRMED and PAID are the old checkout statuses: V31 turns them into PLACED, and TAB-304 removes them
+ * once nothing sets them any more.
+ */
 enum class OrderStatus {
-    PENDING, CONFIRMED, PAID, CANCELLED, DELIVERED
+    PENDING, PLACED, PREPARING, READY, OUT_FOR_DELIVERY, DELIVERED,
+    REJECTED, EXPIRED, CANCELLED, REFUSED,
+    @Deprecated("Replaced by PLACED + PaymentStatus (TAB-304)") CONFIRMED,
+    @Deprecated("Replaced by PLACED + PaymentStatus.PAID (TAB-304)") PAID
+}
+
+enum class CancellationReason {
+    CUSTOMER_REQUEST, VENDOR_UNAVAILABLE, PAYMENT_ISSUE, OTHER
+}
+
+enum class FulfillmentType {
+    DELIVERY, PICKUP, MEETING_POINT
 }

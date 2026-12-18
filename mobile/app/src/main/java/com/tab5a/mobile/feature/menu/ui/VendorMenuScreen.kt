@@ -63,6 +63,7 @@ private val SoldOutOverlay = Color(0x991F2937)
 fun VendorMenuScreen(
     viewModel: VendorMenuViewModel,
     kitchenName: String,
+    onAnalyticsClick: () -> Unit = {},
     onAddDishClick: () -> Unit = {},
     onEditDishClick: (MenuItemDto) -> Unit = {},
     onAddCategoryClick: () -> Unit = {},
@@ -77,6 +78,7 @@ fun VendorMenuScreen(
         onRetry = { viewModel.loadMenu(isRefresh = false) },
         onSelectCategory = viewModel::selectCategory,
         onAddCategoryClick = onAddCategoryClick,
+        onAnalyticsClick = onAnalyticsClick,
         onAddDishClick = onAddDishClick,
         onEditDishClick = onEditDishClick,
         onDeleteDishConfirm = { item -> viewModel.deleteMenuItem(item.id) },
@@ -94,6 +96,7 @@ private fun VendorMenuContent(
     onRetry: () -> Unit,
     onSelectCategory: (String) -> Unit,
     onAddCategoryClick: () -> Unit = {},
+    onAnalyticsClick: () -> Unit = {},
     onAddDishClick: () -> Unit = {},
     onEditDishClick: (MenuItemDto) -> Unit = {},
     onDeleteDishConfirm: (MenuItemDto) -> Unit = {},
@@ -146,6 +149,10 @@ private fun VendorMenuContent(
                         )
                     }
                 } else {
+                    item {
+                        AnalyticsActionCard(onClick = onAnalyticsClick)
+                    }
+
                     item {
                         AddDishActionCard(onAddDishClick = onAddDishClick)
                     }
@@ -239,6 +246,29 @@ private fun VendorMenuContent(
                 }
             }
         )
+    }
+}
+
+@Composable
+private fun AnalyticsActionCard(onClick: () -> Unit) {
+    Card(
+        onClick = onClick,
+        colors = CardDefaults.cardColors(containerColor = Color.White),
+        shape = RoundedCornerShape(16.dp),
+        border = BorderStroke(1.dp, WarmBorder),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Column {
+                Text("Analytics", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = Tab5aTextPrimary)
+                Text("View your kitchen performance", fontSize = 12.sp, color = Tab5aTextSecondary)
+            }
+            Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = null, tint = HarissaRed)
+        }
     }
 }
 
@@ -582,6 +612,28 @@ private fun MenuItemCard(
                     )
                 }
 
+                if (item.dailyBatchLimit != null) {
+                    val remaining = (item.remainingDailyPortions ?: (item.dailyBatchLimit - item.portionsOrderedToday)).coerceAtLeast(0)
+                    val batchReached = remaining == 0
+                    Spacer(modifier = Modifier.height(6.dp))
+                    Surface(
+                        color = if (batchReached) Color(0xFFFEE2E2) else Color(0xFFFEF3C7),
+                        shape = RoundedCornerShape(8.dp)
+                    ) {
+                        Text(
+                            text = if (batchReached) {
+                                "Daily batch: Sold out (${item.portionsOrderedToday}/${item.dailyBatchLimit} ordered)"
+                            } else {
+                                "Daily batch: $remaining/${item.dailyBatchLimit} left (${item.portionsOrderedToday} ordered)"
+                            },
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = if (batchReached) SoldOutRed else Color(0xFF92400E),
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                        )
+                    }
+                }
+
                 Spacer(modifier = Modifier.height(8.dp))
 
                 val now = Instant.now()
@@ -779,7 +831,7 @@ private fun VendorMenuScreenPreview() {
         ),
         MenuItemDto(
             id = 3L,
-            name = "Alexandrian Liver & Peppers",
+            name = "Spiced Liver & Peppers",
             description = "Family tray with baladi bread",
             price = 150.0,
             category = "Trays & Feasts",

@@ -19,6 +19,15 @@ class ImageProcessingService {
     companion object {
         const val DISPLAY_MAX_DIMENSION = 1080
         const val THUMBNAIL_MAX_DIMENSION = 240
+        const val AVATAR_DISPLAY_DIMENSION = 512
+        const val AVATAR_THUMBNAIL_DIMENSION = 160
+        const val KYC_MAX_DIMENSION = 1920
+    }
+
+    fun processKycImage(rawBytes: ByteArray): ByteArray {
+        val original = ByteArrayInputStream(rawBytes).use { ImageIO.read(it) }
+            ?: throw ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid image file")
+        return resizeToJpeg(original, maxDimension = KYC_MAX_DIMENSION, quality = 0.88f)
     }
 
     fun processImage(rawBytes: ByteArray): ProcessedImage {
@@ -27,6 +36,24 @@ class ImageProcessingService {
 
         val displayBytes = createDisplayVariant(original)
         val thumbnailBytes = createThumbnailVariant(original)
+
+        return ProcessedImage(
+            displayBytes = displayBytes,
+            thumbnailBytes = thumbnailBytes
+        )
+    }
+
+    fun processAvatar(rawBytes: ByteArray): ProcessedImage {
+        val original = ByteArrayInputStream(rawBytes).use { ImageIO.read(it) }
+            ?: throw ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid image file")
+
+        val side = minOf(original.width, original.height)
+        val x = (original.width - side) / 2
+        val y = (original.height - side) / 2
+        val cropped = original.getSubimage(x, y, side, side)
+
+        val displayBytes = resizeToJpeg(cropped, maxDimension = AVATAR_DISPLAY_DIMENSION, quality = 0.85f)
+        val thumbnailBytes = resizeToJpeg(cropped, maxDimension = AVATAR_THUMBNAIL_DIMENSION, quality = 0.80f)
 
         return ProcessedImage(
             displayBytes = displayBytes,

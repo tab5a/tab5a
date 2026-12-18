@@ -151,19 +151,7 @@ class PostInteractionService(
         post.commentsCount += 1
         postRepository.save(post)
 
-        return CommentResponse(
-            id = checkNotNull(savedComment.id) { "Comment ID cannot be null" },
-            postId = savedComment.postId,
-            author = PostAuthorResponse(
-                id = author.id,
-                name = author.name,
-                profileImageUrl = imageStorageService.resolveUrl(author.profileImageKey),
-                isVerified = author.isVerified,
-                isPrivate = author.isPrivate
-            ),
-            content = savedComment.content,
-            createdAt = savedComment.createdAt
-        )
+        return postResponseMapper.toCommentResponse(savedComment, author)
     }
 
     @Transactional(readOnly = true)
@@ -178,19 +166,7 @@ class PostInteractionService(
                 CommunityException(HttpStatus.NOT_FOUND, "USER_NOT_FOUND", "Author with id ${comment.authorId} was not found")
             }
 
-            CommentResponse(
-                id = checkNotNull(comment.id) { "Comment ID cannot be null" },
-                postId = comment.postId,
-                author = PostAuthorResponse(
-                    id = author.id,
-                    name = author.name,
-                    profileImageUrl = imageStorageService.resolveUrl(author.profileImageKey),
-                    isVerified = author.isVerified,
-                    isPrivate = author.isPrivate
-                ),
-                content = comment.content,
-                createdAt = comment.createdAt
-            )
+            postResponseMapper.toCommentResponse(comment, author)
         }
 
         return PagedCommentsResponse(

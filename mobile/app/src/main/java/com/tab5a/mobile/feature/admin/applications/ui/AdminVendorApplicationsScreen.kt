@@ -78,24 +78,31 @@ import com.tab5a.mobile.feature.admin.identity.AdminIdentityUiState
 import com.tab5a.mobile.feature.admin.identity.AdminIdentityViewModel
 import com.tab5a.mobile.feature.admin.applications.AdminVendorApplicationsUiState
 import com.tab5a.mobile.feature.admin.applications.AdminVendorApplicationsViewModel
-import com.tab5a.mobile.feature.onboarding.ui.ALEXANDRIA_NEIGHBORHOODS
+import com.tab5a.mobile.core.location.EgyptLocations
 import com.tab5a.mobile.feature.onboarding.ui.formatApplicationDate
+import com.tab5a.mobile.ui.theme.PistachioWash
+import com.tab5a.mobile.ui.theme.PomegranateRuby
+import com.tab5a.mobile.ui.theme.RosewaterWash
+import com.tab5a.mobile.ui.theme.Tab5aBackground
+import com.tab5a.mobile.ui.theme.Tab5aBorder
 import com.tab5a.mobile.ui.theme.Tab5aErrorContainer
+import com.tab5a.mobile.ui.theme.Tab5aFieldBackground
 import com.tab5a.mobile.ui.theme.Tab5aOnError
 import com.tab5a.mobile.ui.theme.Tab5aTextPrimary
 import com.tab5a.mobile.ui.theme.Tab5aTextSecondary
 import com.tab5a.mobile.ui.theme.Tab5aTheme
+import com.tab5a.mobile.ui.theme.ToastedPistachio
 
 // Stitch Admin Mobile palette extracted from TAB-56_admin-vendor-applications-mobile.png
-private val AdminWarmBg = Color(0xFFFAF8F5)
-private val AdminBurntOrange = Color(0xFFB83B00)
-private val AdminPortalPillBg = Color(0xFFFCE7DC)
-private val AdminLiveGreen = Color(0xFF10B981)
-private val AdminApproveGreen = Color(0xFF047857)
-private val AdminEmeraldSoft = Color(0xFFD1FAE5)
-private val AdminPillUnselected = Color(0xFFEFECE8)
-private val AdminBorder = Color(0xFFECE6DF)
-private val AdminCardInnerBg = Color(0xFFF7F5F2)
+private val AdminWarmBg = Tab5aBackground
+private val AdminBurntOrange = PomegranateRuby
+private val AdminPortalPillBg = RosewaterWash
+private val AdminLiveGreen = ToastedPistachio
+private val AdminApproveGreen = ToastedPistachio
+private val AdminEmeraldSoft = PistachioWash
+private val AdminPillUnselected = Tab5aFieldBackground
+private val AdminBorder = Tab5aBorder
+private val AdminCardInnerBg = Tab5aFieldBackground
 private val AdminDeclineBg = Color(0xFFFEE2E2)
 private val AdminPendingAmberBg = Color(0xFFFEF3C7)
 private val AdminPendingAmberText = Color(0xFFB45309)
@@ -364,7 +371,7 @@ fun AdminVendorApplicationsContent(
                                         horizontalArrangement = Arrangement.SpaceBetween
                                     ) {
                                         Text(
-                                            text = uiState.selectedNeighborhood ?: "All Districts (Alexandria)",
+                                            text = uiState.selectedNeighborhood ?: "All governorates",
                                             fontSize = 13.sp,
                                             fontWeight = FontWeight.Medium,
                                             color = Tab5aTextPrimary,
@@ -386,18 +393,18 @@ fun AdminVendorApplicationsContent(
                                     containerColor = Color.White
                                 ) {
                                     DropdownMenuItem(
-                                        text = { Text("All Districts (Alexandria)", fontWeight = FontWeight.SemiBold) },
+                                        text = { Text("All governorates", fontWeight = FontWeight.SemiBold) },
                                         onClick = {
                                             districtMenuExpanded = false
                                             onSelectNeighborhood(null)
                                         }
                                     )
-                                    ALEXANDRIA_NEIGHBORHOODS.forEach { district ->
+                                    EgyptLocations.GOVERNORATES.forEach { gov ->
                                         DropdownMenuItem(
-                                            text = { Text(district) },
+                                            text = { Text(gov) },
                                             onClick = {
                                                 districtMenuExpanded = false
-                                                onSelectNeighborhood(district)
+                                                onSelectNeighborhood(gov)
                                             }
                                         )
                                     }
@@ -761,7 +768,7 @@ private fun AdminPortalTopBar(
                             .background(AdminLiveGreen)
                     )
                     Text(
-                        text = "Alexandria Live",
+                        text = "Live",
                         fontSize = 11.5.sp,
                         color = Tab5aTextSecondary,
                         fontWeight = FontWeight.Medium
@@ -822,7 +829,7 @@ private fun AdminPortalTopBar(
                                 .align(Alignment.TopEnd)
                                 .size(18.dp)
                                 .clip(CircleShape)
-                                .background(Color(0xFFFF5A00)),
+                                .background(PomegranateRuby),
                             contentAlignment = Alignment.Center
                         ) {
                             Text(
@@ -1024,7 +1031,7 @@ private fun AdminApplicationQueueCard(
                         modifier = Modifier
                             .fillMaxSize()
                             .clip(RoundedCornerShape(14.dp))
-                            .background(Color(0xFFFDF1EA)),
+                            .background(RosewaterWash),
                         contentAlignment = Alignment.Center
                     ) {
                         Text(text = category.emoji, fontSize = 24.sp)
@@ -1311,7 +1318,7 @@ private fun EmptyQueueCard(
     val subtitle = if (hasActiveFilters) {
         "Try clearing your search or district/category filters."
     } else {
-        "New Alexandria home kitchen applications will appear here automatically."
+        "New home kitchen applications will appear here automatically."
     }
 
     Card(
@@ -1414,7 +1421,7 @@ private fun AdminVendorApplicationsPreview() {
                     applicantName = "Fatma El-Sayed",
                     applicantEmail = "fatma@tab5a.com",
                     kitchenName = "Abla Fatma's Seafood",
-                    neighborhoodArea = "Bahary, Alexandria",
+                    neighborhoodArea = "Port Fouad, Port Said",
                     primaryCategory = CulinaryCategoryOption.SAVORY_HOME_FEASTS.apiValue,
                     status = VendorApplicationStatuses.PENDING,
                     submittedAt = "2026-12-02T10:00:00Z"
@@ -1424,8 +1431,8 @@ private fun AdminVendorApplicationsPreview() {
                     userId = 11,
                     applicantName = "Mona Adel",
                     applicantEmail = "mona@tab5a.com",
-                    kitchenName = "Mona's Alexandrian Kitchen",
-                    neighborhoodArea = "Gleem, Alexandria",
+                    kitchenName = "Mona's Egyptian Kitchen",
+                    neighborhoodArea = "Maadi, Cairo",
                     primaryCategory = CulinaryCategoryOption.SAVORY_HOME_FEASTS.apiValue,
                     status = VendorApplicationStatuses.APPROVED,
                     submittedAt = "2026-12-01T10:00:00Z",

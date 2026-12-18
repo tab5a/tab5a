@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import com.tab5a.mobile.core.network.ApiClient
 import com.tab5a.mobile.core.network.PaymentMethodDto
 import com.tab5a.mobile.core.network.PaymentMethodsResponseDto
+import com.tab5a.mobile.core.network.SavedPaymentMethodDto
 import com.tab5a.mobile.core.network.SelectPaymentMethodRequestDto
 import com.tab5a.mobile.core.network.SelectPaymentMethodResponseDto
 import com.tab5a.mobile.data.repository.CheckoutRepository
@@ -20,6 +21,7 @@ import kotlinx.coroutines.launch
  */
 data class PaymentMethodUiState(
     val methods: List<PaymentMethodDto> = emptyList(),
+    val savedMethods: List<SavedPaymentMethodDto> = emptyList(),
     val selectedMethodId: String = "",
     val isLoading: Boolean = false,
     val isSelecting: Boolean = false,
@@ -60,6 +62,7 @@ class PaymentMethodViewModel(
                 _uiState.update {
                     it.copy(
                         methods = response.methods,
+                        savedMethods = response.savedMethods,
                         selectedMethodId = if (defaultId.isNotBlank()) defaultId else response.methods.firstOrNull()?.id ?: "",
                         isLoading = false
                     )
@@ -143,6 +146,26 @@ class PaymentMethodViewModel(
                 val msg = e.message ?: "Payment processing failed"
                 _uiState.update { it.copy(isSelecting = false, errorMessage = msg) }
                 onResult(false, msg)
+            }
+        }
+    }
+
+    fun checkOrderStatusOnce(
+        orderId: Long,
+        onResult: (status: String, message: String?) -> Unit
+    ) {
+        viewModelScope.launch {
+            _uiState.update { it.copy(isSelecting = true, errorMessage = null) }
+            try {
+                val order = repository.getOrder(orderId)
+                _uiState.update { it.copy(isSelecting = false) }
+                onResult(order.status, null)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                val msg = e.message ?: "Failed to check order status"
+                _uiState.update { it.copy(isSelecting = false, errorMessage = msg) }
+                onResult("ERROR", msg)
             }
         }
     }

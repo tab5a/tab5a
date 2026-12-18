@@ -16,7 +16,9 @@ import java.time.Instant
 @Service
 class VendorApplicationService(
     private val vendorApplicationRepository: VendorApplicationRepository,
-    private val userRepository: UserRepository
+    private val userRepository: UserRepository,
+    private val vendorKycService: VendorKycService,
+    private val whatsAppPhoneVerificationService: WhatsAppPhoneVerificationService
 ) {
 
     // vend-01 (TAB-53 / TAB-161): submit a new vendor onboarding application
@@ -53,19 +55,37 @@ class VendorApplicationService(
             )
         }
 
+        val normalizedPhone = request.phoneNumber.trim()
+        val kycBundle = vendorKycService.resolveAndValidateDrafts(
+            userId = userId,
+            frontId = request.nationalIdFrontId,
+            backId = request.nationalIdBackId,
+            selfieId = request.selfieId
+        )
+        val phoneVerifiedAt = whatsAppPhoneVerificationService.verifyAndConsume(
+            userId = userId,
+            challengeId = request.phoneVerificationId,
+            expectedPhone = normalizedPhone
+        )
+
         val application = VendorApplication(
             userId = userId,
             kitchenName = request.kitchenName.trim(),
-            phoneNumber = request.phoneNumber.trim(),
+            phoneNumber = normalizedPhone,
             neighborhoodArea = request.neighborhoodArea.trim(),
             exactAddress = request.exactAddress.trim(),
             primaryCategory = request.primaryCategory,
             kitchenBio = request.kitchenBio?.trim()?.ifEmpty { null },
             acceptedTerms = true,
-            status = VendorApplicationStatus.PENDING
+            status = VendorApplicationStatus.PENDING,
+            phoneVerifiedAt = phoneVerifiedAt,
+            nationalIdFrontKey = kycBundle.front.objectKey,
+            nationalIdBackKey = kycBundle.back.objectKey,
+            selfieKey = kycBundle.selfie.objectKey
         )
 
         val saved = vendorApplicationRepository.save(application)
+        vendorKycService.attachDraftsToApplication(kycBundle, saved.id)
         return VendorApplicationResponse.from(saved)
     }
 

@@ -7,14 +7,24 @@ import com.tab5a.backend.checkout.dto.DeliveryDetailsRequest
 import com.tab5a.backend.checkout.dto.SelectPaymentMethodRequest
 import com.tab5a.backend.checkout.gateway.PaymentGateway
 import com.tab5a.backend.checkout.gateway.PaymentGatewayResult
+import com.tab5a.backend.checkout.gateway.PaymobIntentionService
 import com.tab5a.backend.checkout.model.Order
 import com.tab5a.backend.checkout.model.OrderStatus
+import com.tab5a.backend.checkout.repository.CustomerSavedPaymentMethodRepository
 import com.tab5a.backend.checkout.repository.OrderRepository
+import com.tab5a.backend.checkout.repository.OrderStatusHistoryRepository
+import com.tab5a.backend.checkout.repository.PaymentTransactionRepository
 import com.tab5a.backend.discovery.model.Kitchen
 import com.tab5a.backend.discovery.model.PaymentMethod
 import com.tab5a.backend.discovery.repository.KitchenRepository
+import com.tab5a.backend.identity.repository.UserRepository
+import com.tab5a.backend.checkout.model.PaymentStatus
 import com.tab5a.backend.menu.model.MenuItem
+import com.tab5a.backend.menu.model.MenuItemOption
+import com.tab5a.backend.menu.repository.MenuItemOptionRepository
 import com.tab5a.backend.menu.repository.MenuItemRepository
+import com.tab5a.backend.menu.service.DailyBatchService
+import io.mockk.slot
 import io.mockk.every
 import io.mockk.just
 import io.mockk.mockk
@@ -35,7 +45,14 @@ class CheckoutServiceTest {
     private lateinit var orderRepository: OrderRepository
     private lateinit var kitchenRepository: KitchenRepository
     private lateinit var menuItemRepository: MenuItemRepository
+    private lateinit var userRepository: UserRepository
+    private lateinit var savedPaymentMethodRepository: CustomerSavedPaymentMethodRepository
+    private lateinit var paymentTransactionRepository: PaymentTransactionRepository
+    private lateinit var paymobIntentionService: PaymobIntentionService
     private lateinit var paymentGateway: PaymentGateway
+    private lateinit var optionRepository: MenuItemOptionRepository
+    private lateinit var orderStatusHistoryRepository: OrderStatusHistoryRepository
+    private lateinit var dailyBatchService: DailyBatchService
     private lateinit var checkoutService: CheckoutService
 
     @BeforeEach
@@ -44,13 +61,29 @@ class CheckoutServiceTest {
         orderRepository = mockk()
         kitchenRepository = mockk()
         menuItemRepository = mockk()
+        userRepository = mockk()
+        savedPaymentMethodRepository = mockk()
+        paymentTransactionRepository = mockk()
+        paymobIntentionService = mockk()
         paymentGateway = mockk()
+        optionRepository = mockk()
+        orderStatusHistoryRepository = mockk()
+        dailyBatchService = mockk(relaxed = true)
+        every { optionRepository.findAllById(any()) } returns emptyList()
+        every { orderStatusHistoryRepository.save(any()) } answers { firstArg() }
         checkoutService = CheckoutService(
             cartRepository,
             orderRepository,
+            orderStatusHistoryRepository,
             kitchenRepository,
             menuItemRepository,
-            paymentGateway
+            dailyBatchService,
+            userRepository,
+            savedPaymentMethodRepository,
+            paymentTransactionRepository,
+            paymobIntentionService,
+            paymentGateway,
+            optionRepository
         )
     }
 
@@ -98,7 +131,7 @@ class CheckoutServiceTest {
 
         every { cartRepository.findByUserId(1L) } returns cart
         every { kitchenRepository.findByOwnerUserId(20L) } returns sampleKitchen()
-        every { menuItemRepository.findAllById(listOf(10L)) } returns listOf(menuItem)
+        every { menuItemRepository.findAllByIdsForUpdate(listOf(10L)) } returns listOf(menuItem)
         every { orderRepository.save(any()) } answers {
             val o = firstArg<Order>()
             Order(
@@ -129,23 +162,51 @@ class CheckoutServiceTest {
     }
 
     @Test
-    fun `getPaymentMethods returns only methods accepted by the cart kitchen`() {
+    fun `submitDeliveryDetails keeps the chosen options as text on each order line`() {
         val cart = Cart(id = 5L, userId = 1L, vendorId = 20L)
+        cart.items.add(
+            CartItem(id = 100L, cart = cart, menuItemId = 10L, optionIds = mutableSetOf(32L, 31L), quantity = 1, unitPrice = BigDecimal("230.00"))
+        )
+        cart.items.add(
+            CartItem(id = 101L, cart = cart, menuItemId = 10L, quantity = 1, unitPrice = BigDecimal("190.00"))
+        )
+        val menuItem = MenuItem(id = 10L, vendorId = 20L, name = "Mahshi Tray", price = BigDecimal("190.00"))
+        val large = MenuItemOption(id = 31L, groupId = 1L, name = "Large", extraPrice = BigDecimal("40.00"), sortOrder = 1)
+        val spicy = MenuItemOption(id = 32L, groupId = 2L, name = "Extra spicy", sortOrder = 0)
+        val saved = slot<Order>()
+
         every { cartRepository.findByUserId(1L) } returns cart
-        every { kitchenRepository.findByOwnerUserId(20L) } returns
-            sampleKitchen(mutableSetOf(PaymentMethod.CASH_ON_DELIVERY, PaymentMethod.VODAFONE_CASH))
+        every { kitchenRepository.findByOwnerUserId(20L) } returns sampleKitchen()
+        every { menuItemRepository.findAllByIdsForUpdate(listOf(10L)) } returns listOf(menuItem)
+        every { optionRepository.findAllById(setOf(32L, 31L)) } returns listOf(spicy, large)
+        every { orderRepository.save(capture(saved)) } answers { firstArg() }
+
+        checkoutService.submitDeliveryDetails(
+            1L,
+            DeliveryDetailsRequest(phone = "+201065894432", address = "Sidi Gaber, Alexandria")
+        )
+
+        // option group order first, then the option's order inside its group
+        assertEquals("Large, Extra spicy", saved.captured.items[0].optionsText)
+        assertEquals(null, saved.captured.items[1].optionsText)
+        assertEquals(OrderStatus.PENDING, saved.captured.status)
+        assertEquals(PaymentStatus.PENDING, saved.captured.paymentStatus)
+    }
+
+    @Test
+    fun `getPaymentMethods returns all platform payment methods regardless of kitchen settings`() {
+        every { savedPaymentMethodRepository.findAllByUserIdOrderByIsVerifiedDescUpdatedAtDesc(1L) } returns emptyList()
 
         val response = checkoutService.getPaymentMethods(1L)
 
-        assertEquals(listOf("cod", "vf"), response.methods.map { it.id })
+        assertEquals(listOf("cod", "card", "vf", "instapay"), response.methods.map { it.id })
         assertEquals("cod", response.defaultMethodId)
     }
 
     @Test
     fun `selectPaymentMethod with COD confirms order and clears cart`() {
         val order = sampleOrder()
-        every { orderRepository.findFirstByUserIdAndStatusOrderByCreatedAtDesc(1L, OrderStatus.PENDING) } returns order
-        every { kitchenRepository.findByOwnerUserId(20L) } returns sampleKitchen()
+        every { orderRepository.findFirstByUserIdAndStatusForUpdate(1L, OrderStatus.PENDING) } returns order
         every { orderRepository.save(any()) } answers { firstArg() }
         every { cartRepository.deleteByUserId(1L) } just runs
 
@@ -157,14 +218,12 @@ class CheckoutServiceTest {
     }
 
     @Test
-    fun `selectPaymentMethod rejects method not accepted by kitchen`() {
+    fun `selectPaymentMethod rejects unsupported payment method id`() {
         val order = sampleOrder()
-        every { orderRepository.findFirstByUserIdAndStatusOrderByCreatedAtDesc(1L, OrderStatus.PENDING) } returns order
-        every { kitchenRepository.findByOwnerUserId(20L) } returns
-            sampleKitchen(mutableSetOf(PaymentMethod.CASH_ON_DELIVERY))
+        every { orderRepository.findFirstByUserIdAndStatusForUpdate(1L, OrderStatus.PENDING) } returns order
 
         val ex = assertThrows(ResponseStatusException::class.java) {
-            checkoutService.selectPaymentMethod(1L, SelectPaymentMethodRequest("instapay"))
+            checkoutService.selectPaymentMethod(1L, SelectPaymentMethodRequest("bitcoin"))
         }
 
         assertEquals(HttpStatus.BAD_REQUEST, ex.statusCode)
@@ -173,7 +232,7 @@ class CheckoutServiceTest {
     @Test
     fun `processSimulatedPayment SUCCESS charges gateway, marks PAID, and clears cart`() {
         val order = sampleOrder()
-        every { orderRepository.findByIdAndUserId(55L, 1L) } returns order
+        every { orderRepository.findByIdAndUserIdForUpdate(55L, 1L) } returns order
         every { paymentGateway.charge(55L, BigDecimal("405.00")) } returns
             PaymentGatewayResult(true, "SIM-PAY-55", "Paid")
         every { orderRepository.save(any()) } answers { firstArg() }
@@ -189,7 +248,7 @@ class CheckoutServiceTest {
     @Test
     fun `processSimulatedPayment FAIL keeps order PENDING and preserves cart`() {
         val order = sampleOrder()
-        every { orderRepository.findByIdAndUserId(55L, 1L) } returns order
+        every { orderRepository.findByIdAndUserIdForUpdate(55L, 1L) } returns order
 
         val result = checkoutService.processSimulatedPayment(1L, 55L, "FAIL")
 

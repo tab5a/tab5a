@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import com.tab5a.mobile.core.network.ApiClient
 import com.tab5a.mobile.core.network.DeliveryDetailsRequestDto
 import com.tab5a.mobile.core.network.DeliveryDetailsResponseDto
+import com.tab5a.mobile.core.network.SavedAddressDto
 import com.tab5a.mobile.data.repository.CheckoutRepository
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -22,6 +23,10 @@ data class DeliveryDetailsUiState(
     val address: String = "",
     val buildingFloor: String = "",
     val notes: String = "",
+    val deliveryLat: Double? = null,
+    val deliveryLng: Double? = null,
+    val savedAddresses: List<SavedAddressDto> = emptyList(),
+    val isFetchingLocation: Boolean = false,
     val isLoading: Boolean = false,
     val errorMessage: String? = null,
     val isValid: Boolean = false
@@ -66,8 +71,53 @@ class DeliveryDetailsViewModel(
     fun onAddressChange(address: String) {
         _uiState.update { it.copy(
             address = address,
+            deliveryLat = null,
+            deliveryLng = null,
             isValid = validateEgyptianPhoneLocal(it.phone.replace("\\D".toRegex(), "")) == null && address.isNotBlank()
         ) }
+    }
+
+    fun setGpsLocation(lat: Double, lng: Double, resolvedAddress: String) {
+        _uiState.update { it.copy(
+            address = resolvedAddress,
+            deliveryLat = lat,
+            deliveryLng = lng,
+            isFetchingLocation = false,
+            isValid = validateEgyptianPhoneLocal(it.phone.replace("\\D".toRegex(), "")) == null && resolvedAddress.isNotBlank()
+        ) }
+    }
+
+    fun selectSavedAddress(saved: SavedAddressDto) {
+        _uiState.update { it.copy(
+            address = saved.address,
+            deliveryLat = saved.latitude,
+            deliveryLng = saved.longitude,
+            isValid = validateEgyptianPhoneLocal(it.phone.replace("\\D".toRegex(), "")) == null && saved.address.isNotBlank()
+        ) }
+    }
+
+    fun setFetchingLocation(fetching: Boolean) {
+        _uiState.update { it.copy(isFetchingLocation = fetching) }
+    }
+
+    fun loadSavedAddresses() {
+        viewModelScope.launch {
+            val seenCoords = mutableSetOf<String>()
+            val seenAddrs = mutableSetOf<String>()
+            val addresses = repository.getSavedAddresses()
+                .mapNotNull { item ->
+                    val cleaned = item.address.trim()
+                    if (cleaned.isEmpty()) return@mapNotNull null
+                    val addrKey = cleaned.lowercase()
+                    val coordKey = if (item.latitude != null && item.longitude != null) {
+                        String.format(java.util.Locale.US, "%.4f,%.4f", item.latitude, item.longitude)
+                    } else null
+                    if (coordKey != null && !seenCoords.add(coordKey)) return@mapNotNull null
+                    if (!seenAddrs.add(addrKey)) return@mapNotNull null
+                    item.copy(address = cleaned)
+                }
+            _uiState.update { it.copy(savedAddresses = addresses) }
+        }
     }
 
     fun onBuildingFloorChange(buildingFloor: String) {
@@ -98,7 +148,9 @@ class DeliveryDetailsViewModel(
             phone = internationalPhone,
             address = currentState.address,
             buildingFloor = currentState.buildingFloor.ifBlank { null },
-            notes = currentState.notes.ifBlank { null }
+            notes = currentState.notes.ifBlank { null },
+            deliveryLat = currentState.deliveryLat,
+            deliveryLng = currentState.deliveryLng
         )
 
         viewModelScope.launch {

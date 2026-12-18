@@ -4,6 +4,7 @@ import com.tab5a.backend.identity.model.Role
 import com.tab5a.backend.identity.model.User
 import com.tab5a.backend.identity.repository.UserRepository
 import com.tab5a.backend.security.AuthenticatedUser
+import org.slf4j.LoggerFactory
 import org.springframework.dao.DataIntegrityViolationException
 import org.springframework.http.HttpStatus
 import org.springframework.stereotype.Service
@@ -21,7 +22,12 @@ class UserSyncService(private val userRepository: UserRepository) {
         const val DEFAULT_NAME = "Customer"
     }
 
-    // idempotent: an existing user is returned unchanged, a new one is created as CUSTOMER
+    private val log = LoggerFactory.getLogger(UserSyncService::class.java)
+
+    // idempotent: an existing user is returned unchanged, a new one is created as CUSTOMER.
+    // if a verified Firebase account (e.g. Google Sign-In or verified email) matches an active
+    // row with a stale firebaseUid (e.g. recreated Firebase account), relink the UID while
+    // preserving the existing user's id and role.
     fun sync(principal: AuthenticatedUser, requestedName: String?): SyncResult {
         val emailVerified = principal.emailVerified
 
@@ -33,8 +39,19 @@ class UserSyncService(private val userRepository: UserRepository) {
         val email = principal.email?.trim()?.takeIf { it.isNotEmpty() }
             ?: throw ResponseStatusException(HttpStatus.BAD_REQUEST, "Firebase account has no email")
 
-        // the email is unique: another account already owns it
-        if (userRepository.existsByEmail(email)) {
+        val existingByEmail = userRepository.findByEmailIgnoreCase(email).orElse(null)
+        if (existingByEmail != null) {
+            if (emailVerified && !existingByEmail.isBanned && !existingByEmail.isDeleted) {
+                log.info(
+                    "UserSyncService: relinking verified user id={} ({}) from stale firebaseUid to {}",
+                    existingByEmail.id,
+                    email,
+                    principal.uid
+                )
+                existingByEmail.firebaseUid = principal.uid
+                return SyncResult(userRepository.save(existingByEmail), created = false, emailVerified = true)
+            }
+            // the email is owned by another (or restricted) account and cannot be claimed unverified
             throw ResponseStatusException(HttpStatus.CONFLICT, "Email is already registered")
         }
 

@@ -8,4 +8,8 @@ import org.springframework.data.jpa.repository.JpaRepository
 interface PostCommentRepository : JpaRepository<PostComment, Long> {
     fun findAllByPostIdOrderByCreatedAtDesc(postId: Long, pageable: Pageable): Page<PostComment>
     fun findFirstByPostIdOrderByCreatedAtDesc(postId: Long): PostComment?
+    fun findAllByPostIdOrderByCreatedAtAscIdAsc(
+        postId: Long,
+        pageable: Pageable
+    ): Page<PostComment>
 }

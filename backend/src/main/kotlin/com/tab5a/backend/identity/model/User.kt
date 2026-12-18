@@ -35,6 +35,14 @@ class User(
     @Column(nullable = false, length = 100)
     var name: String = "",
 
+    @Column(name = "handle", unique = true, length = 50)
+    var handle: String? = null,
+
+    @Column(name = "bio", length = 300)
+    var bio: String? = null,
+
+    @Column(name = "location", length = 100)
+    var location: String? = null,
     @Column(name = "profile_image_key", length = 512)
     var profileImageKey: String? = null,
 

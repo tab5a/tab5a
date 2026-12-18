@@ -50,21 +50,27 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.tab5a.mobile.core.network.DeliveryDetailsResponseDto
 import com.tab5a.mobile.core.network.PaymentMethodDto
 import com.tab5a.mobile.core.network.SelectPaymentMethodResponseDto
 import com.tab5a.mobile.ui.theme.HarissaRed
+import java.util.Locale
 import com.tab5a.mobile.ui.theme.SteamCream
 import com.tab5a.mobile.ui.theme.Tab5aBackground
 import com.tab5a.mobile.ui.theme.Tab5aBorder
 import com.tab5a.mobile.ui.theme.Tab5aErrorContainer
 import com.tab5a.mobile.ui.theme.Tab5aOnError
+import com.tab5a.mobile.ui.theme.PomegranateRuby
+import com.tab5a.mobile.ui.theme.RosewaterWash
+import com.tab5a.mobile.ui.theme.Tab5aBackground
+import com.tab5a.mobile.ui.theme.Tab5aSurface
 import com.tab5a.mobile.ui.theme.Tab5aTextPrimary
 import com.tab5a.mobile.ui.theme.Tab5aTextSecondary
 import com.tab5a.mobile.ui.theme.Tab5aTheme
 import kotlinx.coroutines.launch
 
-private val PaymentScreenBg = Color(0xFFFAF8F5)
-private val PaymentOrange = Color(0xFFFF5A00)
+private val PaymentScreenBg = Tab5aBackground
+private val PaymentOrange = PomegranateRuby
 
 /**
  * Payment Method Selection Screen (CART-03 / TAB-187).
@@ -74,6 +80,7 @@ private val PaymentOrange = Color(0xFFFF5A00)
 @Composable
 fun PaymentMethodScreen(
     viewModel: PaymentMethodViewModel,
+    deliverySummary: DeliveryDetailsResponseDto? = null,
     onBackClick: () -> Unit,
     onPaymentConfirmed: (SelectPaymentMethodResponseDto) -> Unit
 ) {
@@ -166,6 +173,64 @@ fun PaymentMethodScreen(
                                     fontSize = 13.sp,
                                     fontWeight = FontWeight.Medium
                                 )
+                            }
+                        }
+                    }
+
+                    if (deliverySummary != null) {
+                        Card(
+                            shape = RoundedCornerShape(16.dp),
+                            colors = CardDefaults.cardColors(containerColor = Color.White),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(16.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Text(
+                                    text = "Order Summary",
+                                    fontSize = 15.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = Tab5aTextPrimary
+                                )
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween
+                                ) {
+                                    Text("Subtotal", fontSize = 13.5.sp, color = Tab5aTextSecondary)
+                                    Text(
+                                        String.format(Locale.US, "%.2f EGP", deliverySummary.subtotal),
+                                        fontSize = 13.5.sp,
+                                        fontWeight = FontWeight.Medium,
+                                        color = Tab5aTextPrimary
+                                    )
+                                }
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween
+                                ) {
+                                    Text("Delivery Fee", fontSize = 13.5.sp, color = Tab5aTextSecondary)
+                                    Text(
+                                        String.format(Locale.US, "%.2f EGP", deliverySummary.deliveryFee),
+                                        fontSize = 13.5.sp,
+                                        fontWeight = FontWeight.Medium,
+                                        color = Tab5aTextPrimary
+                                    )
+                                }
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween
+                                ) {
+                                    Text("Total", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Tab5aTextPrimary)
+                                    Text(
+                                        String.format(Locale.US, "%.2f EGP", deliverySummary.total),
+                                        fontSize = 16.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = PaymentOrange
+                                    )
+                                }
                             }
                         }
                     }
@@ -264,14 +329,18 @@ private fun PaymentMethodCard(
     Card(
         shape = RoundedCornerShape(16.dp),
         colors = CardDefaults.cardColors(
-            containerColor = if (isSelected) bgColor.copy(alpha = 0.08f) else Color.White
+            containerColor = if (isSelected) RosewaterWash else Tab5aSurface
         ),
-        border = if (isSelected) androidx.compose.foundation.BorderStroke(2.dp, bgColor) else androidx.compose.foundation.BorderStroke(1.dp, Tab5aBorder),
+        border = if (isSelected) {
+            androidx.compose.foundation.BorderStroke(1.5.dp, PomegranateRuby)
+        } else {
+            androidx.compose.foundation.BorderStroke(1.dp, Tab5aBorder)
+        },
         modifier = Modifier
             .fillMaxWidth()
             .clickable(onClick = onClick)
             .animateContentSize(),
-        elevation = if (isSelected) CardDefaults.cardElevation(defaultElevation = 4.dp) else CardDefaults.cardElevation(defaultElevation = 1.dp)
+        elevation = CardDefaults.cardElevation(defaultElevation = if (isSelected) 0.dp else 1.dp)
     ) {
         Row(
             modifier = Modifier.padding(16.dp),

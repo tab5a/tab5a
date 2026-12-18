@@ -5,8 +5,10 @@ import com.tab5a.backend.identity.model.User
 import com.tab5a.backend.identity.repository.UserRepository
 import com.tab5a.backend.onboarding.dto.SubmitVendorApplicationRequest
 import com.tab5a.backend.onboarding.model.CulinaryCategory
+import com.tab5a.backend.onboarding.model.KycDocumentType
 import com.tab5a.backend.onboarding.model.VendorApplication
 import com.tab5a.backend.onboarding.model.VendorApplicationStatus
+import com.tab5a.backend.onboarding.model.VendorKycDocument
 import com.tab5a.backend.onboarding.repository.VendorApplicationRepository
 import io.mockk.every
 import io.mockk.mockk
@@ -28,13 +30,32 @@ class VendorApplicationServiceTest {
 
     private lateinit var vendorApplicationRepository: VendorApplicationRepository
     private lateinit var userRepository: UserRepository
+    private lateinit var vendorKycService: VendorKycService
+    private lateinit var whatsAppPhoneVerificationService: WhatsAppPhoneVerificationService
     private lateinit var vendorApplicationService: VendorApplicationService
+
+    private val verifiedAt = Instant.parse("2026-12-01T09:55:00Z")
+
+    private fun sampleBundle(userId: Long = 10L) = KycDocumentBundle(
+        front = VendorKycDocument("doc-front", userId, null, KycDocumentType.NATIONAL_ID_FRONT, "kyc/$userId/front.jpg", "image/jpeg", 1024),
+        back = VendorKycDocument("doc-back", userId, null, KycDocumentType.NATIONAL_ID_BACK, "kyc/$userId/back.jpg", "image/jpeg", 1024),
+        selfie = VendorKycDocument("doc-selfie", userId, null, KycDocumentType.SELFIE, "kyc/$userId/selfie.jpg", "image/jpeg", 2048)
+    )
 
     @BeforeEach
     fun setUp() {
         vendorApplicationRepository = mockk()
         userRepository = mockk()
-        vendorApplicationService = VendorApplicationService(vendorApplicationRepository, userRepository)
+        vendorKycService = mockk(relaxUnitFun = true)
+        whatsAppPhoneVerificationService = mockk()
+        every { vendorKycService.resolveAndValidateDrafts(any(), any(), any(), any()) } returns sampleBundle()
+        every { whatsAppPhoneVerificationService.verifyAndConsume(any(), any(), any()) } returns verifiedAt
+        vendorApplicationService = VendorApplicationService(
+            vendorApplicationRepository,
+            userRepository,
+            vendorKycService,
+            whatsAppPhoneVerificationService
+        )
     }
 
     private fun validRequest(
@@ -47,7 +68,11 @@ class VendorApplicationServiceTest {
         exactAddress = "  12 Victor Emanuel St, Apt 4  ",
         primaryCategory = CulinaryCategory.SAVORY_HOME_FEASTS,
         kitchenBio = kitchenBio,
-        acceptedTerms = acceptedTerms
+        acceptedTerms = acceptedTerms,
+        phoneVerificationId = "ver-123",
+        nationalIdFrontId = "doc-front",
+        nationalIdBackId = "doc-back",
+        selfieId = "doc-selfie"
     )
 
     private fun sampleUser(

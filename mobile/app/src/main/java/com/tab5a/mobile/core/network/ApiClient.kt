@@ -1,30 +1,34 @@
 package com.tab5a.mobile.core.network
 
 import android.util.Log
+import com.tab5a.mobile.BuildConfig
 import okhttp3.OkHttpClient
 import okhttp3.logging.HttpLoggingInterceptor
 import retrofit2.Retrofit
 import retrofit2.converter.gson.GsonConverterFactory
+import java.util.concurrent.TimeUnit
 
 /**
  * Retrofit API Client instance
  */
 object ApiClient {
-    // 10.0.2.2 points to host machine localhost:8080 from the Android emulator
-    private const val BASE_URL = "http://10.0.2.2:8080"
-     private val loggingInterceptor = HttpLoggingInterceptor { message ->
+    private val loggingInterceptor = HttpLoggingInterceptor { message ->
         Log.d("OkHttp", message)
     }.apply {
         level = HttpLoggingInterceptor.Level.BODY
     }
 
-    private val httpClient: OkHttpClient = OkHttpClient.Builder()
+    internal val httpClient: OkHttpClient = OkHttpClient.Builder()
+        .connectTimeout(30, TimeUnit.SECONDS)
+        .readTimeout(60, TimeUnit.SECONDS)
+        .writeTimeout(60, TimeUnit.SECONDS)
         .addInterceptor(AuthInterceptor())
         .addNetworkInterceptor(loggingInterceptor)
         .build()
 
+    // Configured via mobile/local.properties (BASE_URL), falling back to http://10.0.2.2:8080/ for emulator
     private val retrofit: Retrofit = Retrofit.Builder()
-        .baseUrl(BASE_URL)
+        .baseUrl(BuildConfig.BASE_URL)
         .client(httpClient)
         .addConverterFactory(GsonConverterFactory.create())
         .build()
@@ -32,6 +36,8 @@ object ApiClient {
     val authApi: AuthApi = retrofit.create(AuthApi::class.java)
 
     val vendorMenuApi: VendorMenuApi = retrofit.create(VendorMenuApi::class.java)
+
+    val vendorAnalyticsApi: VendorAnalyticsApi = retrofit.create(VendorAnalyticsApi::class.java)
 
     val vendorOnboardingApi: VendorOnboardingApi = retrofit.create(VendorOnboardingApi::class.java)
 
@@ -46,6 +52,12 @@ object ApiClient {
     val adminUsersApi: AdminUsersApi =
         retrofit.create(AdminUsersApi::class.java)
 
+    val adminMenuModerationApi: AdminMenuModerationApi =
+        retrofit.create(AdminMenuModerationApi::class.java)
+
+    val vendorNotificationsApi: VendorNotificationsApi =
+        retrofit.create(VendorNotificationsApi::class.java)
+
     val kitchenDiscoveryApi: KitchenDiscoveryApi =
         retrofit.create(KitchenDiscoveryApi::class.java)
 
@@ -55,5 +67,15 @@ object ApiClient {
     val vendorKitchenSettingsApi: VendorKitchenSettingsApi =
         retrofit.create(VendorKitchenSettingsApi::class.java)
 
-    val communityApi: CommunityApi = retrofit.create(CommunityApi::class.java)
+    val profileApi: ProfileApi =
+        retrofit.create(ProfileApi::class.java)
+
+    val followApi: FollowApi =
+        retrofit.create(FollowApi::class.java)
+
+    val vendorEarningsApi: VendorEarningsApi =
+        retrofit.create(VendorEarningsApi::class.java)
+
+    val communityApi: CommunityApi =
+        retrofit.create(CommunityApi::class.java)
 }

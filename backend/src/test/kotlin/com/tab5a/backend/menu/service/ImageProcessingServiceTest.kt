@@ -85,4 +85,23 @@ class ImageProcessingServiceTest {
         assertEquals(200, thumbImg.width)
         assertEquals(150, thumbImg.height)
     }
+
+    @Test
+    fun `processAvatar center crops landscape and portrait images to 512 and 160 squares`() {
+        val landscape = imageProcessingService.processAvatar(createTestImageBytes(1600, 900, "jpg"))
+        val landscapeDisplay = ImageIO.read(ByteArrayInputStream(landscape.displayBytes))
+        val landscapeThumb = ImageIO.read(ByteArrayInputStream(landscape.thumbnailBytes))
+        assertEquals(512, landscapeDisplay.width)
+        assertEquals(512, landscapeDisplay.height)
+        assertEquals(160, landscapeThumb.width)
+        assertEquals(160, landscapeThumb.height)
+
+        val portrait = imageProcessingService.processAvatar(createTestImageBytes(800, 1400, "png"))
+        val portraitDisplay = ImageIO.read(ByteArrayInputStream(portrait.displayBytes))
+        val portraitThumb = ImageIO.read(ByteArrayInputStream(portrait.thumbnailBytes))
+        assertEquals(512, portraitDisplay.width)
+        assertEquals(512, portraitDisplay.height)
+        assertEquals(160, portraitThumb.width)
+        assertEquals(160, portraitThumb.height)
+    }
 }
