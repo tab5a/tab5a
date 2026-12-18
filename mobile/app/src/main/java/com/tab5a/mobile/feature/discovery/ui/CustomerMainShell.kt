@@ -151,10 +151,12 @@ fun CustomerMainShell(
     onBecomeVendorClick: () -> Unit,
     onEnterVendorMode: () -> Unit,
     onLogout: () -> Unit,
-    vendorKitchenContent: @Composable (openSettings: Boolean, onOpenSettingsChange: (Boolean) -> Unit) -> Unit = { _, _ -> }
+    vendorKitchenContent: @Composable (openSettings: Boolean, onOpenSettingsChange: (Boolean) -> Unit) -> Unit = { _, _ -> },
+    // ORD-02 (TAB-314): the vendor's live order queue, their first tab
+    vendorOrdersContent: @Composable () -> Unit = {}
 ) {
     var selectedTab by rememberSaveable {
-        mutableStateOf(if (isVendor) MainShellTab.MY_KITCHEN else MainShellTab.HOME)
+        mutableStateOf(if (isVendor) MainShellTab.ORDERS else MainShellTab.HOME)
     }
     var openVendorSettings by rememberSaveable { mutableStateOf(false) }
     var showProfileSettingsSheet by rememberSaveable { mutableStateOf(false) }
@@ -177,9 +179,7 @@ fun CustomerMainShell(
     val profileUiState by profileViewModel.uiState.collectAsState()
 
     LaunchedEffect(isVendor) {
-        if (isVendor && selectedTab == MainShellTab.ORDERS) {
-            selectedTab = MainShellTab.MY_KITCHEN
-        } else if (!isVendor && selectedTab == MainShellTab.MY_KITCHEN) {
+        if (!isVendor && selectedTab == MainShellTab.MY_KITCHEN) {
             selectedTab = MainShellTab.HOME
         }
         if (isVendor && checkoutStep != CheckoutStep.NONE) {
@@ -354,7 +354,7 @@ fun CustomerMainShell(
 
     val navTabs = remember(isVendor) {
         if (isVendor) {
-            listOf(MainShellTab.HOME, MainShellTab.MY_KITCHEN, MainShellTab.COMMUNITY, MainShellTab.PROFILE)
+            listOf(MainShellTab.ORDERS, MainShellTab.HOME, MainShellTab.MY_KITCHEN, MainShellTab.COMMUNITY, MainShellTab.PROFILE)
         } else {
             listOf(MainShellTab.HOME, MainShellTab.ORDERS, MainShellTab.COMMUNITY, MainShellTab.PROFILE)
         }
@@ -365,6 +365,7 @@ fun CustomerMainShell(
             containerColor = Tab5aBackground,
             topBar = {
                 val hideTopBar = (checkoutStep == CheckoutStep.NONE && selectedTab == MainShellTab.MY_KITCHEN) ||
+                    (checkoutStep == CheckoutStep.NONE && isVendor && selectedTab == MainShellTab.ORDERS) ||
                     (checkoutStep == CheckoutStep.NONE && selectedTab == MainShellTab.PROFILE && isProfileSubRouteOpen)
                 if (!hideTopBar) {
                     CustomerShellTopBar(
@@ -677,7 +678,7 @@ fun CustomerMainShell(
                             }
 
                             MainShellTab.ORDERS -> {
-                                OrdersPlaceholderScreen()
+                                if (isVendor) vendorOrdersContent() else OrdersPlaceholderScreen()
                             }
 
                             MainShellTab.MY_KITCHEN -> {

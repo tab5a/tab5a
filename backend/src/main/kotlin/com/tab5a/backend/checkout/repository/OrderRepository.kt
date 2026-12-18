@@ -21,6 +21,28 @@ interface VendorSalesAggregate {
 @Repository
 interface OrderRepository : JpaRepository<Order, Long> {
 
+    /**
+     * ORD-02 (TAB-313): the kitchen's live queue. PLACED orders only once their grace period is over
+     * (they are only ever placed when cash or paid), plus the ones being prepared or delivered.
+     */
+    @Query(
+        """
+        SELECT o FROM Order o
+        WHERE o.vendorId = :vendorId
+          AND (
+            (o.status = com.tab5a.backend.checkout.model.OrderStatus.PLACED AND o.sentToKitchenAt <= :now)
+            OR o.status IN :inProgress
+          )
+        """
+    )
+    fun findVendorQueue(
+        @Param("vendorId") vendorId: Long,
+        @Param("now") now: Instant,
+        @Param("inProgress") inProgress: Collection<OrderStatus>
+    ): List<Order>
+
+    fun findByIdAndVendorId(id: Long, vendorId: Long): Order?
+
     @Query("SELECT o FROM Order o WHERE o.userId = :userId ORDER BY o.createdAt DESC")
     fun findByUserIdOrderByCreatedAtDesc(@Param("userId") userId: Long): List<Order>
 
