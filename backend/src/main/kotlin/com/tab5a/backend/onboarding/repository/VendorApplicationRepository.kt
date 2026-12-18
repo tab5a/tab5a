@@ -16,6 +16,10 @@ interface VendorApplicationRepository :
 
     fun existsByUserIdAndStatus(userId: Long, status: VendorApplicationStatus): Boolean
     fun findFirstByUserIdOrderByCreatedAtDescIdDesc(userId: Long): VendorApplication?
+    fun findAllByUserIdInAndStatusOrderByCreatedAtDescIdDesc(
+        userIds: Collection<Long>,
+        status: VendorApplicationStatus
+    ): List<VendorApplication>
     fun countByStatus(status: VendorApplicationStatus): Long
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)

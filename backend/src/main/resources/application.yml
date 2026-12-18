@@ -33,6 +33,32 @@ firebase:
 app:
   admin:
     seed-email: ${INITIAL_ADMIN_EMAIL:}
+  community:
+    seed-follows: ${SEED_FOLLOWS:false}
+    seed-follows-target-email: ${SEED_FOLLOWS_TARGET_EMAIL:}
+  s3:
+    bucket: ${S3_BUCKET:tab5a-menu-images}
+    kyc-bucket: ${S3_KYC_BUCKET:tab5a-vendor-kyc}
+    region: ${S3_REGION:us-east-1}
+    endpoint: ${S3_ENDPOINT:}
+    public-endpoint: ${S3_PUBLIC_ENDPOINT:}
+    access-key: ${AWS_ACCESS_KEY_ID:}
+    secret-key: ${AWS_SECRET_ACCESS_KEY:}
+  discovery:
+    seed-kitchens: ${SEED_KITCHENS:false}
+  orders:
+    grace-period: 2m      # customer can still cancel; the kitchen doesn't see the order yet
+    accept-window: 5m     # the kitchen has this long to accept once it sees the order
+    commission-rate: 0.10 # of the subtotal
+    checkout-timeout: 15m # an unfinished checkout (e.g. online payment never completed) is cancelled
+    timer-enabled: true   # the 15-second job that releases, expires and cleans up orders
+  whatsapp:
+    business-phone: ${WHATSAPP_BUSINESS_PHONE:}
+    verify-token: ${WHATSAPP_VERIFY_TOKEN:}
+    app-secret: ${WHATSAPP_APP_SECRET:}
+    access-token: ${WHATSAPP_ACCESS_TOKEN:}
+    phone-number-id: ${WHATSAPP_PHONE_NUMBER_ID:}
+    graph-base-url: ${WHATSAPP_GRAPH_BASE_URL:https://graph.facebook.com/v21.0}
 
 paymob:
   base-url: ${PAYMOB_BASE_URL:https://accept.paymob.com}
@@ -42,14 +68,6 @@ paymob:
   hmac-secret: ${PAYMOB_HMAC_SECRET:}
   card-integration-id: ${PAYMOB_CARD_INTEGRATION_ID:0}
   wallet-integration-id: ${PAYMOB_WALLET_INTEGRATION_ID:0}
-  s3:
-    bucket: ${S3_BUCKET:tab5a-menu-images}
-    region: ${S3_REGION:us-east-1}
-    endpoint: ${S3_ENDPOINT:}
-    access-key: ${AWS_ACCESS_KEY_ID:}
-    secret-key: ${AWS_SECRET_ACCESS_KEY:}
-  discovery:
-    seed-kitchens: ${SEED_KITCHENS:false}
 
 server:
   port: ${SERVER_PORT:8080}

@@ -78,6 +78,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
+import com.tab5a.mobile.feature.discovery.KitchenAvailabilityLabels
+import com.tab5a.mobile.feature.discovery.ui.GreyedOut
+import com.tab5a.mobile.feature.discovery.ui.KitchenAvailabilityBadge
 import com.tab5a.mobile.core.network.CulinaryCategoryOption
 import com.tab5a.mobile.core.network.CustomerMenuItemDto
 import com.tab5a.mobile.core.network.KitchenDetailsDto
@@ -159,6 +162,8 @@ fun KitchenDetailsScreen(
     // only use state that belongs to this kitchen; anything else (e.g. a previous kitchen's error) shows the skeleton
     val state = uiState.takeIf { it.kitchenId == kitchenId }
     val details = state?.details
+    // ORD-01 (TAB-311): set while the kitchen isn't taking orders; Add to cart shows it instead
+    val closedLabel = KitchenAvailabilityLabels.badge(details?.availability)
 
     Box(modifier = Modifier.fillMaxSize()) {
         Column(
@@ -201,6 +206,7 @@ fun KitchenDetailsScreen(
                 onClose = { openItemId = null },
                 onAddToCart = addToCart,
                 isAddingToCart = isAddingToCart,
+                closedLabel = closedLabel,
                 modifier = Modifier.fillMaxSize()
             )
         } else if (item != null) {
@@ -208,7 +214,8 @@ fun KitchenDetailsScreen(
                 item = item,
                 onDismiss = { openItemId = null },
                 onAddToCart = addToCart,
-                isAddingToCart = isAddingToCart
+                isAddingToCart = isAddingToCart,
+                closedLabel = closedLabel
             )
         }
     }
@@ -446,6 +453,7 @@ private fun AvatarAndStats(details: KitchenDetailsDto) {
                     model = details.imageUrl,
                     contentDescription = details.name,
                     contentScale = ContentScale.Crop,
+                    colorFilter = if (KitchenAvailabilityLabels.isOpen(details.availability)) null else GreyedOut,
                     modifier = Modifier
                         .fillMaxSize()
                         .clip(CircleShape)
@@ -524,6 +532,7 @@ private fun KitchenIdentity(details: KitchenDetailsDto) {
                 )
             }
         }
+        KitchenAvailabilityLabels.badge(details.availability)?.let { KitchenAvailabilityBadge(text = it) }
         if (!details.bio.isNullOrBlank()) {
             Text(text = details.bio, fontSize = 14.sp, lineHeight = 20.sp, color = Tab5aTextSecondary)
         }

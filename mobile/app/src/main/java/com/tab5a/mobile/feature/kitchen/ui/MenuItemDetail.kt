@@ -77,6 +77,8 @@ fun ItemOptionsPage(
     onClose: () -> Unit,
     onAddToCart: (CartSelection) -> Unit,
     isAddingToCart: Boolean = false,
+    // ORD-01 (TAB-311): the kitchen isn't taking orders; Add to cart is disabled and shows this
+    closedLabel: String? = null,
     modifier: Modifier = Modifier
 ) {
     var selection by rememberSaveable(item.id, stateSaver = selectionSaver(item)) { mutableStateOf(ItemSelection(item)) }
@@ -121,6 +123,7 @@ fun ItemOptionsPage(
             selection = selection,
             onQuantityChange = { selection = it },
             isAdding = isAddingToCart,
+            closedLabel = closedLabel,
             onAddToCart = { selection.toCartSelection()?.let(onAddToCart) }
         )
     }
@@ -133,7 +136,9 @@ fun ItemBottomSheet(
     item: CustomerMenuItemDto,
     onDismiss: () -> Unit,
     onAddToCart: (CartSelection) -> Unit,
-    isAddingToCart: Boolean = false
+    isAddingToCart: Boolean = false,
+    // ORD-01 (TAB-311): the kitchen isn't taking orders; Add to cart is disabled and shows this
+    closedLabel: String? = null
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     var selection by rememberSaveable(item.id, stateSaver = selectionSaver(item)) { mutableStateOf(ItemSelection(item)) }
@@ -156,6 +161,7 @@ fun ItemBottomSheet(
                 selection = selection,
                 onQuantityChange = { selection = it },
                 isAdding = isAddingToCart,
+                closedLabel = closedLabel,
                 onAddToCart = { selection.toCartSelection()?.let(onAddToCart) }
             )
         }
@@ -351,6 +357,7 @@ private fun AddToCartBar(
     selection: ItemSelection,
     onQuantityChange: (ItemSelection) -> Unit,
     isAdding: Boolean = false,
+    closedLabel: String? = null,
     onAddToCart: () -> Unit
 ) {
     Surface(color = Color.White, shadowElevation = 8.dp) {
@@ -377,14 +384,16 @@ private fun AddToCartBar(
                 )
                 Button(
                     onClick = onAddToCart,
-                    enabled = !selection.isSoldOut && selection.isValid && !isAdding,
+                    enabled = closedLabel == null && !selection.isSoldOut && selection.isValid && !isAdding,
                     shape = RoundedCornerShape(50),
                     colors = ButtonDefaults.buttonColors(containerColor = HarissaRed, contentColor = Color.White),
                     modifier = Modifier
                         .weight(1f)
                         .height(50.dp)
                 ) {
-                    if (selection.isSoldOut) {
+                    if (closedLabel != null) {
+                        Text(text = closedLabel, fontWeight = FontWeight.Bold)
+                    } else if (selection.isSoldOut) {
                         Text(text = "Sold out", fontWeight = FontWeight.Bold)
                     } else {
                         Text(text = if (isAdding) "Adding..." else "Add to cart", fontWeight = FontWeight.Bold)

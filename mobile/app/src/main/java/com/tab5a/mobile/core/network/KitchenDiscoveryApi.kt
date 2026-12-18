@@ -6,6 +6,17 @@ import retrofit2.http.Path
 import retrofit2.http.Query
 
 
+/**
+ * ORD-01 (TAB-311): whether a kitchen takes orders right now. [status] is OPEN, BUSY or CLOSED;
+ * [opensAt] is Cairo "HH:mm" when closed by its hours, [busyUntil] an ISO instant when busy.
+ */
+data class KitchenAvailabilityDto(
+    @SerializedName("status") val status: String = "OPEN",
+    @SerializedName("closedReason") val closedReason: String? = null,
+    @SerializedName("opensAt") val opensAt: String? = null,
+    @SerializedName("busyUntil") val busyUntil: String? = null
+)
+
 data class PopularKitchenDto(
     @SerializedName("id") val id: Long,
     @SerializedName("name") val name: String,
@@ -15,7 +26,8 @@ data class PopularKitchenDto(
     @SerializedName("imageUrl") val imageUrl: String? = null,
     @SerializedName("rating") val rating: Double,
     @SerializedName("ratingCount") val ratingCount: Int,
-    @SerializedName("followerCount") val followerCount: Int
+    @SerializedName("followerCount") val followerCount: Int,
+    @SerializedName("availability") val availability: KitchenAvailabilityDto? = null
 )
 
 data class PopularKitchensPageResponse(
@@ -49,7 +61,8 @@ data class KitchenDetailsDto(
     @SerializedName("ratingCount") val ratingCount: Int,
     @SerializedName("followerCount") val followerCount: Int,
     @SerializedName("dishCount") val dishCount: Long,
-    @SerializedName("delivery") val delivery: DeliveryQuoteDto
+    @SerializedName("delivery") val delivery: DeliveryQuoteDto,
+    @SerializedName("availability") val availability: KitchenAvailabilityDto? = null
 )
 
 /** Kitchen menu (KIT-02 / TAB-181): ordered sections of dishes. */

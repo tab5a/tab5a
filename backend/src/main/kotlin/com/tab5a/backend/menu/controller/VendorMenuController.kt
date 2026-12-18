@@ -9,7 +9,7 @@ import com.tab5a.backend.menu.dto.ReplaceMenuItemOptionsRequest
 import com.tab5a.backend.menu.dto.UpdateAvailabilityRequest
 import com.tab5a.backend.menu.dto.UpdateMenuItemRequest
 import com.tab5a.backend.menu.dto.VendorOptionGroupDto
-import com.tab5a.backend.menu.service.ImageValidationService
+import com.tab5a.backend.image.service.ImageValidationService
 import com.tab5a.backend.menu.service.VendorMenuService
 import com.tab5a.backend.security.AuthenticatedUser
 import com.tab5a.backend.security.CurrentUser

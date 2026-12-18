@@ -82,7 +82,10 @@ fun PaymentMethodScreen(
     viewModel: PaymentMethodViewModel,
     deliverySummary: DeliveryDetailsResponseDto? = null,
     onBackClick: () -> Unit,
-    onPaymentConfirmed: (SelectPaymentMethodResponseDto) -> Unit
+    onPaymentConfirmed: (SelectPaymentMethodResponseDto) -> Unit,
+    // TAB-307: a dish is gone (back to the cart) or the address is too far (back to delivery details)
+    onBackToCart: () -> Unit = onBackClick,
+    onChangeAddress: () -> Unit = onBackClick
 ) {
     val uiState by viewModel.uiState.collectAsState()
     val context = LocalContext.current
@@ -282,11 +285,19 @@ fun PaymentMethodScreen(
     if (showErrorDialog) {
         AlertDialog(
             onDismissRequest = { showErrorDialog = false },
-            title = { Text("Error", fontWeight = FontWeight.Bold) },
+            title = { Text(uiState.errorTitle ?: "Error", fontWeight = FontWeight.Bold) },
             text = { Text(errorMessage) },
             confirmButton = {
-                Button(onClick = { showErrorDialog = false }, colors = ButtonDefaults.buttonColors(containerColor = HarissaRed)) {
-                    Text("OK", fontWeight = FontWeight.Bold, color = Color.White)
+                val (label, action) = when (uiState.errorAction) {
+                    CheckoutErrorAction.BACK_TO_CART -> "Back to cart" to onBackToCart
+                    CheckoutErrorAction.CHANGE_ADDRESS -> "Change address" to onChangeAddress
+                    CheckoutErrorAction.NONE -> "OK" to {}
+                }
+                Button(
+                    onClick = { showErrorDialog = false; action() },
+                    colors = ButtonDefaults.buttonColors(containerColor = HarissaRed)
+                ) {
+                    Text(label, fontWeight = FontWeight.Bold, color = Color.White)
                 }
             },
             dismissButton = {

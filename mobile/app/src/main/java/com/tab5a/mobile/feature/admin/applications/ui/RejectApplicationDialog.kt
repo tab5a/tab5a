@@ -36,6 +36,9 @@ import com.tab5a.mobile.ui.theme.Tab5aTextPrimary
 import com.tab5a.mobile.ui.theme.Tab5aTextSecondary
 
 private val QuickRejectReasons = listOf(
+    "Blurry or unreadable National ID",
+    "Selfie does not match National ID",
+    "Missing both sides of National ID",
     "Incomplete address details",
     "Hygiene check pending",
     "Unreachable WhatsApp number"

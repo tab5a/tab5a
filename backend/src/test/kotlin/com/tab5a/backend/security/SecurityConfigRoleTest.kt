@@ -15,6 +15,7 @@ import org.junit.jupiter.api.Nested
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest
+import org.springframework.boot.test.context.TestComponent
 import org.springframework.boot.test.context.TestConfiguration
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Import
@@ -28,7 +29,7 @@ import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.RestController
 
 @WebMvcTest(controllers = [SecurityConfigRoleTest.DummyRoleTestController::class, AuthController::class])
-@Import(SecurityConfig::class, FirebaseTokenFilter::class, SecurityConfigRoleTest.TestBeansConfig::class)
+@Import(SecurityConfig::class, FirebaseTokenFilter::class, SecurityConfigRoleTest.TestBeansConfig::class, SecurityConfigRoleTest.DummyRoleTestController::class)
 class SecurityConfigRoleTest {
 
     @Autowired
@@ -55,6 +56,7 @@ class SecurityConfigRoleTest {
         fun userSyncService(): UserSyncService = mockk()
     }
 
+    @TestComponent
     @RestController
     class DummyRoleTestController {
         @GetMapping("/api/recipes/public-feed")

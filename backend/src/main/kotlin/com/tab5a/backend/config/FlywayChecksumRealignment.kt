@@ -8,7 +8,7 @@ import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
 
 /**
- * V22 and V25 were rewritten as one change per statement (same effect on MySQL) so the H2 test database
+ * V22, V25, V27, V29 and V30 were rewritten as one change per statement (same effect on MySQL) so the H2 test database
  * can run them. Databases that already ran the old files still hold the old checksums, which would make
  * Flyway refuse to start.
  *
@@ -29,7 +29,7 @@ class FlywayChecksumRealignment {
         private val log = LoggerFactory.getLogger(FlywayChecksumRealignment::class.java)
 
         /** Migrations rewritten on purpose after they had already run on team databases. */
-        val REWRITTEN_MIGRATIONS = setOf("22", "25")
+        val REWRITTEN_MIGRATIONS = setOf("22", "25", "27", "29", "30")
 
         /** Returns true when the stored checksums were updated. */
         fun realignRewrittenMigrations(flyway: Flyway, rewritten: Set<String> = REWRITTEN_MIGRATIONS): Boolean {

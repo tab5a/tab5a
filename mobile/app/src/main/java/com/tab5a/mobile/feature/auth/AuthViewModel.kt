@@ -12,6 +12,7 @@ import com.google.firebase.auth.FirebaseAuthInvalidUserException
 import com.google.firebase.auth.FirebaseUser
 import com.google.firebase.auth.GoogleAuthProvider
 import com.google.firebase.auth.UserProfileChangeRequest
+import com.google.gson.JsonParser
 import com.tab5a.mobile.core.network.ApiClient
 import com.tab5a.mobile.data.repository.AuthRepository
 import kotlinx.coroutines.CancellationException
@@ -22,6 +23,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.tasks.await
+import retrofit2.HttpException
 
 data class AuthUiState(
     val isLoggedIn: Boolean = false,
@@ -50,12 +52,25 @@ class AuthViewModel(
         // pattern to validate email format without android framework dependencies
         private val EMAIL_REGEX = Regex("^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}$")
 
+        // invisible format/bidi characters and line breaks often injected by mobile keyboards or paste
+        private val INVISIBLE_EMAIL_CHARS = Regex("[\\u200B-\\u200F\\u202A-\\u202E\\u2060\\uFEFF\\r\\n]")
+
         // same text whether or not the account exists, so the form cannot be used to find out who has an account
         private const val RESET_EMAIL_SENT_MESSAGE =
             "If an account exists for this email, we sent a link to reset your password."
 
         private const val SYNC_FAILED_MESSAGE =
             "We could not finish setting up your account. We will try again next time you open the app."
+
+        private const val SYNC_CONFLICT_MESSAGE =
+            "This email is already registered under a different sign-in. Verify your email and tap Retry, or sign out and use your original sign-in method."
+
+        private const val SYNC_UNAUTHORIZED_MESSAGE =
+            "Your session expired. Please sign out and sign in again."
+
+        internal fun sanitizeEmail(raw: String): String = raw
+            .replace(INVISIBLE_EMAIL_CHARS, "")
+            .trim { it.isWhitespace() || it.category == CharCategory.SPACE_SEPARATOR }
     }
 
     init {
@@ -97,6 +112,18 @@ class AuthViewModel(
             }
         } catch (e: CancellationException) {
             throw e
+        } catch (e: HttpException) {
+            val status = e.code()
+            val message = when (status) {
+                409 -> SYNC_CONFLICT_MESSAGE
+                403 -> parseErrorBodyMessage(e) ?: "This account cannot access Tab5a."
+                401 -> SYNC_UNAUTHORIZED_MESSAGE
+                else -> SYNC_FAILED_MESSAGE
+            }
+            val isPermanent = status == 409 || status == 403 || status == 401
+            if (showFailure || isPermanent) {
+                _uiState.update { it.copy(roleResolutionErrorMessage = message) }
+            }
         } catch (_: Exception) {
             if (showFailure) {
                 _uiState.update {
@@ -110,9 +137,19 @@ class AuthViewModel(
         }
     }
 
+    private fun parseErrorBodyMessage(ex: HttpException): String? = runCatching {
+        val raw = ex.response()?.errorBody()?.string() ?: return@runCatching null
+        val obj = JsonParser.parseString(raw).asJsonObject
+        (obj.get("message") ?: obj.get("error"))
+            ?.takeIf { !it.isJsonNull }
+            ?.asString
+            ?.trim()
+            ?.takeIf { it.isNotEmpty() }
+    }.getOrNull()
+
     // auth-02: email and password login
     fun loginWithEmail(email: String, pass: String) {
-        val trimmedEmail = email.trim()
+        val trimmedEmail = sanitizeEmail(email)
 
         // field validation: empty check
         if (trimmedEmail.isEmpty() || pass.isEmpty()) {
@@ -256,7 +293,7 @@ class AuthViewModel(
         // a request is already running: ignore double taps / keyboard "Done" so only one email is sent
         if (_uiState.value.isLoading) return
 
-        val trimmedEmail = email.trim()
+        val trimmedEmail = sanitizeEmail(email)
 
         val validationError = when {
             trimmedEmail.isEmpty() -> "Please enter your email address"
@@ -342,7 +379,7 @@ class AuthViewModel(
 
     // EMAIL SIGNUP (AUTH-01)
     fun signUpWithEmail(email: String, pass: String, name: String) {
-        val trimmedEmail = email.trim()
+        val trimmedEmail = sanitizeEmail(email)
         val trimmedName = name.trim()
 
         val validationError = when {
@@ -461,9 +498,22 @@ class AuthViewModel(
     }
 
     // vend-06 (TAB-168): refresh backend user role (e.g., CUSTOMER -> VENDOR after approval)
+    // Also reloads the Firebase user and forces an ID token refresh so newly verified emails
+    // or updated claims reach /api/auth/sync instead of reusing a stale cached JWT.
     fun refreshUserRole() {
         val user = auth.currentUser ?: return
+        if (_uiState.value.isResolvingRole) return
         viewModelScope.launch {
+            _uiState.update { it.copy(isResolvingRole = true, roleResolutionErrorMessage = null) }
+            try {
+                user.reload().await()
+                user.getIdToken(true).await()
+                _uiState.update { it.copy(isEmailVerified = user.isEmailVerified) }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                // Continue into syncWithBackend so offline errors surface via the same path
+            }
             syncWithBackend(user, showFailure = true)
         }
     }

@@ -28,6 +28,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.ColorMatrix
+import androidx.compose.ui.draw.alpha
+import com.tab5a.mobile.feature.discovery.KitchenAvailabilityLabels
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -56,6 +60,8 @@ fun KitchenCard(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    // ORD-01 (TAB-311): a kitchen that isn't taking orders is greyed out with a badge; it still opens
+    val badge = KitchenAvailabilityLabels.badge(kitchen.availability)
     Card(
         shape = RoundedCornerShape(20.dp),
         colors = CardDefaults.cardColors(containerColor = Color.White),
@@ -65,7 +71,8 @@ fun KitchenCard(
             .fillMaxWidth()
             .clickable(onClick = onClick)
     ) {
-        Column(modifier = Modifier.fillMaxWidth()) {
+      Box {
+        Column(modifier = Modifier.fillMaxWidth().alpha(if (badge != null) 0.6f else 1f)) {
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -81,6 +88,7 @@ fun KitchenCard(
                         model = kitchen.imageUrl,
                         contentDescription = kitchen.name,
                         contentScale = ContentScale.Crop,
+                        colorFilter = if (badge != null) GreyedOut else null,
                         modifier = Modifier.fillMaxSize()
                     )
                 }
@@ -217,5 +225,26 @@ fun KitchenCard(
                 }
             }
         }
+        if (badge != null) {
+            KitchenAvailabilityBadge(text = badge, modifier = Modifier.align(Alignment.TopCenter).padding(top = 52.dp))
+        }
+      }
     }
 }
+
+/** ORD-01 (TAB-311): "Closed · opens 9:00 AM" / "Busy · back around 8:30 PM". */
+@Composable
+internal fun KitchenAvailabilityBadge(text: String, modifier: Modifier = Modifier) {
+    Surface(color = Color(0xE6292524), shape = RoundedCornerShape(50), modifier = modifier) {
+        Text(
+            text = text,
+            color = Color.White,
+            fontSize = 12.sp,
+            fontWeight = FontWeight.Bold,
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+        )
+    }
+}
+
+/** Greys out a kitchen that isn't taking orders. */
+internal val GreyedOut: ColorFilter = ColorFilter.colorMatrix(ColorMatrix().apply { setToSaturation(0f) })

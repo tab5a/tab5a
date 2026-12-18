@@ -61,6 +61,7 @@ import androidx.compose.ui.unit.sp
 import com.tab5a.mobile.core.network.CartDto
 import com.tab5a.mobile.core.network.CartItemDto
 import com.tab5a.mobile.feature.cart.CartViewModel
+import com.tab5a.mobile.feature.discovery.KitchenAvailabilityLabels
 import com.tab5a.mobile.feature.checkout.DeliveryDetailsViewModel
 import com.tab5a.mobile.feature.checkout.DeliveryDetailsScreen
 import com.tab5a.mobile.ui.theme.HarissaRed
@@ -313,6 +314,7 @@ fun CartScreen(
                     CartCheckoutFooter(
                         subtotal = uiState.cart.subtotal,
                         isMutating = uiState.isMutating,
+                        closedReason = KitchenAvailabilityLabels.checkoutReason(uiState.cart.availability, uiState.cart.kitchenName),
                         onCheckoutClick = {
                             if (onProceedToCheckout != null) {
                                 onProceedToCheckout(uiState.cart)
@@ -389,21 +391,24 @@ private fun CartKitchenHeaderCard(
                                 modifier = Modifier.size(15.dp)
                             )
                         }
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(3.dp)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.LocationOn,
-                                contentDescription = null,
-                                tint = Tab5aTextSecondary,
-                                modifier = Modifier.size(13.dp)
-                            )
-                            Text(
-                                text = "${cart.neighborhoodArea ?: "Alexandria"}, Alexandria",
-                                fontSize = 12.sp,
-                                color = Tab5aTextSecondary
-                            )
+                        val displayArea = cart.neighborhoodArea?.trim().orEmpty()
+                        if (displayArea.isNotEmpty()) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(3.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.LocationOn,
+                                    contentDescription = null,
+                                    tint = Tab5aTextSecondary,
+                                    modifier = Modifier.size(13.dp)
+                                )
+                                Text(
+                                    text = displayArea,
+                                    fontSize = 12.sp,
+                                    color = Tab5aTextSecondary
+                                )
+                            }
                         }
                     }
                 }
@@ -658,7 +663,7 @@ private fun EmptyCartState(
                 color = Tab5aTextPrimary
             )
             Text(
-                text = "Explore homemade Alexandria dishes and add your favorites to get started.",
+                text = "Explore homemade dishes near you and add your favorites to get started.",
                 fontSize = 13.5.sp,
                 color = Tab5aTextSecondary,
                 textAlign = TextAlign.Center
@@ -683,6 +688,8 @@ private fun EmptyCartState(
 private fun CartCheckoutFooter(
     subtotal: Double,
     isMutating: Boolean,
+    // ORD-01 (TAB-311): the kitchen isn't taking orders; shown instead of the checkout button
+    closedReason: String? = null,
     onCheckoutClick: () -> Unit
 ) {
     Surface(
@@ -714,7 +721,21 @@ private fun CartCheckoutFooter(
                 )
             }
 
-            Button(
+            if (closedReason != null) {
+                Surface(
+                    color = Color(0xFFF5F5F4),
+                    shape = RoundedCornerShape(14.dp),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text(
+                        text = closedReason,
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = Tab5aTextSecondary,
+                        modifier = Modifier.padding(14.dp)
+                    )
+                }
+            } else Button(
                 onClick = onCheckoutClick,
                 enabled = !isMutating,
                 colors = ButtonDefaults.buttonColors(containerColor = CartOrange),

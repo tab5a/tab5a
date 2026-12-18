@@ -70,9 +70,23 @@ data class ProcessSimulatedPaymentResponseDto(
     val message: String
 )
 
+/**
+ * Order statuses from the backend (CART-05). PENDING = checkout not finished. Once paid (or cash chosen) the
+ * order is PLACED and moves on from there; how it was paid is a separate payment status.
+ */
+object OrderStatuses {
+    const val PENDING = "PENDING"
+    const val PLACED = "PLACED"
+
+    private val PLACED_OR_LATER = setOf(PLACED, "PREPARING", "READY", "OUT_FOR_DELIVERY", "DELIVERED")
+
+    /** True once checkout went through: the kitchen has the order (it may already have accepted it). */
+    fun isPlaced(status: String?): Boolean = status?.uppercase() in PLACED_OR_LATER
+}
+
 data class CheckoutOrderDto(
     val id: Long,
-    val status: String,          // "PENDING" | "CONFIRMED" | "PAID" | "CANCELLED"
+    val status: String,          // see OrderStatuses
     val subtotal: Double,
     val deliveryFee: Double,
     val total: Double,

@@ -53,7 +53,7 @@ class CartSeedRunner(
             email = "mamas.kitchen.cart@seed.tab5a.local",
             ownerName = "Mama Nadia",
             kitchenName = "Mama's Kitchen",
-            neighborhoodArea = "Sidi Gaber",
+            neighborhoodArea = "Maadi, Cairo",
             category = CulinaryCategory.SAVORY_HOME_FEASTS
         )
 
@@ -62,7 +62,7 @@ class CartSeedRunner(
             specs = listOf(
                 Triple("Family Mahshi & Tagine Feast", "Serves 4-5 • Extra tahini dip & pickles", BigDecimal("380.00")) to 3,
                 Triple("Authentic Egyptian Meat Tagine", "Mild spice • 100% Baladi tender beef", BigDecimal("190.00")) to 4,
-                Triple("Alexandrian Seafood Sayadiya", "Single Feast • Extra charred lemon", BigDecimal("210.00")) to 5
+                Triple("Coastal Seafood Sayadiya", "Single Feast • Extra charred lemon", BigDecimal("210.00")) to 5
             )
         )
 

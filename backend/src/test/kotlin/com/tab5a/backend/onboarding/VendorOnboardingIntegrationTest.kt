@@ -14,10 +14,16 @@ import com.tab5a.backend.onboarding.dto.SubmitVendorApplicationRequest
 import com.tab5a.backend.onboarding.dto.VendorApplicationDecision
 import com.tab5a.backend.onboarding.dto.VendorApplicationDecisionRequest
 import com.tab5a.backend.onboarding.model.CulinaryCategory
+import com.tab5a.backend.onboarding.model.KycDocumentType
+import com.tab5a.backend.onboarding.model.PhoneVerificationChallenge
+import com.tab5a.backend.onboarding.model.PhoneVerificationStatus
 import com.tab5a.backend.onboarding.model.VendorApplication
 import com.tab5a.backend.onboarding.model.VendorApplicationStatus
 import com.tab5a.backend.notification.repository.VendorNotificationRepository
+import com.tab5a.backend.onboarding.model.VendorKycDocument
+import com.tab5a.backend.onboarding.repository.PhoneVerificationChallengeRepository
 import com.tab5a.backend.onboarding.repository.VendorApplicationRepository
+import com.tab5a.backend.onboarding.repository.VendorKycDocumentRepository
 import com.tab5a.backend.onboarding.service.AdminVendorApplicationService
 import com.tab5a.backend.onboarding.service.VendorApplicationService
 import com.tab5a.backend.onboarding.service.notification.VendorApplicationDecidedEvent
@@ -46,6 +52,7 @@ import org.springframework.http.HttpStatus
 import org.springframework.test.context.TestPropertySource
 import org.springframework.web.server.ResponseStatusException
 import java.time.Instant
+import java.util.UUID
 
 // Integration tests verifying Flyway V1-V7 + Hibernate schema validation, real JPA specs,
 // applicant lifecycle ordering, and post-commit transactional notification/rollback isolation
@@ -60,7 +67,8 @@ import java.time.Instant
         "spring.jpa.hibernate.ddl-auto=validate",
         "app.admin.seed-email=",
         // backend/.env is loaded into tests too; the kitchen seed would add rows this test can't clean up
-        "app.discovery.seed-kitchens=false"
+        "app.discovery.seed-kitchens=false",
+        "app.orders.timer-enabled=false"
     ]
 )
 class VendorOnboardingIntegrationTest {
@@ -90,6 +98,12 @@ class VendorOnboardingIntegrationTest {
     private lateinit var vendorApplicationRepository: VendorApplicationRepository
 
     @Autowired
+    private lateinit var vendorKycDocumentRepository: VendorKycDocumentRepository
+
+    @Autowired
+    private lateinit var phoneVerificationChallengeRepository: PhoneVerificationChallengeRepository
+
+    @Autowired
     private lateinit var userRepository: UserRepository
 
     @Autowired
@@ -105,6 +119,8 @@ class VendorOnboardingIntegrationTest {
     fun setUp() {
         // rows that point at users go first: approving a vendor now also creates a kitchen and a notification
         auditLogRepository.deleteAll()
+        vendorKycDocumentRepository.deleteAll()
+        phoneVerificationChallengeRepository.deleteAll()
         vendorNotificationRepository.deleteAll()
         kitchenRepository.deleteAll()
         vendorApplicationRepository.deleteAll()
@@ -126,21 +142,57 @@ class VendorOnboardingIntegrationTest {
     )
 
     private fun submitRequest(
+        userId: Long,
         kitchenName: String = "Mama's Kitchen",
         phoneNumber: String = "+201012345678",
         neighborhoodArea: String = "Smouha",
         exactAddress: String = "12 Victor Emanuel St, Apt 4",
         primaryCategory: CulinaryCategory = CulinaryCategory.SAVORY_HOME_FEASTS,
         kitchenBio: String? = "Authentic Alexandria home cooking"
-    ) = SubmitVendorApplicationRequest(
-        kitchenName = kitchenName,
-        phoneNumber = phoneNumber,
-        neighborhoodArea = neighborhoodArea,
-        exactAddress = exactAddress,
-        primaryCategory = primaryCategory,
-        kitchenBio = kitchenBio,
-        acceptedTerms = true
-    )
+    ): SubmitVendorApplicationRequest {
+        val now = Instant.now()
+        val challenge = phoneVerificationChallengeRepository.save(
+            PhoneVerificationChallenge(
+                id = UUID.randomUUID().toString(),
+                userId = userId,
+                phoneNumber = phoneNumber.trim(),
+                codeHash = "0".repeat(64),
+                status = PhoneVerificationStatus.VERIFIED,
+                expiresAt = now.plusSeconds(600),
+                verifiedAt = now,
+                createdAt = now
+            )
+        )
+        fun draft(type: KycDocumentType) = vendorKycDocumentRepository.save(
+            VendorKycDocument(
+                id = UUID.randomUUID().toString(),
+                userId = userId,
+                applicationId = null,
+                documentType = type,
+                objectKey = "kyc/$userId/${type.name.lowercase()}/${UUID.randomUUID()}.jpg",
+                contentType = "image/jpeg",
+                sizeBytes = 2048L,
+                createdAt = now
+            )
+        )
+        val front = draft(KycDocumentType.NATIONAL_ID_FRONT)
+        val back = draft(KycDocumentType.NATIONAL_ID_BACK)
+        val selfie = draft(KycDocumentType.SELFIE)
+
+        return SubmitVendorApplicationRequest(
+            kitchenName = kitchenName,
+            phoneNumber = phoneNumber,
+            neighborhoodArea = neighborhoodArea,
+            exactAddress = exactAddress,
+            primaryCategory = primaryCategory,
+            kitchenBio = kitchenBio,
+            acceptedTerms = true,
+            phoneVerificationId = challenge.id,
+            nationalIdFrontId = front.id,
+            nationalIdBackId = back.id,
+            selfieId = selfie.id
+        )
+    }
 
     // --- 1. Flyway Migration & Hibernate Schema Validation (TAB-161) ---
 
@@ -148,7 +200,7 @@ class VendorOnboardingIntegrationTest {
     fun `Flyway applies V1 through V7 cleanly and Hibernate validates vendor_applications schema`() {
         val appliedVersions = flyway.info().applied().map { it.version.version }
 
-        assertTrue(appliedVersions.containsAll(listOf("1", "2", "3", "4", "5", "6", "7")))
+        assertTrue(appliedVersions.containsAll(listOf("1", "2", "3", "4", "5", "6", "7", "28")))
         assertEquals(0L, vendorApplicationRepository.count())
     }
 
@@ -160,10 +212,14 @@ class VendorOnboardingIntegrationTest {
 
         val first = vendorApplicationService.submitApplication(
             customer.id,
-            submitRequest(kitchenName = "First Kitchen")
+            submitRequest(userId = customer.id, kitchenName = "First Kitchen")
         )
         assertEquals(VendorApplicationStatus.PENDING, first.status)
         assertEquals("First Kitchen", first.kitchenName)
+        assertNotNull(first.phoneVerifiedAt)
+        assertTrue(first.hasNationalIdFront)
+        assertTrue(first.hasNationalIdBack)
+        assertTrue(first.hasSelfie)
 
         val latestAfterFirst = vendorApplicationService.getMyLatestApplication(customer.id)
         assertEquals(first.applicationId, latestAfterFirst.applicationId)
@@ -173,19 +229,20 @@ class VendorOnboardingIntegrationTest {
         val conflictEx = assertThrows(ResponseStatusException::class.java) {
             vendorApplicationService.submitApplication(
                 customer.id,
-                submitRequest(kitchenName = "Duplicate Kitchen")
+                submitRequest(userId = customer.id, kitchenName = "Duplicate Kitchen")
             )
         }
         assertEquals(HttpStatus.CONFLICT, conflictEx.statusCode)
 
-        // Withdraw first application
+        // Withdraw first application (KYC audit records must be retained)
         val withdrawn = vendorApplicationService.withdrawApplication(customer.id, first.applicationId)
         assertEquals(VendorApplicationStatus.WITHDRAWN, withdrawn.status)
+        assertTrue(withdrawn.hasNationalIdFront && withdrawn.hasNationalIdBack && withdrawn.hasSelfie)
 
-        // Re-submit after withdrawal creates a new PENDING application row
+        // Re-submit after withdrawal creates a new PENDING application row with fresh verification
         val second = vendorApplicationService.submitApplication(
             customer.id,
-            submitRequest(kitchenName = "Second Kitchen")
+            submitRequest(userId = customer.id, kitchenName = "Second Kitchen")
         )
         assertTrue(second.applicationId > first.applicationId)
         assertEquals(VendorApplicationStatus.PENDING, second.status)
@@ -347,7 +404,7 @@ class VendorOnboardingIntegrationTest {
     fun `decideApplication APPROVED commits role upgrade and audit log and fires notification AFTER_COMMIT`() {
         val applicant = createUser("uid_app_1", "applicant1@tab5a.com", "Nourhan Ali", Role.CUSTOMER)
         val admin = createUser("uid_adm_1", "admin1@tab5a.com", "Admin Omar", Role.ADMIN)
-        val submitted = vendorApplicationService.submitApplication(applicant.id, submitRequest())
+        val submitted = vendorApplicationService.submitApplication(applicant.id, submitRequest(userId = applicant.id))
 
         val detail = adminVendorApplicationService.decideApplication(
             applicationId = submitted.applicationId,
@@ -387,7 +444,7 @@ class VendorOnboardingIntegrationTest {
     fun `decideApplication REJECTED commits rejection reason and audit log and fires notification AFTER_COMMIT`() {
         val applicant = createUser("uid_app_2", "applicant2@tab5a.com", "Mona Adel", Role.CUSTOMER)
         val admin = createUser("uid_adm_2", "admin2@tab5a.com", "Admin Omar", Role.ADMIN)
-        val submitted = vendorApplicationService.submitApplication(applicant.id, submitRequest())
+        val submitted = vendorApplicationService.submitApplication(applicant.id, submitRequest(userId = applicant.id))
 
         val detail = adminVendorApplicationService.decideApplication(
             applicationId = submitted.applicationId,
@@ -418,7 +475,7 @@ class VendorOnboardingIntegrationTest {
     fun `decideApplication rollback leaves DB untouched and does NOT fire AFTER_COMMIT notification`() {
         val applicant = createUser("uid_app_3", "applicant3@tab5a.com", "Heba Tarek", Role.CUSTOMER)
         val admin = createUser("uid_adm_3", "admin3@tab5a.com", "Admin Omar", Role.ADMIN)
-        val submitted = vendorApplicationService.submitApplication(applicant.id, submitRequest())
+        val submitted = vendorApplicationService.submitApplication(applicant.id, submitRequest(userId = applicant.id))
 
         doThrow(RuntimeException("Simulated audit log persistence failure"))
             .`when`(auditLogService)
@@ -459,7 +516,7 @@ class VendorOnboardingIntegrationTest {
     fun `notification failure in AFTER_COMMIT listener is isolated and does NOT rollback committed decision`() {
         val applicant = createUser("uid_app_4", "applicant4@tab5a.com", "Youssef Karim", Role.CUSTOMER)
         val admin = createUser("uid_adm_4", "admin4@tab5a.com", "Admin Omar", Role.ADMIN)
-        val submitted = vendorApplicationService.submitApplication(applicant.id, submitRequest())
+        val submitted = vendorApplicationService.submitApplication(applicant.id, submitRequest(userId = applicant.id))
 
         every {
             notificationService.notifyDecision(any())

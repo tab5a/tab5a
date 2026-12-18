@@ -1,8 +1,10 @@
 package com.tab5a.backend.checkout.controller
 
-import com.tab5a.backend.cart.repository.CartRepository
 import com.tab5a.backend.checkout.model.CustomerSavedPaymentMethod
+import com.tab5a.backend.checkout.model.OrderActor
 import com.tab5a.backend.checkout.model.OrderStatus
+import com.tab5a.backend.checkout.model.PaymentStatus
+import com.tab5a.backend.checkout.service.OrderPlacementService
 import com.tab5a.backend.checkout.model.PaymentTransaction
 import com.tab5a.backend.checkout.model.PaymentTransactionStatus
 import com.tab5a.backend.checkout.repository.CustomerSavedPaymentMethodRepository
@@ -34,9 +36,9 @@ import javax.crypto.spec.SecretKeySpec
 @RequestMapping("/api/webhooks/paymob")
 class PaymobWebhookController(
     private val orderRepository: OrderRepository,
-    private val cartRepository: CartRepository,
     private val paymentTransactionRepository: PaymentTransactionRepository,
     private val savedPaymentMethodRepository: CustomerSavedPaymentMethodRepository,
+    private val orderPlacementService: OrderPlacementService,
     @Value("\${paymob.hmac-secret:}") private val hmacSecret: String
 ) {
     private val log = LoggerFactory.getLogger(PaymobWebhookController::class.java)
@@ -94,12 +96,9 @@ class PaymobWebhookController(
                         )
                     )
                     if (order.status == OrderStatus.PENDING) {
-                        order.status = OrderStatus.PAID
-                        order.updatedAt = Instant.now()
-                        orderRepository.save(order)
-                        cartRepository.deleteByUserId(order.userId)
+                        orderPlacementService.place(order, PaymentStatus.PAID, OrderActor.SYSTEM)
                     }
-                    log.info("Paymob browser return marked order {} as PAID (txn={})", order.id, txnId)
+                    log.info("Paymob browser return marked order {} as paid and placed (txn={})", order.id, txnId)
                 }
             }
         }
@@ -176,12 +175,10 @@ class PaymobWebhookController(
         )
 
         if (success) {
-            if (order.status == OrderStatus.PENDING) {
-                order.status = OrderStatus.PAID
-                order.updatedAt = Instant.now()
-                orderRepository.save(order)
-                cartRepository.deleteByUserId(order.userId)
-            }
+            orderPlacementService.place(order, PaymentStatus.PAID, OrderActor.SYSTEM)
+        } else {
+            // the customer can try again; the order stays PENDING
+            orderPlacementService.recordFailedPayment(order)
         }
 
         return ResponseEntity.ok(

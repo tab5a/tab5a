@@ -54,7 +54,9 @@ data class CartDto(
     val etaMaxMinutes: Int = 45,
     val items: List<CartItemDto> = emptyList(),
     val itemCount: Int = 0,
-    val subtotal: Double = 0.0
+    val subtotal: Double = 0.0,
+    // ORD-01 (TAB-311): null for an empty cart
+    val availability: KitchenAvailabilityDto? = null
 )
 
 data class CartConflictErrorDto(

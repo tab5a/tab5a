@@ -282,8 +282,6 @@ class DailyBatchService(
             OrderStatus.PREPARING,
             OrderStatus.READY,
             OrderStatus.OUT_FOR_DELIVERY,
-            OrderStatus.CONFIRMED,
-            OrderStatus.PAID,
             OrderStatus.DELIVERED
         )
     }

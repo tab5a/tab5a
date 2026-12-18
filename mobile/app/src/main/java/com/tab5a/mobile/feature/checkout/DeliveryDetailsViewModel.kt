@@ -29,6 +29,9 @@ data class DeliveryDetailsUiState(
     val isFetchingLocation: Boolean = false,
     val isLoading: Boolean = false,
     val errorMessage: String? = null,
+    // TAB-307: the dialog's title and its extra button for a refused checkout
+    val errorTitle: String? = null,
+    val errorAction: CheckoutErrorAction = CheckoutErrorAction.NONE,
     val isValid: Boolean = false
 )
 
@@ -154,7 +157,7 @@ class DeliveryDetailsViewModel(
         )
 
         viewModelScope.launch {
-            _uiState.update { it.copy(isLoading = true, errorMessage = null) }
+            _uiState.update { it.copy(isLoading = true, errorMessage = null, errorTitle = null, errorAction = CheckoutErrorAction.NONE) }
             try {
                 val response = repository.submitDeliveryDetails(request)
                 _uiState.update { it.copy(isLoading = false) }
@@ -162,10 +165,13 @@ class DeliveryDetailsViewModel(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
+                val problem = CheckoutProblems.from(e, "Failed to save delivery details")
                 _uiState.update {
                     it.copy(
                         isLoading = false,
-                        errorMessage = e.message ?: "Failed to save delivery details"
+                        errorMessage = problem.message,
+                        errorTitle = problem.title,
+                        errorAction = problem.action
                     )
                 }
             }
@@ -184,19 +190,8 @@ class DeliveryDetailsViewModel(
         return null
     }
 
-    // Format digits as local Egyptian format for display: 010 xxx xxx xxx
-    private fun formatEgyptianPhoneForDisplay(digits: String): String {
-        if (digits.isEmpty()) return ""
-        // Ensure it starts with 0 for local format
-        val localDigits = if (digits.startsWith("20")) {
-            "0${digits.substring(2)}"
-        } else if (digits.startsWith("0")) {
-            digits
-        } else {
-            "0$digits"
-        }
-        return formatLocalEgyptianPhone(localDigits)
-    }
+    // Format digits as local Egyptian format for display: 010 xxx xxx xxx (same text the phone field shows)
+    private fun formatEgyptianPhoneForDisplay(digits: String): String = PhoneInputFormatting.formatDigits(digits)
 
     // Convert local Egyptian format (010xxxxxxxx) to international format (+2010xxxxxxxx) for backend
     private fun convertToInternationalFormat(localDigits: String): String {
@@ -214,12 +209,5 @@ class DeliveryDetailsViewModel(
         const val EGYPT_COUNTRY_CODE = "+20"
         // Local format: 010, 011, 012, 015 (11 digits)
         // International format: +2010, +2011, +2012, +2015 (12 digits with +)
-        private fun formatLocalEgyptianPhone(digits: String): String {
-            if (digits.length <= 3) return digits
-            val prefix = digits.substring(0, 3)
-            val rest = digits.substring(3)
-            val grouped = rest.chunked(3).joinToString(" ")
-            return "$prefix $grouped"
-        }
     }
 }

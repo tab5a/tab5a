@@ -89,7 +89,7 @@ class CheckoutControllerTest {
         `when`(checkoutService.processSimulatedPayment(1L, 55L, "SUCCESS")).thenReturn(
             ProcessSimulatedPaymentResponse(
                 orderId = 55L,
-                status = "PAID",
+                status = "PLACED",
                 gatewayReference = "SIM-PAY-55",
                 message = "Paid"
             )
@@ -102,7 +102,7 @@ class CheckoutControllerTest {
                 .content("""{"outcome":"SUCCESS"}""")
         )
             .andExpect(status().isOk)
-            .andExpect(jsonPath("$.status").value("PAID"))
+            .andExpect(jsonPath("$.status").value("PLACED"))
             .andExpect(jsonPath("$.gatewayReference").value("SIM-PAY-55"))
     }
 }

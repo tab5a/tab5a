@@ -14,6 +14,7 @@ import com.tab5a.backend.menu.model.MenuItemOptionGroup
 import com.tab5a.backend.menu.repository.MenuItemOptionGroupRepository
 import com.tab5a.backend.menu.repository.MenuItemOptionRepository
 import com.tab5a.backend.menu.repository.MenuItemRepository
+import com.tab5a.backend.menu.service.DailyBatchService
 import com.tab5a.backend.onboarding.model.CulinaryCategory
 import com.tab5a.backend.onboarding.model.VendorApplication
 import com.tab5a.backend.onboarding.model.VendorApplicationStatus
@@ -30,6 +31,9 @@ import org.junit.jupiter.api.Test
 import org.springframework.http.HttpStatus
 import org.springframework.web.server.ResponseStatusException
 import java.math.BigDecimal
+import com.tab5a.backend.discovery.model.Kitchen
+import com.tab5a.backend.discovery.model.KitchenAvailabilityStatus
+import com.tab5a.backend.discovery.repository.KitchenRepository
 import java.time.Clock
 import java.time.Instant
 import java.time.ZoneOffset
@@ -44,6 +48,8 @@ class CartServiceTest {
     private lateinit var userRepository: UserRepository
     private lateinit var optionGroupRepository: MenuItemOptionGroupRepository
     private lateinit var optionRepository: MenuItemOptionRepository
+    private lateinit var dailyBatchService: DailyBatchService
+    private lateinit var kitchenRepository: KitchenRepository
     private lateinit var cartService: CartService
 
     private val now = Instant.parse("2026-12-10T12:00:00Z")
@@ -57,6 +63,8 @@ class CartServiceTest {
         userRepository = mockk()
         optionGroupRepository = mockk()
         optionRepository = mockk()
+        dailyBatchService = mockk(relaxed = true)
+        kitchenRepository = mockk()
         cartService = CartService(
             cartRepository,
             cartItemRepository,
@@ -65,8 +73,11 @@ class CartServiceTest {
             userRepository,
             optionGroupRepository,
             optionRepository,
+            dailyBatchService,
+            kitchenRepository,
             Clock.fixed(now, ZoneOffset.UTC)
         )
+        every { kitchenRepository.findByOwnerUserId(any()) } returns null
         // dishes have no option groups unless a test says otherwise
         every { optionGroupRepository.findAllByMenuItemIdInOrderBySortOrderAscIdAsc(any()) } returns emptyList()
     }
@@ -327,6 +338,26 @@ class CartServiceTest {
 
         assertEquals(BigDecimal("125.00"), result.items.single().unitPrice) // normal 100 + Large 25
         assertEquals(BigDecimal("250.00"), result.subtotal)
+    }
+
+    @Test
+    fun `getCart says when the kitchen is busy, so checkout can say why`() {
+        stubDishWithOptions(sampleMenuItem(price = BigDecimal("100.00")))
+        val cart = Cart(id = 5L, userId = 1L, vendorId = 20L)
+        cart.items.add(CartItem(id = 100L, cart = cart, menuItemId = 10L, optionIds = mutableSetOf(1L), quantity = 1, unitPrice = BigDecimal("100.00")))
+        every { cartRepository.findByUserId(1L) } returns cart
+        every { kitchenRepository.findByOwnerUserId(20L) } returns Kitchen(
+            id = 1L, ownerUserId = 20L, name = "Mama's Kitchen", phoneNumber = "+201001112233",
+            neighborhoodArea = "Sidi Gaber", primaryCategory = "SAVORY_HOME_FEASTS"
+        ).apply {
+            availabilityStatus = KitchenAvailabilityStatus.BUSY
+            busyUntil = now.plusSeconds(1800)
+        }
+
+        val availability = cartService.getCart(1L).availability
+
+        assertEquals(KitchenAvailabilityStatus.BUSY, availability?.status)
+        assertEquals(now.plusSeconds(1800), availability?.busyUntil)
     }
 
     @Test

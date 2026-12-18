@@ -1,5 +1,6 @@
 package com.tab5a.mobile.feature.checkout
 
+import com.tab5a.mobile.core.network.OrderStatuses
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.tab5a.mobile.core.network.ApiClient
@@ -26,6 +27,9 @@ data class PaymentMethodUiState(
     val isLoading: Boolean = false,
     val isSelecting: Boolean = false,
     val errorMessage: String? = null,
+    // TAB-307: the dialog's title and its extra button for a refused checkout
+    val errorTitle: String? = null,
+    val errorAction: CheckoutErrorAction = CheckoutErrorAction.NONE,
     val redirectUrl: String? = null,
     val orderId: Long = 0L
 )
@@ -97,7 +101,7 @@ class PaymentMethodViewModel(
         val request = SelectPaymentMethodRequestDto(paymentMethodId = currentState.selectedMethodId)
 
         viewModelScope.launch {
-            _uiState.update { it.copy(isSelecting = true, errorMessage = null) }
+            _uiState.update { it.copy(isSelecting = true, errorMessage = null, errorTitle = null, errorAction = CheckoutErrorAction.NONE) }
             try {
                 val response = repository.selectPaymentMethod(request)
                 _uiState.update {
@@ -111,13 +115,16 @@ class PaymentMethodViewModel(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
+                val problem = CheckoutProblems.from(e, "Failed to select payment method")
                 _uiState.update {
                     it.copy(
                         isSelecting = false,
-                        errorMessage = e.message ?: "Failed to select payment method"
+                        errorMessage = problem.message,
+                        errorTitle = problem.title,
+                        errorAction = problem.action
                     )
                 }
-                onError?.invoke(e.message ?: "Failed to select payment method")
+                onError?.invoke(problem.message)
             }
         }
     }
@@ -131,7 +138,7 @@ class PaymentMethodViewModel(
             _uiState.update { it.copy(isSelecting = true, errorMessage = null) }
             try {
                 val response = repository.processSimulatedPayment(orderId, outcome)
-                val succeeded = response.status.equals("PAID", ignoreCase = true)
+                val succeeded = OrderStatuses.isPlaced(response.status)
                 _uiState.update {
                     it.copy(
                         isSelecting = false,
@@ -143,9 +150,11 @@ class PaymentMethodViewModel(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                val msg = e.message ?: "Payment processing failed"
-                _uiState.update { it.copy(isSelecting = false, errorMessage = msg) }
-                onResult(false, msg)
+                val problem = CheckoutProblems.from(e, "Payment processing failed")
+                _uiState.update {
+                    it.copy(isSelecting = false, errorMessage = problem.message, errorTitle = problem.title, errorAction = problem.action)
+                }
+                onResult(false, problem.message)
             }
         }
     }

@@ -42,7 +42,7 @@ class KitchenSeedRunner(
                 ownerName = "Mama Nadia",
                 kitchenName = "Mama's Kitchen",
                 phoneNumber = "+201001112233",
-                neighborhoodArea = "Smouha",
+                neighborhoodArea = "Maadi, Cairo",
                 primaryCategory = CulinaryCategory.SAVORY_HOME_FEASTS.name,
                 bio = "Authentic Egyptian & Casseroles",
                 imageUrl = "https://images.unsplash.com/photo-1544025162-d76694265947?auto=format&fit=crop&w=900&q=80",
@@ -60,7 +60,7 @@ class KitchenSeedRunner(
                 ownerName = "Chef Karim",
                 kitchenName = "El-Chef Cloud",
                 phoneNumber = "+201002223344",
-                neighborhoodArea = "Stanley",
+                neighborhoodArea = "Zamalek, Cairo",
                 primaryCategory = CulinaryCategory.CLOUD_KITCHEN.name,
                 bio = "Gourmet Comfort & Grills",
                 imageUrl = "https://images.unsplash.com/photo-1568901346375-23c9450c58cd?auto=format&fit=crop&w=900&q=80",
@@ -78,7 +78,7 @@ class KitchenSeedRunner(
                 ownerName = "Heba Mansour",
                 kitchenName = "Sweet Bites Home",
                 phoneNumber = "+201003334455",
-                neighborhoodArea = "Gleem",
+                neighborhoodArea = "Dokki, Giza",
                 primaryCategory = CulinaryCategory.SWEET_DESSERTS.name,
                 bio = "Homemade Pastries & Kunafa",
                 imageUrl = "https://images.unsplash.com/photo-1551024601-bec78aea704b?auto=format&fit=crop&w=900&q=80",
@@ -91,21 +91,21 @@ class KitchenSeedRunner(
                 )
             ),
             SeedKitchenSpec(
-                firebaseUid = "seed-vendor-alexandria-pot",
+                firebaseUid = "seed-vendor-bayt-pot",
                 email = "alex.pot@seed.tab5a.local",
                 ownerName = "Teta Fatma",
-                kitchenName = "Alexandria Home Pot",
+                kitchenName = "Bayt Home Pot",
                 phoneNumber = "+201004445566",
-                neighborhoodArea = "Sidi Gaber",
+                neighborhoodArea = "Sheikh Zayed, Giza",
                 primaryCategory = CulinaryCategory.SAVORY_HOME_FEASTS.name,
-                bio = "Daily Alexandrian Specials",
+                bio = "Daily Egyptian Home Specials",
                 imageUrl = "https://images.unsplash.com/photo-1504674900247-0877df9cc836?auto=format&fit=crop&w=900&q=80",
                 rating = BigDecimal("4.70"),
                 ratingCount = 78,
                 followerCount = 275,
                 sampleDishes = listOf(
                     "Molokhia with Roasted Chicken" to BigDecimal("175.00"),
-                    "Alexandrian Liver Sandwich Box" to BigDecimal("110.00")
+                    "Spiced Liver Sandwich Box" to BigDecimal("110.00")
                 )
             ),
             SeedKitchenSpec(
@@ -114,7 +114,7 @@ class KitchenSeedRunner(
                 ownerName = "Tant Salwa",
                 kitchenName = "Tant Salwa's Table",
                 phoneNumber = "+201005556677",
-                neighborhoodArea = "Kafr Abdo",
+                neighborhoodArea = "Mansoura, Dakahlia",
                 primaryCategory = CulinaryCategory.SAVORY_HOME_FEASTS.name,
                 bio = "Slow-cooked Fattah, Bamia & Stuffed Pigeon",
                 imageUrl = "https://images.unsplash.com/photo-1555939594-58d7cb561ad1?auto=format&fit=crop&w=900&q=80",
@@ -132,7 +132,7 @@ class KitchenSeedRunner(
                 ownerName = "Mariam Adel",
                 kitchenName = "Mariam's Sugar & Crumb",
                 phoneNumber = "+201006667788",
-                neighborhoodArea = "Louran",
+                neighborhoodArea = "Tanta, Gharbia",
                 primaryCategory = CulinaryCategory.SWEET_DESSERTS.name,
                 bio = "Artisan Basbousa, Tarts & Cinnamon Rolls",
                 imageUrl = "https://images.unsplash.com/photo-1578985545062-69928b1d9587?auto=format&fit=crop&w=900&q=80",
@@ -150,7 +150,7 @@ class KitchenSeedRunner(
                 ownerName = "Youssef Tarek",
                 kitchenName = "Mediterranean Bowl Hub",
                 phoneNumber = "+201007778899",
-                neighborhoodArea = "San Stefano",
+                neighborhoodArea = "New Cairo, Cairo",
                 primaryCategory = CulinaryCategory.CLOUD_KITCHEN.name,
                 bio = "Fresh Shawarma Bowls, Falafel & Wraps",
                 imageUrl = "https://images.unsplash.com/photo-1512621776951-a57141f2eefd?auto=format&fit=crop&w=900&q=80",
@@ -166,11 +166,11 @@ class KitchenSeedRunner(
                 firebaseUid = "seed-vendor-bahary-seafood",
                 email = "bahary.kitchen@seed.tab5a.local",
                 ownerName = "Om Hassan",
-                kitchenName = "Bahary Home Seafood",
+                kitchenName = "Coastal Home Seafood",
                 phoneNumber = "+201008889900",
-                neighborhoodArea = "Bahary",
+                neighborhoodArea = "Port Fouad, Port Said",
                 primaryCategory = CulinaryCategory.SAVORY_HOME_FEASTS.name,
-                bio = "Alexandrian Sayadiya Rice & Baked Seabass",
+                bio = "Coastal Sayadiya Rice & Baked Seabass",
                 imageUrl = "https://images.unsplash.com/photo-1534422298391-e4f8c172dddb?auto=format&fit=crop&w=900&q=80",
                 rating = BigDecimal("4.80"),
                 ratingCount = 165,
@@ -186,7 +186,7 @@ class KitchenSeedRunner(
                 ownerName = "Nourhan Samir",
                 kitchenName = "Nourhan's Sweet Oven",
                 phoneNumber = "+201009990011",
-                neighborhoodArea = "Miami",
+                neighborhoodArea = "Ismailia, Ismailia",
                 primaryCategory = CulinaryCategory.SWEET_DESSERTS.name,
                 bio = "Mango Kunafa, Baklava & Molten Cakes",
                 imageUrl = "https://images.unsplash.com/photo-1565958011703-44f9829ba187?auto=format&fit=crop&w=900&q=80",
@@ -202,9 +202,9 @@ class KitchenSeedRunner(
                 firebaseUid = "seed-vendor-pasta-lab",
                 email = "pasta.lab@seed.tab5a.local",
                 ownerName = "Omar Sherif",
-                kitchenName = "Alex Pasta Cloud",
+                kitchenName = "Cairo Pasta Cloud",
                 phoneNumber = "+201001234567",
-                neighborhoodArea = "Roushdy",
+                neighborhoodArea = "Nasr City, Cairo",
                 primaryCategory = CulinaryCategory.CLOUD_KITCHEN.name,
                 bio = "Handmade Bechamel, Alfredo & Truffle Pasta",
                 imageUrl = "https://images.unsplash.com/photo-1621996346565-e3dbc646d9a9?auto=format&fit=crop&w=900&q=80",
@@ -329,18 +329,18 @@ class KitchenSeedRunner(
     }
 
     private companion object {
-        // Approximate centre of each Alexandria neighbourhood used by the seed kitchens.
+        // Approximate centre of each Egyptian area used by the seed kitchens.
         val AREA_COORDINATES: Map<String, Pair<BigDecimal, BigDecimal>> = mapOf(
-            "Smouha" to (BigDecimal("31.204500") to BigDecimal("29.953000")),
-            "Stanley" to (BigDecimal("31.235300") to BigDecimal("29.948600")),
-            "Gleem" to (BigDecimal("31.241500") to BigDecimal("29.962900")),
-            "Sidi Gaber" to (BigDecimal("31.218600") to BigDecimal("29.941900")),
-            "Kafr Abdo" to (BigDecimal("31.233000") to BigDecimal("29.956000")),
-            "Louran" to (BigDecimal("31.262000") to BigDecimal("29.989000")),
-            "San Stefano" to (BigDecimal("31.246800") to BigDecimal("29.970000")),
-            "Bahary" to (BigDecimal("31.205000") to BigDecimal("29.882000")),
-            "Miami" to (BigDecimal("31.268000") to BigDecimal("30.003000")),
-            "Roushdy" to (BigDecimal("31.229000") to BigDecimal("29.955000"))
+            "Maadi, Cairo" to (BigDecimal("29.960200") to BigDecimal("31.256900")),
+            "Zamalek, Cairo" to (BigDecimal("30.060900") to BigDecimal("31.219700")),
+            "Dokki, Giza" to (BigDecimal("30.038500") to BigDecimal("31.212100")),
+            "Sheikh Zayed, Giza" to (BigDecimal("30.045900") to BigDecimal("30.976000")),
+            "Mansoura, Dakahlia" to (BigDecimal("31.040900") to BigDecimal("31.378500")),
+            "Tanta, Gharbia" to (BigDecimal("30.786500") to BigDecimal("31.000400")),
+            "New Cairo, Cairo" to (BigDecimal("30.007400") to BigDecimal("31.491300")),
+            "Port Fouad, Port Said" to (BigDecimal("31.242300") to BigDecimal("32.317700")),
+            "Ismailia, Ismailia" to (BigDecimal("30.596500") to BigDecimal("32.271500")),
+            "Nasr City, Cairo" to (BigDecimal("30.051100") to BigDecimal("31.365600"))
         )
     }
 

@@ -1,5 +1,6 @@
 package com.tab5a.backend.menu.service
 
+import com.tab5a.backend.image.service.ImageProcessingService
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
@@ -33,7 +34,7 @@ class ImageProcessingServiceTest {
     fun `process resizes large landscape image to display and thumbnail variants with smaller thumbnail size`() {
         val originalBytes = createTestImageBytes(width = 2400, height = 1600, format = "jpg")
 
-        val result = imageProcessingService.processDishImage(originalBytes)
+        val result = imageProcessingService.processImage(originalBytes)
 
         val displayImg = ImageIO.read(ByteArrayInputStream(result.displayBytes))
         val thumbImg = ImageIO.read(ByteArrayInputStream(result.thumbnailBytes))
@@ -57,7 +58,7 @@ class ImageProcessingServiceTest {
     fun `process handles portrait PNG and converts both variants to valid images within bounds`() {
         val originalBytes = createTestImageBytes(width = 1200, height = 2400, format = "png")
 
-        val result = imageProcessingService.processDishImage(originalBytes)
+        val result = imageProcessingService.processImage(originalBytes)
 
         val displayImg = ImageIO.read(ByteArrayInputStream(result.displayBytes))
         val thumbImg = ImageIO.read(ByteArrayInputStream(result.thumbnailBytes))
@@ -74,7 +75,7 @@ class ImageProcessingServiceTest {
     fun `process does not upscale images smaller than target bounds`() {
         val smallBytes = createTestImageBytes(width = 200, height = 150, format = "jpg")
 
-        val result = imageProcessingService.processDishImage(smallBytes)
+        val result = imageProcessingService.processImage(smallBytes)
 
         val displayImg = ImageIO.read(ByteArrayInputStream(result.displayBytes))
         val thumbImg = ImageIO.read(ByteArrayInputStream(result.thumbnailBytes))
@@ -83,5 +84,24 @@ class ImageProcessingServiceTest {
         assertEquals(150, displayImg.height)
         assertEquals(200, thumbImg.width)
         assertEquals(150, thumbImg.height)
+    }
+
+    @Test
+    fun `processAvatar center crops landscape and portrait images to 512 and 160 squares`() {
+        val landscape = imageProcessingService.processAvatar(createTestImageBytes(1600, 900, "jpg"))
+        val landscapeDisplay = ImageIO.read(ByteArrayInputStream(landscape.displayBytes))
+        val landscapeThumb = ImageIO.read(ByteArrayInputStream(landscape.thumbnailBytes))
+        assertEquals(512, landscapeDisplay.width)
+        assertEquals(512, landscapeDisplay.height)
+        assertEquals(160, landscapeThumb.width)
+        assertEquals(160, landscapeThumb.height)
+
+        val portrait = imageProcessingService.processAvatar(createTestImageBytes(800, 1400, "png"))
+        val portraitDisplay = ImageIO.read(ByteArrayInputStream(portrait.displayBytes))
+        val portraitThumb = ImageIO.read(ByteArrayInputStream(portrait.thumbnailBytes))
+        assertEquals(512, portraitDisplay.width)
+        assertEquals(512, portraitDisplay.height)
+        assertEquals(160, portraitThumb.width)
+        assertEquals(160, portraitThumb.height)
     }
 }

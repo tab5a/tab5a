@@ -94,7 +94,7 @@ fun VendorDecisionBanner(
                             )
                             Spacer(modifier = Modifier.height(2.dp))
                             Text(
-                                text = "\"${application.kitchenName}\" passed review. Welcome to the Tab5a Alexandria partner family!",
+                                text = "\"${application.kitchenName}\" passed review. Welcome to the tab5a partner family!",
                                 fontSize = 13.sp,
                                 lineHeight = 18.sp,
                                 color = Tab5aTextPrimary

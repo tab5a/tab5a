@@ -1,10 +1,17 @@
 package com.tab5a.mobile.data.repository
 
 import com.google.gson.Gson
+import com.tab5a.mobile.core.network.KycDocumentUploadResponseDto
+import com.tab5a.mobile.core.network.PhoneVerificationStatusResponseDto
+import com.tab5a.mobile.core.network.StartPhoneVerificationRequestDto
+import com.tab5a.mobile.core.network.StartPhoneVerificationResponseDto
 import com.tab5a.mobile.core.network.SubmitVendorApplicationRequestDto
 import com.tab5a.mobile.core.network.ValidationErrorResponseDto
 import com.tab5a.mobile.core.network.VendorApplicationResponseDto
 import com.tab5a.mobile.core.network.VendorOnboardingApi
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.MultipartBody
+import okhttp3.RequestBody.Companion.toRequestBody
 import retrofit2.Response
 
 class OnboardingApiException(
@@ -57,6 +64,48 @@ internal fun parseApiError(
 open class VendorOnboardingRepository(
     private val api: VendorOnboardingApi
 ) {
+    open suspend fun startPhoneVerification(phoneNumber: String): StartPhoneVerificationResponseDto {
+        val response = api.startPhoneVerification(StartPhoneVerificationRequestDto(phoneNumber))
+        if (response.isSuccessful) {
+            return response.body()
+                ?: throw OnboardingApiException(response.code(), "Empty response from server")
+        }
+        throw parseApiError(response, "Failed to start WhatsApp verification")
+    }
+
+    open suspend fun getPhoneVerificationStatus(challengeId: String): PhoneVerificationStatusResponseDto {
+        val response = api.getPhoneVerificationStatus(challengeId)
+        if (response.isSuccessful) {
+            return response.body()
+                ?: throw OnboardingApiException(response.code(), "Empty response from server")
+        }
+        throw parseApiError(response, "Failed to check verification status")
+    }
+
+    open suspend fun simulatePhoneVerification(challengeId: String): PhoneVerificationStatusResponseDto {
+        val response = api.simulatePhoneVerification(challengeId)
+        if (response.isSuccessful) {
+            return response.body()
+                ?: throw OnboardingApiException(response.code(), "Empty response from server")
+        }
+        throw parseApiError(response, "Failed to simulate WhatsApp verification")
+    }
+
+    open suspend fun uploadKycDocument(
+        documentType: String,
+        jpegBytes: ByteArray
+    ): KycDocumentUploadResponseDto {
+        val fileBody = jpegBytes.toRequestBody("image/jpeg".toMediaType())
+        val fileName = "${documentType.lowercase()}.jpg"
+        val filePart = MultipartBody.Part.createFormData("file", fileName, fileBody)
+        val response = api.uploadKycDocument(documentType, filePart)
+        if (response.isSuccessful) {
+            return response.body()
+                ?: throw OnboardingApiException(response.code(), "Empty response from server")
+        }
+        throw parseApiError(response, "Failed to upload verification photo")
+    }
+
     // vend-01: submit a new vendor onboarding application (201 Created)
     open suspend fun submitApplication(
         request: SubmitVendorApplicationRequestDto
@@ -69,7 +118,11 @@ open class VendorOnboardingRepository(
         val err = parseApiError(response, "Failed to submit application")
         val friendlyMessage = when (err.statusCode) {
             403 -> "Only eligible customer accounts can submit a vendor application."
-            409 -> "You already have a pending vendor application."
+            409 -> if (err.message == "This action conflicts with the current application state.") {
+                "You already have a pending vendor application."
+            } else {
+                err.message
+            }
             else -> err.message
         }
         throw OnboardingApiException(err.statusCode, friendlyMessage, err.fieldErrors)
