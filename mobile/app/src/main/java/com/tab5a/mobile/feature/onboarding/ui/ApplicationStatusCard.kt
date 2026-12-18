@@ -215,6 +215,35 @@ fun ApplicationStatusCard(
                             fontSize = 13.sp,
                             color = Tab5aTextPrimary
                         )
+                        if (!application.phoneVerifiedAt.isNullOrBlank()) {
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Surface(color = ApprovedPillBg, shape = CircleShape) {
+                                Text(
+                                    text = "WhatsApp Verified",
+                                    fontSize = 10.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = ApprovedPillText,
+                                    modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
+                                )
+                            }
+                        }
+                    }
+                    if (application.hasNationalIdFront && application.hasNationalIdBack && application.hasSelfie) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(
+                                imageVector = Icons.Default.Check,
+                                contentDescription = null,
+                                tint = ApprovedPillText,
+                                modifier = Modifier.size(16.dp)
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(
+                                text = "National ID & selfie submitted for review",
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = ApprovedPillText
+                            )
+                        }
                     }
                     if (!application.kitchenBio.isNullOrBlank()) {
                         HorizontalDivider(color = CardWarmBorder)

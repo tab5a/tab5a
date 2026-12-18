@@ -33,5 +33,17 @@ data class SubmitVendorApplicationRequest(
     val kitchenBio: String? = null,
 
     @field:AssertTrue(message = "You must accept the Partner Terms & Food Quality Standards")
-    val acceptedTerms: Boolean = false
+    val acceptedTerms: Boolean = false,
+
+    @field:NotBlank(message = "Please verify your phone number via WhatsApp before submitting")
+    val phoneVerificationId: String = "",
+
+    @field:NotBlank(message = "National ID front photo is required")
+    val nationalIdFrontId: String = "",
+
+    @field:NotBlank(message = "National ID back photo is required")
+    val nationalIdBackId: String = "",
+
+    @field:NotBlank(message = "Selfie holding your National ID is required")
+    val selfieId: String = ""
 )

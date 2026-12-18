@@ -1,6 +1,5 @@
 package com.tab5a.backend.cart.service
 
-import com.tab5a.backend.menu.service.DailyBatchService
 import com.tab5a.backend.cart.dto.AddCartItemRequest
 import com.tab5a.backend.cart.model.Cart
 import com.tab5a.backend.cart.model.CartItem
@@ -15,6 +14,7 @@ import com.tab5a.backend.menu.model.MenuItemOptionGroup
 import com.tab5a.backend.menu.repository.MenuItemOptionGroupRepository
 import com.tab5a.backend.menu.repository.MenuItemOptionRepository
 import com.tab5a.backend.menu.repository.MenuItemRepository
+import com.tab5a.backend.menu.service.DailyBatchService
 import com.tab5a.backend.onboarding.model.CulinaryCategory
 import com.tab5a.backend.onboarding.model.VendorApplication
 import com.tab5a.backend.onboarding.model.VendorApplicationStatus
@@ -45,6 +45,7 @@ class CartServiceTest {
     private lateinit var userRepository: UserRepository
     private lateinit var optionGroupRepository: MenuItemOptionGroupRepository
     private lateinit var optionRepository: MenuItemOptionRepository
+    private lateinit var dailyBatchService: DailyBatchService
     private lateinit var cartService: CartService
 
     private val now = Instant.parse("2026-12-10T12:00:00Z")
@@ -58,6 +59,7 @@ class CartServiceTest {
         userRepository = mockk()
         optionGroupRepository = mockk()
         optionRepository = mockk()
+        dailyBatchService = mockk(relaxed = true)
         cartService = CartService(
             cartRepository,
             cartItemRepository,
@@ -66,7 +68,7 @@ class CartServiceTest {
             userRepository,
             optionGroupRepository,
             optionRepository,
-            mockk<DailyBatchService>(relaxed = true).also { every { it.getCurrentStates(any(), any()) } returns emptyMap() },
+            dailyBatchService,
             Clock.fixed(now, ZoneOffset.UTC)
         )
         // dishes have no option groups unless a test says otherwise

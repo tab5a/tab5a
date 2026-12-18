@@ -1,6 +1,5 @@
 package com.tab5a.backend.checkout.service
 
-import com.tab5a.backend.menu.service.DailyBatchService
 import com.tab5a.backend.cart.model.Cart
 import com.tab5a.backend.cart.model.CartItem
 import com.tab5a.backend.cart.repository.CartRepository
@@ -13,16 +12,18 @@ import com.tab5a.backend.checkout.model.Order
 import com.tab5a.backend.checkout.model.OrderStatus
 import com.tab5a.backend.checkout.repository.CustomerSavedPaymentMethodRepository
 import com.tab5a.backend.checkout.repository.OrderRepository
+import com.tab5a.backend.checkout.repository.OrderStatusHistoryRepository
 import com.tab5a.backend.checkout.repository.PaymentTransactionRepository
 import com.tab5a.backend.discovery.model.Kitchen
 import com.tab5a.backend.discovery.model.PaymentMethod
 import com.tab5a.backend.discovery.repository.KitchenRepository
 import com.tab5a.backend.identity.repository.UserRepository
-import com.tab5a.backend.menu.model.MenuItem
 import com.tab5a.backend.checkout.model.PaymentStatus
+import com.tab5a.backend.menu.model.MenuItem
 import com.tab5a.backend.menu.model.MenuItemOption
 import com.tab5a.backend.menu.repository.MenuItemOptionRepository
 import com.tab5a.backend.menu.repository.MenuItemRepository
+import com.tab5a.backend.menu.service.DailyBatchService
 import io.mockk.slot
 import io.mockk.every
 import io.mockk.just
@@ -50,6 +51,8 @@ class CheckoutServiceTest {
     private lateinit var paymobIntentionService: PaymobIntentionService
     private lateinit var paymentGateway: PaymentGateway
     private lateinit var optionRepository: MenuItemOptionRepository
+    private lateinit var orderStatusHistoryRepository: OrderStatusHistoryRepository
+    private lateinit var dailyBatchService: DailyBatchService
     private lateinit var checkoutService: CheckoutService
 
     @BeforeEach
@@ -64,16 +67,17 @@ class CheckoutServiceTest {
         paymobIntentionService = mockk()
         paymentGateway = mockk()
         optionRepository = mockk()
+        orderStatusHistoryRepository = mockk()
+        dailyBatchService = mockk(relaxed = true)
         every { optionRepository.findAllById(any()) } returns emptyList()
+        every { orderStatusHistoryRepository.save(any()) } answers { firstArg() }
         checkoutService = CheckoutService(
             cartRepository,
             orderRepository,
-            mockk(relaxed = true),
+            orderStatusHistoryRepository,
             kitchenRepository,
             menuItemRepository,
-            mockk<DailyBatchService>(relaxed = true).also {
-                every { it.reserveForCheckout(any(), any(), any()) } returns emptyMap()
-            },
+            dailyBatchService,
             userRepository,
             savedPaymentMethodRepository,
             paymentTransactionRepository,

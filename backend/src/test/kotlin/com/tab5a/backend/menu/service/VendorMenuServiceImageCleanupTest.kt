@@ -1,7 +1,6 @@
 package com.tab5a.backend.menu.service
 
 import org.mockito.ArgumentMatchers.anyLong
-import com.tab5a.backend.menu.service.DailyBatchService
 import com.tab5a.backend.menu.model.MenuItem
 import com.tab5a.backend.menu.model.ProcessedDishImages
 import com.tab5a.backend.menu.model.UploadedImageKeys
@@ -33,6 +32,7 @@ class VendorMenuServiceImageCleanupTest {
     private val imageStorageService: ImageStorageService = mock(ImageStorageService::class.java)
     private val imageProcessingService: ImageProcessingService = mock(ImageProcessingService::class.java)
     private val vendorApplicationRepository: VendorApplicationRepository = mock(VendorApplicationRepository::class.java)
+    private val dailyBatchService: DailyBatchService = mock(DailyBatchService::class.java)
     private val vendorMenuService = VendorMenuService(
         menuItemRepository = menuItemRepository,
         menuCategoryRepository = menuCategoryRepository,
@@ -41,8 +41,7 @@ class VendorMenuServiceImageCleanupTest {
         vendorApplicationRepository = vendorApplicationRepository,
         imageStorageService = imageStorageService,
         imageProcessingService = imageProcessingService,
-        // Mockito returns empty maps, so no dish has a daily batch limit here
-        dailyBatchService = mock(DailyBatchService::class.java)
+        dailyBatchService = dailyBatchService
     )
 
     @BeforeEach

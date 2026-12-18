@@ -3,6 +3,11 @@ package com.tab5a.mobile.data.repository
 import com.tab5a.mobile.core.network.AdminVendorApplicationDetailDto
 import com.tab5a.mobile.core.network.AdminVendorApplicationPageResponseDto
 import com.tab5a.mobile.core.network.AdminVendorApplicationsApi
+import com.tab5a.mobile.core.network.KycDocumentTypes
+import com.tab5a.mobile.core.network.KycDocumentUploadResponseDto
+import com.tab5a.mobile.core.network.PhoneVerificationStatuses
+import com.tab5a.mobile.core.network.StartPhoneVerificationRequestDto
+import com.tab5a.mobile.core.network.StartPhoneVerificationResponseDto
 import com.tab5a.mobile.core.network.SubmitVendorApplicationRequestDto
 import com.tab5a.mobile.core.network.VendorApplicationDecisionRequestDto
 import com.tab5a.mobile.core.network.VendorApplicationResponseDto
@@ -238,5 +243,31 @@ class OnboardingRepositoriesTest {
                 VendorApplicationDecisionRequestDto("REJECTED", "Incomplete kitchen address")
             )
         }
+    }
+
+    @Test
+    fun `startPhoneVerification and uploadKycDocument return parsed bodies`() = runTest {
+        val started = StartPhoneVerificationResponseDto(
+            challengeId = "ver-1",
+            phoneNumber = "+201012345678",
+            code = "VER-849201",
+            whatsappUrl = "https://wa.me/201200000000?text=VERIFY%20VER-849201",
+            status = PhoneVerificationStatuses.PENDING,
+            expiresAt = "2026-12-17T10:10:00Z",
+            isSimulated = false
+        )
+        coEvery { onboardingApi.startPhoneVerification(StartPhoneVerificationRequestDto("+201012345678")) } returns Response.success(started)
+        assertEquals("VER-849201", onboardingRepository.startPhoneVerification("+201012345678").code)
+
+        val uploaded = KycDocumentUploadResponseDto(
+            documentId = "doc-1",
+            documentType = KycDocumentTypes.SELFIE,
+            contentType = "image/jpeg",
+            sizeBytes = 3L,
+            uploadedAt = "2026-12-17T10:02:00Z"
+        )
+        coEvery { onboardingApi.uploadKycDocument(KycDocumentTypes.SELFIE, any()) } returns Response.success(201, uploaded)
+        assertEquals("doc-1", onboardingRepository.uploadKycDocument(KycDocumentTypes.SELFIE, byteArrayOf(1, 2, 3)).documentId)
+        coVerify(exactly = 1) { onboardingApi.uploadKycDocument(KycDocumentTypes.SELFIE, any()) }
     }
 }

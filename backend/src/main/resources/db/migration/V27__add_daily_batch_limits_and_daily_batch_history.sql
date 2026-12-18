@@ -1,8 +1,9 @@
 -- TAB-363: daily kitchen preparation limits and per-Cairo-day batch history.
--- One change per ALTER so the H2 test database can run it too (same result on MySQL).
-ALTER TABLE menu_items ADD COLUMN daily_batch_limit INT NULL AFTER max_quantity_per_order;
-ALTER TABLE menu_items ADD CONSTRAINT chk_menu_items_daily_batch_limit_positive
-    CHECK (daily_batch_limit IS NULL OR daily_batch_limit > 0);
+ALTER TABLE menu_items
+    ADD COLUMN daily_batch_limit INT NULL AFTER max_quantity_per_order;
+ALTER TABLE menu_items
+    ADD CONSTRAINT chk_menu_items_daily_batch_limit_positive
+        CHECK (daily_batch_limit IS NULL OR daily_batch_limit > 0);
 
 CREATE TABLE menu_item_daily_batches (
     id BIGINT NOT NULL AUTO_INCREMENT,

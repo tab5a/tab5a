@@ -55,7 +55,11 @@ data class AdminVendorApplicationDetailDto(
     val reviewedByAdminId: Long? = null,
     val reviewedByAdminName: String? = null,
     val reviewedAt: String? = null,
-    val rejectionReason: String? = null
+    val rejectionReason: String? = null,
+    val phoneVerifiedAt: String? = null,
+    val hasNationalIdFront: Boolean = false,
+    val hasNationalIdBack: Boolean = false,
+    val hasSelfie: Boolean = false
 )
 
 // adm-04 & adm-05: admin decision request payload

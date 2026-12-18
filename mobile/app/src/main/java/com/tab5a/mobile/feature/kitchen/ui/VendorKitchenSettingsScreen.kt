@@ -11,6 +11,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ExitToApp
 import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.*
@@ -42,6 +43,7 @@ private val SettingsGreenSoft = Color(0xFFDCFCE7)
 @Composable
 fun VendorKitchenSettingsScreen(
     viewModel: VendorKitchenSettingsViewModel,
+    onLogout: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val uiState by viewModel.uiState.collectAsState()
@@ -49,6 +51,7 @@ fun VendorKitchenSettingsScreen(
     VendorKitchenSettingsContent(
         uiState = uiState,
         onRetry = viewModel::loadSettings,
+        onLogout = onLogout,
         onSave = { name, bio, phone, area, imageUrl, lat, lng, baseFee, perKmFee, maxKm, prepTime, opensAt, closesAt, paymentMethods ->
             viewModel.saveSettings(
                 name = name,
@@ -75,6 +78,7 @@ fun VendorKitchenSettingsScreen(
 private fun VendorKitchenSettingsContent(
     uiState: VendorKitchenSettingsUiState,
     onRetry: () -> Unit,
+    onLogout: () -> Unit = {},
     onSave: (
         name: String,
         bio: String,
@@ -170,12 +174,21 @@ private fun VendorKitchenSettingsContent(
                         fontWeight = FontWeight.Bold,
                         color = Tab5aTextPrimary
                     )
-                    IconButton(onClick = onRetry, enabled = !uiState.isLoading) {
-                        Icon(
-                            imageVector = Icons.Default.Refresh,
-                            contentDescription = "Reload settings",
-                            tint = Tab5aTextSecondary
-                        )
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        IconButton(onClick = onRetry, enabled = !uiState.isLoading) {
+                            Icon(
+                                imageVector = Icons.Default.Refresh,
+                                contentDescription = "Reload settings",
+                                tint = Tab5aTextSecondary
+                            )
+                        }
+                        IconButton(onClick = onLogout) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Filled.ExitToApp,
+                                contentDescription = "Log out",
+                                tint = HarissaRed
+                            )
+                        }
                     }
                 }
             }
@@ -466,6 +479,24 @@ private fun VendorKitchenSettingsContent(
                             } else {
                                 Text("Save Kitchen Settings", fontWeight = FontWeight.Bold, fontSize = 15.sp)
                             }
+                        }
+
+                        OutlinedButton(
+                            onClick = onLogout,
+                            shape = RoundedCornerShape(50),
+                            border = BorderStroke(1.dp, HarissaRed),
+                            colors = ButtonDefaults.outlinedButtonColors(contentColor = HarissaRed),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(48.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Filled.ExitToApp,
+                                contentDescription = null,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text("Log Out", fontWeight = FontWeight.Bold, fontSize = 15.sp)
                         }
                     }
                 }

@@ -1,6 +1,5 @@
 package com.tab5a.backend.discovery.service
 
-import com.tab5a.backend.menu.service.DailyBatchService
 import com.tab5a.backend.discovery.model.Kitchen
 import com.tab5a.backend.discovery.repository.KitchenRepository
 import com.tab5a.backend.menu.model.AllergenTag
@@ -10,6 +9,7 @@ import com.tab5a.backend.menu.model.MenuItemOptionGroup
 import com.tab5a.backend.menu.repository.MenuItemOptionGroupRepository
 import com.tab5a.backend.menu.repository.MenuItemOptionRepository
 import com.tab5a.backend.menu.repository.MenuItemRepository
+import com.tab5a.backend.menu.service.DailyBatchService
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.verify
@@ -34,6 +34,7 @@ class KitchenMenuServiceTest {
     private lateinit var menuItemRepository: MenuItemRepository
     private lateinit var optionGroupRepository: MenuItemOptionGroupRepository
     private lateinit var optionRepository: MenuItemOptionRepository
+    private lateinit var dailyBatchService: DailyBatchService
     private lateinit var service: KitchenMenuService
 
     @BeforeEach
@@ -42,7 +43,8 @@ class KitchenMenuServiceTest {
         menuItemRepository = mockk()
         optionGroupRepository = mockk()
         optionRepository = mockk()
-        service = KitchenMenuService(kitchenRepository, menuItemRepository, optionGroupRepository, optionRepository, noDailyLimits())
+        dailyBatchService = mockk(relaxed = true)
+        service = KitchenMenuService(kitchenRepository, menuItemRepository, optionGroupRepository, optionRepository, dailyBatchService)
         every { kitchenRepository.findByIdAndIsActiveTrue(7L) } returns Optional.of(kitchen())
     }
 
@@ -58,12 +60,9 @@ class KitchenMenuServiceTest {
     private val now = Instant.parse("2026-12-10T12:00:00Z")
 
     private fun serviceAt(instant: Instant) = KitchenMenuService(
-        kitchenRepository, menuItemRepository, optionGroupRepository, optionRepository, noDailyLimits(),
+        kitchenRepository, menuItemRepository, optionGroupRepository, optionRepository, dailyBatchService,
         Clock.fixed(instant, ZoneOffset.UTC)
     )
-
-    // no dish has a daily batch limit in these tests
-    private fun noDailyLimits() = mockk<DailyBatchService>(relaxed = true).also { every { it.getCurrentStates(any(), any()) } returns emptyMap() }
 
     private fun item(
         id: Long,
