@@ -16,6 +16,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -63,6 +65,7 @@ import com.tab5a.mobile.ui.theme.Tab5aTextSecondary
 import com.tab5a.mobile.ui.theme.TahiniIvory
 import java.time.Duration
 import java.time.Instant
+import com.tab5a.mobile.core.network.MentionSummaryDto
 
 @Composable
 fun PostCard(
@@ -74,6 +77,8 @@ fun PostCard(
     onCommentClick: () -> Unit,
     onBookmarkClick: () -> Unit,
     onShareClick: () -> Unit = {},
+    onKitchenClick: (Long) -> Unit = {},
+    onUserClick: (Long) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     var viewerStartIndex by remember { mutableStateOf<Int?>(null) }
@@ -105,8 +110,16 @@ fun PostCard(
                 onFollowClick = onFollowClick
             )
 
-            // 2. Category Pill
-            CategoryBadge(category = post.category)
+            // 2. Category Pill + Optional Review Verdict Badge
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                CategoryBadge(category = post.category)
+                if (post.category == "REVIEWS" && post.isRecommended != null) {
+                    VerdictBadge(isRecommended = post.isRecommended)
+                }
+            }
 
             // 3. Caption / Kitchen Hack Highlight Box
             val isTextHackCard = post.category == "KITCHEN_HACKS" && post.images.isEmpty()
@@ -121,6 +134,21 @@ fun PostCard(
                     )
                 }
             }
+
+            // 3.5. Mentions Strip (Kitchens & Users)
+            if (post.mentionedKitchens.isNotEmpty() || post.mentionedUsers.isNotEmpty() ||
+                post.mentionedKitchenIds.isNotEmpty() || post.mentionedUserIds.isNotEmpty()
+            ) {
+                MentionsStrip(
+                    mentionedKitchens = post.mentionedKitchens,
+                    mentionedUsers = post.mentionedUsers,
+                    mentionedKitchenIds = post.mentionedKitchenIds,
+                    mentionedUserIds = post.mentionedUserIds,
+                    onKitchenClick = onKitchenClick,
+                    onUserClick = onUserClick
+                )
+            }
+
 
             // 4. Post Images Grid (Facebook Style) + Prep Time Badge
             if (imageUrls.isNotEmpty()) {
@@ -191,6 +219,94 @@ fun PostCard(
             initialIndex = startIndex,
             onDismiss = { viewerStartIndex = null }
         )
+    }
+}
+
+@Composable
+private fun VerdictBadge(isRecommended: Boolean) {
+    val (emoji, label, bgColor, textColor) = if (isRecommended) {
+        Quad("👍", "Recommended", Color(0xFFE6F4EA), Color(0xFF137333))
+    } else {
+        Quad("👎", "Not Recommended", Color(0xFFFCE8E6), Color(0xFFC5221F))
+    }
+
+    Row(
+        modifier = Modifier
+            .clip(CircleShape)
+            .background(bgColor)
+            .padding(horizontal = 10.dp, vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(4.dp)
+    ) {
+        Text(text = emoji, fontSize = 12.sp)
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+            color = textColor
+        )
+    }
+}
+
+@Composable
+private fun MentionsStrip(
+    mentionedKitchens: List<MentionSummaryDto>,
+    mentionedUsers: List<MentionSummaryDto>,
+    mentionedKitchenIds: List<Long>,
+    mentionedUserIds: List<Long>,
+    onKitchenClick: (Long) -> Unit,
+    onUserClick: (Long) -> Unit
+) {
+    val kitchensToShow = (if (mentionedKitchens.isNotEmpty()) {
+        mentionedKitchens
+    } else {
+        mentionedKitchenIds.map { MentionSummaryDto(id = it, name = "Kitchen #$it") }
+    }).distinctBy { it.id }
+
+    val usersToShow = (if (mentionedUsers.isNotEmpty()) {
+        mentionedUsers
+    } else {
+        mentionedUserIds.map { MentionSummaryDto(id = it, name = "User #$it") }
+    }).distinctBy { it.id }
+
+    LazyRow(
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        items(kitchensToShow, key = { "kitchen_${it.id}" }) { kitchen ->
+            Row(
+                modifier = Modifier
+                    .clip(CircleShape)
+                    .background(SteamCream)
+                    .clickable { onKitchenClick(kitchen.id) }
+                    .padding(horizontal = 10.dp, vertical = 5.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                Text(text = "🍳", fontSize = 12.sp)
+                Text(
+                    text = kitchen.name,
+                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                    color = PotBrown
+                )
+            }
+        }
+
+        items(usersToShow, key = { "user_${it.id}" }) { user ->
+            Row(
+                modifier = Modifier
+                    .clip(CircleShape)
+                    .background(Tab5aFieldBackground)
+                    .clickable { onUserClick(user.id) }
+                    .padding(horizontal = 10.dp, vertical = 5.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                Text(
+                    text = "@${user.name}",
+                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                    color = Tab5aTextPrimary
+                )
+            }
+        }
     }
 }
 
@@ -692,4 +808,3 @@ private fun PostMediaGrid(
         }
     }
 }
-

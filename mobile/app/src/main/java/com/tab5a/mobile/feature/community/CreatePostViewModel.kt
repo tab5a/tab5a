@@ -4,11 +4,14 @@ import android.content.ContentResolver
 import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.tab5a.mobile.core.network.CommunitySearchResultDto
 import com.tab5a.mobile.core.network.CreatePostRequest
 import com.tab5a.mobile.core.network.PostImageInput
 import com.tab5a.mobile.core.network.PostResponse
 import com.tab5a.mobile.data.repository.CommunityRepository
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -64,11 +67,26 @@ data class CreatePostUiState(
     val selectedImageUris: List<Uri> = emptyList(),
     val prepTimeBadge: String = "",
     val isRecommended: Boolean? = null, // true = Recommended, false = Not Recommended
+    val selectedMentions: List<CommunitySearchResultDto> = emptyList(),
+    val isMentionSearchOpen: Boolean = false,
+    val mentionSearchQuery: String = "",
+    val mentionSearchType: String = "VENDOR",
+    val mentionSearchResults: List<CommunitySearchResultDto> = emptyList(),
+    val isSearchingMentions: Boolean = false,
+    val mentionSearchError: String? = null,
     val isSubmitting: Boolean = false,
     val errorMessage: String? = null
 ) {
+    val requiresMention: Boolean
+        get() = selectedCategory == PostCategoryOption.REVIEW && isRecommended != null
+
+    val missingRequiredMention: Boolean
+        get() = requiresMention && selectedMentions.isEmpty()
+
     val canSubmit: Boolean
-        get() = !isSubmitting && (caption.isNotBlank() || selectedImageUris.isNotEmpty())
+        get() = !isSubmitting &&
+                (caption.isNotBlank() || selectedImageUris.isNotEmpty()) &&
+                !missingRequiredMention
 }
 
 class CreatePostViewModel(
@@ -77,6 +95,8 @@ class CreatePostViewModel(
 
     private val _uiState = MutableStateFlow(CreatePostUiState())
     val uiState: StateFlow<CreatePostUiState> = _uiState.asStateFlow()
+
+    private var mentionSearchJob: Job? = null
 
     fun selectCategory(category: PostCategoryOption) {
         _uiState.update { it.copy(selectedCategory = category) }
@@ -110,7 +130,95 @@ class CreatePostViewModel(
     }
 
     fun selectVerdict(recommended: Boolean) {
-        _uiState.update { it.copy(isRecommended = recommended) }
+        _uiState.update { state ->
+            state.copy(isRecommended = if (state.isRecommended == recommended) null else recommended)
+        }
+    }
+
+    fun openMentionSearch() {
+        _uiState.update {
+            it.copy(
+                isMentionSearchOpen = true,
+                mentionSearchQuery = "",
+                mentionSearchResults = emptyList(),
+                mentionSearchError = null
+            )
+        }
+    }
+
+    fun closeMentionSearch() {
+        mentionSearchJob?.cancel()
+        _uiState.update {
+            it.copy(
+                isMentionSearchOpen = false,
+                isSearchingMentions = false
+            )
+        }
+    }
+
+    fun onMentionQueryChange(query: String) {
+        _uiState.update { it.copy(mentionSearchQuery = query, mentionSearchError = null) }
+        triggerMentionSearch()
+    }
+
+    fun onMentionTypeChange(type: String) {
+        if (_uiState.value.mentionSearchType == type) return
+        _uiState.update {
+            it.copy(
+                mentionSearchType = type,
+                mentionSearchResults = emptyList(),
+                mentionSearchError = null
+            )
+        }
+        triggerMentionSearch()
+    }
+
+    private fun triggerMentionSearch() {
+        mentionSearchJob?.cancel()
+        val query = _uiState.value.mentionSearchQuery.trim()
+        val type = _uiState.value.mentionSearchType
+        if (query.isBlank()) {
+            _uiState.update { it.copy(mentionSearchResults = emptyList(), isSearchingMentions = false) }
+            return
+        }
+
+        mentionSearchJob = viewModelScope.launch {
+            delay(300)
+            _uiState.update { it.copy(isSearchingMentions = true, mentionSearchError = null) }
+            repository.searchCommunity(query = query, type = type)
+                .onSuccess { results ->
+                    _uiState.update { it.copy(mentionSearchResults = results, isSearchingMentions = false) }
+                }
+                .onFailure { error ->
+                    _uiState.update {
+                        it.copy(
+                            isSearchingMentions = false,
+                            mentionSearchError = error.message ?: "Search failed"
+                        )
+                    }
+                }
+        }
+    }
+
+    fun addMention(item: CommunitySearchResultDto) {
+        _uiState.update { state ->
+            val alreadyAdded = state.selectedMentions.any { it.id == item.id && it.type == item.type }
+            val updated = if (alreadyAdded) state.selectedMentions else state.selectedMentions + item
+            state.copy(
+                selectedMentions = updated,
+                isMentionSearchOpen = false,
+                mentionSearchQuery = "",
+                mentionSearchResults = emptyList()
+            )
+        }
+    }
+
+    fun removeMention(item: CommunitySearchResultDto) {
+        _uiState.update { state ->
+            state.copy(
+                selectedMentions = state.selectedMentions.filterNot { it.id == item.id && it.type == item.type }
+            )
+        }
     }
 
     fun clearError() {
@@ -118,6 +226,7 @@ class CreatePostViewModel(
     }
 
     fun reset() {
+        mentionSearchJob?.cancel()
         _uiState.value = CreatePostUiState()
     }
 
@@ -158,6 +267,14 @@ class CreatePostViewModel(
                 }
 
                 // 2. Create Post
+                val mentionedUserIds = state.selectedMentions
+                    .filter { it.type == "USER" }
+                    .map { it.id }
+
+                val mentionedKitchenIds = state.selectedMentions
+                    .filter { it.type == "VENDOR" }
+                    .map { it.id }
+
                 val request = CreatePostRequest(
                     category = state.selectedCategory.apiValue,
                     caption = state.caption.trim().ifBlank { null },
@@ -165,10 +282,15 @@ class CreatePostViewModel(
                     prepTimeBadge = if (state.selectedCategory == PostCategoryOption.RECIPE) {
                         state.prepTimeBadge.trim().ifBlank { null }
                     } else null,
+                    kitchenId = if (state.selectedCategory == PostCategoryOption.REVIEW && state.isRecommended != null) {
+                        mentionedKitchenIds.firstOrNull()
+                    } else null,
                     isRecommended = if (state.selectedCategory == PostCategoryOption.REVIEW) {
                         state.isRecommended
                     } else null,
-                    images = uploadedImages
+                    images = uploadedImages,
+                    mentionedUserIds = mentionedUserIds,
+                    mentionedKitchenIds = mentionedKitchenIds
                 )
 
                 repository.createPost(request)

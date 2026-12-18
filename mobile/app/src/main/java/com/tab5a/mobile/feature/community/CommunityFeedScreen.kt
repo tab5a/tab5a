@@ -59,6 +59,10 @@ import com.tab5a.mobile.ui.theme.Tab5aTextSecondary
 import com.tab5a.mobile.ui.theme.TahiniIvory
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import android.content.Context
+import android.content.Intent
+import androidx.compose.ui.platform.LocalContext
+import com.tab5a.mobile.core.network.PostResponse
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -74,6 +78,7 @@ fun CommunityFeedScreen(
     val uiState by viewModel.uiState.collectAsState()
     val listState = rememberLazyListState()
     val snackbarHostState = remember { SnackbarHostState() }
+    val context = LocalContext.current
 
     val isFabExpanded by remember {
         derivedStateOf {
@@ -201,7 +206,10 @@ fun CommunityFeedScreen(
                                     onFollowClick = { viewModel.toggleFollow(post.author.id) },
                                     onLikeClick = { viewModel.toggleLike(post.id) },
                                     onCommentClick = { viewModel.openComments(post.id) },
-                                    onBookmarkClick = { viewModel.toggleBookmark(post.id) }
+                                    onBookmarkClick = { viewModel.toggleBookmark(post.id) },
+                                    onShareClick = { sharePost(context, post) },
+                                    onKitchenClick = onKitchenClick,
+                                    onUserClick = onUserClick
                                 )
 
                             }
@@ -381,3 +389,18 @@ private fun TopicsStrip(
         }
     }
 }
+
+private fun sharePost(context: Context, post: PostResponse) {
+    val captionPart = post.caption?.takeIf { it.isNotBlank() }?.let { "\n\n$it" } ?: ""
+    val shareText = "Check out ${post.author.name}'s post on Tab5a!$captionPart"
+
+    val sendIntent = Intent(Intent.ACTION_SEND).apply {
+        type = "text/plain"
+        putExtra(Intent.EXTRA_SUBJECT, "Tab5a Community Post")
+        putExtra(Intent.EXTRA_TEXT, shareText)
+    }
+
+    val chooser = Intent.createChooser(sendIntent, "Share post via")
+    context.startActivity(chooser)
+}
+

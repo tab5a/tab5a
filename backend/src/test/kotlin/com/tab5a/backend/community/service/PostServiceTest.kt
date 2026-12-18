@@ -14,6 +14,7 @@ import com.tab5a.backend.community.repository.PostLikeRepository
 import com.tab5a.backend.community.repository.PostMentionRepository
 import com.tab5a.backend.community.repository.PostRepository
 import com.tab5a.backend.community.repository.UserFollowRepository
+import com.tab5a.backend.discovery.repository.KitchenRepository
 import com.tab5a.backend.identity.model.Role
 import com.tab5a.backend.identity.model.User
 import com.tab5a.backend.identity.repository.UserRepository
@@ -39,6 +40,7 @@ class PostServiceTest {
     private lateinit var postCommentRepository: PostCommentRepository
     private lateinit var userFollowRepository: UserFollowRepository
     private lateinit var userRepository: UserRepository
+    private lateinit var kitchenRepository: KitchenRepository
     private lateinit var authorSummaryResolver: AuthorSummaryResolver
     private lateinit var postService: PostService
 
@@ -72,6 +74,7 @@ class PostServiceTest {
         postCommentRepository = mockk()
         userFollowRepository = mockk()
         userRepository = mockk()
+        kitchenRepository = mockk()
         authorSummaryResolver = mockk()
         val imageStorageService = mockk<ImageStorageService>(relaxed = true)
         every { userRepository.findById(5L) } returns Optional.of(vendorUser)
@@ -84,7 +87,12 @@ class PostServiceTest {
             postCommentRepository = postCommentRepository,
             userFollowRepository = userFollowRepository,
             userRepository = userRepository,
-            postResponseMapper = PostResponseMapper(imageStorageService, authorSummaryResolver),
+            postResponseMapper = PostResponseMapper(
+                imageStorageService = imageStorageService,
+                authorSummaryResolver = authorSummaryResolver,
+                userRepository = userRepository,
+                kitchenRepository = kitchenRepository
+            ),
             imageValidationService = mockk<ImageValidationService>(relaxed = true),
             imageProcessingService = mockk<ImageProcessingService>(relaxed = true),
             imageStorageService = imageStorageService

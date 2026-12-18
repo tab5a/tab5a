@@ -129,8 +129,10 @@ data class PostResponse(
     val likesCount: Int,
     val commentsCount: Int,
     val images: List<PostImageResponse>,
-    val mentionedUserIds: List<Long>,
-    val mentionedKitchenIds: List<Long>,
+    val mentionedUserIds: List<Long> = emptyList(),
+    val mentionedKitchenIds: List<Long> = emptyList(),
+    val mentionedUsers: List<MentionSummaryDto> = emptyList(),
+    val mentionedKitchens: List<MentionSummaryDto> = emptyList(),
     val createdAt: String,
     val isLikedByMe: Boolean = false,
     val isBookmarked: Boolean = false,
@@ -235,4 +237,10 @@ data class CommunitySearchResultDto(
     val avatarUrl: String?,
     val type: String
 )
+
+data class MentionSummaryDto(
+    val id: Long,
+    val name: String
+)
+
 

@@ -455,11 +455,109 @@ fun CreatePostScreen(
                 }
             }
 
+            // 6. Mentions Card (Available in all categories)
+            Surface(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp)
+                    .border(
+                        width = 1.dp,
+                        color = if (uiState.missingRequiredMention) HarissaRed else Tab5aBorder,
+                        shape = RoundedCornerShape(14.dp)
+                    ),
+                shape = RoundedCornerShape(14.dp),
+                color = Tab5aSurface
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(14.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable(onClick = viewModel::openMentionSearch),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Column(
+                            modifier = Modifier.weight(1f),
+                            verticalArrangement = Arrangement.spacedBy(2.dp)
+                        ) {
+                            Text(
+                                text = if (uiState.requiresMention) "Tag a Kitchen or User *" else "Tag a Kitchen or User",
+                                style = MaterialTheme.typography.labelLarge,
+                                color = Tab5aTextPrimary
+                            )
+                            if (uiState.missingRequiredMention) {
+                                Text(
+                                    text = "Required when you select Recommended or Not Recommended",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = HarissaRed
+                                )
+                            }
+                        }
+                        Text(
+                            text = "+ Add",
+                            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
+                            color = HarissaRed
+                        )
+                    }
+
+                    if (uiState.selectedMentions.isNotEmpty()) {
+                        LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            items(
+                                items = uiState.selectedMentions,
+                                key = { "${it.type}_${it.id}" }
+                            ) { mention ->
+                                Row(
+                                    modifier = Modifier
+                                        .clip(CircleShape)
+                                        .background(SteamCream)
+                                        .padding(horizontal = 12.dp, vertical = 6.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    Text(
+                                        text = if (mention.type == "VENDOR") "🍳 @${mention.name}" else "@${mention.name}",
+                                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                                        color = PotBrown
+                                    )
+                                    Icon(
+                                        imageVector = Icons.Default.Close,
+                                        contentDescription = "Remove mention",
+                                        tint = PotBrown,
+                                        modifier = Modifier
+                                            .size(14.dp)
+                                            .clickable { viewModel.removeMention(mention) }
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
             HorizontalDivider(
                 color = Tab5aBorder.copy(alpha = 0.5f),
                 modifier = Modifier.padding(horizontal = 16.dp)
             )
         }
+    }
+
+    if (uiState.isMentionSearchOpen) {
+        CommunitySearchOverlay(
+            query = uiState.mentionSearchQuery,
+            selectedType = uiState.mentionSearchType,
+            results = uiState.mentionSearchResults,
+            isSearching = uiState.isSearchingMentions,
+            errorMessage = uiState.mentionSearchError,
+            onQueryChange = viewModel::onMentionQueryChange,
+            onTypeChange = viewModel::onMentionTypeChange,
+            onResultClick = viewModel::addMention,
+            onDismiss = viewModel::closeMentionSearch
+        )
     }
 }
 

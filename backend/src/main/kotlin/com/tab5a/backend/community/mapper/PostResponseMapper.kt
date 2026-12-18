@@ -2,21 +2,26 @@ package com.tab5a.backend.community.mapper
 
 import com.tab5a.backend.community.dto.AuthorSummaryDto
 import com.tab5a.backend.community.dto.CommentResponse
+import com.tab5a.backend.community.dto.MentionSummaryDto
 import com.tab5a.backend.community.dto.PostImageResponse
 import com.tab5a.backend.community.dto.PostResponse
-import com.tab5a.backend.community.service.AuthorSummaryResolver
 import com.tab5a.backend.community.model.Post
 import com.tab5a.backend.community.model.PostComment
 import com.tab5a.backend.community.model.PostImage
 import com.tab5a.backend.community.model.PostMention
+import com.tab5a.backend.community.service.AuthorSummaryResolver
+import com.tab5a.backend.discovery.repository.KitchenRepository
 import com.tab5a.backend.identity.model.User
+import com.tab5a.backend.identity.repository.UserRepository
 import com.tab5a.backend.image.service.ImageStorageService
 import org.springframework.stereotype.Component
 
 @Component
 class PostResponseMapper(
     private val imageStorageService: ImageStorageService,
-    private val authorSummaryResolver: AuthorSummaryResolver
+    private val authorSummaryResolver: AuthorSummaryResolver,
+    private val userRepository: UserRepository,
+    private val kitchenRepository: KitchenRepository
 ) {
     fun toAuthorResponse(user: User): AuthorSummaryDto = authorSummaryResolver.resolveOne(user)
 
@@ -59,6 +64,29 @@ class PostResponseMapper(
     ): PostResponse {
         val postId = checkNotNull(post.id) { "Post ID cannot be null" }
 
+        val mentionedUsers = if (mentionedUserIds.isNotEmpty()) {
+            userRepository.findAllById(mentionedUserIds.distinct()).map { user ->
+                val summary = authorSummaryResolver.resolveOne(user)
+                MentionSummaryDto(
+                    id = summary.id,
+                    name = summary.name
+                )
+            }
+        } else {
+            emptyList()
+        }
+
+        val mentionedKitchens = if (mentionedKitchenIds.isNotEmpty()) {
+            kitchenRepository.findAllById(mentionedKitchenIds.distinct()).mapNotNull { kitchen ->
+                MentionSummaryDto(
+                    id = kitchen.id,
+                    name = kitchen.name
+                )
+            }
+        } else {
+            emptyList()
+        }
+
         return PostResponse(
             id = postId,
             authorId = post.authorId,
@@ -84,6 +112,8 @@ class PostResponseMapper(
             },
             mentionedUserIds = mentionedUserIds,
             mentionedKitchenIds = mentionedKitchenIds,
+            mentionedUsers = mentionedUsers,
+            mentionedKitchens = mentionedKitchens,
             createdAt = post.createdAt,
             isLikedByMe = isLikedByMe,
             isBookmarked = isBookmarked,
