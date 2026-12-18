@@ -3,6 +3,8 @@ package com.tab5a.backend.checkout.repository
 import com.tab5a.backend.checkout.model.Order
 import com.tab5a.backend.checkout.model.OrderStatus
 import jakarta.persistence.LockModeType
+import org.springframework.data.domain.Pageable
+import org.springframework.data.domain.Slice
 import org.springframework.data.jpa.repository.JpaRepository
 import org.springframework.data.jpa.repository.Lock
 import org.springframework.data.jpa.repository.Query
@@ -42,6 +44,20 @@ interface OrderRepository : JpaRepository<Order, Long> {
     ): List<Order>
 
     fun findByIdAndVendorId(id: Long, vendorId: Long): Order?
+
+    /** ORD-05 (TAB-322): the customer's placed orders, still-moving ones first, then newest first. */
+    @Query(
+        """
+        SELECT o FROM Order o
+        WHERE o.userId = :userId AND o.placedAt IS NOT NULL
+        ORDER BY CASE WHEN o.status IN :active THEN 0 ELSE 1 END, o.placedAt DESC, o.id DESC
+        """
+    )
+    fun findPlacedByUser(
+        @Param("userId") userId: Long,
+        @Param("active") active: Collection<OrderStatus>,
+        pageable: Pageable
+    ): Slice<Order>
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("SELECT o FROM Order o WHERE o.id = :id AND o.vendorId = :vendorId")

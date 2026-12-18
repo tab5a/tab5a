@@ -10,7 +10,6 @@ import com.tab5a.backend.discovery.dto.KitchenAvailabilityResponse
 import com.tab5a.backend.discovery.model.KitchenAvailabilityStatus
 import com.tab5a.backend.discovery.service.DeliveryQuoteCalculator
 import com.tab5a.backend.common.OrderApiException
-import com.tab5a.backend.checkout.model.CancellationReason
 import com.tab5a.backend.checkout.model.OrderActor
 import com.tab5a.backend.cart.model.Cart
 import com.tab5a.backend.cart.model.CartItem
@@ -290,34 +289,6 @@ class CheckoutServiceTest {
         assertEquals(PaymentStatus.FAILED, order.paymentStatus)
         assertNull(result.gatewayReference)
         verify(exactly = 0) { cartRepository.deleteByUserId(any()) }
-        verify(exactly = 0) { orderStatusHistoryRepository.save(any()) }
-    }
-
-    @Test
-    fun `cancelOrder cancels a PLACED order, records who and why, and frees its daily portions`() {
-        val order = sampleOrder(OrderStatus.PLACED)
-        every { orderRepository.findByIdAndUserIdForUpdate(55L, 1L) } returns order
-
-        checkoutService.cancelOrder(1L, 55L, CancellationReason.CUSTOMER_REQUEST)
-
-        assertEquals(OrderStatus.CANCELLED, order.status)
-        assertEquals(OrderActor.CUSTOMER, order.cancelledBy)
-        assertEquals("CUSTOMER_REQUEST", order.reasonCode)
-        verify(exactly = 1) {
-            orderStatusHistoryRepository.save(match {
-                it.fromStatus == OrderStatus.PLACED && it.toStatus == OrderStatus.CANCELLED
-            })
-        }
-        verify(exactly = 1) { dailyBatchService.reconcileCancelledOrder(order, any()) }
-    }
-
-    @Test
-    fun `cancelOrder refuses once the kitchen is preparing`() {
-        every { orderRepository.findByIdAndUserIdForUpdate(55L, 1L) } returns sampleOrder(OrderStatus.PREPARING)
-
-        val ex = assertThrows(ResponseStatusException::class.java) { checkoutService.cancelOrder(1L, 55L) }
-
-        assertEquals(HttpStatus.CONFLICT, ex.statusCode)
         verify(exactly = 0) { orderStatusHistoryRepository.save(any()) }
     }
 

@@ -66,6 +66,8 @@ import com.tab5a.mobile.feature.menu.VendorMenuViewModel
 import com.tab5a.mobile.feature.menu.ui.AddEditDishScreen
 import com.tab5a.mobile.feature.menu.ui.CreateCategoryScreen
 import com.tab5a.mobile.feature.menu.ui.VendorMenuScreen
+import com.tab5a.mobile.feature.orders.CustomerOrdersViewModel
+import com.tab5a.mobile.feature.orders.OrderTrackingViewModel
 import com.tab5a.mobile.feature.orders.VendorOrdersViewModel
 import com.tab5a.mobile.feature.orders.ui.VendorOrdersScreen
 import com.tab5a.mobile.feature.analytics.VendorAnalyticsViewModel
@@ -100,6 +102,8 @@ class MainActivity : ComponentActivity() {
     private val profileViewModel: ProfileViewModel by viewModels()
     private val communityFeedViewModel: CommunityFeedViewModel by viewModels()
     private val vendorOrdersViewModel: VendorOrdersViewModel by viewModels()
+    private val customerOrdersViewModel: CustomerOrdersViewModel by viewModels()
+    private val orderTrackingViewModel: OrderTrackingViewModel by viewModels()
 
     // auth-03: google account picker. the web client id is generated from google-services.json
     private val googleSignInClient: GoogleSignInClient by lazy {
@@ -179,6 +183,8 @@ class MainActivity : ComponentActivity() {
                     vendorKitchenSettingsViewModel.reset()
                     vendorNotificationsViewModel.clear()
                     vendorOrdersViewModel.reset()
+                    customerOrdersViewModel.reset()
+                    orderTrackingViewModel.close()
                 }
             }
 
@@ -350,6 +356,8 @@ class MainActivity : ComponentActivity() {
                                 authViewModel.logout(googleSignInClient)
                             },
                             vendorOrdersContent = { VendorOrdersScreen(viewModel = vendorOrdersViewModel) },
+                            customerOrdersViewModel = customerOrdersViewModel,
+                            orderTrackingViewModel = orderTrackingViewModel,
                             vendorKitchenContent = { openSettings, onOpenSettingsChange ->
                                 val settingsState by vendorKitchenSettingsViewModel.uiState.collectAsState()
                                 VendorKitchenTabContent(

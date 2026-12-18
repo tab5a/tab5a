@@ -5,7 +5,7 @@ import androidx.lifecycle.viewModelScope
 import com.tab5a.mobile.core.network.ApiClient
 import com.tab5a.mobile.core.network.VendorKitchenAvailabilityDto
 import com.tab5a.mobile.core.network.VendorOrderDto
-import com.tab5a.mobile.data.repository.VendorOrderActionException
+import com.tab5a.mobile.data.repository.OrderActionException
 import com.tab5a.mobile.data.repository.VendorOrdersRepository
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -185,7 +185,7 @@ class VendorOrdersViewModel(
                 action()
             } catch (e: CancellationException) {
                 throw e
-            } catch (e: VendorOrderActionException) {
+            } catch (e: OrderActionException) {
                 if (e.code == "ORDER_STATUS_CHANGED") {
                     // someone (or the timer) got there first: show the order as it is now
                     if (token == generation) fetch(refreshing = true)

@@ -84,4 +84,7 @@ object ApiClient {
 
     val vendorAvailabilityApi: VendorAvailabilityApi =
         retrofit.create(VendorAvailabilityApi::class.java)
+
+    val customerOrdersApi: CustomerOrdersApi =
+        retrofit.create(CustomerOrdersApi::class.java)
 }

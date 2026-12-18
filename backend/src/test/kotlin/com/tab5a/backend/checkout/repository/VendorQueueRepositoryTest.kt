@@ -6,6 +6,7 @@ import com.tab5a.backend.checkout.service.VendorOrderService
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNotNull
 import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.autoconfigure.orm.jpa.DataJpaTest
@@ -31,10 +32,12 @@ class VendorQueueRepositoryTest {
         status: OrderStatus,
         sentToKitchenAt: Instant? = null,
         vendorNotifiedAt: Instant? = null,
-        createdAt: Instant = now
+        createdAt: Instant = now,
+        userId: Long = 1L,
+        placedAt: Instant? = null
     ) = orderRepository.save(
         Order(
-            userId = 1L, vendorId = vendorId, status = status,
+            userId = userId, vendorId = vendorId, status = status, placedAt = placedAt,
             subtotal = BigDecimal("100.00"), deliveryFee = BigDecimal("25.00"), total = BigDecimal("125.00"),
             paymentMethodId = "cod", phone = "+201065894432", address = "Sidi Gaber", estimatedDeliveryMinutes = 45,
             sentToKitchenAt = sentToKitchenAt, acceptDeadline = sentToKitchenAt?.plusSeconds(300),
@@ -107,5 +110,27 @@ class VendorQueueRepositoryTest {
 
         assertNotNull(orderRepository.findByIdAndVendorIdForUpdate(mine.id, 20L))
         assertNull(orderRepository.findByIdAndVendorIdForUpdate(mine.id, 21L))
+    }
+
+    // ORD-05 (TAB-322): the customer's Orders tab
+
+    @Test
+    fun `my orders are the ones I placed, still-moving first, then newest first`() {
+        val oldDelivered = order(20L, OrderStatus.DELIVERED, placedAt = now.minusSeconds(7200))
+        val newDelivered = order(20L, OrderStatus.DELIVERED, placedAt = now.minusSeconds(3600))
+        val preparing = order(21L, OrderStatus.PREPARING, placedAt = now.minusSeconds(9000))
+        val placed = order(20L, OrderStatus.PLACED, placedAt = now.minusSeconds(60))
+        order(20L, OrderStatus.PENDING) // unfinished checkout
+        order(20L, OrderStatus.CANCELLED) // abandoned checkout, never placed
+        order(20L, OrderStatus.DELIVERED, placedAt = now, userId = 2L) // someone else's
+
+        val first = orderRepository.findPlacedByUser(1L, com.tab5a.backend.checkout.service.CustomerOrderService.ACTIVE,
+            org.springframework.data.domain.PageRequest.of(0, 3))
+        val second = orderRepository.findPlacedByUser(1L, com.tab5a.backend.checkout.service.CustomerOrderService.ACTIVE,
+            org.springframework.data.domain.PageRequest.of(1, 3))
+
+        assertEquals(listOf(placed.id, preparing.id, newDelivered.id), first.content.map { it.id })
+        assertTrue(first.hasNext())
+        assertEquals(listOf(oldDelivered.id), second.content.map { it.id })
     }
 }
