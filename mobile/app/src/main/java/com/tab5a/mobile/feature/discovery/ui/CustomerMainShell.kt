@@ -79,6 +79,7 @@ import com.tab5a.mobile.feature.cart.CartViewModel
 import com.tab5a.mobile.feature.cart.ui.CartScreen
 import com.tab5a.mobile.feature.support.CustomerComplaintsViewModel
 import com.tab5a.mobile.feature.support.ui.CustomerComplaintsScreen
+import com.tab5a.mobile.feature.kitchen.KitchenReviewsViewModel
 import com.tab5a.mobile.feature.cart.ui.SingleKitchenWarningDialog
 import com.tab5a.mobile.feature.checkout.DeliveryDetailsScreen
 import com.tab5a.mobile.feature.checkout.DeliveryDetailsViewModel
@@ -136,6 +137,7 @@ fun CustomerMainShell(
     cartItemCount: Int = 0,
     paymentReturnEvent: PaymentReturnEvent? = null,
     customerComplaintsViewModel: CustomerComplaintsViewModel,
+    kitchenReviewsViewModel: KitchenReviewsViewModel,
     onPaymentReturnConsumed: () -> Unit = {},
     onBecomeVendorClick: () -> Unit,
     onEnterVendorMode: () -> Unit,
@@ -605,6 +607,7 @@ fun CustomerMainShell(
                                             },
                                             isAddingToCart = cartState.isMutating,
                                             onComplaintClick = { complaintKitchenId = kitchenId },
+                                            reviewsViewModel = kitchenReviewsViewModel,
                                             showTopBar = false
                                         )
                                     } else {

@@ -22,6 +22,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.Info
 import androidx.compose.material3.Icon
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
@@ -72,6 +73,9 @@ import com.tab5a.mobile.feature.onboarding.ui.BecomeVendorScreen
 import com.tab5a.mobile.feature.notifications.VendorNotificationsViewModel
 import com.tab5a.mobile.feature.notifications.VendorRemovalNotificationsCard
 import com.tab5a.mobile.feature.support.CustomerComplaintsViewModel
+import com.tab5a.mobile.feature.kitchen.KitchenReviewsViewModel
+import com.tab5a.mobile.feature.support.VendorSupportViewModel
+import com.tab5a.mobile.feature.support.ui.VendorSupportScreen
 
 class MainActivity : ComponentActivity() {
     private val authViewModel: AuthViewModel by viewModels()
@@ -88,6 +92,8 @@ class MainActivity : ComponentActivity() {
     private val kitchenDetailsViewModel: KitchenDetailsViewModel by viewModels()
     private val vendorKitchenSettingsViewModel: VendorKitchenSettingsViewModel by viewModels()
     private val customerComplaintsViewModel: CustomerComplaintsViewModel by viewModels()
+    private val kitchenReviewsViewModel: KitchenReviewsViewModel by viewModels()
+    private val vendorSupportViewModel: VendorSupportViewModel by viewModels()
 
     // auth-03: google account picker. the web client id is generated from google-services.json
     private val googleSignInClient: GoogleSignInClient by lazy {
@@ -277,6 +283,12 @@ class MainActivity : ComponentActivity() {
                                         icon = { Icon(Icons.Default.Settings, contentDescription = "Settings") },
                                         label = { Text("Settings") }
                                     )
+                                    NavigationBarItem(
+                                        selected = vendorTab == "SUPPORT",
+                                        onClick = { vendorTab = "SUPPORT" },
+                                        icon = { Icon(Icons.Default.Info, contentDescription = "Support") },
+                                        label = { Text("Support") }
+                                    )
                                 }
                             }
                         ) { innerPadding ->
@@ -320,6 +332,8 @@ class MainActivity : ComponentActivity() {
                                 Box(modifier = Modifier.weight(1f)) {
                                     if (vendorTab == "SETTINGS") {
                                         VendorKitchenSettingsScreen(viewModel = vendorKitchenSettingsViewModel)
+                                    } else if (vendorTab == "SUPPORT") {
+                                        VendorSupportScreen(viewModel = vendorSupportViewModel)
                                     } else {
                                         VendorMenuScreen(
                                             viewModel = vendorMenuViewModel,
@@ -385,6 +399,7 @@ class MainActivity : ComponentActivity() {
                         cartItemCount = cartState.cart.itemCount,
                         paymentReturnEvent = paymentReturnEventState,
                         customerComplaintsViewModel = customerComplaintsViewModel,
+                        kitchenReviewsViewModel = kitchenReviewsViewModel,
                         onPaymentReturnConsumed = { paymentReturnEventState = null },
                         onBecomeVendorClick = {
                             vendorOnboardingViewModel.clearMessages()

@@ -73,6 +73,8 @@ import com.tab5a.mobile.feature.admin.users.AdminUsersUiState
 import com.tab5a.mobile.feature.admin.users.AdminUsersViewModel
 import com.tab5a.mobile.feature.admin.feedback.AdminCustomerComplaintsViewModel
 import com.tab5a.mobile.feature.admin.feedback.ui.AdminCustomerComplaintsScreen
+import com.tab5a.mobile.feature.admin.feedback.AdminVendorFeedbackViewModel
+import com.tab5a.mobile.feature.admin.feedback.ui.AdminVendorFeedbackScreen
 import com.tab5a.mobile.ui.theme.Tab5aErrorContainer
 import com.tab5a.mobile.ui.theme.PistachioWash
 import com.tab5a.mobile.ui.theme.PomegranateRuby
@@ -92,7 +94,7 @@ private val AdminPageBorder = Tab5aBorder
 private val AdminPageGreen = ToastedPistachio
 private val AdminPageGreenSoft = PistachioWash
 
-private enum class AdminHomePage { DETAILS, USERS, APPLICATIONS, CONTENT, COMPLAINTS }
+private enum class AdminHomePage { DETAILS, USERS, APPLICATIONS, CONTENT, COMPLAINTS, SUPPORT }
 
 @Composable
 fun AdminHomeScreen(
@@ -105,6 +107,7 @@ fun AdminHomeScreen(
     val identityState by identityViewModel.uiState.collectAsState()
     val usersState by usersViewModel.uiState.collectAsState()
     val complaintsViewModel = remember { AdminCustomerComplaintsViewModel() }
+    val vendorFeedbackViewModel = remember { AdminVendorFeedbackViewModel() }
     var selectedPageIndex by rememberSaveable { mutableIntStateOf(0) }
     val selectedPage = AdminHomePage.entries[selectedPageIndex]
 
@@ -157,6 +160,12 @@ fun AdminHomeScreen(
                         icon = { Icon(Icons.Default.Refresh, contentDescription = null) },
                         label = { Text("Complaints") }
                     )
+                    NavigationBarItem(
+                        selected = selectedPage == AdminHomePage.SUPPORT,
+                        onClick = { selectedPageIndex = AdminHomePage.SUPPORT.ordinal },
+                        icon = { Icon(Icons.Default.Refresh, contentDescription = null) },
+                        label = { Text("Support") }
+                    )
                 }
             }
         ) { innerPadding ->
@@ -185,6 +194,10 @@ fun AdminHomeScreen(
                 )
                 AdminHomePage.COMPLAINTS -> AdminCustomerComplaintsScreen(
                     viewModel = complaintsViewModel,
+                    modifier = Modifier.padding(innerPadding)
+                )
+                AdminHomePage.SUPPORT -> AdminVendorFeedbackScreen(
+                    viewModel = vendorFeedbackViewModel,
                     modifier = Modifier.padding(innerPadding)
                 )
             }
