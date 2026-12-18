@@ -162,7 +162,7 @@ class MainActivity : ComponentActivity() {
                         onLogout = {
                             adminIdentityViewModel.clearIdentity()
                             adminUsersViewModel.clear()
-                            authViewModel.logout()
+                            authViewModel.logout(googleSignInClient)
                         }
                     )
                 } else if (state.userRole.equals("ADMIN", ignoreCase = true)) {
@@ -174,7 +174,7 @@ class MainActivity : ComponentActivity() {
                             adminIdentityViewModel.clearIdentity()
                             adminUsersViewModel.clear()
                             profileViewModel.reset()
-                            authViewModel.logout()
+                            authViewModel.logout(googleSignInClient)
                         }
                     )
                 } else {
@@ -285,7 +285,7 @@ class MainActivity : ComponentActivity() {
                                 adminIdentityViewModel.clearIdentity()
                                 adminUsersViewModel.clear()
                                 profileViewModel.reset()
-                                authViewModel.logout()
+                                authViewModel.logout(googleSignInClient)
                             },
                             vendorKitchenContent = { openSettings, onOpenSettingsChange ->
                                 val settingsState by vendorKitchenSettingsViewModel.uiState.collectAsState()
@@ -333,12 +333,14 @@ class MainActivity : ComponentActivity() {
                     onBackToLogin = leaveForgotPassword
                 )
             } else if (showSignUp) {
+                val leaveSignUp = {
+                    authViewModel.clearMessages()
+                    showSignUp = false
+                }
+                BackHandler(onBack = leaveSignUp)
                 SignUpScreen(
                     viewModel = authViewModel,
-                    onBackToLogin = {
-                        authViewModel.clearMessages()
-                        showSignUp = false
-                    }
+                    onBackToLogin = leaveSignUp
                 )
             } else {
                 LoginScreen(

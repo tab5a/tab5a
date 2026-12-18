@@ -19,6 +19,7 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
@@ -45,6 +46,7 @@ fun SignUpScreen(
             onSignUp = { name, email, password ->
                 viewModel.signUpWithEmail(email, password, name)
             },
+            onClearMessages = viewModel::clearMessages,
             onBackToLogin = onBackToLogin
         )
     }
@@ -54,6 +56,7 @@ fun SignUpScreen(
 fun SignUpContent(
     uiState: AuthUiState,
     onSignUp: (name: String, email: String, pass: String) -> Unit,
+    onClearMessages: () -> Unit = {},
     onBackToLogin: () -> Unit
 ) {
     val focusManager = LocalFocusManager.current
@@ -110,7 +113,10 @@ fun SignUpContent(
 
             OutlinedTextField(
                 value = name,
-                onValueChange = { name = it },
+                onValueChange = {
+                    name = it.filterNot { ch -> ch == '\r' || ch == '\n' }
+                    if (uiState.errorMessage != null) onClearMessages()
+                },
                 label = { Text("Name") },
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(
@@ -130,11 +136,16 @@ fun SignUpContent(
 
             OutlinedTextField(
                 value = email,
-                onValueChange = { email = it },
+                onValueChange = {
+                    email = it.filterNot { ch -> ch == '\r' || ch == '\n' }
+                    if (uiState.errorMessage != null) onClearMessages()
+                },
                 label = { Text("Email address") },
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(
                     keyboardType = KeyboardType.Email,
+                    capitalization = KeyboardCapitalization.None,
+                    autoCorrectEnabled = false,
                     imeAction = ImeAction.Next
                 ),
                 keyboardActions = KeyboardActions(
@@ -150,13 +161,17 @@ fun SignUpContent(
 
             OutlinedTextField(
                 value = password,
-                onValueChange = { password = it },
+                onValueChange = {
+                    password = it.filterNot { ch -> ch == '\r' || ch == '\n' }
+                    if (uiState.errorMessage != null) onClearMessages()
+                },
                 label = { Text("Password (min 6 characters)") },
                 singleLine = true,
                 visualTransformation =
                     if (passwordVisible) VisualTransformation.None else PasswordVisualTransformation(),
                 keyboardOptions = KeyboardOptions(
                     keyboardType = KeyboardType.Password,
+                    autoCorrectEnabled = false,
                     imeAction = ImeAction.Done
                 ),
                 keyboardActions = KeyboardActions(

@@ -10,6 +10,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -20,6 +21,7 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
@@ -57,6 +59,7 @@ fun LoginScreen(
             onLogin = { email, password ->
                 viewModel.loginWithEmail(email, password)
             },
+            onClearMessages = viewModel::clearMessages,
             onGoogleSignIn = onGoogleSignInClick,
             onSignUpClick = onSignUpClick,
             onForgotPasswordClick = onForgotPasswordClick
@@ -69,6 +72,7 @@ fun LoginScreen(
 fun LoginContent(
     uiState: AuthUiState,
     onLogin: (email: String, pass: String) -> Unit,
+    onClearMessages: () -> Unit = {},
     onGoogleSignIn: () -> Unit = {},
     onSignUpClick: () -> Unit = {},
     onForgotPasswordClick: () -> Unit = {}
@@ -76,7 +80,7 @@ fun LoginContent(
     val focusManager = LocalFocusManager.current
     val scrollState = rememberScrollState()
 
-    var email by remember { mutableStateOf("") }
+    var email by rememberSaveable { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
     var passwordVisible by remember { mutableStateOf(false) }
 
@@ -119,11 +123,16 @@ fun LoginContent(
             // email field with white card surface
             OutlinedTextField(
                 value = email,
-                onValueChange = { email = it },
+                onValueChange = {
+                    email = it.filterNot { ch -> ch == '\r' || ch == '\n' }
+                    if (uiState.errorMessage != null) onClearMessages()
+                },
                 label = { Text("Email address") },
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(
                     keyboardType = KeyboardType.Email,
+                    capitalization = KeyboardCapitalization.None,
+                    autoCorrectEnabled = false,
                     imeAction = ImeAction.Next
                 ),
                 keyboardActions = KeyboardActions(
@@ -149,12 +158,16 @@ fun LoginContent(
             // password field with white card surface
             OutlinedTextField(
                 value = password,
-                onValueChange = { password = it },
+                onValueChange = {
+                    password = it.filterNot { ch -> ch == '\r' || ch == '\n' }
+                    if (uiState.errorMessage != null) onClearMessages()
+                },
                 label = { Text("Password") },
                 singleLine = true,
                 visualTransformation = if (passwordVisible) VisualTransformation.None else PasswordVisualTransformation(),
                 keyboardOptions = KeyboardOptions(
                     keyboardType = KeyboardType.Password,
+                    autoCorrectEnabled = false,
                     imeAction = ImeAction.Done
                 ),
                 keyboardActions = KeyboardActions(

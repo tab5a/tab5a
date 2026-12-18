@@ -12,16 +12,21 @@ import com.google.firebase.FirebaseTooManyRequestsException
 import com.google.firebase.auth.FirebaseAuthInvalidUserException
 import com.google.firebase.auth.FirebaseAuthUserCollisionException
 import com.google.firebase.auth.FirebaseUser
+import com.google.firebase.auth.GetTokenResult
 import com.tab5a.mobile.core.network.AuthSyncResponse
 import com.tab5a.mobile.data.repository.AuthRepository
 import io.mockk.*
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.*
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.ResponseBody.Companion.toResponseBody
 import org.junit.After
 import org.junit.Assert.*
 import org.junit.Before
 import org.junit.Test
+import retrofit2.HttpException
+import retrofit2.Response
 
 // acceptance tests for auth-01 (email sign up) and auth-02 (email login)
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -457,7 +462,7 @@ class AuthViewModelTest {
         val state = viewModel.uiState.value
         assertTrue(state.isLoggedIn)
         assertNull(state.errorMessage)
-        assertNotNull(state.warningMessage)
+        assertNotNull(state.roleResolutionErrorMessage)
         assertEquals("", state.userRole)
     }
 
@@ -478,10 +483,11 @@ class AuthViewModelTest {
         viewModel.signUpWithEmail("newuser@tab5a.com", "Secret123", "New User")
         testScheduler.advanceUntilIdle()
 
-        val warning = viewModel.uiState.value.warningMessage
-        assertNotNull(warning)
-        assertTrue(warning!!.contains("Verification email could not be sent"))
-        assertTrue(warning.contains("could not finish setting up your account"))
+        val state = viewModel.uiState.value
+        assertNotNull(state.warningMessage)
+        assertTrue(state.warningMessage!!.contains("Verification email could not be sent"))
+        assertNotNull(state.roleResolutionErrorMessage)
+        assertTrue(state.roleResolutionErrorMessage!!.contains("could not finish setting up your account"))
     }
 
     // 4. email login sends the display name saved at sign up
@@ -522,7 +528,7 @@ class AuthViewModelTest {
         val state = viewModel.uiState.value
         assertTrue(state.isLoggedIn)
         assertNull(state.errorMessage)
-        assertNotNull(state.warningMessage)
+        assertNotNull(state.roleResolutionErrorMessage)
     }
 
     // 6. google login syncs too
@@ -730,5 +736,57 @@ class AuthViewModelTest {
         assertFalse(state.isLoading)
         assertNull(state.errorMessage)
         assertNull(state.infoMessage)
+    }
+
+    @Test
+    fun `loginWithEmail strips invisible unicode chars and NBSP around email`() = runTest {
+        val mockUser = mockk<FirebaseUser>(relaxed = true)
+        val mockResult = mockk<AuthResult>()
+        every { mockResult.user } returns mockUser
+        every { mockUser.email } returns "test@tab5a.com"
+        every { auth.signInWithEmailAndPassword("test@tab5a.com", "secret123") } returns Tasks.forResult(mockResult)
+        coEvery { authRepository.syncUser(any()) } returns syncResponse("Test")
+
+        viewModel.loginWithEmail("\u00A0\u200Etest@tab5a.com\u200B\n", "secret123")
+        testScheduler.advanceUntilIdle()
+
+        assertTrue(viewModel.uiState.value.isLoggedIn)
+        assertNull(viewModel.uiState.value.errorMessage)
+        verify(exactly = 1) { auth.signInWithEmailAndPassword("test@tab5a.com", "secret123") }
+    }
+
+    @Test
+    fun `sync 409 conflict surfaces specific message even on restored session`() = runTest {
+        val mockUser = mockk<FirebaseUser>(relaxed = true)
+        val body = """{"status":409,"error":"Conflict"}""".toResponseBody("application/json".toMediaType())
+        coEvery { authRepository.syncUser(any()) } throws HttpException(Response.error<Any>(409, body))
+        val activeAuth = mockk<FirebaseAuth>(relaxed = true)
+        every { activeAuth.currentUser } returns mockUser
+
+        val activeViewModel = AuthViewModel(activeAuth, authRepository = authRepository)
+        testScheduler.advanceUntilIdle()
+
+        val msg = activeViewModel.uiState.value.roleResolutionErrorMessage
+        assertNotNull(msg)
+        assertTrue(msg!!.contains("already registered", ignoreCase = true))
+    }
+
+    @Test
+    fun `refreshUserRole reloads user and forces token refresh before syncing`() = runTest {
+        val mockUser = mockk<FirebaseUser>(relaxed = true)
+        val tokenResult = mockk<GetTokenResult>(relaxed = true)
+        every { auth.currentUser } returns mockUser
+        every { mockUser.reload() } returns Tasks.forResult(null)
+        every { mockUser.getIdToken(true) } returns Tasks.forResult(tokenResult)
+        every { mockUser.isEmailVerified } returns true
+        coEvery { authRepository.syncUser(any()) } returns syncResponse("Mohamed", role = "VENDOR")
+
+        viewModel.refreshUserRole()
+        testScheduler.advanceUntilIdle()
+
+        verify(exactly = 1) { mockUser.reload() }
+        verify(exactly = 1) { mockUser.getIdToken(true) }
+        assertEquals("VENDOR", viewModel.uiState.value.userRole)
+        assertTrue(viewModel.uiState.value.isEmailVerified)
     }
 }
