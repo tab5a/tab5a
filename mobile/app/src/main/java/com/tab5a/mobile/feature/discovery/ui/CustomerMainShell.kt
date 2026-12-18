@@ -120,6 +120,16 @@ enum class MainShellTab {
     PROFILE
 }
 
+/**
+ * The tab to start on. [saved] is the tab the user was on before a full-screen form (add dish, new post, ...)
+ * replaced this shell; without it a customer starts on Home and a kitchen on Orders. A customer never lands on My Kitchen.
+ */
+internal fun resolveStartTab(isVendor: Boolean, saved: MainShellTab?): MainShellTab = when {
+    saved == null -> if (isVendor) MainShellTab.ORDERS else MainShellTab.HOME
+    saved == MainShellTab.MY_KITCHEN && !isVendor -> MainShellTab.HOME
+    else -> saved
+}
+
 enum class CheckoutStep {
     NONE,
     CART,
@@ -169,11 +179,15 @@ fun CustomerMainShell(
     orderTrackingViewModel: OrderTrackingViewModel? = null,
     // ORD-06 (TAB-329): a tapped order notification
     orderPushOpenEvent: OrderPushOpenEvent? = null,
-    onOrderPushOpenConsumed: () -> Unit = {}
+    onOrderPushOpenConsumed: () -> Unit = {},
+    // The caller keeps the tab while a full-screen form replaces this shell, so closing it returns to the same tab
+    initialTab: MainShellTab? = null,
+    onTabChange: (MainShellTab) -> Unit = {}
 ) {
     var selectedTab by rememberSaveable {
-        mutableStateOf(if (isVendor) MainShellTab.ORDERS else MainShellTab.HOME)
+        mutableStateOf(resolveStartTab(isVendor, initialTab))
     }
+    LaunchedEffect(selectedTab) { onTabChange(selectedTab) }
     var openVendorSettings by rememberSaveable { mutableStateOf(false) }
     var showProfileSettingsSheet by rememberSaveable { mutableStateOf(false) }
     var isProfileSubRouteOpen by rememberSaveable { mutableStateOf(false) }
