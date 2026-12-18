@@ -1,5 +1,6 @@
 package com.tab5a.backend.checkout.service
 
+import com.tab5a.backend.checkout.model.OrderStatus
 import com.tab5a.backend.checkout.repository.OrderRepository
 import com.tab5a.backend.checkout.repository.VendorSalesAggregate
 import io.mockk.every
@@ -65,5 +66,13 @@ class VendorEarningsServiceTest {
         assertEquals(0L, summary.completedOrders)
         assertEquals(BigDecimal("0.00"), summary.averageOrderValue)
         assertNull(summary.firstOrderAt)
+    }
+
+    @Test
+    fun `earnings count every order the kitchen got, except stopped ones`() {
+        assertEquals(
+            setOf(OrderStatus.PLACED, OrderStatus.PREPARING, OrderStatus.READY, OrderStatus.OUT_FOR_DELIVERY, OrderStatus.DELIVERED),
+            VendorEarningsService.COUNTED_STATUSES
+        )
     }
 }

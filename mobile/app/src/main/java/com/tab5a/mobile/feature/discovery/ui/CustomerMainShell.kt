@@ -1,5 +1,6 @@
 package com.tab5a.mobile.feature.discovery.ui
 
+import com.tab5a.mobile.core.network.OrderStatuses
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.tween
@@ -225,9 +226,7 @@ fun CustomerMainShell(
                 val digitalOrderId = pendingDigitalOrderId
                 if (digitalOrderId != null && isAwaitingBrowserReturn) {
                     paymentMethodViewModel.checkOrderStatusOnce(digitalOrderId) { status, _ ->
-                        if (status.equals("PAID", ignoreCase = true) ||
-                            status.equals("CONFIRMED", ignoreCase = true)
-                        ) {
+                        if (OrderStatuses.isPlaced(status)) {
                             isAwaitingBrowserReturn = false
                             pendingDigitalOrderId = null
                             checkoutStep = CheckoutStep.NONE
@@ -541,9 +540,7 @@ fun CustomerMainShell(
                                     Button(
                                         onClick = {
                                             paymentMethodViewModel.checkOrderStatusOnce(awaitingOrderId) { status, _ ->
-                                                if (status.equals("PAID", ignoreCase = true) ||
-                                                    status.equals("CONFIRMED", ignoreCase = true)
-                                                ) {
+                                                if (OrderStatuses.isPlaced(status)) {
                                                     isAwaitingBrowserReturn = false
                                                     pendingDigitalOrderId = null
                                                     checkoutStep = CheckoutStep.NONE

@@ -1,5 +1,6 @@
 package com.tab5a.mobile.feature.checkout
 
+import com.tab5a.mobile.core.network.OrderStatuses
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.tab5a.mobile.core.network.ApiClient
@@ -131,7 +132,7 @@ class PaymentMethodViewModel(
             _uiState.update { it.copy(isSelecting = true, errorMessage = null) }
             try {
                 val response = repository.processSimulatedPayment(orderId, outcome)
-                val succeeded = response.status.equals("PAID", ignoreCase = true)
+                val succeeded = OrderStatuses.isPlaced(response.status)
                 _uiState.update {
                     it.copy(
                         isSelecting = false,
