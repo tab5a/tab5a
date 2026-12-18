@@ -83,6 +83,8 @@ class CheckoutServiceTest {
         every { optionRepository.findAllById(any()) } returns emptyList()
         every { orderStatusHistoryRepository.save(any()) } answers { firstArg() }
         every { orderRepository.saveAndFlush(any()) } answers { firstArg() }
+        // no unfinished checkout unless a test says otherwise
+        every { orderRepository.findByUserIdAndStatusForUpdate(any(), OrderStatus.PENDING) } returns emptyList()
         checkoutService = CheckoutService(
             cartRepository,
             orderRepository,
@@ -184,6 +186,49 @@ class CheckoutServiceTest {
     }
 
     @Test
+    fun `a new checkout cancels the unfinished one and gives back its portions`() {
+        val cart = Cart(id = 5L, userId = 1L, vendorId = 20L)
+        cart.items.add(CartItem(id = 100L, cart = cart, menuItemId = 10L, quantity = 1, unitPrice = BigDecimal("190.00")))
+        val unfinished = sampleOrder().apply { paymentMethodId = "instapay" }
+        every { cartRepository.findByUserId(1L) } returns cart
+        every { orderRepository.findByUserIdAndStatusForUpdate(1L, OrderStatus.PENDING) } returns listOf(unfinished)
+        every { kitchenRepository.findByOwnerUserId(20L) } returns sampleKitchen()
+        every { menuItemRepository.findAllByIdsForUpdate(listOf(10L)) } returns
+            listOf(MenuItem(id = 10L, vendorId = 20L, name = "Mahshi Tray", price = BigDecimal("190.00")))
+        every { orderRepository.save(any()) } answers { firstArg() }
+
+        checkoutService.submitDeliveryDetails(1L, details())
+
+        assertEquals(OrderStatus.CANCELLED, unfinished.status)
+        assertEquals(CheckoutService.CHECKOUT_REPLACED, unfinished.reasonCode)
+        verify(exactly = 1) { dailyBatchService.reconcileCancelledOrder(unfinished, any()) }
+        verify(exactly = 1) {
+            orderStatusHistoryRepository.save(match {
+                it.fromStatus == OrderStatus.PENDING && it.toStatus == OrderStatus.CANCELLED && it.changedByType == OrderActor.SYSTEM
+            })
+        }
+    }
+
+    @Test
+    fun `payment uses the newest unfinished checkout when there are two`() {
+        val newest = sampleOrder()
+        val older = Order(
+            id = 54L, userId = 1L, vendorId = 20L, status = OrderStatus.PENDING,
+            subtotal = BigDecimal("100.00"), deliveryFee = BigDecimal("25.00"), total = BigDecimal("125.00"),
+            paymentMethodId = "instapay", phone = "+201065894432", address = "Sidi Gaber", estimatedDeliveryMinutes = 45
+        )
+        every { orderRepository.findByUserIdAndStatusForUpdate(1L, OrderStatus.PENDING) } returns listOf(newest, older)
+        every { orderRepository.save(any()) } answers { firstArg() }
+        every { cartRepository.deleteByUserId(1L) } just runs
+
+        val result = checkoutService.selectPaymentMethod(1L, SelectPaymentMethodRequest("cod"))
+
+        assertEquals(newest.id, result.orderId)
+        assertEquals(OrderStatus.PLACED, newest.status)
+        assertEquals(OrderStatus.PENDING, older.status)
+    }
+
+    @Test
     fun `submitDeliveryDetails keeps the chosen options as text on each order line`() {
         val cart = Cart(id = 5L, userId = 1L, vendorId = 20L)
         cart.items.add(
@@ -228,7 +273,7 @@ class CheckoutServiceTest {
     @Test
     fun `selectPaymentMethod with COD places the order unpaid, records history and clears cart`() {
         val order = sampleOrder()
-        every { orderRepository.findFirstByUserIdAndStatusForUpdate(1L, OrderStatus.PENDING) } returns order
+        every { orderRepository.findByUserIdAndStatusForUpdate(1L, OrderStatus.PENDING) } returns listOf(order)
         every { orderRepository.save(any()) } answers { firstArg() }
         every { cartRepository.deleteByUserId(1L) } just runs
 
@@ -250,7 +295,7 @@ class CheckoutServiceTest {
     @Test
     fun `selectPaymentMethod rejects unsupported payment method id`() {
         val order = sampleOrder()
-        every { orderRepository.findFirstByUserIdAndStatusForUpdate(1L, OrderStatus.PENDING) } returns order
+        every { orderRepository.findByUserIdAndStatusForUpdate(1L, OrderStatus.PENDING) } returns listOf(order)
 
         val ex = assertThrows(ResponseStatusException::class.java) {
             checkoutService.selectPaymentMethod(1L, SelectPaymentMethodRequest("bitcoin"))
@@ -404,7 +449,7 @@ class CheckoutServiceTest {
     @Test
     fun `select payment refuses a kitchen that closed in the meantime and starts no payment`() {
         val order = pendingOrderWithMahshi()
-        every { orderRepository.findFirstByUserIdAndStatusForUpdate(1L, OrderStatus.PENDING) } returns order
+        every { orderRepository.findByUserIdAndStatusForUpdate(1L, OrderStatus.PENDING) } returns listOf(order)
         every { kitchenRepository.findByOwnerUserId(20L) } returns sampleKitchen().apply {
             availabilityStatus = KitchenAvailabilityStatus.CLOSED
         }
@@ -422,7 +467,7 @@ class CheckoutServiceTest {
     @Test
     fun `select payment refuses a dish sold out since delivery details, even for cash`() {
         val order = pendingOrderWithMahshi()
-        every { orderRepository.findFirstByUserIdAndStatusForUpdate(1L, OrderStatus.PENDING) } returns order
+        every { orderRepository.findByUserIdAndStatusForUpdate(1L, OrderStatus.PENDING) } returns listOf(order)
         every { menuItemRepository.findAllById(listOf(10L)) } returns listOf(mahshi().apply { isSoldOut = true })
 
         val ex = assertThrows(OrderApiException::class.java) {
@@ -438,7 +483,7 @@ class CheckoutServiceTest {
     @Test
     fun `select payment names a dish deleted since delivery details by its order line`() {
         val order = pendingOrderWithMahshi()
-        every { orderRepository.findFirstByUserIdAndStatusForUpdate(1L, OrderStatus.PENDING) } returns order
+        every { orderRepository.findByUserIdAndStatusForUpdate(1L, OrderStatus.PENDING) } returns listOf(order)
         every { menuItemRepository.findAllById(listOf(10L)) } returns emptyList()
 
         val ex = assertThrows(OrderApiException::class.java) {

@@ -111,12 +111,16 @@ interface OrderRepository : JpaRepository<Order, Long> {
     @Query("SELECT o FROM Order o WHERE o.id = :id")
     fun findByIdForUpdate(@Param("id") id: Long): Order?
 
+    /**
+     * The user's orders in [status], newest first, locked. A list on purpose: a JPQL query can't LIMIT, and a
+     * user can have more than one unfinished checkout, which made a single-result lookup fail with a 500.
+     */
     @Lock(LockModeType.PESSIMISTIC_WRITE)
-    @Query("SELECT o FROM Order o WHERE o.userId = :userId AND o.status = :status ORDER BY o.createdAt DESC")
-    fun findFirstByUserIdAndStatusForUpdate(
+    @Query("SELECT o FROM Order o WHERE o.userId = :userId AND o.status = :status ORDER BY o.createdAt DESC, o.id DESC")
+    fun findByUserIdAndStatusForUpdate(
         @Param("userId") userId: Long,
         @Param("status") status: OrderStatus
-    ): Order?
+    ): List<Order>
 
     @Query(
         """
