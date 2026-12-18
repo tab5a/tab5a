@@ -1,0 +1,68 @@
+package com.tab5a.mobile.core.network
+
+import retrofit2.http.Body
+import retrofit2.http.GET
+import retrofit2.http.PATCH
+import retrofit2.http.Path
+
+/** One card in the vendor's live order queue (ORD-02). Times are UTC ISO strings. */
+data class VendorOrderDto(
+    val id: Long,
+    val status: String,                 // PLACED | PREPARING | READY | OUT_FOR_DELIVERY (or final ones for /{id})
+    val sentToKitchenAt: String? = null,
+    val acceptDeadline: String? = null,
+    val promisedAt: String? = null,
+    val items: List<VendorOrderItemDto> = emptyList(),
+    val notes: String? = null,
+    val fulfillmentType: String = "DELIVERY",
+    val address: String = "",
+    val buildingFloor: String? = null,
+    val distanceKm: Double? = null,
+    val customerName: String = "",
+    val customerPhone: String = "",
+    val paymentMethodId: String = "",
+    val paymentStatus: String = "PENDING",
+    val subtotal: Double = 0.0,
+    val deliveryFee: Double = 0.0,
+    val total: Double = 0.0,
+    /** Cash to collect at the door; null when it's paid online. */
+    val collectAmount: Double? = null
+)
+
+data class VendorOrderItemDto(
+    val name: String,
+    val quantity: Int,
+    val optionsText: String? = null,
+    val allergens: List<String> = emptyList()
+)
+
+interface VendorOrdersApi {
+    @GET("/api/vendor/orders/active")
+    suspend fun getActiveOrders(): List<VendorOrderDto>
+
+    @GET("/api/vendor/orders/{orderId}")
+    suspend fun getOrder(@Path("orderId") orderId: Long): VendorOrderDto
+}
+
+/** The vendor's Open / Busy / Closed switch (ORD-01). */
+data class VendorKitchenAvailabilityDto(
+    val chosenStatus: String,           // OPEN | BUSY | CLOSED (what the vendor picked)
+    val effectiveStatus: String,        // what customers see right now
+    val closedReason: String? = null,   // CLOSED_BY_VENDOR | OUTSIDE_HOURS
+    val busyUntil: String? = null,
+    val opensAt: String? = null,        // "HH:mm", Cairo time
+    val closesAt: String? = null
+)
+
+data class UpdateKitchenAvailabilityRequestDto(
+    val status: String,
+    val busyMinutes: Int? = null
+)
+
+interface VendorAvailabilityApi {
+    @GET("/api/vendor/kitchen/availability")
+    suspend fun getAvailability(): VendorKitchenAvailabilityDto
+
+    @PATCH("/api/vendor/kitchen/availability")
+    suspend fun updateAvailability(@Body request: UpdateKitchenAvailabilityRequestDto): VendorKitchenAvailabilityDto
+}
