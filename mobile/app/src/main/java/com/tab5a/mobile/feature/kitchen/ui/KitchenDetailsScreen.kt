@@ -107,6 +107,7 @@ fun KitchenDetailsScreen(
     onAddToCart: (selection: CartSelection, onAdded: () -> Unit) -> Unit = { _, onAdded -> onAdded() },
     // true while the cart is saving, so Add to cart can't be tapped twice
     isAddingToCart: Boolean = false,
+    onComplaintClick: () -> Unit = {},
     // the customer shell shows its own shared top bar (TAB-185)
     showTopBar: Boolean = true
 ) {
@@ -166,6 +167,7 @@ fun KitchenDetailsScreen(
                     isMenuLoading = state.isMenuLoading,
                     menuErrorMessage = state.menuErrorMessage,
                     onRetryMenu = viewModel::retryMenu,
+                    onComplaintClick = onComplaintClick,
                     onMenuItemClick = { item -> if (!item.isSoldOut) openItemId = item.id }
                 )
                 state?.errorMessage != null -> KitchenLoadError(
@@ -237,6 +239,7 @@ private fun KitchenProfileContent(
     isMenuLoading: Boolean,
     menuErrorMessage: String?,
     onRetryMenu: () -> Unit,
+    onComplaintClick: () -> Unit,
     onMenuItemClick: (CustomerMenuItemDto) -> Unit
 ) {
     val listState = rememberLazyListState()
@@ -270,6 +273,7 @@ private fun KitchenProfileContent(
                 KitchenIdentity(details)
                 InfoChips(details)
                 ContactActions(details)
+                OutlinedButton(onClick=onComplaintClick,modifier=Modifier.fillMaxWidth()) { Text("Report a problem with this kitchen") }
                 Spacer(modifier = Modifier.height(8.dp))
             }
         }

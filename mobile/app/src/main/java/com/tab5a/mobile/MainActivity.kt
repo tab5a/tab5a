@@ -71,6 +71,7 @@ import com.tab5a.mobile.feature.onboarding.VendorOnboardingViewModel
 import com.tab5a.mobile.feature.onboarding.ui.BecomeVendorScreen
 import com.tab5a.mobile.feature.notifications.VendorNotificationsViewModel
 import com.tab5a.mobile.feature.notifications.VendorRemovalNotificationsCard
+import com.tab5a.mobile.feature.support.CustomerComplaintsViewModel
 
 class MainActivity : ComponentActivity() {
     private val authViewModel: AuthViewModel by viewModels()
@@ -86,6 +87,7 @@ class MainActivity : ComponentActivity() {
     private val customerHomeViewModel: CustomerHomeViewModel by viewModels()
     private val kitchenDetailsViewModel: KitchenDetailsViewModel by viewModels()
     private val vendorKitchenSettingsViewModel: VendorKitchenSettingsViewModel by viewModels()
+    private val customerComplaintsViewModel: CustomerComplaintsViewModel by viewModels()
 
     // auth-03: google account picker. the web client id is generated from google-services.json
     private val googleSignInClient: GoogleSignInClient by lazy {
@@ -382,6 +384,7 @@ class MainActivity : ComponentActivity() {
                         cartViewModel = cartViewModel,
                         cartItemCount = cartState.cart.itemCount,
                         paymentReturnEvent = paymentReturnEventState,
+                        customerComplaintsViewModel = customerComplaintsViewModel,
                         onPaymentReturnConsumed = { paymentReturnEventState = null },
                         onBecomeVendorClick = {
                             vendorOnboardingViewModel.clearMessages()

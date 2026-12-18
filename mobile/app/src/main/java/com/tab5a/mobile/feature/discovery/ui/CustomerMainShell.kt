@@ -77,6 +77,8 @@ import com.tab5a.mobile.feature.auth.AuthViewModel
 import com.tab5a.mobile.feature.auth.ui.RoleHomeScreen
 import com.tab5a.mobile.feature.cart.CartViewModel
 import com.tab5a.mobile.feature.cart.ui.CartScreen
+import com.tab5a.mobile.feature.support.CustomerComplaintsViewModel
+import com.tab5a.mobile.feature.support.ui.CustomerComplaintsScreen
 import com.tab5a.mobile.feature.cart.ui.SingleKitchenWarningDialog
 import com.tab5a.mobile.feature.checkout.DeliveryDetailsScreen
 import com.tab5a.mobile.feature.checkout.DeliveryDetailsViewModel
@@ -133,6 +135,7 @@ fun CustomerMainShell(
     cartViewModel: CartViewModel,
     cartItemCount: Int = 0,
     paymentReturnEvent: PaymentReturnEvent? = null,
+    customerComplaintsViewModel: CustomerComplaintsViewModel,
     onPaymentReturnConsumed: () -> Unit = {},
     onBecomeVendorClick: () -> Unit,
     onEnterVendorMode: () -> Unit,
@@ -141,6 +144,7 @@ fun CustomerMainShell(
     var selectedTab by rememberSaveable { mutableStateOf(CustomerBottomTab.HOME) }
     // Kitchen page opened from Home (KIT-01); null shows the Home list.
     var openKitchenId by rememberSaveable { mutableStateOf<Long?>(null) }
+    var complaintKitchenId by rememberSaveable { mutableStateOf<Long?>(null) }
     // Checkout flow state
     var checkoutStep by remember { mutableStateOf(CheckoutStep.NONE) }
     var checkoutCart by remember { mutableStateOf<CartDto?>(null) }
@@ -574,7 +578,15 @@ fun CustomerMainShell(
                                     },
                                     label = "KitchenNavigationTransition"
                                 ) { kitchenId ->
-                                    if (kitchenId != null) {
+                                    if (complaintKitchenId != null) {
+                                        BackHandler { complaintKitchenId = null }
+                                        CustomerComplaintsScreen(
+                                            kitchenId = complaintKitchenId!!,
+                                            kitchenName = "Kitchen",
+                                            viewModel = customerComplaintsViewModel,
+                                            onBack = { complaintKitchenId = null }
+                                        )
+                                    } else if (kitchenId != null) {
                                         BackHandler { openKitchenId = null }
                                         KitchenDetailsScreen(
                                             kitchenId = kitchenId,
@@ -592,6 +604,7 @@ fun CustomerMainShell(
                                                 )
                                             },
                                             isAddingToCart = cartState.isMutating,
+                                            onComplaintClick = { complaintKitchenId = kitchenId },
                                             showTopBar = false
                                         )
                                     } else {

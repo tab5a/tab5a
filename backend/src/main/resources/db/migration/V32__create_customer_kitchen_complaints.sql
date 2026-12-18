@@ -1,0 +1,20 @@
+CREATE TABLE customer_kitchen_complaints (
+    id BIGINT NOT NULL AUTO_INCREMENT,
+    customer_id BIGINT NOT NULL,
+    kitchen_id BIGINT NOT NULL,
+    category VARCHAR(32) NOT NULL,
+    description VARCHAR(2000) NOT NULL,
+    status VARCHAR(20) NOT NULL DEFAULT 'OPEN',
+    admin_response TEXT NULL,
+    internal_note TEXT NULL,
+    created_at TIMESTAMP(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
+    updated_at TIMESTAMP(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6) ON UPDATE CURRENT_TIMESTAMP(6),
+    PRIMARY KEY (id),
+    CONSTRAINT fk_customer_kitchen_complaints_customer FOREIGN KEY (customer_id) REFERENCES users(id) ON DELETE RESTRICT,
+    CONSTRAINT fk_customer_kitchen_complaints_kitchen FOREIGN KEY (kitchen_id) REFERENCES kitchens(id) ON DELETE RESTRICT,
+    CONSTRAINT chk_customer_kitchen_complaint_status CHECK (status IN ('OPEN', 'IN_PROGRESS', 'RESOLVED')),
+    CONSTRAINT chk_customer_kitchen_complaint_category CHECK (category IN ('ORDER_ISSUE', 'FOOD_QUALITY', 'SAFETY_CONCERN', 'SERVICE', 'OTHER')),
+    INDEX idx_customer_kitchen_complaints_owner (customer_id, created_at DESC),
+    INDEX idx_customer_kitchen_complaints_queue (status, created_at DESC),
+    INDEX idx_customer_kitchen_complaints_kitchen (kitchen_id, created_at DESC)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
