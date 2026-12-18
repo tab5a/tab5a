@@ -16,6 +16,7 @@ import com.tab5a.mobile.core.network.UpdatePostRequest
 import com.tab5a.mobile.core.network.UploadedPostImageResponse
 import okhttp3.MultipartBody
 import retrofit2.Response
+import com.tab5a.mobile.core.network.CommunitySearchResultDto
 
 class CommunityRepository(
     private val api: CommunityApi = ApiClient.communityApi
@@ -146,4 +147,12 @@ class CommunityRepository(
             Result.failure(e)
         }
     }
+
+    suspend fun searchCommunity(
+        query: String,
+        type: String = "USER"
+    ): Result<List<CommunitySearchResultDto>> = safeApiCall {
+        api.searchCommunity(query = query, type = type)
+    }
+
 }

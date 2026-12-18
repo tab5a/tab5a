@@ -98,6 +98,12 @@ interface CommunityApi {
     @POST("api/community/follow-requests/{followerId}/reject")
     suspend fun rejectFollowRequest(@Path("followerId") followerId: Long): Response<Unit>
 
+    @GET("api/community/feed/search")
+    suspend fun searchCommunity(
+        @Query("q") query: String,
+        @Query("type") type: String = "USER"
+    ): Response<List<CommunitySearchResultDto>>
+
 }
 
 
@@ -222,3 +228,11 @@ data class FollowRequestResponse(
     val follower: PostAuthorResponse,
     val createdAt: String
 )
+
+data class CommunitySearchResultDto(
+    val id: Long,
+    val name: String,
+    val avatarUrl: String?,
+    val type: String
+)
+

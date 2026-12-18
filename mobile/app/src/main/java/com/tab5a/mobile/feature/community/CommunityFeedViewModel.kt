@@ -8,6 +8,8 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 
 class CommunityFeedViewModel(
     private val repository: CommunityRepository = CommunityRepository()
@@ -15,6 +17,8 @@ class CommunityFeedViewModel(
 
     private val _uiState = MutableStateFlow(CommunityFeedUiState())
     val uiState: StateFlow<CommunityFeedUiState> = _uiState.asStateFlow()
+
+    private var searchJob: Job? = null
 
     init {
         loadFeed(reset = true)
@@ -272,4 +276,61 @@ class CommunityFeedViewModel(
     fun clearError() {
         _uiState.update { it.copy(errorMessage = null) }
     }
+
+    fun openSearch() {
+        _uiState.update { it.copy(isSearchOpen = true) }
+    }
+
+    fun closeSearch() {
+        searchJob?.cancel()
+        _uiState.update {
+            it.copy(
+                isSearchOpen = false,
+                searchQuery = "",
+                searchResults = emptyList(),
+                isSearching = false,
+                searchError = null
+            )
+        }
+    }
+
+    fun onSearchQueryChange(query: String) {
+        _uiState.update { it.copy(searchQuery = query, searchError = null) }
+        triggerSearch(query, _uiState.value.searchType)
+    }
+
+    fun onSearchTypeChange(type: String) {
+        if (_uiState.value.searchType == type) return
+        _uiState.update { it.copy(searchType = type, searchResults = emptyList(), searchError = null) }
+        triggerSearch(_uiState.value.searchQuery, type)
+    }
+
+    private fun triggerSearch(query: String, type: String) {
+        searchJob?.cancel()
+        val trimmed = query.trim()
+        if (trimmed.isEmpty()) {
+            _uiState.update { it.copy(searchResults = emptyList(), isSearching = false) }
+            return
+        }
+
+        searchJob = viewModelScope.launch {
+            delay(300L)
+            _uiState.update { it.copy(isSearching = true, searchError = null) }
+            repository.searchCommunity(query = trimmed, type = type)
+                .onSuccess { results ->
+                    _uiState.update {
+                        it.copy(searchResults = results, isSearching = false)
+                    }
+                }
+                .onFailure { error ->
+                    _uiState.update {
+                        it.copy(
+                            isSearching = false,
+                            searchError = error.message ?: "Search failed"
+                        )
+                    }
+                }
+        }
+    }
+
 }

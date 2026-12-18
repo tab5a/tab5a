@@ -68,6 +68,7 @@ import java.time.Instant
 fun PostCard(
     post: PostResponse,
     followStatus: String?, // null, "ACCEPTED", "PENDING"
+    isOwnPost: Boolean = false,
     onFollowClick: () -> Unit,
     onLikeClick: () -> Unit,
     onCommentClick: () -> Unit,
@@ -100,6 +101,7 @@ fun PostCard(
                 isPrivate = post.author.isPrivate,
                 createdAt = post.createdAt,
                 followStatus = followStatus,
+                isOwnPost = isOwnPost,
                 onFollowClick = onFollowClick
             )
 
@@ -201,7 +203,8 @@ private fun AuthorHeaderRow(
     isPrivate: Boolean,
     createdAt: String,
     followStatus: String?,
-    onFollowClick: () -> Unit
+    onFollowClick: () -> Unit,
+    isOwnPost: Boolean,
 ) {
     Row(
         modifier = Modifier.fillMaxWidth(),
@@ -275,27 +278,29 @@ private fun AuthorHeaderRow(
         }
 
         // Follow Pill Button
-        val (btnLabel, btnBg, btnText) = when {
-            followStatus == "ACCEPTED" -> Triple("Following", Tab5aFieldBackground, Tab5aTextPrimary)
-            followStatus == "PENDING" -> Triple("Requested", Tab5aFieldBackground, Tab5aTextSecondary)
-            isPrivate -> Triple("Request Follow", Tab5aFieldBackground, Tab5aTextPrimary)
-            else -> Triple("+ Follow", HarissaRed, TahiniIvory)
-        }
+        if (!isOwnPost) {
+            val (btnLabel, btnBg, btnText) = when {
+                followStatus == "ACCEPTED" -> Triple("Following", Tab5aFieldBackground, Tab5aTextPrimary)
+                followStatus == "PENDING" -> Triple("Requested", Tab5aFieldBackground, Tab5aTextSecondary)
+                isPrivate -> Triple("Request Follow", HarissaRed, TahiniIvory)
+                else -> Triple("+ Follow", HarissaRed, TahiniIvory)
+            }
 
-        TextButton(
-            onClick = onFollowClick,
-            shape = CircleShape,
-            colors = ButtonDefaults.textButtonColors(
-                containerColor = btnBg,
-                contentColor = btnText
-            ),
-            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp),
-            modifier = Modifier.height(34.dp)
-        ) {
-            Text(
-                text = btnLabel,
-                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold)
-            )
+            TextButton(
+                onClick = onFollowClick,
+                shape = CircleShape,
+                colors = ButtonDefaults.textButtonColors(
+                    containerColor = btnBg,
+                    contentColor = btnText
+                ),
+                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp),
+                modifier = Modifier.height(34.dp)
+            ) {
+                Text(
+                    text = btnLabel,
+                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold)
+                )
+            }
         }
     }
 }

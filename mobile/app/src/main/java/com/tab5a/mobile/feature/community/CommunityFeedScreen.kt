@@ -19,7 +19,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Edit
-import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Icon
@@ -35,10 +35,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -48,8 +44,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.tab5a.mobile.R
 import com.tab5a.mobile.feature.community.components.CommentsBottomSheet
-import com.tab5a.mobile.feature.community.components.CommunitySearchSheet
 import com.tab5a.mobile.feature.community.components.PostCard
 import com.tab5a.mobile.ui.theme.HarissaRed
 import com.tab5a.mobile.ui.theme.PotBrown
@@ -61,21 +57,23 @@ import com.tab5a.mobile.ui.theme.Tab5aSurface
 import com.tab5a.mobile.ui.theme.Tab5aTextPrimary
 import com.tab5a.mobile.ui.theme.Tab5aTextSecondary
 import com.tab5a.mobile.ui.theme.TahiniIvory
-import com.tab5a.mobile.R
-import androidx.compose.ui.res.painterResource
-import androidx.compose.material.icons.filled.Search
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 
-
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun CommunityFeedScreen(
     onNewPostClick: () -> Unit = {},
+    onUserClick: (Long) -> Unit = {},
+    onKitchenClick: (Long) -> Unit = {},
+    currentUserId: Long? = null,
     viewModel: CommunityFeedViewModel = viewModel(),
     showTitleRow: Boolean = true
-) {
+)
+{
     val uiState by viewModel.uiState.collectAsState()
     val listState = rememberLazyListState()
     val snackbarHostState = remember { SnackbarHostState() }
-    var showSearchSheet by remember { mutableStateOf(false) }
 
     val isFabExpanded by remember {
         derivedStateOf {
@@ -135,11 +133,10 @@ fun CommunityFeedScreen(
                 .fillMaxSize()
                 .padding(innerPadding)
         ) {
-
             CommunityTopHeader(
                 selectedTab = uiState.selectedTab,
                 onTabSelected = viewModel::selectTab,
-                onSearchClick = { showSearchSheet = true },
+                onSearchClick = viewModel::openSearch,
                 showTitleRow = showTitleRow
             )
 
@@ -149,7 +146,11 @@ fun CommunityFeedScreen(
                 onTopicClick = viewModel::selectTopic
             )
 
-            Box(modifier = Modifier.fillMaxSize()) {
+            PullToRefreshBox(
+                isRefreshing = uiState.isRefreshing,
+                onRefresh = viewModel::refresh,
+                modifier = Modifier.fillMaxSize()
+            ) {
                 when {
                     uiState.isLoading && uiState.posts.isEmpty() -> {
                         CircularProgressIndicator(
@@ -196,11 +197,13 @@ fun CommunityFeedScreen(
                                 PostCard(
                                     post = post,
                                     followStatus = uiState.followStatusByAuthorId[post.author.id],
+                                    isOwnPost = post.author.id == currentUserId,
                                     onFollowClick = { viewModel.toggleFollow(post.author.id) },
                                     onLikeClick = { viewModel.toggleLike(post.id) },
                                     onCommentClick = { viewModel.openComments(post.id) },
                                     onBookmarkClick = { viewModel.toggleBookmark(post.id) }
                                 )
+
                             }
 
                             if (uiState.isLoadingMore) {
@@ -235,15 +238,26 @@ fun CommunityFeedScreen(
         )
     }
 
-    if (showSearchSheet) {
-        CommunitySearchSheet(
-            onDismiss = { showSearchSheet = false },
-            onSearch = { target, query ->
-                showSearchSheet = false
-            }
+    if (uiState.isSearchOpen) {
+        CommunitySearchOverlay(
+            query = uiState.searchQuery,
+            selectedType = uiState.searchType,
+            results = uiState.searchResults,
+            isSearching = uiState.isSearching,
+            errorMessage = uiState.searchError,
+            onQueryChange = viewModel::onSearchQueryChange,
+            onTypeChange = viewModel::onSearchTypeChange,
+            onResultClick = { result ->
+                viewModel.closeSearch()
+                if (result.type == "VENDOR") {
+                    onKitchenClick(result.id)
+                } else {
+                    onUserClick(result.id)
+                }
+            },
+            onDismiss = viewModel::closeSearch
         )
     }
-
 }
 
 @Composable
@@ -331,7 +345,6 @@ private fun CommunityTopHeader(
         }
     }
 }
-
 
 @Composable
 private fun TopicsStrip(

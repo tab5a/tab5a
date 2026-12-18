@@ -176,6 +176,13 @@ fun CustomerMainShell(
     val authUiState by authViewModel.uiState.collectAsState()
     val profileUiState by profileViewModel.uiState.collectAsState()
 
+    LaunchedEffect(Unit) {
+        if (profileUiState.profile == null) {
+            profileViewModel.loadProfileAndActiveSegment(isRefresh = false)
+        }
+    }
+
+
     LaunchedEffect(isVendor) {
         if (isVendor && selectedTab == MainShellTab.ORDERS) {
             selectedTab = MainShellTab.MY_KITCHEN
@@ -687,7 +694,12 @@ fun CustomerMainShell(
                             MainShellTab.COMMUNITY -> {
                                 CommunityFeedScreen(
                                     viewModel = communityFeedViewModel,
-                                    onNewPostClick = onOpenCreatePost
+                                    currentUserId = profileUiState.profile?.id,
+                                    onNewPostClick = onOpenCreatePost,
+                                    onKitchenClick = { kitchenId ->
+                                        openKitchenId = kitchenId
+                                        selectedTab = MainShellTab.HOME
+                                    }
                                 )
                             }
 

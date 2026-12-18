@@ -1,6 +1,7 @@
 package com.tab5a.mobile.feature.community
 
 import com.tab5a.mobile.core.network.CommentResponse
+import com.tab5a.mobile.core.network.CommunitySearchResultDto
 import com.tab5a.mobile.core.network.PostResponse
 
 enum class FeedTab(val label: String) {
@@ -37,5 +38,12 @@ data class CommunityFeedUiState(
     val activeCommentsPostId: Long? = null,
     val comments: List<CommentResponse> = emptyList(),
     val isCommentsLoading: Boolean = false,
-    val isSendingComment: Boolean = false
+    val isSendingComment: Boolean = false,
+    val isSearchOpen: Boolean = false,
+    val searchQuery: String = "",
+    val searchType: String = "USER",
+    val searchResults: List<CommunitySearchResultDto> = emptyList(),
+    val isSearching: Boolean = false,
+    val searchError: String? = null
+
 )
