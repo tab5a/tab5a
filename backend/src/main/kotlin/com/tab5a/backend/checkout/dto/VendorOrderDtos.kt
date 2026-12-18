@@ -42,10 +42,15 @@ data class AcceptOrderRequest(
     val prepTimeMinutes: Int? = null
 )
 
-/** ORD-03 (TAB-316): one of [RejectReason]; OTHER needs a note. */
-data class RejectOrderRequest(
+/** Reject (ORD-03), refused and cancel (ORD-04): a reason code from that action's list; OTHER needs a note. */
+data class OrderReasonRequest(
     val reasonCode: String? = null,
     val note: String? = null
+)
+
+/** ORD-04 (TAB-320): 10, 15 or 30 more minutes. */
+data class ExtendEtaRequest(
+    val extraMinutes: Int? = null
 )
 
 enum class RejectReason {
@@ -53,6 +58,21 @@ enum class RejectReason {
     TOO_BUSY,
     CLOSING_EARLY,
     OUTSIDE_DELIVERY_AREA,
+    OTHER
+}
+
+/** ORD-04 (TAB-319): why the vendor cancels an order they already accepted. */
+enum class CancelReason {
+    OUT_OF_INGREDIENT,
+    KITCHEN_PROBLEM,
+    OTHER
+}
+
+/** ORD-04 (TAB-319): why a delivery didn't go through. */
+enum class RefuseReason {
+    CUSTOMER_REFUSED,
+    CUSTOMER_UNREACHABLE,
+    WRONG_ADDRESS,
     OTHER
 }
 

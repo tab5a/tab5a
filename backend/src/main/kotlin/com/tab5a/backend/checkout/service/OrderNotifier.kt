@@ -13,6 +13,10 @@ interface OrderNotifier {
     fun accepted(order: Order)
     fun rejected(order: Order)
     fun expired(order: Order)
+    /** ORD-04: ready, out for delivery, delivered, refused or cancelled by the vendor. */
+    fun statusChanged(order: Order)
+    /** ORD-04: the vendor added time; the customer gets the new promised time. */
+    fun etaChanged(order: Order)
 }
 
 @Component
@@ -23,4 +27,6 @@ class LoggingOrderNotifier : OrderNotifier {
     override fun accepted(order: Order) = log.info("Order {} accepted, promised at {}", order.id, order.promisedAt)
     override fun rejected(order: Order) = log.info("Order {} rejected: {}", order.id, order.reasonCode)
     override fun expired(order: Order) = log.info("Order {} expired without an answer", order.id)
+    override fun statusChanged(order: Order) = log.info("Order {} is now {}", order.id, order.status)
+    override fun etaChanged(order: Order) = log.info("Order {} now promised at {}", order.id, order.promisedAt)
 }

@@ -164,7 +164,7 @@ class VendorOrdersViewModelTest {
         advanceUntilIdle()
         coEvery { repository.reject(any(), any(), any()) } returns order(7, "REJECTED")
 
-        viewModel.reject(7, RejectReasonOption.TOO_BUSY, "  ")
+        viewModel.reject(7, OrderReasons.REJECT.first { it.code == "TOO_BUSY" }, "  ")
         advanceUntilIdle()
 
         coVerify { repository.reject(7, "TOO_BUSY", null) }
@@ -193,7 +193,7 @@ class VendorOrdersViewModelTest {
         advanceUntilIdle()
         coEvery { repository.reject(7, "OTHER", "x") } throws VendorOrderActionException("NOTE_REQUIRED", "Tell the customer why")
 
-        viewModel.reject(7, RejectReasonOption.OTHER, "x")
+        viewModel.reject(7, OrderReasons.REJECT.last(), "x")
         advanceUntilIdle()
 
         assertEquals("Tell the customer why", viewModel.uiState.value.message)
@@ -212,5 +212,75 @@ class VendorOrdersViewModelTest {
         advanceUntilIdle()
 
         coVerify(exactly = 1) { repository.accept(7, 30) }
+    }
+
+    // ORD-04 (TAB-321): moving an accepted order along
+
+    @Test
+    fun `mark ready and out for delivery move the card to the next section`() = runTest {
+        val viewModel = loaded(order(7, "PREPARING"))
+        advanceUntilIdle()
+        coEvery { repository.markReady(7) } returns order(7, "READY")
+        coEvery { repository.markOutForDelivery(7) } returns order(7, "OUT_FOR_DELIVERY")
+
+        viewModel.markReady(7)
+        advanceUntilIdle()
+        assertEquals(listOf(7L), viewModel.uiState.value.ordersIn(OrderSection.READY).map { it.id })
+
+        viewModel.markOutForDelivery(7)
+        advanceUntilIdle()
+        assertEquals(listOf(7L), viewModel.uiState.value.ordersIn(OrderSection.ON_THE_WAY).map { it.id })
+        assertEquals("Order #7 is on its way", viewModel.uiState.value.message)
+    }
+
+    @Test
+    fun `delivered, refused and cancelled orders leave the queue`() = runTest {
+        val viewModel = loaded(order(1, "OUT_FOR_DELIVERY"), order(2, "OUT_FOR_DELIVERY"), order(3, "READY"))
+        advanceUntilIdle()
+        coEvery { repository.markDelivered(1) } returns order(1, "DELIVERED")
+        coEvery { repository.markRefused(2, "WRONG_ADDRESS", null) } returns order(2, "REFUSED")
+        coEvery { repository.cancel(3, "OTHER", "Gas cut") } returns order(3, "CANCELLED")
+
+        viewModel.markDelivered(1)
+        viewModel.markRefused(2, OrderReasons.REFUSED.first { it.code == "WRONG_ADDRESS" }, "")
+        viewModel.cancel(3, OrderReasons.CANCEL.last(), " Gas cut ")
+        advanceUntilIdle()
+
+        assertTrue(viewModel.uiState.value.orders.isEmpty())
+        assertTrue(viewModel.uiState.value.busyOrderIds.isEmpty())
+    }
+
+    @Test
+    fun `adding time updates the card's promised time`() = runTest {
+        val viewModel = loaded(order(7, "PREPARING").copy(promisedAt = "2026-12-18T10:30:00Z"))
+        advanceUntilIdle()
+        coEvery { repository.extendEta(7, 15) } returns order(7, "PREPARING").copy(promisedAt = "2026-12-18T10:45:00Z")
+
+        viewModel.extendEta(7, 15)
+        advanceUntilIdle()
+
+        assertEquals("2026-12-18T10:45:00Z", viewModel.uiState.value.orders.single().promisedAt)
+        assertEquals("Added 15 min to order #7", viewModel.uiState.value.message)
+    }
+
+    @Test
+    fun `a step someone else already took reloads the queue`() = runTest {
+        val viewModel = loaded(order(7, "READY"))
+        advanceUntilIdle()
+        coEvery { repository.markOutForDelivery(7) } throws VendorOrderActionException("ORDER_STATUS_CHANGED", "This order is already CANCELLED")
+        coEvery { repository.getActiveOrders() } returns emptyList()
+
+        viewModel.markOutForDelivery(7)
+        advanceUntilIdle()
+
+        assertEquals("This order was already updated", viewModel.uiState.value.message)
+        assertTrue(viewModel.uiState.value.orders.isEmpty())
+    }
+
+    @Test
+    fun `only Other needs a note`() {
+        listOf(OrderReasons.REJECT, OrderReasons.CANCEL, OrderReasons.REFUSED).forEach { reasons ->
+            assertEquals(listOf("OTHER"), reasons.filter { it.needsNote }.map { it.code })
+        }
     }
 }

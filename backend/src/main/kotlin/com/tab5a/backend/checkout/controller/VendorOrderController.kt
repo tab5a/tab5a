@@ -1,7 +1,8 @@
 package com.tab5a.backend.checkout.controller
 
 import com.tab5a.backend.checkout.dto.AcceptOrderRequest
-import com.tab5a.backend.checkout.dto.RejectOrderRequest
+import com.tab5a.backend.checkout.dto.ExtendEtaRequest
+import com.tab5a.backend.checkout.dto.OrderReasonRequest
 import com.tab5a.backend.checkout.dto.VendorOrderResponse
 import com.tab5a.backend.checkout.service.VendorOrderActionService
 import com.tab5a.backend.checkout.service.VendorOrderService
@@ -51,12 +52,63 @@ class VendorOrderController(
     @PostMapping("/{orderId}/reject")
     fun reject(
         @PathVariable orderId: Long,
-        @RequestBody request: RejectOrderRequest,
+        @RequestBody request: OrderReasonRequest,
         @CurrentUser currentUser: AuthenticatedUser? = null
     ): ResponseEntity<VendorOrderResponse> =
         ResponseEntity.ok(
             vendorOrderActionService.reject(requireUserId(currentUser), orderId, request.reasonCode, request.note)
         )
+
+    // ORD-04 (TAB-319 / TAB-320): moving an accepted order along
+
+    @PostMapping("/{orderId}/ready")
+    fun markReady(
+        @PathVariable orderId: Long,
+        @CurrentUser currentUser: AuthenticatedUser? = null
+    ): ResponseEntity<VendorOrderResponse> =
+        ResponseEntity.ok(vendorOrderActionService.markReady(requireUserId(currentUser), orderId))
+
+    @PostMapping("/{orderId}/out-for-delivery")
+    fun markOutForDelivery(
+        @PathVariable orderId: Long,
+        @CurrentUser currentUser: AuthenticatedUser? = null
+    ): ResponseEntity<VendorOrderResponse> =
+        ResponseEntity.ok(vendorOrderActionService.markOutForDelivery(requireUserId(currentUser), orderId))
+
+    @PostMapping("/{orderId}/delivered")
+    fun markDelivered(
+        @PathVariable orderId: Long,
+        @CurrentUser currentUser: AuthenticatedUser? = null
+    ): ResponseEntity<VendorOrderResponse> =
+        ResponseEntity.ok(vendorOrderActionService.markDelivered(requireUserId(currentUser), orderId))
+
+    @PostMapping("/{orderId}/refused")
+    fun markRefused(
+        @PathVariable orderId: Long,
+        @RequestBody request: OrderReasonRequest,
+        @CurrentUser currentUser: AuthenticatedUser? = null
+    ): ResponseEntity<VendorOrderResponse> =
+        ResponseEntity.ok(
+            vendorOrderActionService.markRefused(requireUserId(currentUser), orderId, request.reasonCode, request.note)
+        )
+
+    @PostMapping("/{orderId}/cancel")
+    fun cancel(
+        @PathVariable orderId: Long,
+        @RequestBody request: OrderReasonRequest,
+        @CurrentUser currentUser: AuthenticatedUser? = null
+    ): ResponseEntity<VendorOrderResponse> =
+        ResponseEntity.ok(
+            vendorOrderActionService.cancel(requireUserId(currentUser), orderId, request.reasonCode, request.note)
+        )
+
+    @PostMapping("/{orderId}/extend-eta")
+    fun extendEta(
+        @PathVariable orderId: Long,
+        @RequestBody request: ExtendEtaRequest,
+        @CurrentUser currentUser: AuthenticatedUser? = null
+    ): ResponseEntity<VendorOrderResponse> =
+        ResponseEntity.ok(vendorOrderActionService.extendEta(requireUserId(currentUser), orderId, request.extraMinutes))
 
     private fun requireUserId(currentUser: AuthenticatedUser?): Long =
         currentUser?.userId ?: throw ResponseStatusException(HttpStatus.UNAUTHORIZED, "User not authenticated")

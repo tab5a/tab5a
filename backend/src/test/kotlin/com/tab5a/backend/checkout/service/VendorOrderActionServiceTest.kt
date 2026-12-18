@@ -55,6 +55,7 @@ class VendorOrderActionServiceTest {
         val kitchenRepository = mockk<KitchenRepository>()
         every { kitchenRepository.findByOwnerUserId(20L) } returns kitchen
         every { orderRepository.saveAndFlush(any()) } answers { firstArg() }
+        every { orderRepository.save(any()) } answers { firstArg() }
         every { historyRepository.save(capture(history)) } answers { firstArg() }
         every { vendorOrderService.toResponse(any(), any()) } returns mockk<VendorOrderResponse>()
         val clock = Clock.fixed(now, ZoneOffset.UTC)
@@ -169,5 +170,122 @@ class VendorOrderActionServiceTest {
 
         service.reject(20L, 7L, "OTHER", " Oven broke ")
         assertEquals("Oven broke", history.captured.reasonNote)
+    }
+
+    // ORD-04 (TAB-319 / TAB-320): moving an accepted order along
+
+    private fun acceptedOrder(status: OrderStatus, paymentStatus: PaymentStatus = PaymentStatus.PENDING) =
+        newOrder(status = status, sentToKitchenAt = now.minusSeconds(1800), paymentStatus = paymentStatus)
+            .apply { promisedAt = now.plusSeconds(600) }
+
+    @Test
+    fun `each step moves the order one status along`() {
+        val order = acceptedOrder(OrderStatus.PREPARING)
+
+        service.markReady(20L, 7L)
+        assertEquals(OrderStatus.READY, order.status)
+        service.markOutForDelivery(20L, 7L)
+        assertEquals(OrderStatus.OUT_FOR_DELIVERY, order.status)
+        service.markDelivered(20L, 7L)
+        assertEquals(OrderStatus.DELIVERED, order.status)
+
+        assertEquals(OrderActor.VENDOR, history.captured.changedByType)
+        verify(exactly = 3) { notifier.statusChanged(order) }
+    }
+
+    @Test
+    fun `delivering a cash order marks it paid and records when`() {
+        val order = acceptedOrder(OrderStatus.OUT_FOR_DELIVERY)
+
+        service.markDelivered(20L, 7L)
+
+        assertEquals(now, order.deliveredAt)
+        assertEquals(PaymentStatus.PAID, order.paymentStatus)
+    }
+
+    @Test
+    fun `a step out of order gets 409`() {
+        acceptedOrder(OrderStatus.PREPARING)
+        assertEquals("PREPARING", conflict { service.markOutForDelivery(20L, 7L) }.details["currentStatus"])
+        conflict { service.markDelivered(20L, 7L) }
+        conflict { service.markRefused(20L, 7L, "CUSTOMER_REFUSED", null) }
+
+        acceptedOrder(OrderStatus.DELIVERED)
+        conflict { service.markReady(20L, 7L) }
+    }
+
+    @Test
+    fun `another kitchen's order can't be moved`() {
+        every { orderRepository.findByIdAndVendorIdForUpdate(7L, 21L) } returns null
+        val ex = assertThrows<ResponseStatusException> { service.markReady(21L, 7L) }
+        assertEquals(HttpStatus.NOT_FOUND, ex.statusCode)
+    }
+
+    @Test
+    fun `a refused order keeps its reason and a paid one is not refunded automatically`() {
+        val order = acceptedOrder(OrderStatus.OUT_FOR_DELIVERY, PaymentStatus.PAID)
+
+        service.markRefused(20L, 7L, "CUSTOMER_UNREACHABLE", null)
+
+        assertEquals(OrderStatus.REFUSED, order.status)
+        assertEquals("CUSTOMER_UNREACHABLE", order.reasonCode)
+        assertEquals(PaymentStatus.PAID, order.paymentStatus)
+    }
+
+    @Test
+    fun `refused takes only its own reasons`() {
+        acceptedOrder(OrderStatus.OUT_FOR_DELIVERY)
+        assertEquals("INVALID_REASON", assertThrows<OrderApiException> { service.markRefused(20L, 7L, "TOO_BUSY", null) }.code)
+        assertEquals("NOTE_REQUIRED", assertThrows<OrderApiException> { service.markRefused(20L, 7L, "OTHER", null) }.code)
+    }
+
+    @Test
+    fun `cancelling a paid order the kitchen accepted refunds it in full`() {
+        val order = acceptedOrder(OrderStatus.READY, PaymentStatus.PAID)
+
+        service.cancel(20L, 7L, "KITCHEN_PROBLEM", null)
+
+        assertEquals(OrderStatus.CANCELLED, order.status)
+        assertEquals(OrderActor.VENDOR, order.cancelledBy)
+        assertEquals(PaymentStatus.REFUNDED, order.paymentStatus)
+        assertEquals("KITCHEN_PROBLEM", order.reasonCode)
+    }
+
+    @Test
+    fun `only preparing and ready orders can be cancelled`() {
+        newOrder(status = OrderStatus.PLACED)
+        conflict { service.cancel(20L, 7L, "KITCHEN_PROBLEM", null) }
+        acceptedOrder(OrderStatus.OUT_FOR_DELIVERY)
+        conflict { service.cancel(20L, 7L, "KITCHEN_PROBLEM", null) }
+    }
+
+    @Test
+    fun `cancel takes only its own reasons`() {
+        acceptedOrder(OrderStatus.PREPARING)
+        assertEquals("INVALID_REASON", assertThrows<OrderApiException> { service.cancel(20L, 7L, "TOO_BUSY", null) }.code)
+    }
+
+    @Test
+    fun `adding time pushes the promised time back and tells the customer`() {
+        val order = acceptedOrder(OrderStatus.PREPARING)
+
+        service.extendEta(20L, 7L, 15)
+        assertEquals(now.plusSeconds(600 + 900), order.promisedAt)
+
+        order.status = OrderStatus.READY
+        service.extendEta(20L, 7L, 10)
+        assertEquals(now.plusSeconds(600 + 900 + 600), order.promisedAt)
+        verify(exactly = 2) { notifier.etaChanged(order) }
+    }
+
+    @Test
+    fun `time can only be added in the kitchen and in 10, 15 or 30 minute steps`() {
+        acceptedOrder(OrderStatus.OUT_FOR_DELIVERY)
+        conflict { service.extendEta(20L, 7L, 10) }
+
+        acceptedOrder(OrderStatus.PREPARING)
+        listOf(null, 5, 20, 60).forEach { minutes ->
+            assertEquals("INVALID_EXTRA_MINUTES", assertThrows<OrderApiException> { service.extendEta(20L, 7L, minutes) }.code)
+        }
     }
 }

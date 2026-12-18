@@ -34,7 +34,10 @@ data class VendorOrderDto(
 
 data class AcceptOrderRequestDto(val prepTimeMinutes: Int)
 
-data class RejectOrderRequestDto(val reasonCode: String, val note: String? = null)
+/** Reject (ORD-03), refused and cancel (ORD-04). */
+data class OrderReasonRequestDto(val reasonCode: String, val note: String? = null)
+
+data class ExtendEtaRequestDto(val extraMinutes: Int)
 
 data class VendorOrderItemDto(
     val name: String,
@@ -54,7 +57,27 @@ interface VendorOrdersApi {
     suspend fun accept(@Path("orderId") orderId: Long, @Body request: AcceptOrderRequestDto): VendorOrderDto
 
     @POST("/api/vendor/orders/{orderId}/reject")
-    suspend fun reject(@Path("orderId") orderId: Long, @Body request: RejectOrderRequestDto): VendorOrderDto
+    suspend fun reject(@Path("orderId") orderId: Long, @Body request: OrderReasonRequestDto): VendorOrderDto
+
+    // ORD-04: moving an accepted order along
+
+    @POST("/api/vendor/orders/{orderId}/ready")
+    suspend fun markReady(@Path("orderId") orderId: Long): VendorOrderDto
+
+    @POST("/api/vendor/orders/{orderId}/out-for-delivery")
+    suspend fun markOutForDelivery(@Path("orderId") orderId: Long): VendorOrderDto
+
+    @POST("/api/vendor/orders/{orderId}/delivered")
+    suspend fun markDelivered(@Path("orderId") orderId: Long): VendorOrderDto
+
+    @POST("/api/vendor/orders/{orderId}/refused")
+    suspend fun markRefused(@Path("orderId") orderId: Long, @Body request: OrderReasonRequestDto): VendorOrderDto
+
+    @POST("/api/vendor/orders/{orderId}/cancel")
+    suspend fun cancel(@Path("orderId") orderId: Long, @Body request: OrderReasonRequestDto): VendorOrderDto
+
+    @POST("/api/vendor/orders/{orderId}/extend-eta")
+    suspend fun extendEta(@Path("orderId") orderId: Long, @Body request: ExtendEtaRequestDto): VendorOrderDto
 }
 
 /** The vendor's Open / Busy / Closed switch (ORD-01). */
