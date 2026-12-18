@@ -64,6 +64,7 @@ fun VendorAnalyticsScreen(
     LaunchedEffect(Unit) {
         viewModel.loadSelloutDurations()
         viewModel.loadCancellationAnalytics()
+        viewModel.loadRepeatCustomerRate()
         viewModel.loadDishSalesRanking()
         viewModel.loadFulfillmentRevenue()
         viewModel.loadAverageOrderValue()
@@ -107,6 +108,13 @@ fun VendorAnalyticsScreen(
                     state = state.cancellations,
                     onPeriodChange = viewModel::loadCancellationAnalytics,
                     onRetry = { viewModel.loadCancellationAnalytics(state.cancellations.periodDays) }
+                )
+            }
+            item {
+                RepeatCustomerRateWidget(
+                    state = state.repeatCustomerRate,
+                    onPeriodChange = viewModel::loadRepeatCustomerRate,
+                    onRetry = { viewModel.loadRepeatCustomerRate(state.repeatCustomerRate.periodDays) }
                 )
             }
             item {
@@ -482,6 +490,30 @@ private fun CancellationAnalyticsWidget(
                         }
                     }
                 }
+            }
+        }
+    }
+}
+
+@Composable
+private fun RepeatCustomerRateWidget(
+    state: AnalyticsPanelState<com.tab5a.mobile.core.network.RepeatCustomerRateResponseDto>,
+    onPeriodChange: (Int) -> Unit,
+    onRetry: () -> Unit
+) {
+    AnalyticsCard("Repeat customer rate", "Customers with at least two completed orders from your kitchen") {
+        PeriodSelector(state.periodDays, state.isLoading, onPeriodChange)
+        when {
+            state.isLoading -> AnalyticsLoading()
+            state.errorMessage != null -> AnalyticsError(state.errorMessage, onRetry)
+            state.data == null || state.data.totalCustomerCount == 0L -> AnalyticsEmpty("No completed customer orders are available for this period yet.")
+            else -> {
+                Text("${String.format(Locale.US, "%.1f", state.data.repeatRatePercent)}%",
+                    color = HarissaRed, fontSize = 24.sp, fontWeight = FontWeight.Bold)
+                Text("${state.data.repeatCustomerCount} repeat customers of ${state.data.totalCustomerCount}",
+                    color = Tab5aTextPrimary, fontSize = 13.sp)
+                AnalyticsLineChart(state.data.trend.map { it.repeatRatePercent })
+                Text("Trend by ${if (state.periodDays == 7) "day" else "week"}", color = Tab5aTextSecondary, fontSize = 11.sp)
             }
         }
     }

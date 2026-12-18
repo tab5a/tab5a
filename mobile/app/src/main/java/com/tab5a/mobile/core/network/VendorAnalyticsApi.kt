@@ -35,6 +35,23 @@ data class CancellationAnalyticsResponseDto(
     val reasons: List<CancellationReasonCountDto> = emptyList()
 )
 
+data class CustomerRateTrendDto(
+    val label: String,
+    val startDate: String,
+    val endDate: String,
+    val repeatCustomers: Long,
+    val totalCustomers: Long,
+    val repeatRatePercent: Double
+)
+
+data class RepeatCustomerRateResponseDto(
+    val period: AnalyticsPeriodDto,
+    val repeatCustomerCount: Long,
+    val totalCustomerCount: Long,
+    val repeatRatePercent: Double,
+    val trend: List<CustomerRateTrendDto> = emptyList()
+)
+
 data class DishSalesRankingDto(
     val menuItemId: Long,
     val dishName: String,
@@ -99,6 +116,11 @@ interface VendorAnalyticsApi {
     suspend fun getCancellationAnalytics(
         @Query("periodDays") periodDays: Int
     ): CancellationAnalyticsResponseDto
+
+    @GET("/api/vendor/analytics/repeat-customer-rate")
+    suspend fun getRepeatCustomerRate(
+        @Query("periodDays") periodDays: Int
+    ): RepeatCustomerRateResponseDto
 
     @GET("/api/vendor/analytics/best-worst-selling")
     suspend fun getDishSalesRanking(

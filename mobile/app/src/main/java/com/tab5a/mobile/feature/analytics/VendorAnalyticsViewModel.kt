@@ -28,6 +28,7 @@ data class AnalyticsPanelState<T>(
 data class VendorAnalyticsUiState(
     val selloutDuration: AnalyticsPanelState<SelloutDurationAnalyticsResponseDto> = AnalyticsPanelState(),
     val cancellations: AnalyticsPanelState<CancellationAnalyticsResponseDto> = AnalyticsPanelState(),
+    val repeatCustomerRate: AnalyticsPanelState<com.tab5a.mobile.core.network.RepeatCustomerRateResponseDto> = AnalyticsPanelState(),
     val dishRankings: AnalyticsPanelState<DishSalesRankingResponseDto> = AnalyticsPanelState(),
     val fulfillmentRevenue: AnalyticsPanelState<FulfillmentRevenueResponseDto> = AnalyticsPanelState(),
     val averageOrderValue: AnalyticsPanelState<AverageOrderValueTrendResponseDto> = AnalyticsPanelState(),
@@ -88,6 +89,26 @@ class VendorAnalyticsViewModel(
                     if (state.cancellations.periodDays == periodDays) {
                         state.copy(cancellations = state.cancellations.copy(isLoading = false, errorMessage = message))
                     } else state
+                }
+            }
+        }
+    }
+
+    fun loadRepeatCustomerRate(periodDays: Int = _uiState.value.repeatCustomerRate.periodDays) {
+        if (periodDays != 7 && periodDays != 30) return
+        _uiState.update { it.copy(repeatCustomerRate = it.repeatCustomerRate.copy(periodDays = periodDays, isLoading = true, errorMessage = null)) }
+        viewModelScope.launch {
+            try {
+                val response = repository.getRepeatCustomerRate(periodDays)
+                _uiState.update { state ->
+                    if (state.repeatCustomerRate.periodDays == periodDays) state.copy(repeatCustomerRate = state.repeatCustomerRate.copy(isLoading = false, data = response)) else state
+                }
+            } catch (exception: CancellationException) {
+                throw exception
+            } catch (exception: Exception) {
+                val message = analyticsErrorMessage(exception)
+                _uiState.update { state ->
+                    if (state.repeatCustomerRate.periodDays == periodDays) state.copy(repeatCustomerRate = state.repeatCustomerRate.copy(isLoading = false, errorMessage = message)) else state
                 }
             }
         }
