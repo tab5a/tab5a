@@ -14,7 +14,11 @@ data class OrderProperties(
     /** How long the kitchen has to accept once the order reaches it. */
     val acceptWindow: Duration = Duration.ofMinutes(5),
     /** Tab5a's share of the subtotal (delivery fee not included). */
-    val commissionRate: BigDecimal = BigDecimal("0.10")
+    val commissionRate: BigDecimal = BigDecimal("0.10"),
+    /** A checkout still PENDING this long after it started is cancelled (ORD-03, TAB-317). */
+    val checkoutTimeout: Duration = Duration.ofMinutes(15),
+    /** Turns the 15-second order timer job on; tests turn it off. */
+    val timerEnabled: Boolean = true
 )
 
 @Configuration

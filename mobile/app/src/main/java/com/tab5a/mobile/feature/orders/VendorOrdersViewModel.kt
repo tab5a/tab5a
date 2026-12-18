@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import com.tab5a.mobile.core.network.ApiClient
 import com.tab5a.mobile.core.network.VendorKitchenAvailabilityDto
 import com.tab5a.mobile.core.network.VendorOrderDto
+import com.tab5a.mobile.data.repository.VendorOrderActionException
 import com.tab5a.mobile.data.repository.VendorOrdersRepository
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -21,6 +22,15 @@ enum class AvailabilityChoice(val label: String, val status: String, val busyMin
     CLOSED("Closed", "CLOSED", null)
 }
 
+/** Why a vendor turns an order down (ORD-03). OTHER needs a note. */
+enum class RejectReasonOption(val code: String, val label: String) {
+    OUT_OF_INGREDIENT("OUT_OF_INGREDIENT", "Out of an ingredient"),
+    TOO_BUSY("TOO_BUSY", "Too busy"),
+    CLOSING_EARLY("CLOSING_EARLY", "Closing early"),
+    OUTSIDE_DELIVERY_AREA("OUTSIDE_DELIVERY_AREA", "Outside delivery area"),
+    OTHER("OTHER", "Other")
+}
+
 data class VendorOrdersUiState(
     val orders: List<VendorOrderDto> = emptyList(),
     val selectedSection: OrderSection = OrderSection.NEW,
@@ -30,7 +40,11 @@ data class VendorOrdersUiState(
     val error: String? = null,
     val availability: VendorKitchenAvailabilityDto? = null,
     val isUpdatingAvailability: Boolean = false,
-    val availabilityError: String? = null
+    val availabilityError: String? = null,
+    /** Orders with an accept / reject on its way, so their buttons are disabled. */
+    val busyOrderIds: Set<Long> = emptySet(),
+    /** One-off message after an action ("Order #7 accepted"); the screen shows it once and clears it. */
+    val message: String? = null
 ) {
     fun ordersIn(section: OrderSection): List<VendorOrderDto> = orders.filter { it.status == section.status }
     fun count(section: OrderSection): Int = orders.count { it.status == section.status }
@@ -79,6 +93,56 @@ class VendorOrdersViewModel(
         }
     }
 
+    /** ORD-03: PLACED → PREPARING; the card moves to Preparing. */
+    fun accept(orderId: Long, prepTimeMinutes: Int) = act(orderId) {
+        val updated = repository.accept(orderId, prepTimeMinutes)
+        replace(updated)
+        "Order #$orderId accepted"
+    }
+
+    /** ORD-03: PLACED → REJECTED; the card leaves the queue. */
+    fun reject(orderId: Long, reason: RejectReasonOption, note: String?) = act(orderId) {
+        repository.reject(orderId, reason.code, note?.trim()?.takeIf { it.isNotEmpty() })
+        _uiState.update { state -> state.copy(orders = state.orders.filterNot { it.id == orderId }) }
+        "Order #$orderId rejected"
+    }
+
+    fun clearMessage() {
+        _uiState.update { it.copy(message = null) }
+    }
+
+    private fun act(orderId: Long, action: suspend () -> String) {
+        if (orderId in _uiState.value.busyOrderIds) return
+        // marked before launching so a quick second tap is already ignored
+        _uiState.update { it.copy(busyOrderIds = it.busyOrderIds + orderId) }
+        val token = generation
+        viewModelScope.launch {
+            val message = try {
+                action()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: VendorOrderActionException) {
+                if (e.code == "ORDER_STATUS_CHANGED") {
+                    // someone (or the timer) got there first: show the order as it is now
+                    if (token == generation) fetch(refreshing = true)
+                    "This order was already updated"
+                } else {
+                    e.message ?: GENERIC_ERROR
+                }
+            } catch (_: Exception) {
+                GENERIC_ERROR
+            }
+            if (token != generation) return@launch
+            _uiState.update { it.copy(busyOrderIds = it.busyOrderIds - orderId, message = message) }
+        }
+    }
+
+    private fun replace(updated: VendorOrderDto) {
+        _uiState.update { state ->
+            state.copy(orders = state.orders.map { if (it.id == updated.id) updated else it })
+        }
+    }
+
     fun reset() {
         generation++
         _uiState.value = VendorOrdersUiState()
@@ -116,5 +180,9 @@ class VendorOrdersViewModel(
                 _uiState.update { it.copy(availabilityError = "Couldn't load your status.") }
             }
         }
+    }
+
+    private companion object {
+        const val GENERIC_ERROR = "Couldn't update the order. Check your connection and try again."
     }
 }

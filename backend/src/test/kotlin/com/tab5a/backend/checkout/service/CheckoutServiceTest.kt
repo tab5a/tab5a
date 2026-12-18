@@ -90,7 +90,7 @@ class CheckoutServiceTest {
             OrderStatusService(orderRepository, orderStatusHistoryRepository),
             OrderPlacementService(
                 orderRepository, OrderStatusService(orderRepository, orderStatusHistoryRepository), cartRepository,
-                OrderProperties(), Clock.fixed(now, ZoneOffset.UTC)
+                OrderProperties(), OrderRefunds(com.tab5a.backend.checkout.gateway.SimulatedPaymentGateway()), Clock.fixed(now, ZoneOffset.UTC)
             ),
             kitchenRepository,
             menuItemRepository,

@@ -1,6 +1,7 @@
 package com.tab5a.mobile.feature.orders.ui
 
 import android.content.Intent
+import android.widget.Toast
 import android.net.Uri
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -27,6 +28,13 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.Phone
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.RadioButton
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -57,6 +65,7 @@ import com.tab5a.mobile.core.network.VendorOrderDto
 import com.tab5a.mobile.feature.kitchen.KitchenFormatters
 import com.tab5a.mobile.feature.orders.AvailabilityChoice
 import com.tab5a.mobile.feature.orders.OrderSection
+import com.tab5a.mobile.feature.orders.RejectReasonOption
 import com.tab5a.mobile.feature.orders.TimerTone
 import com.tab5a.mobile.feature.orders.VendorOrderFormatters
 import com.tab5a.mobile.feature.orders.VendorOrdersViewModel
@@ -78,16 +87,43 @@ import java.time.Instant
 
 /**
  * The vendor's live order queue (ORD-02, TAB-315) with their Open / Busy / Closed switch in the header
- * (ORD-01, TAB-312). [cardActions] draws a card's buttons; ORD-03 / ORD-04 add Accept, Mark ready and the rest.
+ * (ORD-01, TAB-312). New orders get Accept / Reject (ORD-03, TAB-318); ORD-04 adds the later steps.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun VendorOrdersScreen(
-    viewModel: VendorOrdersViewModel,
-    cardActions: @Composable (VendorOrderDto) -> Unit = {}
-) {
+fun VendorOrdersScreen(viewModel: VendorOrdersViewModel) {
     val state by viewModel.uiState.collectAsState()
+    val context = LocalContext.current
     LaunchedEffect(Unit) { viewModel.load() }
+    LaunchedEffect(state.message) {
+        state.message?.let {
+            Toast.makeText(context, it, Toast.LENGTH_SHORT).show()
+            viewModel.clearMessage()
+        }
+    }
+
+    var accepting by remember { mutableStateOf<VendorOrderDto?>(null) }
+    var rejecting by remember { mutableStateOf<VendorOrderDto?>(null) }
+    accepting?.let { order ->
+        AcceptSheet(
+            order = order,
+            onDismiss = { accepting = null },
+            onAccept = { prep ->
+                accepting = null
+                viewModel.accept(order.id, prep)
+            }
+        )
+    }
+    rejecting?.let { order ->
+        RejectDialog(
+            order = order,
+            onDismiss = { rejecting = null },
+            onReject = { reason, note ->
+                rejecting = null
+                viewModel.reject(order.id, reason, note)
+            }
+        )
+    }
 
     // one clock for every timer on the screen
     val now by produceState(Instant.now()) {
@@ -147,7 +183,15 @@ fun VendorOrdersScreen(
                         item { MessageCard(emptyText(state.selectedSection), isError = false) }
                     }
                     items(orders, key = { it.id }) { order ->
-                        OrderCard(order = order, now = now, actions = { cardActions(order) })
+                        OrderCard(order = order, now = now) {
+                            if (order.status == "PLACED") {
+                                NewOrderActions(
+                                    busy = order.id in state.busyOrderIds,
+                                    onAccept = { accepting = order },
+                                    onReject = { rejecting = order }
+                                )
+                            }
+                        }
                     }
                 }
             }
@@ -382,3 +426,129 @@ private fun OrderCard(order: VendorOrderDto, now: Instant, actions: @Composable 
         }
     }
 }
+
+@Composable
+private fun NewOrderActions(busy: Boolean, onAccept: () -> Unit, onReject: () -> Unit) {
+    Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
+        OutlinedButton(onClick = onReject, enabled = !busy, modifier = Modifier.weight(1f)) {
+            Text("Reject", color = if (busy) Tab5aTextSecondary else PomegranateRuby)
+        }
+        Button(
+            onClick = onAccept,
+            enabled = !busy,
+            colors = ButtonDefaults.buttonColors(containerColor = PomegranateRuby),
+            modifier = Modifier.weight(1f)
+        ) {
+            if (busy) {
+                CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp, color = Tab5aSurface)
+            } else {
+                Text("Accept")
+            }
+        }
+    }
+}
+
+/** ORD-03: the prep time, pre-filled with the kitchen's usual one, in 5-minute steps. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun AcceptSheet(order: VendorOrderDto, onDismiss: () -> Unit, onAccept: (Int) -> Unit) {
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    var prep by remember(order.id) {
+        mutableStateOf((order.defaultPrepTimeMinutes ?: DEFAULT_PREP).coerceIn(MIN_PREP, MAX_PREP))
+    }
+    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState, containerColor = Tab5aSurface) {
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, bottom = 28.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp)
+        ) {
+            Text("Accept order #${order.id}", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Tab5aTextPrimary)
+            Text("How long will it take to prepare?", fontSize = 14.sp, color = Tab5aTextSecondary)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.Center
+            ) {
+                OutlinedButton(onClick = { prep = (prep - STEP).coerceAtLeast(MIN_PREP) }, enabled = prep > MIN_PREP) {
+                    Text("−", fontSize = 20.sp)
+                }
+                Text(
+                    "$prep min",
+                    modifier = Modifier.padding(horizontal = 24.dp),
+                    fontSize = 24.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = Tab5aTextPrimary
+                )
+                OutlinedButton(onClick = { prep = (prep + STEP).coerceAtMost(MAX_PREP) }, enabled = prep < MAX_PREP) {
+                    Text("+", fontSize = 20.sp)
+                }
+            }
+            Text(
+                "The customer sees this plus the delivery time.",
+                fontSize = 12.sp,
+                color = Tab5aTextSecondary,
+                modifier = Modifier.align(Alignment.CenterHorizontally)
+            )
+            Button(
+                onClick = { onAccept(prep) },
+                colors = ButtonDefaults.buttonColors(containerColor = PomegranateRuby),
+                modifier = Modifier.fillMaxWidth().height(48.dp)
+            ) {
+                Text("Accept · $prep min", fontWeight = FontWeight.Bold)
+            }
+        }
+    }
+}
+
+/** ORD-03: a reason is required; Other needs a note for the customer. */
+@Composable
+private fun RejectDialog(
+    order: VendorOrderDto,
+    onDismiss: () -> Unit,
+    onReject: (RejectReasonOption, String?) -> Unit
+) {
+    var reason by remember(order.id) { mutableStateOf<RejectReasonOption?>(null) }
+    var note by remember(order.id) { mutableStateOf("") }
+    val canReject = reason != null && (reason != RejectReasonOption.OTHER || note.isNotBlank())
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Reject order #${order.id}?") },
+        text = {
+            Column {
+                Text("The customer will see the reason.", fontSize = 13.sp, color = Tab5aTextSecondary)
+                Spacer(Modifier.height(8.dp))
+                RejectReasonOption.entries.forEach { option ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth().clickable { reason = option },
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        RadioButton(selected = reason == option, onClick = { reason = option })
+                        Text(option.label, fontSize = 14.sp, color = Tab5aTextPrimary)
+                    }
+                }
+                if (reason == RejectReasonOption.OTHER) {
+                    OutlinedTextField(
+                        value = note,
+                        onValueChange = { note = it.take(MAX_NOTE) },
+                        label = { Text("Tell the customer why") },
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = { reason?.let { onReject(it, note) } }, enabled = canReject) {
+                Text("Reject order", color = if (canReject) PomegranateRuby else Tab5aTextSecondary)
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text("Keep it") }
+        }
+    )
+}
+
+private const val DEFAULT_PREP = 30
+private const val MIN_PREP = 5
+private const val MAX_PREP = 600
+private const val STEP = 5
+private const val MAX_NOTE = 500

@@ -53,7 +53,8 @@ class PaymobWebhookControllerTest {
             paymentTransactionRepository,
             savedPaymentMethodRepository,
             OrderPlacementService(
-                orderRepository, OrderStatusService(orderRepository, historyRepository), cartRepository, OrderProperties()
+                orderRepository, OrderStatusService(orderRepository, historyRepository), cartRepository, OrderProperties(),
+                com.tab5a.backend.checkout.service.OrderRefunds(com.tab5a.backend.checkout.gateway.SimulatedPaymentGateway())
             ),
             testHmacSecret
         )

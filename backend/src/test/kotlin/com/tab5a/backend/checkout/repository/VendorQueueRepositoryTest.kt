@@ -26,12 +26,19 @@ class VendorQueueRepositoryTest {
 
     private val now = Instant.parse("2026-12-18T10:00:00Z")
 
-    private fun order(vendorId: Long, status: OrderStatus, sentToKitchenAt: Instant? = null) = orderRepository.save(
+    private fun order(
+        vendorId: Long,
+        status: OrderStatus,
+        sentToKitchenAt: Instant? = null,
+        vendorNotifiedAt: Instant? = null,
+        createdAt: Instant = now
+    ) = orderRepository.save(
         Order(
             userId = 1L, vendorId = vendorId, status = status,
             subtotal = BigDecimal("100.00"), deliveryFee = BigDecimal("25.00"), total = BigDecimal("125.00"),
             paymentMethodId = "cod", phone = "+201065894432", address = "Sidi Gaber", estimatedDeliveryMinutes = 45,
-            sentToKitchenAt = sentToKitchenAt
+            sentToKitchenAt = sentToKitchenAt, acceptDeadline = sentToKitchenAt?.plusSeconds(300),
+            vendorNotifiedAt = vendorNotifiedAt, createdAt = createdAt
         )
     )
 
@@ -62,5 +69,43 @@ class VendorQueueRepositoryTest {
 
         assertNotNull(orderRepository.findByIdAndVendorId(mine.id, 20L))
         assertNull(orderRepository.findByIdAndVendorId(mine.id, 21L))
+    }
+
+    // ORD-03 (TAB-317): what the order timer job picks up
+
+    @Test
+    fun `release picks placed orders past their grace period that the vendor hasn't heard of`() {
+        val due = order(20L, OrderStatus.PLACED, sentToKitchenAt = now.minusSeconds(5))
+        order(20L, OrderStatus.PLACED, sentToKitchenAt = now.minusSeconds(5), vendorNotifiedAt = now.minusSeconds(1))
+        order(20L, OrderStatus.PLACED, sentToKitchenAt = now.plusSeconds(60))
+        order(20L, OrderStatus.PREPARING, sentToKitchenAt = now.minusSeconds(60))
+
+        assertEquals(listOf(due.id), orderRepository.findIdsToRelease(now))
+    }
+
+    @Test
+    fun `expire picks placed orders whose accept deadline has passed`() {
+        val due = order(20L, OrderStatus.PLACED, sentToKitchenAt = now.minusSeconds(300))
+        order(20L, OrderStatus.PLACED, sentToKitchenAt = now.minusSeconds(299))
+        order(20L, OrderStatus.PREPARING, sentToKitchenAt = now.minusSeconds(900))
+
+        assertEquals(listOf(due.id), orderRepository.findIdsToExpire(now))
+    }
+
+    @Test
+    fun `cleanup picks checkouts still pending past the cutoff`() {
+        val stale = order(20L, OrderStatus.PENDING, createdAt = now.minusSeconds(901))
+        order(20L, OrderStatus.PENDING, createdAt = now.minusSeconds(600))
+        order(20L, OrderStatus.CANCELLED, createdAt = now.minusSeconds(3600))
+
+        assertEquals(listOf(stale.id), orderRepository.findIdsOfUnfinishedCheckouts(now.minusSeconds(900)))
+    }
+
+    @Test
+    fun `the vendor's lock only finds their own order`() {
+        val mine = order(20L, OrderStatus.PLACED, sentToKitchenAt = now)
+
+        assertNotNull(orderRepository.findByIdAndVendorIdForUpdate(mine.id, 20L))
+        assertNull(orderRepository.findByIdAndVendorIdForUpdate(mine.id, 21L))
     }
 }

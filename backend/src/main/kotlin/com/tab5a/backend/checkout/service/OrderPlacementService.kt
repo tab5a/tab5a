@@ -26,6 +26,7 @@ class OrderPlacementService(
     private val orderStatusService: OrderStatusService,
     private val cartRepository: CartRepository,
     private val orderProperties: OrderProperties,
+    private val orderRefunds: OrderRefunds,
     // tests pass a fixed clock
     private val clock: Clock = Clock.systemUTC()
 ) {
@@ -36,7 +37,18 @@ class OrderPlacementService(
      */
     @Transactional(propagation = Propagation.MANDATORY)
     fun place(order: Order, paymentStatus: PaymentStatus, actor: OrderActor, actorUserId: Long? = null): Order {
-        if (order.status != OrderStatus.PENDING) return order
+        if (order.status != OrderStatus.PENDING) {
+            // ORD-03: the checkout timed out before the payment landed, so the money goes back
+            if (paymentStatus == PaymentStatus.PAID && order.status == OrderStatus.CANCELLED &&
+                order.paymentStatus != PaymentStatus.REFUNDED
+            ) {
+                order.paymentStatus = PaymentStatus.PAID
+                orderRefunds.refundIfPaid(order)
+                order.updatedAt = clock.instant()
+                orderRepository.save(order)
+            }
+            return order
+        }
 
         val now = clock.instant()
         val sentToKitchenAt = now.plus(orderProperties.gracePeriod)

@@ -49,6 +49,7 @@ class OrderPlacementServiceTest {
             OrderStatusService(orderRepository, historyRepository, Clock.fixed(now, ZoneOffset.UTC)),
             cartRepository,
             OrderProperties(),
+            OrderRefunds(com.tab5a.backend.checkout.gateway.SimulatedPaymentGateway()),
             Clock.fixed(now, ZoneOffset.UTC)
         )
     }
@@ -94,6 +95,7 @@ class OrderPlacementServiceTest {
         val custom = OrderPlacementService(
             orderRepository, OrderStatusService(orderRepository, historyRepository), cartRepository,
             OrderProperties(gracePeriod = Duration.ofMinutes(1), acceptWindow = Duration.ofMinutes(10), commissionRate = BigDecimal("0.15")),
+            OrderRefunds(com.tab5a.backend.checkout.gateway.SimulatedPaymentGateway()),
             Clock.fixed(now, ZoneOffset.UTC)
         )
         val order = pendingOrder()
@@ -124,7 +126,8 @@ class OrderPlacementServiceTest {
 
         val later = OrderPlacementService(
             orderRepository, OrderStatusService(orderRepository, historyRepository), cartRepository,
-            OrderProperties(), Clock.fixed(now.plusSeconds(30), ZoneOffset.UTC)
+            OrderProperties(), OrderRefunds(com.tab5a.backend.checkout.gateway.SimulatedPaymentGateway()),
+            Clock.fixed(now.plusSeconds(30), ZoneOffset.UTC)
         )
         later.place(order, PaymentStatus.PAID, OrderActor.CUSTOMER, 1L)
 
@@ -155,5 +158,16 @@ class OrderPlacementServiceTest {
 
         assertEquals(OrderStatus.PLACED, order.status)
         assertEquals(PaymentStatus.PAID, order.paymentStatus)
+    }
+
+    @Test
+    fun `a payment that lands after the checkout timed out is refunded and the order stays cancelled`() {
+        val order = pendingOrder().apply { status = OrderStatus.CANCELLED }
+
+        service.place(order, PaymentStatus.PAID, OrderActor.SYSTEM)
+
+        assertEquals(OrderStatus.CANCELLED, order.status)
+        assertEquals(PaymentStatus.REFUNDED, order.paymentStatus)
+        verify(exactly = 0) { cartRepository.deleteByUserId(any()) }
     }
 }

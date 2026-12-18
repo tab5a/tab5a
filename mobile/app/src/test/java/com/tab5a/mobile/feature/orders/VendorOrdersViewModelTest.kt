@@ -2,6 +2,7 @@ package com.tab5a.mobile.feature.orders
 
 import com.tab5a.mobile.core.network.VendorKitchenAvailabilityDto
 import com.tab5a.mobile.core.network.VendorOrderDto
+import com.tab5a.mobile.data.repository.VendorOrderActionException
 import com.tab5a.mobile.data.repository.VendorOrdersRepository
 import io.mockk.coEvery
 import io.mockk.coVerify
@@ -132,5 +133,84 @@ class VendorOrdersViewModelTest {
 
         assertTrue(viewModel.uiState.value.orders.isEmpty())
         assertFalse(viewModel.uiState.value.hasLoaded)
+    }
+
+    // ORD-03 (TAB-318): accept and reject
+
+    private suspend fun loaded(vararg orders: VendorOrderDto): VendorOrdersViewModel {
+        coEvery { repository.getActiveOrders() } returns orders.toList()
+        return VendorOrdersViewModel(repository).also { it.load() }
+    }
+
+    @Test
+    fun `accepting moves the card to Preparing`() = runTest {
+        val viewModel = loaded(order(7, "PLACED"))
+        advanceUntilIdle()
+        coEvery { repository.accept(7, 40) } returns order(7, "PREPARING")
+
+        viewModel.accept(7, 40)
+        advanceUntilIdle()
+
+        val state = viewModel.uiState.value
+        assertEquals(0, state.count(OrderSection.NEW))
+        assertEquals(listOf(7L), state.ordersIn(OrderSection.PREPARING).map { it.id })
+        assertEquals("Order #7 accepted", state.message)
+        assertTrue(state.busyOrderIds.isEmpty())
+    }
+
+    @Test
+    fun `rejecting takes the card out of the queue and sends the note only when there is one`() = runTest {
+        val viewModel = loaded(order(7, "PLACED"), order(8, "PLACED"))
+        advanceUntilIdle()
+        coEvery { repository.reject(any(), any(), any()) } returns order(7, "REJECTED")
+
+        viewModel.reject(7, RejectReasonOption.TOO_BUSY, "  ")
+        advanceUntilIdle()
+
+        coVerify { repository.reject(7, "TOO_BUSY", null) }
+        assertEquals(listOf(8L), viewModel.uiState.value.orders.map { it.id })
+        assertEquals("Order #7 rejected", viewModel.uiState.value.message)
+    }
+
+    @Test
+    fun `an order someone else already updated shows a message and reloads the queue`() = runTest {
+        val viewModel = loaded(order(7, "PLACED"))
+        advanceUntilIdle()
+        coEvery { repository.accept(7, 30) } throws VendorOrderActionException("ORDER_STATUS_CHANGED", "This order is already EXPIRED")
+        coEvery { repository.getActiveOrders() } returns emptyList()
+
+        viewModel.accept(7, 30)
+        advanceUntilIdle()
+
+        assertEquals("This order was already updated", viewModel.uiState.value.message)
+        assertTrue(viewModel.uiState.value.orders.isEmpty())
+        coVerify(exactly = 2) { repository.getActiveOrders() }
+    }
+
+    @Test
+    fun `other errors show the server's message and keep the card`() = runTest {
+        val viewModel = loaded(order(7, "PLACED"))
+        advanceUntilIdle()
+        coEvery { repository.reject(7, "OTHER", "x") } throws VendorOrderActionException("NOTE_REQUIRED", "Tell the customer why")
+
+        viewModel.reject(7, RejectReasonOption.OTHER, "x")
+        advanceUntilIdle()
+
+        assertEquals("Tell the customer why", viewModel.uiState.value.message)
+        assertEquals(1, viewModel.uiState.value.count(OrderSection.NEW))
+        assertTrue(viewModel.uiState.value.busyOrderIds.isEmpty())
+    }
+
+    @Test
+    fun `a second tap while an answer is on its way is ignored`() = runTest {
+        val viewModel = loaded(order(7, "PLACED"))
+        advanceUntilIdle()
+        coEvery { repository.accept(7, 30) } returns order(7, "PREPARING")
+
+        viewModel.accept(7, 30)
+        viewModel.accept(7, 30)
+        advanceUntilIdle()
+
+        coVerify(exactly = 1) { repository.accept(7, 30) }
     }
 }
