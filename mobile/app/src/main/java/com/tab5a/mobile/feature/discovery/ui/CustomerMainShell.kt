@@ -36,6 +36,7 @@ import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.ShoppingCart
@@ -101,6 +102,11 @@ import com.tab5a.mobile.feature.kitchen.KitchenDetailsViewModel
 import com.tab5a.mobile.feature.kitchen.ui.KitchenDetailsScreen
 import com.tab5a.mobile.feature.onboarding.VendorOnboardingViewModel
 import com.tab5a.mobile.feature.profile.ProfileViewModel
+import com.tab5a.mobile.feature.support.CustomerComplaintsViewModel
+import com.tab5a.mobile.feature.support.VendorSupportViewModel
+import com.tab5a.mobile.feature.kitchen.KitchenReviewsViewModel
+import com.tab5a.mobile.feature.support.ui.CustomerComplaintsScreen
+import com.tab5a.mobile.feature.support.ui.VendorSupportScreen
 import com.tab5a.mobile.feature.profile.ui.ProfileFlow
 import com.tab5a.mobile.ui.theme.HarissaRed
 import com.tab5a.mobile.ui.theme.RosewaterWash
@@ -117,7 +123,8 @@ enum class MainShellTab {
     ORDERS,
     MY_KITCHEN,
     COMMUNITY,
-    PROFILE
+    PROFILE,
+    SUPPORT
 }
 
 /**
@@ -126,7 +133,7 @@ enum class MainShellTab {
  */
 internal fun resolveStartTab(isVendor: Boolean, saved: MainShellTab?): MainShellTab = when {
     saved == null -> if (isVendor) MainShellTab.ORDERS else MainShellTab.HOME
-    saved == MainShellTab.MY_KITCHEN && !isVendor -> MainShellTab.HOME
+    saved in setOf(MainShellTab.MY_KITCHEN, MainShellTab.SUPPORT) && !isVendor -> MainShellTab.HOME
     else -> saved
 }
 
@@ -163,6 +170,9 @@ fun CustomerMainShell(
     cartViewModel: CartViewModel,
     profileViewModel: ProfileViewModel,
     communityFeedViewModel: CommunityFeedViewModel,
+    customerComplaintsViewModel: CustomerComplaintsViewModel,
+    kitchenReviewsViewModel: KitchenReviewsViewModel,
+    vendorSupportViewModel: VendorSupportViewModel,
     onOpenCreatePost: () -> Unit,
     isVendor: Boolean = false,
     cartItemCount: Int = 0,
@@ -193,6 +203,7 @@ fun CustomerMainShell(
     var isProfileSubRouteOpen by rememberSaveable { mutableStateOf(false) }
     // Kitchen page opened from Home (KIT-01); null shows the Home list.
     var openKitchenId by rememberSaveable { mutableStateOf<Long?>(null) }
+    var complaintKitchenId by rememberSaveable { mutableStateOf<Long?>(null) }
     // Order tracking opened from the Orders tab or after placing an order (ORD-05); null shows the list.
     var openOrderId by rememberSaveable { mutableStateOf<Long?>(null) }
     // Checkout flow state
@@ -211,7 +222,7 @@ fun CustomerMainShell(
     val profileUiState by profileViewModel.uiState.collectAsState()
 
     LaunchedEffect(isVendor) {
-        if (!isVendor && selectedTab == MainShellTab.MY_KITCHEN) {
+        if (!isVendor && selectedTab in setOf(MainShellTab.MY_KITCHEN, MainShellTab.SUPPORT)) {
             selectedTab = MainShellTab.HOME
         }
         if (isVendor && checkoutStep != CheckoutStep.NONE) {
@@ -399,7 +410,7 @@ fun CustomerMainShell(
 
     val navTabs = remember(isVendor) {
         if (isVendor) {
-            listOf(MainShellTab.ORDERS, MainShellTab.HOME, MainShellTab.MY_KITCHEN, MainShellTab.COMMUNITY, MainShellTab.PROFILE)
+            listOf(MainShellTab.ORDERS, MainShellTab.HOME, MainShellTab.MY_KITCHEN, MainShellTab.COMMUNITY, MainShellTab.SUPPORT, MainShellTab.PROFILE)
         } else {
             listOf(MainShellTab.HOME, MainShellTab.ORDERS, MainShellTab.COMMUNITY, MainShellTab.PROFILE)
         }
@@ -488,6 +499,11 @@ fun CustomerMainShell(
                                         contentDescription = "Community",
                                         modifier = Modifier.size(23.dp)
                                     )
+                                    MainShellTab.SUPPORT -> Icon(
+                                        imageVector = Icons.Default.Info,
+                                        contentDescription = "Support",
+                                        modifier = Modifier.size(23.dp)
+                                    )
                                     MainShellTab.PROFILE -> Icon(
                                         imageVector = Icons.Default.Person,
                                         contentDescription = "Profile",
@@ -502,6 +518,7 @@ fun CustomerMainShell(
                                         MainShellTab.ORDERS -> "Orders"
                                         MainShellTab.MY_KITCHEN -> "My Kitchen"
                                         MainShellTab.COMMUNITY -> "Community"
+                                        MainShellTab.SUPPORT -> "Support"
                                         MainShellTab.PROFILE -> "Profile"
                                     },
                                     maxLines = 1,
@@ -696,7 +713,15 @@ fun CustomerMainShell(
                                     },
                                     label = "KitchenNavigationTransition"
                                 ) { kitchenId ->
-                                    if (kitchenId != null) {
+                                    if (complaintKitchenId != null) {
+                                        BackHandler { complaintKitchenId = null }
+                                        CustomerComplaintsScreen(
+                                            kitchenId = complaintKitchenId!!,
+                                            kitchenName = "Kitchen",
+                                            viewModel = customerComplaintsViewModel,
+                                            onBack = { complaintKitchenId = null }
+                                        )
+                                    } else if (kitchenId != null) {
                                         BackHandler { openKitchenId = null }
                                         KitchenDetailsScreen(
                                             kitchenId = kitchenId,
@@ -723,6 +748,8 @@ fun CustomerMainShell(
                                                 }
                                             },
                                             isAddingToCart = !isVendor && cartState.isMutating,
+                                            onComplaintClick = { complaintKitchenId = kitchenId },
+                                            reviewsViewModel = kitchenReviewsViewModel,
                                             showTopBar = false
                                         )
                                     } else {
@@ -768,6 +795,10 @@ fun CustomerMainShell(
                                     viewModel = communityFeedViewModel,
                                     onNewPostClick = onOpenCreatePost
                                 )
+                            }
+
+                            MainShellTab.SUPPORT -> {
+                                VendorSupportScreen(viewModel = vendorSupportViewModel)
                             }
 
                             MainShellTab.PROFILE -> {
@@ -1073,6 +1104,20 @@ private fun CustomerShellTopBar(
             selectedTab == MainShellTab.COMMUNITY -> Unit
 
             // Profile tab — Settings gear lives in ProfileScreen's header row beside Share
+            selectedTab == MainShellTab.SUPPORT -> {
+                Row(
+                    modifier = Modifier.fillMaxWidth().height(60.dp).padding(horizontal = 16.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "Platform Support",
+                        fontSize = 20.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = Tab5aTextPrimary
+                    )
+                }
+            }
+
             selectedTab == MainShellTab.PROFILE -> {
                 Row(
                     modifier = Modifier
@@ -1218,4 +1263,3 @@ private fun OrdersPlaceholderScreen() {
         }
     }
 }
-

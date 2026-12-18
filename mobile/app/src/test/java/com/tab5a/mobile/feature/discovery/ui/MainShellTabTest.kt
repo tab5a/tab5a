@@ -21,6 +21,7 @@ class MainShellTabTest {
     fun `any other saved tab is kept`() {
         assertEquals(MainShellTab.COMMUNITY, resolveStartTab(isVendor = false, saved = MainShellTab.COMMUNITY))
         assertEquals(MainShellTab.PROFILE, resolveStartTab(isVendor = true, saved = MainShellTab.PROFILE))
+        assertEquals(MainShellTab.SUPPORT, resolveStartTab(isVendor = true, saved = MainShellTab.SUPPORT))
     }
 
     @Test

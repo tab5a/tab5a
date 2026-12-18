@@ -39,6 +39,12 @@ object ApiClient {
 
     val vendorAnalyticsApi: VendorAnalyticsApi = retrofit.create(VendorAnalyticsApi::class.java)
 
+    val customerComplaintsApi: CustomerComplaintsApi = retrofit.create(CustomerComplaintsApi::class.java)
+
+    val kitchenReviewsApi: KitchenReviewsApi = retrofit.create(KitchenReviewsApi::class.java)
+
+    val vendorSupportApi: VendorSupportApi = retrofit.create(VendorSupportApi::class.java)
+
     val vendorOnboardingApi: VendorOnboardingApi = retrofit.create(VendorOnboardingApi::class.java)
 
     val adminVendorApplicationsApi: AdminVendorApplicationsApi =

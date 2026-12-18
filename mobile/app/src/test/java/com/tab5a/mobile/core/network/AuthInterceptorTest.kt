@@ -79,12 +79,12 @@ class AuthInterceptorTest {
         val chain = mockk<Interceptor.Chain>()
 
         every { chain.request() } returns request
-        every { chain.proceed(firstRequest) } returns unauthorized
-        every { chain.proceed(refreshedRequest) } returns success
+        every { chain.proceed(match { it.header("Authorization") == "Bearer stale-token" }) } returns unauthorized
+        every { chain.proceed(match { it.header("Authorization") == "Bearer refreshed-token" }) } returns success
 
         assertSame(success, interceptor.intercept(chain))
-        verify(exactly = 1) { chain.proceed(firstRequest) }
-        verify(exactly = 1) { chain.proceed(refreshedRequest) }
+        verify(exactly = 1) { chain.proceed(match { it.header("Authorization") == "Bearer stale-token" }) }
+        verify(exactly = 1) { chain.proceed(match { it.header("Authorization") == "Bearer refreshed-token" }) }
     }
 
     private fun response(code: Int, request: Request) = Response.Builder()

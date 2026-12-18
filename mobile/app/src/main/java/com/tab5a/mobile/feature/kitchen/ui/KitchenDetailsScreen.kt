@@ -39,10 +39,19 @@ import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -79,6 +88,7 @@ import com.tab5a.mobile.core.network.KitchenMenuDto
 import com.tab5a.mobile.feature.kitchen.CartSelection
 import com.tab5a.mobile.feature.kitchen.CustomerLocationProvider
 import com.tab5a.mobile.feature.kitchen.KitchenDetailsViewModel
+import com.tab5a.mobile.feature.kitchen.KitchenReviewsViewModel
 import com.tab5a.mobile.feature.kitchen.KitchenFormatters
 import com.tab5a.mobile.feature.kitchen.MenuListLayout
 import com.tab5a.mobile.ui.theme.HarissaRed
@@ -110,6 +120,8 @@ fun KitchenDetailsScreen(
     onAddToCart: (selection: CartSelection, onAdded: () -> Unit) -> Unit = { _, onAdded -> onAdded() },
     // true while the cart is saving, so Add to cart can't be tapped twice
     isAddingToCart: Boolean = false,
+    onComplaintClick: () -> Unit = {},
+    reviewsViewModel: KitchenReviewsViewModel,
     // the customer shell shows its own shared top bar (TAB-185)
     showTopBar: Boolean = true
 ) {
@@ -171,6 +183,8 @@ fun KitchenDetailsScreen(
                     isMenuLoading = state.isMenuLoading,
                     menuErrorMessage = state.menuErrorMessage,
                     onRetryMenu = viewModel::retryMenu,
+                    onComplaintClick = onComplaintClick,
+                    reviewsViewModel = reviewsViewModel,
                     onMenuItemClick = { item -> if (!item.isSoldOut) openItemId = item.id }
                 )
                 state?.errorMessage != null -> KitchenLoadError(
@@ -244,8 +258,19 @@ private fun KitchenProfileContent(
     isMenuLoading: Boolean,
     menuErrorMessage: String?,
     onRetryMenu: () -> Unit,
+    onComplaintClick: () -> Unit,
+    reviewsViewModel: KitchenReviewsViewModel,
     onMenuItemClick: (CustomerMenuItemDto) -> Unit
 ) {
+    val reviewState by reviewsViewModel.state.collectAsState()
+    LaunchedEffect(details.id) { reviewsViewModel.load(details.id) }
+    var selectedOrderId by remember(details.id, reviewState.eligibility?.eligibleOrderIds) {
+        mutableStateOf(reviewState.eligibility?.eligibleOrderIds?.firstOrNull())
+    }
+    var orderMenuExpanded by remember { mutableStateOf(false) }
+    var reviewRating by remember(details.id) { mutableIntStateOf(5) }
+    var reviewText by remember(details.id) { mutableStateOf("") }
+    var editingReviewId by remember(details.id) { mutableStateOf<Long?>(null) }
     val listState = rememberLazyListState()
     val scope = rememberCoroutineScope()
     val sections = menu?.sections.orEmpty()
@@ -277,6 +302,7 @@ private fun KitchenProfileContent(
                 KitchenIdentity(details)
                 InfoChips(details)
                 ContactActions(details)
+                OutlinedButton(onClick=onComplaintClick,modifier=Modifier.fillMaxWidth()) { Text("Report a problem with this kitchen") }
                 Spacer(modifier = Modifier.height(8.dp))
             }
         }
@@ -300,6 +326,98 @@ private fun KitchenProfileContent(
                 MenuMessage(message = menuErrorMessage, onRetry = onRetryMenu)
             }
             menu != null -> item(key = "menu-empty") { MenuMessage(message = "No items yet") }
+        }
+        item(key = "kitchen-reviews") {
+            Card(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
+                colors = CardDefaults.cardColors(containerColor = Color.White),
+                border = BorderStroke(1.dp, Tab5aBorder)
+            ) {
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text("Customer reviews", fontWeight = FontWeight.Bold, color = Tab5aTextPrimary, fontSize = 17.sp)
+                            val average = reviewState.summary?.averageRating ?: details.rating.toDouble()
+                            val count = reviewState.summary?.reviewCount ?: details.ratingCount.toLong()
+                            Text("★ ${"%.1f".format(Locale.US, average)} · $count reviews", color = Tab5aTextSecondary, fontSize = 13.sp)
+                        }
+                        IconButton(onClick = { reviewsViewModel.load(details.id) }) {
+                            Icon(Icons.Default.Refresh, contentDescription = "Refresh reviews", tint = HarissaRed)
+                        }
+                    }
+                    if (reviewState.isLoading && reviewState.summary == null) {
+                        CircularProgressIndicator(modifier = Modifier.size(22.dp), color = HarissaRed, strokeWidth = 2.dp)
+                    } else if (reviewState.error != null && reviewState.summary == null) {
+                        Text(reviewState.error.orEmpty(), color = HarissaRed, fontSize = 12.sp)
+                        OutlinedButton(onClick = { reviewsViewModel.load(details.id) }) { Text("Retry") }
+                    } else {
+                        val reviews = reviewState.summary?.reviews.orEmpty()
+                        if (reviews.isEmpty()) Text("No reviews yet.", color = Tab5aTextSecondary, fontSize = 13.sp)
+                        reviews.forEach { review ->
+                            Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                    Text(review.customerName, fontWeight = FontWeight.SemiBold, color = Tab5aTextPrimary, fontSize = 13.sp)
+                                    Text("★ ${review.rating}", color = RatingAmber, fontWeight = FontWeight.Bold)
+                                }
+                                review.reviewText?.takeIf { it.isNotBlank() }?.let { Text(it, color = Tab5aTextSecondary, fontSize = 13.sp) }
+                                if (review.isMine) {
+                                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        TextButton(onClick = {
+                                            editingReviewId = review.id
+                                            reviewRating = review.rating
+                                            reviewText = review.reviewText.orEmpty()
+                                        }) { Text("Edit") }
+                                        TextButton(onClick = { reviewsViewModel.delete(details.id, review.id) }) { Text("Delete", color = HarissaRed) }
+                                    }
+                                    if (editingReviewId == review.id) {
+                                        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                            (1..5).forEach { rating ->
+                                                FilterChip(selected = reviewRating == rating, onClick = { reviewRating = rating }, label = { Text("★ $rating") })
+                                            }
+                                        }
+                                        OutlinedTextField(value = reviewText, onValueChange = { reviewText = it.take(1000) }, label = { Text("Your review (optional)") }, modifier = Modifier.fillMaxWidth(), minLines = 2)
+                                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                            Button(onClick = { reviewsViewModel.update(details.id, review.id, reviewRating, reviewText); editingReviewId = null }, enabled = !reviewState.isSaving) { Text("Save") }
+                                            TextButton(onClick = { editingReviewId = null }) { Text("Cancel") }
+                                        }
+                                    }
+                                }
+                                HorizontalDivider(color = Tab5aBorder)
+                            }
+                        }
+                        val eligibleOrders = reviewState.eligibility?.eligibleOrderIds.orEmpty()
+                        if (eligibleOrders.isNotEmpty()) {
+                            Text("Rate this kitchen", fontWeight = FontWeight.SemiBold, color = Tab5aTextPrimary)
+                            Box {
+                                OutlinedButton(onClick = { orderMenuExpanded = true }) {
+                                    Text("Order #${selectedOrderId ?: eligibleOrders.first()}")
+                                }
+                                DropdownMenu(expanded = orderMenuExpanded, onDismissRequest = { orderMenuExpanded = false }) {
+                                    eligibleOrders.forEach { orderId ->
+                                        DropdownMenuItem(text = { Text("Order #$orderId") }, onClick = { selectedOrderId = orderId; orderMenuExpanded = false })
+                                    }
+                                }
+                            }
+                            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                (1..5).forEach { rating ->
+                                    FilterChip(selected = reviewRating == rating, onClick = { reviewRating = rating }, label = { Text("★ $rating") })
+                                }
+                            }
+                            OutlinedTextField(value = reviewText, onValueChange = { reviewText = it.take(1000) }, label = { Text("Review (optional)") }, modifier = Modifier.fillMaxWidth(), minLines = 2)
+                            Button(
+                                onClick = { selectedOrderId?.let { reviewsViewModel.submit(details.id, it, reviewRating, reviewText) }; reviewText = "" },
+                                enabled = !reviewState.isSaving && selectedOrderId != null,
+                                modifier = Modifier.fillMaxWidth(),
+                                colors = ButtonDefaults.buttonColors(containerColor = HarissaRed)
+                            ) { Text(if (reviewState.isSaving) "Submitting…" else "Submit review") }
+                        } else if (reviewState.eligibility != null && reviewState.eligibility?.ownReviews.isNullOrEmpty()) {
+                            Text("A delivered order is required before you can review this kitchen.", color = Tab5aTextSecondary, fontSize = 12.sp)
+                        }
+                        reviewState.error?.let { Text(it, color = HarissaRed, fontSize = 12.sp) }
+                        reviewState.message?.let { Text(it, color = Tab5aTextSecondary, fontSize = 12.sp) }
+                    }
+                }
+            }
         }
     }
 }

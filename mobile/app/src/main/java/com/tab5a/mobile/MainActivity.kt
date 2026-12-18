@@ -88,6 +88,9 @@ import com.tab5a.mobile.feature.onboarding.ui.BecomeVendorScreen
 import com.tab5a.mobile.feature.notifications.VendorNotificationsViewModel
 import com.tab5a.mobile.feature.notifications.VendorRemovalNotificationsCard
 import com.tab5a.mobile.feature.profile.ProfileViewModel
+import com.tab5a.mobile.feature.support.CustomerComplaintsViewModel
+import com.tab5a.mobile.feature.kitchen.KitchenReviewsViewModel
+import com.tab5a.mobile.feature.support.VendorSupportViewModel
 import com.tab5a.mobile.ui.theme.PomegranateRuby
 import com.tab5a.mobile.ui.theme.Tab5aBackground
 import com.tab5a.mobile.ui.theme.Tab5aFieldBackground
@@ -115,6 +118,9 @@ class MainActivity : ComponentActivity() {
     private val vendorOrdersViewModel: VendorOrdersViewModel by viewModels()
     private val customerOrdersViewModel: CustomerOrdersViewModel by viewModels()
     private val orderTrackingViewModel: OrderTrackingViewModel by viewModels()
+    private val customerComplaintsViewModel: CustomerComplaintsViewModel by viewModels()
+    private val kitchenReviewsViewModel: KitchenReviewsViewModel by viewModels()
+    private val vendorSupportViewModel: VendorSupportViewModel by viewModels()
 
     // auth-03: google account picker. the web client id is generated from google-services.json
     private val googleSignInClient: GoogleSignInClient by lazy {
@@ -396,6 +402,9 @@ class MainActivity : ComponentActivity() {
                             cartViewModel = cartViewModel,
                             profileViewModel = profileViewModel,
                             communityFeedViewModel = communityFeedViewModel,
+                            customerComplaintsViewModel = customerComplaintsViewModel,
+                            kitchenReviewsViewModel = kitchenReviewsViewModel,
+                            vendorSupportViewModel = vendorSupportViewModel,
                             onOpenCreatePost = { showCreatePost = true },
                             isVendor = isVendor,
                             cartItemCount = if (isVendor) 0 else cartState.cart.itemCount,
