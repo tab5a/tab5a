@@ -376,7 +376,7 @@ private fun PendingReviewTimeline() {
             TimelineStepRow(
                 completed = true,
                 active = false,
-                label = "Application received by Tab5a Alexandria"
+                label = "Application received by tab5a"
             )
             TimelineStepRow(
                 completed = false,

@@ -78,7 +78,7 @@ import com.tab5a.mobile.feature.admin.identity.AdminIdentityUiState
 import com.tab5a.mobile.feature.admin.identity.AdminIdentityViewModel
 import com.tab5a.mobile.feature.admin.applications.AdminVendorApplicationsUiState
 import com.tab5a.mobile.feature.admin.applications.AdminVendorApplicationsViewModel
-import com.tab5a.mobile.feature.onboarding.ui.ALEXANDRIA_NEIGHBORHOODS
+import com.tab5a.mobile.core.location.EgyptLocations
 import com.tab5a.mobile.feature.onboarding.ui.formatApplicationDate
 import com.tab5a.mobile.ui.theme.PistachioWash
 import com.tab5a.mobile.ui.theme.PomegranateRuby
@@ -371,7 +371,7 @@ fun AdminVendorApplicationsContent(
                                         horizontalArrangement = Arrangement.SpaceBetween
                                     ) {
                                         Text(
-                                            text = uiState.selectedNeighborhood ?: "All Districts (Alexandria)",
+                                            text = uiState.selectedNeighborhood ?: "All governorates",
                                             fontSize = 13.sp,
                                             fontWeight = FontWeight.Medium,
                                             color = Tab5aTextPrimary,
@@ -393,18 +393,18 @@ fun AdminVendorApplicationsContent(
                                     containerColor = Color.White
                                 ) {
                                     DropdownMenuItem(
-                                        text = { Text("All Districts (Alexandria)", fontWeight = FontWeight.SemiBold) },
+                                        text = { Text("All governorates", fontWeight = FontWeight.SemiBold) },
                                         onClick = {
                                             districtMenuExpanded = false
                                             onSelectNeighborhood(null)
                                         }
                                     )
-                                    ALEXANDRIA_NEIGHBORHOODS.forEach { district ->
+                                    EgyptLocations.GOVERNORATES.forEach { gov ->
                                         DropdownMenuItem(
-                                            text = { Text(district) },
+                                            text = { Text(gov) },
                                             onClick = {
                                                 districtMenuExpanded = false
-                                                onSelectNeighborhood(district)
+                                                onSelectNeighborhood(gov)
                                             }
                                         )
                                     }
@@ -768,7 +768,7 @@ private fun AdminPortalTopBar(
                             .background(AdminLiveGreen)
                     )
                     Text(
-                        text = "Alexandria Live",
+                        text = "Live",
                         fontSize = 11.5.sp,
                         color = Tab5aTextSecondary,
                         fontWeight = FontWeight.Medium
@@ -1318,7 +1318,7 @@ private fun EmptyQueueCard(
     val subtitle = if (hasActiveFilters) {
         "Try clearing your search or district/category filters."
     } else {
-        "New Alexandria home kitchen applications will appear here automatically."
+        "New home kitchen applications will appear here automatically."
     }
 
     Card(
@@ -1421,7 +1421,7 @@ private fun AdminVendorApplicationsPreview() {
                     applicantName = "Fatma El-Sayed",
                     applicantEmail = "fatma@tab5a.com",
                     kitchenName = "Abla Fatma's Seafood",
-                    neighborhoodArea = "Bahary, Alexandria",
+                    neighborhoodArea = "Port Fouad, Port Said",
                     primaryCategory = CulinaryCategoryOption.SAVORY_HOME_FEASTS.apiValue,
                     status = VendorApplicationStatuses.PENDING,
                     submittedAt = "2026-12-02T10:00:00Z"
@@ -1431,8 +1431,8 @@ private fun AdminVendorApplicationsPreview() {
                     userId = 11,
                     applicantName = "Mona Adel",
                     applicantEmail = "mona@tab5a.com",
-                    kitchenName = "Mona's Alexandrian Kitchen",
-                    neighborhoodArea = "Gleem, Alexandria",
+                    kitchenName = "Mona's Egyptian Kitchen",
+                    neighborhoodArea = "Maadi, Cairo",
                     primaryCategory = CulinaryCategoryOption.SAVORY_HOME_FEASTS.apiValue,
                     status = VendorApplicationStatuses.APPROVED,
                     submittedAt = "2026-12-01T10:00:00Z",

@@ -9,7 +9,7 @@ import com.tab5a.backend.menu.dto.AdminMenuItemResponse
 import com.tab5a.backend.menu.dto.AdminRemoveMenuItemRequest
 import com.tab5a.backend.menu.repository.MenuItemRepository
 import com.tab5a.backend.notification.service.AdminMenuItemRemovedEvent
-import com.tab5a.backend.menu.service.ImageStorageService
+import com.tab5a.backend.image.service.ImageStorageService
 import org.springframework.context.ApplicationEventPublisher
 import org.springframework.data.domain.Pageable
 import org.springframework.http.HttpStatus

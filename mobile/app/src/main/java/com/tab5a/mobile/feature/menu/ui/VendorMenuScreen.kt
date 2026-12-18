@@ -815,7 +815,7 @@ private fun VendorMenuScreenPreview() {
         ),
         MenuItemDto(
             id = 3L,
-            name = "Alexandrian Liver & Peppers",
+            name = "Spiced Liver & Peppers",
             description = "Family tray with baladi bread",
             price = 150.0,
             category = "Trays & Feasts",

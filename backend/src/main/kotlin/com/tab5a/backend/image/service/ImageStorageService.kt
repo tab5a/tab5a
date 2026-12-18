@@ -1,16 +1,16 @@
-package com.tab5a.backend.menu.service
+package com.tab5a.backend.image.service
 
 import com.tab5a.backend.config.S3Properties
-import com.tab5a.backend.menu.model.ProcessedDishImages
 import com.tab5a.backend.menu.model.UploadedImageKeys
+import com.tab5a.backend.image.model.ProcessedImage
+import org.slf4j.LoggerFactory
 import org.springframework.stereotype.Service
 import software.amazon.awssdk.core.exception.SdkException
 import software.amazon.awssdk.core.sync.RequestBody
 import software.amazon.awssdk.services.s3.S3Client
+import software.amazon.awssdk.services.s3.model.DeleteObjectRequest
 import software.amazon.awssdk.services.s3.model.PutObjectRequest
 import java.util.UUID
-import org.slf4j.LoggerFactory
-import software.amazon.awssdk.services.s3.model.DeleteObjectRequest
 
 @Service
 class ImageStorageService(
@@ -20,7 +20,7 @@ class ImageStorageService(
 
     private val logger = LoggerFactory.getLogger(ImageStorageService::class.java)
 
-    fun upload(vendorId: Long, processed: ProcessedDishImages): UploadedImageKeys {
+    fun upload(vendorId: Long, processed: ProcessedImage): UploadedImageKeys {
         val baseId = UUID.randomUUID().toString()
         val displayKey = "menu-items/$vendorId/${baseId}_display.jpg"
         val thumbnailKey = "menu-items/$vendorId/${baseId}_thumb.jpg"
@@ -84,4 +84,41 @@ class ImageStorageService(
                 }
             }
     }
+
+    fun uploadProfileImage(userId: Long, processed: ProcessedImage): String {
+        val key = "profile-images/$userId/${UUID.randomUUID()}.jpg"
+        try {
+            putBytes(key, processed.displayBytes, processed.contentType)
+            return key
+        } catch (ex: SdkException) {
+            throw ImageStorageException("Failed to upload profile image to storage", ex)
+        }
+    }
+
+    fun uploadPostImages(userId: Long, processedImages: List<ProcessedImage>): List<UploadedImageKeys> {
+        val uploadedResults = mutableListOf<UploadedImageKeys>()
+        val uploadedKeysForCleanup = mutableListOf<String>()
+
+        try {
+            for (processed in processedImages) {
+                val baseId = UUID.randomUUID().toString()
+                val displayKey = "community-posts/$userId/${baseId}_display.jpg"
+                val thumbnailKey = "community-posts/$userId/${baseId}_thumb.jpg"
+
+                putBytes(displayKey, processed.displayBytes, processed.contentType)
+                uploadedKeysForCleanup.add(displayKey)
+
+                putBytes(thumbnailKey, processed.thumbnailBytes, processed.contentType)
+                uploadedKeysForCleanup.add(thumbnailKey)
+
+                uploadedResults.add(UploadedImageKeys(imageKey = displayKey, thumbnailKey = thumbnailKey))
+            }
+            return uploadedResults
+        } catch (ex: SdkException) {
+            deleteImagesSafely(*uploadedKeysForCleanup.toTypedArray())
+            throw ImageStorageException("Failed to upload post images to storage", ex)
+        }
+    }
+
+
 }

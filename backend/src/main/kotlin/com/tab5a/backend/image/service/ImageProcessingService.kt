@@ -1,6 +1,6 @@
-package com.tab5a.backend.menu.service
+package com.tab5a.backend.image.service
 
-import com.tab5a.backend.menu.model.ProcessedDishImages
+import com.tab5a.backend.image.model.ProcessedImage
 import org.springframework.http.HttpStatus
 import org.springframework.stereotype.Service
 import org.springframework.web.server.ResponseStatusException
@@ -13,14 +13,14 @@ import javax.imageio.IIOImage
 import javax.imageio.ImageIO
 import javax.imageio.ImageWriteParam
 
-
-
 @Service
 class ImageProcessingService {
 
     companion object {
         const val DISPLAY_MAX_DIMENSION = 1080
         const val THUMBNAIL_MAX_DIMENSION = 240
+        const val AVATAR_DISPLAY_DIMENSION = 512
+        const val AVATAR_THUMBNAIL_DIMENSION = 160
         const val KYC_MAX_DIMENSION = 1920
     }
 
@@ -30,14 +30,32 @@ class ImageProcessingService {
         return resizeToJpeg(original, maxDimension = KYC_MAX_DIMENSION, quality = 0.88f)
     }
 
-    fun processDishImage(rawBytes: ByteArray): ProcessedDishImages {
+    fun processImage(rawBytes: ByteArray): ProcessedImage {
         val original = ByteArrayInputStream(rawBytes).use { ImageIO.read(it) }
             ?: throw ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid image file")
 
         val displayBytes = createDisplayVariant(original)
         val thumbnailBytes = createThumbnailVariant(original)
 
-        return ProcessedDishImages(
+        return ProcessedImage(
+            displayBytes = displayBytes,
+            thumbnailBytes = thumbnailBytes
+        )
+    }
+
+    fun processAvatar(rawBytes: ByteArray): ProcessedImage {
+        val original = ByteArrayInputStream(rawBytes).use { ImageIO.read(it) }
+            ?: throw ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid image file")
+
+        val side = minOf(original.width, original.height)
+        val x = (original.width - side) / 2
+        val y = (original.height - side) / 2
+        val cropped = original.getSubimage(x, y, side, side)
+
+        val displayBytes = resizeToJpeg(cropped, maxDimension = AVATAR_DISPLAY_DIMENSION, quality = 0.85f)
+        val thumbnailBytes = resizeToJpeg(cropped, maxDimension = AVATAR_THUMBNAIL_DIMENSION, quality = 0.80f)
+
+        return ProcessedImage(
             displayBytes = displayBytes,
             thumbnailBytes = thumbnailBytes
         )

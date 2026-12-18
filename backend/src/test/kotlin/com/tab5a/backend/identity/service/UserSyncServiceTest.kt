@@ -12,6 +12,7 @@ import org.junit.jupiter.api.assertThrows
 import org.springframework.dao.DataIntegrityViolationException
 import org.springframework.http.HttpStatus
 import org.springframework.web.server.ResponseStatusException
+import java.time.Instant
 import java.util.Optional
 
 // unit tests for auth-06 (create user record on first login)
@@ -41,7 +42,7 @@ class UserSyncServiceTest {
     @Test
     fun `first login creates a customer user with the requested name`() {
         noUserYet()
-        every { userRepository.existsByEmail("new@tab5a.com") } returns false
+        every { userRepository.findByEmailIgnoreCase("new@tab5a.com") } returns Optional.empty()
         every { userRepository.save(any()) } answers { firstArg() }
 
         val result = service.sync(principal(verified = false), "  Nour Ahmed ")
@@ -60,7 +61,7 @@ class UserSyncServiceTest {
     @Test
     fun `uses the token name when the request has no name`() {
         noUserYet()
-        every { userRepository.existsByEmail(any()) } returns false
+        every { userRepository.findByEmailIgnoreCase(any()) } returns Optional.empty()
         every { userRepository.save(any()) } answers { firstArg() }
 
         val result = service.sync(principal(name = "Google User", verified = true), null)
@@ -73,7 +74,7 @@ class UserSyncServiceTest {
     @Test
     fun `falls back to the default name when no name is available`() {
         noUserYet()
-        every { userRepository.existsByEmail(any()) } returns false
+        every { userRepository.findByEmailIgnoreCase(any()) } returns Optional.empty()
         every { userRepository.save(any()) } answers { firstArg() }
 
         val result = service.sync(principal(name = null), "   ")
@@ -85,7 +86,7 @@ class UserSyncServiceTest {
     @Test
     fun `truncates names longer than 100 characters`() {
         noUserYet()
-        every { userRepository.existsByEmail(any()) } returns false
+        every { userRepository.findByEmailIgnoreCase(any()) } returns Optional.empty()
         every { userRepository.save(any()) } answers { firstArg() }
 
         val result = service.sync(principal(), "a".repeat(150))
@@ -109,15 +110,58 @@ class UserSyncServiceTest {
         verify(exactly = 0) { userRepository.save(any()) }
     }
 
-    // 6. email already used by a different firebase account
+    // 6. unverified email already used by a different firebase account
     @Test
     fun `email owned by another account returns 409`() {
         noUserYet()
-        every { userRepository.existsByEmail("new@tab5a.com") } returns true
+        val other = User(id = 9L, firebaseUid = "old-uid", email = "new@tab5a.com", role = Role.VENDOR, name = "Old")
+        every { userRepository.findByEmailIgnoreCase("new@tab5a.com") } returns Optional.of(other)
 
-        val ex = assertThrows<ResponseStatusException> { service.sync(principal(), "Nour") }
+        val ex = assertThrows<ResponseStatusException> { service.sync(principal(verified = false), "Nour") }
 
         assertEquals(HttpStatus.CONFLICT, ex.statusCode)
+        verify(exactly = 0) { userRepository.save(any()) }
+    }
+
+    // 6b. verified email (e.g. Google Sign-In) relinks an active row with a stale firebaseUid
+    @Test
+    fun `verified email relinks active existing user and preserves role`() {
+        noUserYet(uid = "new-uid")
+        val existing = User(id = 1L, firebaseUid = "stale-uid", email = "new@tab5a.com", role = Role.VENDOR, name = "Mohamed")
+        every { userRepository.findByEmailIgnoreCase("new@tab5a.com") } returns Optional.of(existing)
+        every { userRepository.save(existing) } returns existing
+
+        val result = service.sync(principal(uid = "new-uid", verified = true), "Mohamed")
+
+        assertFalse(result.created)
+        assertTrue(result.emailVerified)
+        assertEquals(1L, result.user.id)
+        assertEquals("new-uid", result.user.firebaseUid)
+        assertEquals(Role.VENDOR, result.user.role)
+        verify(exactly = 1) { userRepository.save(existing) }
+    }
+
+    // 6c. verified email never relinks a banned or deleted user
+    @Test
+    fun `verified email does not relink banned or deleted user`() {
+        noUserYet(uid = "new-uid")
+        val banned = User(id = 2L, firebaseUid = "old-uid", email = "banned@tab5a.com", isBanned = true)
+        every { userRepository.findByEmailIgnoreCase("banned@tab5a.com") } returns Optional.of(banned)
+        assertEquals(
+            HttpStatus.CONFLICT,
+            assertThrows<ResponseStatusException> {
+                service.sync(principal(uid = "new-uid", email = "banned@tab5a.com", verified = true), null)
+            }.statusCode
+        )
+
+        val deleted = User(id = 3L, firebaseUid = "old-uid-2", email = "del@tab5a.com", deletedAt = Instant.now())
+        every { userRepository.findByEmailIgnoreCase("del@tab5a.com") } returns Optional.of(deleted)
+        assertEquals(
+            HttpStatus.CONFLICT,
+            assertThrows<ResponseStatusException> {
+                service.sync(principal(uid = "new-uid", email = "del@tab5a.com", verified = true), null)
+            }.statusCode
+        )
         verify(exactly = 0) { userRepository.save(any()) }
     }
 
@@ -138,7 +182,7 @@ class UserSyncServiceTest {
         val winner = User(id = 3L, firebaseUid = "uid-1", email = "new@tab5a.com", name = "Nour")
         every { userRepository.findByFirebaseUid("uid-1") } returnsMany
             listOf(Optional.empty(), Optional.of(winner))
-        every { userRepository.existsByEmail(any()) } returns false
+        every { userRepository.findByEmailIgnoreCase(any()) } returns Optional.empty()
         every { userRepository.save(any()) } throws DataIntegrityViolationException("duplicate")
 
         val result = service.sync(principal(), "Nour")
@@ -152,7 +196,7 @@ class UserSyncServiceTest {
     fun `integrity violation without a record for this uid returns 409`() {
         every { userRepository.findByFirebaseUid("uid-1") } returnsMany
             listOf(Optional.empty(), Optional.empty())
-        every { userRepository.existsByEmail(any()) } returns false
+        every { userRepository.findByEmailIgnoreCase(any()) } returns Optional.empty()
         every { userRepository.save(any()) } throws DataIntegrityViolationException("duplicate email")
 
         val ex = assertThrows<ResponseStatusException> { service.sync(principal(), "Nour") }

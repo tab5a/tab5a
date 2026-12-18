@@ -5,9 +5,9 @@ import com.tab5a.backend.identity.model.Role
 import com.tab5a.backend.identity.model.User
 import com.tab5a.backend.identity.repository.UserRepository
 import com.tab5a.backend.identity.service.AuditLogService
-import com.tab5a.backend.menu.service.ImageProcessingService
-import com.tab5a.backend.menu.service.ImageValidationService
-import com.tab5a.backend.menu.service.ValidatedImage
+import com.tab5a.backend.image.service.ImageProcessingService
+import com.tab5a.backend.image.service.ImageValidationService
+import com.tab5a.backend.image.service.ValidatedImage
 import com.tab5a.backend.onboarding.model.CulinaryCategory
 import com.tab5a.backend.onboarding.model.KycDocumentType
 import com.tab5a.backend.onboarding.model.VendorApplication

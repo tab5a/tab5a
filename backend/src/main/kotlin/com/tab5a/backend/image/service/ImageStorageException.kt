@@ -1,4 +1,4 @@
-package com.tab5a.backend.menu.service
+package com.tab5a.backend.image.service
 
 class ImageStorageException(
     message: String,

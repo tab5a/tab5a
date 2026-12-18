@@ -4,8 +4,8 @@ import com.tab5a.backend.identity.model.AuditAction
 import com.tab5a.backend.identity.model.Role
 import com.tab5a.backend.identity.repository.UserRepository
 import com.tab5a.backend.identity.service.AuditLogService
-import com.tab5a.backend.menu.service.ImageProcessingService
-import com.tab5a.backend.menu.service.ImageValidationService
+import com.tab5a.backend.image.service.ImageProcessingService
+import com.tab5a.backend.image.service.ImageValidationService
 import com.tab5a.backend.onboarding.dto.KycDocumentUploadResponse
 import com.tab5a.backend.onboarding.model.KycDocumentType
 import com.tab5a.backend.onboarding.model.VendorKycDocument

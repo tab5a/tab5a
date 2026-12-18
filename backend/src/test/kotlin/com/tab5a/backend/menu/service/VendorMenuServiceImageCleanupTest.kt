@@ -1,8 +1,11 @@
 package com.tab5a.backend.menu.service
 
+import com.tab5a.backend.image.model.ProcessedImage
+import com.tab5a.backend.image.service.ImageProcessingService
+import com.tab5a.backend.image.service.ImageStorageService
+import com.tab5a.backend.image.service.ValidatedImage
 import org.mockito.ArgumentMatchers.anyLong
 import com.tab5a.backend.menu.model.MenuItem
-import com.tab5a.backend.menu.model.ProcessedDishImages
 import com.tab5a.backend.menu.model.UploadedImageKeys
 import com.tab5a.backend.menu.repository.MenuCategoryRepository
 import com.tab5a.backend.menu.repository.MenuItemOptionGroupRepository
@@ -79,12 +82,12 @@ class VendorMenuServiceImageCleanupTest {
     fun `uploadMenuItemImage deletes old display and thumbnail keys after DB commit`() {
         val item = sampleItem()
         val validatedImage = mock(ValidatedImage::class.java)
-        val processed = ProcessedDishImages(byteArrayOf(1, 2), byteArrayOf(1), "image/jpeg")
+        val processed = ProcessedImage(byteArrayOf(1, 2), byteArrayOf(1), "image/jpeg")
         val newKeys = UploadedImageKeys("menu-items/1/new_display.jpg", "menu-items/1/new_thumb.jpg")
 
         `when`(validatedImage.bytes).thenReturn(byteArrayOf(1, 2, 3))
         `when`(menuItemRepository.findByIdAndDeletedAtIsNull(10L)).thenReturn(Optional.of(item))
-        `when`(imageProcessingService.processDishImage(validatedImage.bytes)).thenReturn(processed)
+        `when`(imageProcessingService.processImage(validatedImage.bytes)).thenReturn(processed)
         `when`(imageStorageService.upload(1L, processed)).thenReturn(newKeys)
         `when`(menuItemRepository.save(item)).thenReturn(item)
         `when`(imageStorageService.resolveUrl(newKeys.imageKey)).thenReturn("http://cdn/new_display.jpg")
@@ -105,12 +108,12 @@ class VendorMenuServiceImageCleanupTest {
     fun `uploadMenuItemImage keeps old keys intact when DB save fails and rolls back`() {
         val item = sampleItem()
         val validatedImage = mock(ValidatedImage::class.java)
-        val processed = ProcessedDishImages(byteArrayOf(1, 2), byteArrayOf(1), "image/jpeg")
+        val processed = ProcessedImage(byteArrayOf(1, 2), byteArrayOf(1), "image/jpeg")
         val newKeys = UploadedImageKeys("menu-items/1/new_display.jpg", "menu-items/1/new_thumb.jpg")
 
         `when`(validatedImage.bytes).thenReturn(byteArrayOf(1, 2, 3))
         `when`(menuItemRepository.findByIdAndDeletedAtIsNull(10L)).thenReturn(Optional.of(item))
-        `when`(imageProcessingService.processDishImage(validatedImage.bytes)).thenReturn(processed)
+        `when`(imageProcessingService.processImage(validatedImage.bytes)).thenReturn(processed)
         `when`(imageStorageService.upload(1L, processed)).thenReturn(newKeys)
         `when`(menuItemRepository.save(item)).thenThrow(RuntimeException("DB commit failed"))
 

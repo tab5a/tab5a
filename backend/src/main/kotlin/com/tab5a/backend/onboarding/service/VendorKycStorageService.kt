@@ -1,7 +1,7 @@
 package com.tab5a.backend.onboarding.service
 
 import com.tab5a.backend.config.S3Properties
-import com.tab5a.backend.menu.service.ImageStorageException
+import com.tab5a.backend.image.service.ImageStorageException
 import com.tab5a.backend.onboarding.model.KycDocumentType
 import org.slf4j.LoggerFactory
 import org.springframework.http.HttpStatus

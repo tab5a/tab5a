@@ -92,6 +92,7 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import com.tab5a.mobile.core.location.EgyptLocations
 import com.tab5a.mobile.core.network.CulinaryCategoryOption
 import com.tab5a.mobile.core.network.KycDocumentTypes
 import com.tab5a.mobile.core.network.VendorApplicationStatuses
@@ -168,23 +169,6 @@ private val StitchSelectedCategoryBorder = PomegranateLight
 private val StitchVerifyMintBg = PistachioWash
 private val StitchVerifyEmerald = ToastedPistachio
 private val StitchStepPillBg = Tab5aFieldBackground
-
-val ALEXANDRIA_NEIGHBORHOODS = listOf(
-    "Sidi Gaber, Alexandria",
-    "Smouha, Alexandria",
-    "Gleem, Alexandria",
-    "Stanly, Alexandria",
-    "Roushdy, Alexandria",
-    "San Stefano, Alexandria",
-    "Kafr Abdo, Alexandria",
-    "Sporting, Alexandria",
-    "Cleopatra, Alexandria",
-    "Louran, Alexandria",
-    "Miami, Alexandria",
-    "Bahary, Alexandria",
-    "Mandara, Alexandria",
-    "Agami, Alexandria"
-)
 
 // vend-01 (TAB-53 / TAB-162), vend-03 (TAB-55 / TAB-164), vend-06 (TAB-58 / TAB-168)
 @Composable
@@ -282,8 +266,14 @@ fun BecomeVendorContent(
     var phoneInput by rememberSaveable(uiState.isReapplying) {
         mutableStateOf(seedApp?.phoneNumber?.removePrefix("+20") ?: "")
     }
-    var neighborhoodArea by rememberSaveable(uiState.isReapplying) {
-        mutableStateOf(seedApp?.neighborhoodArea ?: ALEXANDRIA_NEIGHBORHOODS.first())
+    val (seedArea, seedGov) = remember(seedApp?.neighborhoodArea) {
+        EgyptLocations.parse(seedApp?.neighborhoodArea)
+    }
+    var selectedGovernorate by rememberSaveable(uiState.isReapplying) {
+        mutableStateOf(seedGov)
+    }
+    var areaInput by rememberSaveable(uiState.isReapplying) {
+        mutableStateOf(seedArea)
     }
     var exactAddress by rememberSaveable(uiState.isReapplying) {
         mutableStateOf("")
@@ -780,16 +770,17 @@ fun BecomeVendorContent(
                                 }
 
                                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                                    RequiredFieldLabel(text = "General Area / Neighborhood")
+                                    RequiredFieldLabel(text = "Governorate")
                                     val areaError = uiState.fieldErrors["neighborhoodArea"]
                                     ExposedDropdownMenuBox(
                                         expanded = neighborhoodExpanded,
                                         onExpandedChange = { neighborhoodExpanded = !neighborhoodExpanded }
                                     ) {
                                         OutlinedTextField(
-                                            value = neighborhoodArea,
+                                            value = selectedGovernorate,
                                             onValueChange = {},
                                             readOnly = true,
+                                            placeholder = { Text("Select a governorate", color = Tab5aTextSecondary) },
                                             isError = areaError != null,
                                             leadingIcon = {
                                                 Icon(
@@ -802,7 +793,7 @@ fun BecomeVendorContent(
                                             trailingIcon = {
                                                 Icon(
                                                     imageVector = Icons.Default.KeyboardArrowDown,
-                                                    contentDescription = "Select neighborhood",
+                                                    contentDescription = "Select governorate",
                                                     tint = Tab5aTextSecondary
                                                 )
                                             },
@@ -817,11 +808,11 @@ fun BecomeVendorContent(
                                             onDismissRequest = { neighborhoodExpanded = false },
                                             containerColor = Color.White
                                         ) {
-                                            ALEXANDRIA_NEIGHBORHOODS.forEach { area ->
+                                            EgyptLocations.GOVERNORATES.forEach { gov ->
                                                 DropdownMenuItem(
-                                                    text = { Text(area, color = Tab5aTextPrimary, fontSize = 14.sp) },
+                                                    text = { Text(gov, color = Tab5aTextPrimary, fontSize = 14.sp) },
                                                     onClick = {
-                                                        neighborhoodArea = area
+                                                        selectedGovernorate = gov
                                                         neighborhoodExpanded = false
                                                         onClearFieldError("neighborhoodArea")
                                                     }
@@ -829,6 +820,21 @@ fun BecomeVendorContent(
                                             }
                                         }
                                     }
+                                    Spacer(modifier = Modifier.height(6.dp))
+                                    RequiredFieldLabel(text = "Area / Neighborhood")
+                                    OutlinedTextField(
+                                        value = areaInput,
+                                        onValueChange = {
+                                            areaInput = it
+                                            onClearFieldError("neighborhoodArea")
+                                        },
+                                        placeholder = { Text("e.g. Maadi, Dokki, Mansoura", color = Tab5aTextSecondary) },
+                                        singleLine = true,
+                                        isError = areaError != null,
+                                        shape = RoundedCornerShape(14.dp),
+                                        colors = stitchFieldColors(),
+                                        modifier = Modifier.fillMaxWidth()
+                                    )
                                     if (areaError != null) {
                                         FieldErrorText(areaError)
                                     }
@@ -1109,7 +1115,7 @@ fun BecomeVendorContent(
                                                 )
                                             )
                                             Text(
-                                                text = "I accept the tab5a Partner Terms and Alexandria Food Quality Standards.",
+                                                text = "I accept the tab5a Partner Terms and Food Quality Standards.",
                                                 fontSize = 12.5.sp,
                                                 lineHeight = 17.sp,
                                                 color = Tab5aTextPrimary
@@ -1123,10 +1129,11 @@ fun BecomeVendorContent(
                             }
                         }
 
+                        val formattedNeighborhood = EgyptLocations.format(area = areaInput, governorate = selectedGovernorate).take(100)
                         if (currentStep == 1) {
                             Button(
                                 onClick = {
-                                    if (onValidateStep1(kitchenName, phoneInput, neighborhoodArea, exactAddress, kitchenBio)) {
+                                    if (onValidateStep1(kitchenName, phoneInput, formattedNeighborhood, exactAddress, kitchenBio)) {
                                         currentStep = 2
                                     } else {
                                         submitErrorTick++
@@ -1160,7 +1167,7 @@ fun BecomeVendorContent(
                                     onSubmit(
                                         kitchenName,
                                         phoneInput,
-                                        neighborhoodArea,
+                                        formattedNeighborhood,
                                         exactAddress,
                                         selectedCategory,
                                         kitchenBio,
@@ -1204,7 +1211,7 @@ fun BecomeVendorContent(
                         }
 
                         Text(
-                            text = "By continuing, you agree to tab5a Partner Terms and Alexandria Food Quality Standards.",
+                            text = "By continuing, you agree to tab5a Partner Terms and Food Quality Standards.",
                             fontSize = 11.5.sp,
                             lineHeight = 16.sp,
                             color = Tab5aTextSecondary,
@@ -1253,7 +1260,7 @@ private fun BecomeVendorHeroCard() {
                 shape = RoundedCornerShape(50)
             ) {
                 Text(
-                    text = "\uD83C\uDF72  TAB5A ALEXANDRIA PARTNER",
+                    text = "\uD83C\uDF72  TAB5A PARTNER",
                     fontSize = 10.5.sp,
                     fontWeight = FontWeight.Bold,
                     letterSpacing = 0.6.sp,
@@ -1263,7 +1270,7 @@ private fun BecomeVendorHeroCard() {
             }
 
             Text(
-                text = "Turn Your Passion Into an Alexandria Kitchen",
+                text = "Turn Your Passion Into a Home Kitchen Business",
                 fontSize = 23.sp,
                 lineHeight = 29.sp,
                 fontWeight = FontWeight.Bold,
@@ -1271,7 +1278,7 @@ private fun BecomeVendorHeroCard() {
             )
 
             Text(
-                text = "Share your authentic home recipes and homemade dishes with local Alexandria foodies across Stanly, Smouha, Gleem, and beyond.",
+                text = "Share your authentic home recipes and homemade dishes with food lovers across Egypt.",
                 fontSize = 13.5.sp,
                 lineHeight = 20.sp,
                 color = Color(0xFF5C534E)

@@ -1,6 +1,7 @@
 package com.tab5a.backend.menu.service
 
 import com.tab5a.backend.config.S3Properties
+import com.tab5a.backend.image.service.ImageStorageService
 import org.junit.jupiter.api.Assertions.assertDoesNotThrow
 import org.junit.jupiter.api.Test
 import org.mockito.Mockito.any
