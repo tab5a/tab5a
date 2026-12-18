@@ -46,6 +46,18 @@ class VendorQueueRepositoryTest {
     )
 
     @Test
+    fun `every unfinished checkout of the user comes back, newest first`() {
+        val older = order(20L, OrderStatus.PENDING, createdAt = now.minusSeconds(120))
+        val newest = order(20L, OrderStatus.PENDING, createdAt = now)
+        order(20L, OrderStatus.PLACED, createdAt = now.plusSeconds(10))
+        order(20L, OrderStatus.PENDING, userId = 2L)
+
+        val pending = orderRepository.findByUserIdAndStatusForUpdate(1L, OrderStatus.PENDING)
+
+        assertEquals(listOf(newest.id, older.id), pending.map { it.id })
+    }
+
+    @Test
     fun `the queue has released new orders and orders in progress, for this kitchen only`() {
         val released = order(20L, OrderStatus.PLACED, sentToKitchenAt = now.minusSeconds(60))
         val justReleased = order(20L, OrderStatus.PLACED, sentToKitchenAt = now)

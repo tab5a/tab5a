@@ -66,6 +66,11 @@ class CheckoutService(
             throw ResponseStatusException(HttpStatus.BAD_REQUEST, "Your cart is empty")
         }
 
+        // A new checkout replaces any unfinished one (the customer went back from payment, or an online payment
+        // was never finished), so there is only ever one PENDING order and its reserved portions are given back.
+        // If a payment for a replaced order lands later, OrderPlacementService refunds it.
+        cancelUnfinishedCheckouts(userId)
+
         // TAB-305: kitchen open, every dish still orderable, address in range
         val kitchen = orderChecks.checkKitchenOpen(kitchenRepository.findByOwnerUserId(cart.vendorId))
         val itemIds = cart.items.map { it.menuItemId }.distinct().sorted()
@@ -158,7 +163,7 @@ class CheckoutService(
 
     @Transactional
     fun selectPaymentMethod(userId: Long, request: SelectPaymentMethodRequest): SelectPaymentMethodResponse {
-        val order = orderRepository.findFirstByUserIdAndStatusForUpdate(userId, OrderStatus.PENDING)
+        val order = orderRepository.findByUserIdAndStatusForUpdate(userId, OrderStatus.PENDING).firstOrNull()
             ?: throw ResponseStatusException(HttpStatus.NOT_FOUND, "No pending order found for checkout")
 
         val requestedEnum = parseMethodId(request.paymentMethodId)
@@ -325,6 +330,14 @@ class CheckoutService(
         return results
     }
 
+    private fun cancelUnfinishedCheckouts(userId: Long) {
+        val now = Instant.now()
+        orderRepository.findByUserIdAndStatusForUpdate(userId, OrderStatus.PENDING).forEach { unfinished ->
+            orderStatusService.move(unfinished, OrderStatus.CANCELLED, OrderActor.SYSTEM, reasonCode = CHECKOUT_REPLACED, at = now)
+            dailyBatchService.reconcileCancelledOrder(unfinished, now)
+        }
+    }
+
     private fun checkStillPlaceable(order: Order) {
         val kitchen = orderChecks.checkKitchenOpen(kitchenRepository.findByOwnerUserId(order.vendorId))
         val itemIds = order.items.map { it.menuItemId }.distinct()
@@ -407,5 +420,7 @@ class CheckoutService(
 
     companion object {
         private const val OPTIONS_TEXT_MAX_LENGTH = 500
+        /** An unfinished checkout cancelled because the customer started a new one. */
+        const val CHECKOUT_REPLACED = "CHECKOUT_REPLACED"
     }
 }
