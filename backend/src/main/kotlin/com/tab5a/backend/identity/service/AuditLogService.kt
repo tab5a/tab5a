@@ -7,6 +7,7 @@ import org.springframework.data.domain.Page
 import org.springframework.data.domain.Pageable
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
+import java.time.Instant
 
 @Service
 class AuditLogService(
@@ -14,11 +15,21 @@ class AuditLogService(
 ) {
 
     @Transactional
-    fun record(actorId: Long, action: AuditAction, targetUserId: Long): AuditLog {
+    fun record(
+        actorId: Long,
+        action: AuditAction,
+        targetUserId: Long? = null,
+        targetMenuItemId: Long? = null,
+        reason: String? = null,
+        createdAt: Instant = Instant.now()
+    ): AuditLog {
         val entry = AuditLog(
             actorId = actorId,
             action = action,
-            targetUserId = targetUserId
+            targetUserId = targetUserId,
+            targetMenuItemId = targetMenuItemId,
+            reason = reason,
+            createdAt = createdAt
         )
         return auditLogRepository.save(entry)
     }

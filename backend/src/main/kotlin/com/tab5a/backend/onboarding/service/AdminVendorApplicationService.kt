@@ -1,5 +1,7 @@
 package com.tab5a.backend.onboarding.service
 
+import com.tab5a.backend.discovery.model.Kitchen
+import com.tab5a.backend.discovery.repository.KitchenRepository
 import com.tab5a.backend.identity.model.AuditAction
 import com.tab5a.backend.identity.model.Role
 import com.tab5a.backend.identity.repository.UserRepository
@@ -28,6 +30,7 @@ import java.time.Instant
 class AdminVendorApplicationService(
     private val vendorApplicationRepository: VendorApplicationRepository,
     private val userRepository: UserRepository,
+    private val kitchenRepository: KitchenRepository,
     private val auditLogService: AuditLogService,
     private val eventPublisher: ApplicationEventPublisher
 ) {
@@ -126,6 +129,18 @@ class AdminVendorApplicationService(
 
                 application.status = VendorApplicationStatus.APPROVED
                 application.rejectionReason = null
+                if (kitchenRepository.findByOwnerUserId(applicant.id) == null) {
+                    kitchenRepository.save(
+                        Kitchen(
+                            ownerUserId = applicant.id,
+                            name = application.kitchenName,
+                            phoneNumber = application.phoneNumber,
+                            neighborhoodArea = application.neighborhoodArea,
+                            primaryCategory = application.primaryCategory.name,
+                            bio = application.kitchenBio
+                        )
+                    )
+                }
                 AuditAction.VENDOR_APPLICATION_APPROVED
             }
 

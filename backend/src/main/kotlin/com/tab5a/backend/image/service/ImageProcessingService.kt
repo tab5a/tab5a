@@ -21,6 +21,13 @@ class ImageProcessingService {
         const val THUMBNAIL_MAX_DIMENSION = 240
         const val AVATAR_DISPLAY_DIMENSION = 512
         const val AVATAR_THUMBNAIL_DIMENSION = 160
+        const val KYC_MAX_DIMENSION = 1920
+    }
+
+    fun processKycImage(rawBytes: ByteArray): ByteArray {
+        val original = ByteArrayInputStream(rawBytes).use { ImageIO.read(it) }
+            ?: throw ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid image file")
+        return resizeToJpeg(original, maxDimension = KYC_MAX_DIMENSION, quality = 0.88f)
     }
 
     fun processImage(rawBytes: ByteArray): ProcessedImage {

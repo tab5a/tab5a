@@ -37,6 +37,8 @@ object ApiClient {
 
     val vendorMenuApi: VendorMenuApi = retrofit.create(VendorMenuApi::class.java)
 
+    val vendorAnalyticsApi: VendorAnalyticsApi = retrofit.create(VendorAnalyticsApi::class.java)
+
     val vendorOnboardingApi: VendorOnboardingApi = retrofit.create(VendorOnboardingApi::class.java)
 
     val adminVendorApplicationsApi: AdminVendorApplicationsApi =
@@ -49,6 +51,12 @@ object ApiClient {
 
     val adminUsersApi: AdminUsersApi =
         retrofit.create(AdminUsersApi::class.java)
+
+    val adminMenuModerationApi: AdminMenuModerationApi =
+        retrofit.create(AdminMenuModerationApi::class.java)
+
+    val vendorNotificationsApi: VendorNotificationsApi =
+        retrofit.create(VendorNotificationsApi::class.java)
 
     val kitchenDiscoveryApi: KitchenDiscoveryApi =
         retrofit.create(KitchenDiscoveryApi::class.java)

@@ -6,6 +6,7 @@ import com.tab5a.backend.discovery.model.KitchenAvailabilityStatus.BUSY
 import com.tab5a.backend.discovery.model.KitchenAvailabilityStatus.CLOSED
 import com.tab5a.backend.discovery.model.KitchenAvailabilityStatus.OPEN
 import com.tab5a.backend.discovery.repository.KitchenRepository
+import com.tab5a.backend.menu.service.DailyBatchService
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.slot
@@ -26,13 +27,15 @@ class VendorKitchenAvailabilityServiceTest {
 
     private val now = Instant.parse("2026-12-13T10:00:00Z") // 12:00 Cairo
     private lateinit var kitchenRepository: KitchenRepository
+    private lateinit var dailyBatchService: DailyBatchService
     private lateinit var service: VendorKitchenAvailabilityService
     private lateinit var kitchen: Kitchen
 
     @BeforeEach
     fun setUp() {
         kitchenRepository = mockk()
-        service = VendorKitchenAvailabilityService(kitchenRepository, Clock.fixed(now, ZoneOffset.UTC))
+        dailyBatchService = mockk(relaxed = true)
+        service = VendorKitchenAvailabilityService(kitchenRepository, dailyBatchService, Clock.fixed(now, ZoneOffset.UTC))
         kitchen = Kitchen(
             id = 1L,
             ownerUserId = 101L,

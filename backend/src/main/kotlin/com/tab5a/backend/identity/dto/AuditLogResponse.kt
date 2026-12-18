@@ -8,7 +8,9 @@ data class AuditLogResponse(
     val id: Long,
     val actorId: Long,
     val action: AuditAction,
-    val targetUserId: Long,
+    val targetUserId: Long?,
+    val targetMenuItemId: Long?,
+    val reason: String?,
     val createdAt: Instant
 ) {
     companion object {
@@ -18,6 +20,8 @@ data class AuditLogResponse(
                 actorId = auditLog.actorId,
                 action = auditLog.action,
                 targetUserId = auditLog.targetUserId,
+                targetMenuItemId = auditLog.targetMenuItemId,
+                reason = auditLog.reason,
                 createdAt = auditLog.createdAt
             )
         }

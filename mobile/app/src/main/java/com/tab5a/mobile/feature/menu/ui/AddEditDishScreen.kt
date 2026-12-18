@@ -81,6 +81,7 @@ fun AddEditDishScreen(
         allergens: List<String>,
         offerPriceText: String,
         offerEndsAtText: String,
+        dailyBatchLimitText: String,
         optionGroups: List<VendorOptionGroupDto>
     ) -> Unit
 ) {
@@ -126,6 +127,7 @@ private fun AddEditDishContent(
         allergens: List<String>,
         offerPriceText: String,
         offerEndsAtText: String,
+        dailyBatchLimitText: String,
         optionGroups: List<VendorOptionGroupDto>
     ) -> Unit
 ) {
@@ -140,6 +142,10 @@ private fun AddEditDishContent(
     var category by rememberSaveable(initialItem?.id) { mutableStateOf(initialItem?.category ?: "Single Portions") }
     var description by rememberSaveable(initialItem?.id) { mutableStateOf(initialItem?.description ?: "") }
     var priceText by rememberSaveable(initialItem?.id) { mutableStateOf(initialPrice) }
+    var dailyBatchLimitText by rememberSaveable(initialItem?.id) {
+        mutableStateOf(initialItem?.dailyBatchLimit?.toString() ?: "")
+    }
+    var showDailyLimitError by rememberSaveable(initialItem?.id) { mutableStateOf(false) }
     var offerPriceText by rememberSaveable(initialItem?.id) { mutableStateOf(initialOfferPrice) }
     var offerEndsAtText by rememberSaveable(initialItem?.id) { mutableStateOf(initialItem?.offerEndsAt ?: "") }
     var showOfferErrors by rememberSaveable(initialItem?.id) { mutableStateOf(false) }
@@ -410,6 +416,48 @@ private fun AddEditDishContent(
                     )
                 }
 
+                val dailyLimitTrimmed = dailyBatchLimitText.trim()
+                val dailyLimitError = if (dailyLimitTrimmed.isEmpty()) {
+                    null
+                } else {
+                    val parsed = dailyLimitTrimmed.toIntOrNull()
+                    if (parsed == null || parsed <= 0) "Enter a positive whole number or leave empty for unlimited" else null
+                }
+
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text(
+                        text = "Daily preparation limit (portions)",
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = Tab5aTextPrimary
+                    )
+                    OutlinedTextField(
+                        value = dailyBatchLimitText,
+                        onValueChange = { dailyBatchLimitText = it.filter { ch -> ch.isDigit() } },
+                        placeholder = { Text("Unlimited (leave empty)") },
+                        singleLine = true,
+                        isError = showDailyLimitError && dailyLimitError != null,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        shape = RoundedCornerShape(14.dp),
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedContainerColor = Color.White,
+                            unfocusedContainerColor = Color.White,
+                            focusedBorderColor = HarissaRed,
+                            unfocusedBorderColor = FormWarmBorder
+                        ),
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    Text(
+                        text = if (showDailyLimitError && dailyLimitError != null) {
+                            dailyLimitError
+                        } else {
+                            "Max portions across all orders today (Cairo time). Separate from max quantity per order."
+                        },
+                        fontSize = 12.sp,
+                        color = if (showDailyLimitError && dailyLimitError != null) Tab5aOnError else Tab5aTextSecondary
+                    )
+                }
+
                 val offerPriceError = computeOfferPriceError(priceText, offerPriceText, offerEndsAtText)
                 val offerEndsAtError = computeOfferEndsAtError(offerEndsAtText)
 
@@ -606,6 +654,10 @@ private fun AddEditDishContent(
                         }
                         val offerPriceErr = computeOfferPriceError(priceText, offerPriceText, offerEndsAtText)
                         val offerEndsErr = computeOfferEndsAtError(offerEndsAtText)
+                        if (dailyLimitError != null) {
+                            showDailyLimitError = true
+                            return@Button
+                        }
                         if (offerPriceErr != null || offerEndsErr != null) {
                             showOfferErrors = true
                             return@Button
@@ -624,6 +676,7 @@ private fun AddEditDishContent(
                             selectedAllergens,
                             offerPriceText,
                             offerEndsAtText,
+                            dailyBatchLimitText,
                             optionGroups.map { it.toDto() }
                         )
                     },
@@ -726,7 +779,7 @@ private fun AddEditDishScreenPreview() {
         isSubmitting = false,
         errorMessage = null,
         onBackClick = {},
-        onSubmit = { _, _, _, _, _, _, _, _, _, _ -> }
+        onSubmit = { _, _, _, _, _, _, _, _, _, _, _ -> }
     )
 }
 

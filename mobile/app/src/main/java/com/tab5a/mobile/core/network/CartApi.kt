@@ -29,6 +29,8 @@ data class CartItemDto(
     val quantity: Int,
     val lineTotal: Double,
     val maxQuantityPerOrder: Int? = null,
+    val dailyBatchLimit: Int? = null,
+    val remainingDailyPortions: Int? = null,
     val isSoldOut: Boolean = false,
     val isAvailable: Boolean = true,
     val imageKey: String? = null,

@@ -188,12 +188,13 @@ private fun MenuTabs(
 @Composable
 internal fun MenuItemRow(item: CustomerMenuItemDto, onClick: () -> Unit) {
     val hasOffer = item.offerPrice != null && item.offerPrice < item.price
+    val soldOut = item.isSoldOut || (item.remainingDailyPortions != null && item.remainingDailyPortions <= 0)
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clickable(enabled = !item.isSoldOut, onClick = onClick)
+            .clickable(enabled = !soldOut, onClick = onClick)
             .padding(horizontal = 16.dp, vertical = 14.dp)
-            .alpha(if (item.isSoldOut) 0.5f else 1f),
+            .alpha(if (soldOut) 0.5f else 1f),
         horizontalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -231,13 +232,23 @@ internal fun MenuItemRow(item: CustomerMenuItemDto, onClick: () -> Unit) {
                         textDecoration = TextDecoration.LineThrough
                     )
                 }
-                if (item.isSoldOut) {
+                if (soldOut) {
                     Surface(color = Tab5aFieldBackground, shape = RoundedCornerShape(50)) {
                         Text(
                             text = "Sold out",
                             fontSize = 11.sp,
                             fontWeight = FontWeight.Bold,
                             color = Tab5aTextSecondary,
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
+                        )
+                    }
+                } else if (item.dailyBatchLimit != null && item.remainingDailyPortions != null) {
+                    Surface(color = Color(0xFFFEF3C7), shape = RoundedCornerShape(50)) {
+                        Text(
+                            text = "${item.remainingDailyPortions} left today",
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = Color(0xFF92400E),
                             modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
                         )
                     }

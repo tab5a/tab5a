@@ -196,6 +196,9 @@ class KitchenDiscoveryControllerTest {
                                 offerEndsAt = null,
                                 isSoldOut = false,
                                 maxQuantityPerOrder = 5,
+                                dailyBatchLimit = null,
+                                portionsOrderedToday = 0,
+                                remainingDailyPortions = null,
                                 allergens = emptyList(),
                                 hasOptions = true,
                                 optionGroups = listOf(
@@ -250,6 +253,9 @@ class KitchenDiscoveryControllerTest {
                                 offerEndsAt = java.time.Instant.parse("2026-12-11T18:00:00Z"),
                                 isSoldOut = false,
                                 maxQuantityPerOrder = null,
+                                dailyBatchLimit = null,
+                                portionsOrderedToday = 0,
+                                remainingDailyPortions = null,
                                 allergens = emptyList(),
                                 hasOptions = false,
                                 optionGroups = emptyList()

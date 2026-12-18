@@ -15,6 +15,7 @@ import org.junit.jupiter.api.Nested
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest
+import org.springframework.boot.test.context.TestComponent
 import org.springframework.boot.test.context.TestConfiguration
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Import
@@ -28,7 +29,7 @@ import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.RestController
 
 @WebMvcTest(controllers = [SecurityConfigRoleTest.DummyRoleTestController::class, AuthController::class])
-@Import(SecurityConfig::class, FirebaseTokenFilter::class, SecurityConfigRoleTest.TestBeansConfig::class)
+@Import(SecurityConfig::class, FirebaseTokenFilter::class, SecurityConfigRoleTest.TestBeansConfig::class, SecurityConfigRoleTest.DummyRoleTestController::class)
 class SecurityConfigRoleTest {
 
     @Autowired
@@ -55,6 +56,7 @@ class SecurityConfigRoleTest {
         fun userSyncService(): UserSyncService = mockk()
     }
 
+    @TestComponent
     @RestController
     class DummyRoleTestController {
         @GetMapping("/api/recipes/public-feed")
@@ -63,7 +65,7 @@ class SecurityConfigRoleTest {
         @GetMapping("/api/orders/my")
         fun customerOrders(): ResponseEntity<String> = ResponseEntity.ok("orders")
 
-        @GetMapping("/api/vendor/kitchen")
+        @GetMapping("/api/vendor/role-probe")
         fun vendorKitchen(): ResponseEntity<String> = ResponseEntity.ok("vendor-kitchen")
 
         @GetMapping("/api/admin/security-test")
@@ -169,7 +171,7 @@ class SecurityConfigRoleTest {
         @Test
         fun `customer gets 403 on vendor endpoint`() {
             mockMvc.perform(
-                get("/api/vendor/kitchen")
+                get("/api/vendor/role-probe")
                     .header("Authorization", "Bearer customer-token")
             ).andExpect(status().isForbidden)
         }
@@ -177,7 +179,7 @@ class SecurityConfigRoleTest {
         @Test
         fun `vendor can access vendor endpoint`() {
             mockMvc.perform(
-                get("/api/vendor/kitchen")
+                get("/api/vendor/role-probe")
                     .header("Authorization", "Bearer vendor-token")
             ).andExpect(status().isOk)
         }

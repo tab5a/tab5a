@@ -4,6 +4,7 @@ import com.tab5a.backend.discovery.dto.UpdateVendorKitchenSettingsRequest
 import com.tab5a.backend.discovery.dto.VendorKitchenSettingsResponse
 import com.tab5a.backend.discovery.model.Kitchen
 import com.tab5a.backend.discovery.repository.KitchenRepository
+import com.tab5a.backend.menu.service.DailyBatchService
 import org.springframework.http.HttpStatus
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
@@ -14,7 +15,8 @@ import java.time.Instant
 // kit-06: vendor kitchen profile, location, delivery pricing, and opening hours service
 @Service
 class VendorKitchenSettingsService(
-    private val kitchenRepository: KitchenRepository
+    private val kitchenRepository: KitchenRepository,
+    private val dailyBatchService: DailyBatchService
 ) {
     companion object {
         private val EGYPT_PHONE_REGEX = Regex("^01[0125][0-9]{8}$")
@@ -98,7 +100,9 @@ class VendorKitchenSettingsService(
         kitchen.acceptedPaymentMethods = request.acceptedPaymentMethods.toMutableSet()
         kitchen.updatedAt = Instant.now()
 
-        return toResponse(kitchenRepository.save(kitchen))
+        val saved = kitchenRepository.save(kitchen)
+        dailyBatchService.noteKitchenBecameAvailable(vendorUserId, kitchen.updatedAt)
+        return toResponse(saved)
     }
 
     private fun validateLocation(latitude: BigDecimal?, longitude: BigDecimal?) {

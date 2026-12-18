@@ -4,7 +4,7 @@
 - **Product:** Tab5a — Egypt-wide home-food & cloud-kitchen delivery/community platform (CSE322 Fall 2026). Tagline: *tab5a. made with love for home chefs*.
 - **Backend (`backend/`):** Kotlin 2.0, Spring Boot 3.3.5, Spring Data JPA, Spring Security (stateless Firebase JWT Bearer), MySQL + Flyway (`backend/src/main/resources/db/migration/`), MockK/JUnit5/H2.
   - Active modules on `develop`: `com.tab5a.backend.{identity,menu,onboarding,discovery,cart,checkout,community,image,security,config,common}`.
-  - Schema migrations: `V1__init_users` → `V25__add_profile_fields_and_post_title`.
+  - Schema migrations: `V1__init_users` → `V32__add_profile_fields_and_post_title`.
 - **Mobile (`mobile/`):** Android Kotlin + Jetpack Compose (`com.tab5a.mobile.feature.{auth,admin,onboarding,discovery,kitchen,menu,cart,checkout,profile}`).
   - **No web frontend exists in this repo** — all UI work (Customer, Vendor, Admin) targets Android mobile.
 - **Docs (`docs/`):** `docs/specifications/` (SRS `.tex`/PDFs) & `docs/design_phase/` (ERD, class/component/sequence `.drawio`).
@@ -35,7 +35,6 @@
 - **Dependencies:** Create actual Jira `Blocks` links (`inward_issue_key = blocker`, `outward_issue_key = blocked`) for cross-story and `[BE]`/`[Infra]` → `[FE]` dependencies.
 - **Sprint Context:** For PM/Jira/sprint sessions, also read [`docs/sprint-context.md`](docs/sprint-context.md).
 - **Jira Conventions Cache:** Before creating or updating any Jira issues, read [`docs/jira-conventions.md`](docs/jira-conventions.md) first instead of querying Jira for historical tickets. Only call Jira search tools when checking for specific duplicate tickets or live sprint status, and append any newly created Epic to the Known Epics Index in `docs/jira-conventions.md`.
-
 ## 4. Engineering Conventions & Known Pitfalls
 - **Local Dev & Commands:**
   - Start local backend + MinIO + ADB reverse forwarding via `.\scripts\run-dev.ps1`.

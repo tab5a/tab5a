@@ -4,15 +4,19 @@ import com.tab5a.backend.onboarding.dto.AdminVendorApplicationDetailDto
 import com.tab5a.backend.onboarding.dto.AdminVendorApplicationPageResponse
 import com.tab5a.backend.onboarding.dto.VendorApplicationDecisionRequest
 import com.tab5a.backend.onboarding.model.CulinaryCategory
+import com.tab5a.backend.onboarding.model.KycDocumentType
 import com.tab5a.backend.onboarding.model.VendorApplicationStatus
 import com.tab5a.backend.onboarding.service.AdminVendorApplicationService
+import com.tab5a.backend.onboarding.service.VendorKycService
 import com.tab5a.backend.security.AuthenticatedUser
 import com.tab5a.backend.security.CurrentUser
 import jakarta.validation.Valid
 import org.springframework.data.domain.Pageable
 import org.springframework.data.domain.Sort
 import org.springframework.data.web.PageableDefault
+import org.springframework.http.CacheControl
 import org.springframework.http.HttpStatus
+import org.springframework.http.MediaType
 import org.springframework.http.ResponseEntity
 import org.springframework.security.access.prepost.PreAuthorize
 import org.springframework.web.bind.annotation.GetMapping
@@ -29,7 +33,8 @@ import org.springframework.web.server.ResponseStatusException
 @RequestMapping("/api/admin/vendor-applications")
 @PreAuthorize("hasRole('ADMIN')")
 class AdminVendorApplicationController(
-    private val adminVendorApplicationService: AdminVendorApplicationService
+    private val adminVendorApplicationService: AdminVendorApplicationService,
+    private val vendorKycService: VendorKycService
 ) {
 
     // vend-04 (TAB-56): paginated & filterable review queue with status tab counts
@@ -58,6 +63,22 @@ class AdminVendorApplicationController(
     ): ResponseEntity<AdminVendorApplicationDetailDto> {
         val detail = adminVendorApplicationService.getApplicationDetail(id)
         return ResponseEntity.ok(detail)
+    }
+
+    // Stream a private KYC document from MinIO/S3 (admin-only, never cached on disk/proxies)
+    @GetMapping("/{id}/documents/{type}")
+    fun getApplicationDocument(
+        @PathVariable id: Long,
+        @PathVariable type: KycDocumentType,
+        @CurrentUser currentUser: AuthenticatedUser? = null
+    ): ResponseEntity<ByteArray> {
+        val actingAdminId = requireAdminId(currentUser)
+        val content = vendorKycService.getApplicationDocumentForAdmin(id, type, actingAdminId)
+        return ResponseEntity.ok()
+            .cacheControl(CacheControl.noStore().cachePrivate())
+            .header("X-Content-Type-Options", "nosniff")
+            .contentType(MediaType.parseMediaType(content.contentType))
+            .body(content.bytes)
     }
 
     // adm-05 (TAB-60) & adm-04 (TAB-61): approve or reject (with mandatory reason) a PENDING application

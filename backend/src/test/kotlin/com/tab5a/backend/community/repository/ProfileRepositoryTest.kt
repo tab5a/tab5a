@@ -95,15 +95,15 @@ class ProfileRepositoryTest {
     }
 
     @Test
-    fun `V25 migration SQL executes cleanly in H2 MySQL mode and enforces unique non-null handles`() {
-        val v25Sql = ClassPathResource("db/migration/V25__add_profile_fields_and_post_title.sql")
+    fun `V32 migration SQL executes cleanly in H2 MySQL mode and enforces unique non-null handles`() {
+        val v32Sql = ClassPathResource("db/migration/V32__add_profile_fields_and_post_title.sql")
             .inputStream.bufferedReader().use { it.readText() }
 
-        DriverManager.getConnection("jdbc:h2:mem:v25_check;MODE=MySQL;DATABASE_TO_LOWER=TRUE", "sa", "").use { conn ->
+        DriverManager.getConnection("jdbc:h2:mem:v32_check;MODE=MySQL;DATABASE_TO_LOWER=TRUE", "sa", "").use { conn ->
             conn.createStatement().use { stmt ->
                 stmt.execute("CREATE TABLE users (id BIGINT AUTO_INCREMENT PRIMARY KEY, email VARCHAR(255) NOT NULL)")
                 stmt.execute("CREATE TABLE posts (id BIGINT AUTO_INCREMENT PRIMARY KEY, caption VARCHAR(1000) NULL)")
-                v25Sql.split(';')
+                v32Sql.split(';')
                     .map { it.trim() }
                     .filter { it.isNotEmpty() }
                     .forEach { sql -> stmt.execute(sql) }
