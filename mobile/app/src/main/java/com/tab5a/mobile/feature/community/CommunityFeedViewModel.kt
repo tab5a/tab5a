@@ -10,6 +10,10 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import com.tab5a.mobile.core.network.PostImageInput
+import com.tab5a.mobile.core.network.PostResponse
+import com.tab5a.mobile.core.network.UpdatePostRequest
+
 
 class CommunityFeedViewModel(
     private val repository: CommunityRepository = CommunityRepository()
@@ -78,8 +82,19 @@ class CommunityFeedViewModel(
             result.onSuccess { paged ->
                 _uiState.update { current ->
                     val mergedPosts = if (reset) paged.content else current.posts + paged.content
+                    val loadedFollowStatuses = paged.content
+                        .mapNotNull { post ->
+                            post.followStatus?.let { status -> post.author.id to status }
+                        }
+                        .toMap()
+                    val mergedFollowStatuses = if (reset) {
+                        loadedFollowStatuses
+                    } else {
+                        current.followStatusByAuthorId + loadedFollowStatuses
+                    }
                     current.copy(
                         posts = mergedPosts,
+                        followStatusByAuthorId = mergedFollowStatuses,
                         currentPage = paged.page,
                         hasNext = paged.hasNext,
                         isLoading = false,
@@ -332,5 +347,76 @@ class CommunityFeedViewModel(
                 }
         }
     }
+
+    fun updatePost(
+        post: PostResponse,
+        newCaption: String,
+        newPrepTime: String?,
+        newIsRecommended: Boolean?,
+        onComplete: (Boolean) -> Unit = {}
+    ) {
+        val request = UpdatePostRequest(
+            category = post.category,
+            caption = newCaption.trim().ifBlank { null },
+            isPublic = post.isPublic,
+            prepTimeBadge = newPrepTime?.trim()?.ifBlank { null },
+            kitchenId = post.kitchenId,
+            isRecommended = if (post.category == "REVIEWS") newIsRecommended else post.isRecommended,
+            images = post.images.map {
+                PostImageInput(imageKey = it.imageKey, thumbnailKey = it.thumbnailKey)
+            },
+            mentionedUserIds = post.mentionedUserIds,
+            mentionedKitchenIds = post.mentionedKitchenIds
+        )
+
+        viewModelScope.launch {
+            repository.updatePost(post.id, request)
+                .onSuccess { updated ->
+                    _uiState.update { state ->
+                        state.copy(
+                            posts = state.posts.map { existing ->
+                                if (existing.id == post.id) {
+                                    updated.copy(
+                                        isLikedByMe = existing.isLikedByMe,
+                                        isBookmarked = existing.isBookmarked,
+                                        followStatus = existing.followStatus,
+                                        topComment = existing.topComment
+                                    )
+                                } else existing
+                            }
+                        )
+                    }
+                    onComplete(true)
+                }
+                .onFailure { error ->
+                    _uiState.update {
+                        it.copy(errorMessage = error.message ?: "Failed to update post")
+                    }
+                    onComplete(false)
+                }
+        }
+    }
+
+    fun deletePost(
+        postId: Long,
+        onComplete: (Boolean) -> Unit = {}
+    ) {
+        viewModelScope.launch {
+            repository.deletePost(postId)
+                .onSuccess {
+                    _uiState.update { state ->
+                        state.copy(posts = state.posts.filterNot { it.id == postId })
+                    }
+                    onComplete(true)
+                }
+                .onFailure { error ->
+                    _uiState.update {
+                        it.copy(errorMessage = error.message ?: "Failed to delete post")
+                    }
+                    onComplete(false)
+                }
+        }
+    }
+
 
 }

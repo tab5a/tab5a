@@ -41,7 +41,9 @@ fun ProfileFlow(
     onOpenKitchenDetails: (Long) -> Unit,
     onLogout: () -> Unit,
     onSubRouteChanged: (Boolean) -> Unit = {},
-    onNewPostClick: () -> Unit = {}
+    onNewPostClick: () -> Unit = {},
+    pendingPublicProfileUserId: Long? = null,
+    onPendingPublicProfileConsumed: () -> Unit = {}
 ) {
     val context = LocalContext.current
     val activity = remember(context) { context.findComponentActivity() }
@@ -57,6 +59,18 @@ fun ProfileFlow(
     var backStack by rememberSaveable(stateSaver = ProfileRouteStackSaver) {
         mutableStateOf(emptyList())
     }
+
+    LaunchedEffect(pendingPublicProfileUserId) {
+        val targetUserId = pendingPublicProfileUserId ?: return@LaunchedEffect
+        onPendingPublicProfileConsumed()
+        val myId = profileUiState.profile?.id
+        if (myId != null && targetUserId == myId) {
+            backStack = emptyList()
+        } else {
+            backStack = listOf(ProfileRoute.PublicProfile(targetUserId))
+        }
+    }
+
 
     val pop: (Boolean) -> Unit = { mutated ->
         if (backStack.isNotEmpty()) {
