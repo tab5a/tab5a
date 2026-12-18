@@ -81,7 +81,7 @@ class PaymobWebhookController(
                 "success" to allParams["success"]
             )
             if (verifyHmac(objFromQuery, hmac) && !paymentTransactionRepository.existsByProviderTxnId(txnId)) {
-                orderRepository.findById(orderId).ifPresent { order ->
+                orderRepository.findByIdForUpdate(orderId)?.let { order ->
                     val amountCents = allParams["amount_cents"]?.toLongOrNull() ?: 0L
                     val amountEgp = if (amountCents > 0L) BigDecimal(amountCents).divide(BigDecimal(100)) else order.total
                     paymentTransactionRepository.save(
@@ -158,8 +158,8 @@ class PaymobWebhookController(
             ?.toLongOrNull()
             ?: throw ResponseStatusException(HttpStatus.BAD_REQUEST, "Missing merchant_order_id")
 
-        val order = orderRepository.findById(orderId)
-            .orElseThrow { ResponseStatusException(HttpStatus.NOT_FOUND, "Order $orderId not found") }
+        val order = orderRepository.findByIdForUpdate(orderId)
+            ?: throw ResponseStatusException(HttpStatus.NOT_FOUND, "Order $orderId not found")
 
         val success = obj["success"] == true
         val amountCents = (obj["amount_cents"] as? Number)?.toLong() ?: 0L

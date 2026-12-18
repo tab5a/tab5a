@@ -1,0 +1,101 @@
+package com.tab5a.mobile.core.network
+
+import retrofit2.http.GET
+import retrofit2.http.Query
+
+data class AnalyticsPeriodDto(
+    val periodDays: Int,
+    val startDate: String,
+    val endDate: String
+)
+
+data class DishSelloutDurationDto(
+    val menuItemId: Long,
+    val dishName: String,
+    val soldOutBatches: Int,
+    val averageDurationSeconds: Double?
+)
+
+data class SelloutDurationAnalyticsResponseDto(
+    val period: AnalyticsPeriodDto,
+    val dishes: List<DishSelloutDurationDto> = emptyList()
+)
+
+data class CancellationReasonCountDto(
+    val reason: String,
+    val cancelledOrders: Long,
+    val percentOfCancellations: Double
+)
+
+data class CancellationAnalyticsResponseDto(
+    val period: AnalyticsPeriodDto,
+    val totalOrders: Long,
+    val cancelledOrders: Long,
+    val cancellationRatePercent: Double,
+    val reasons: List<CancellationReasonCountDto> = emptyList()
+)
+
+data class DishSalesRankingDto(
+    val menuItemId: Long,
+    val dishName: String,
+    val quantitySold: Long,
+    val revenue: Double
+)
+
+data class DishSalesRankingResponseDto(
+    val period: AnalyticsPeriodDto,
+    val bestSellers: List<DishSalesRankingDto> = emptyList(),
+    val worstSellers: List<DishSalesRankingDto> = emptyList()
+)
+
+data class FulfillmentRevenueDto(
+    val fulfillmentType: String,
+    val orderCount: Long,
+    val revenue: Double
+)
+
+data class FulfillmentRevenueResponseDto(
+    val period: AnalyticsPeriodDto,
+    val methods: List<FulfillmentRevenueDto> = emptyList()
+)
+
+data class AverageOrderValueBucketDto(
+    val label: String,
+    val startDate: String,
+    val endDate: String,
+    val orderCount: Long,
+    val averageOrderValue: Double?
+)
+
+data class AverageOrderValueTrendResponseDto(
+    val period: AnalyticsPeriodDto,
+    val aggregation: String,
+    val buckets: List<AverageOrderValueBucketDto> = emptyList()
+)
+
+interface VendorAnalyticsApi {
+    @GET("/api/vendor/analytics/sellout-duration")
+    suspend fun getSelloutDurations(
+        @Query("periodDays") periodDays: Int
+    ): SelloutDurationAnalyticsResponseDto
+
+    @GET("/api/vendor/analytics/cancellations")
+    suspend fun getCancellationAnalytics(
+        @Query("periodDays") periodDays: Int
+    ): CancellationAnalyticsResponseDto
+
+    @GET("/api/vendor/analytics/best-worst-selling")
+    suspend fun getDishSalesRanking(
+        @Query("periodDays") periodDays: Int
+    ): DishSalesRankingResponseDto
+
+    @GET("/api/vendor/analytics/fulfillment-revenue")
+    suspend fun getFulfillmentRevenue(
+        @Query("periodDays") periodDays: Int
+    ): FulfillmentRevenueResponseDto
+
+    @GET("/api/vendor/analytics/average-order-value")
+    suspend fun getAverageOrderValueTrend(
+        @Query("periodDays") periodDays: Int
+    ): AverageOrderValueTrendResponseDto
+}

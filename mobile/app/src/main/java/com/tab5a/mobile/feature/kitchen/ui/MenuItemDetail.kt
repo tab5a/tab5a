@@ -220,6 +220,28 @@ private fun ItemInfo(item: CustomerMenuItemDto, modifier: Modifier = Modifier) {
                     textDecoration = TextDecoration.LineThrough
                 )
             }
+            val soldOut = item.isSoldOut || (item.remainingDailyPortions != null && item.remainingDailyPortions <= 0)
+            if (soldOut) {
+                Surface(color = Tab5aFieldBackground, shape = RoundedCornerShape(50)) {
+                    Text(
+                        text = "Sold out",
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = Tab5aTextSecondary,
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
+                    )
+                }
+            } else if (item.dailyBatchLimit != null && item.remainingDailyPortions != null) {
+                Surface(color = Color(0xFFFEF3C7), shape = RoundedCornerShape(50)) {
+                    Text(
+                        text = "${item.remainingDailyPortions} left today",
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = Color(0xFF92400E),
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
+                    )
+                }
+            }
         }
     }
 }
@@ -355,16 +377,20 @@ private fun AddToCartBar(
                 )
                 Button(
                     onClick = onAddToCart,
-                    enabled = selection.isValid && !isAdding,
+                    enabled = !selection.isSoldOut && selection.isValid && !isAdding,
                     shape = RoundedCornerShape(50),
                     colors = ButtonDefaults.buttonColors(containerColor = HarissaRed, contentColor = Color.White),
                     modifier = Modifier
                         .weight(1f)
                         .height(50.dp)
                 ) {
-                    Text(text = if (isAdding) "Adding..." else "Add to cart", fontWeight = FontWeight.Bold)
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(text = KitchenFormatters.money(selection.total), fontWeight = FontWeight.Bold)
+                    if (selection.isSoldOut) {
+                        Text(text = "Sold out", fontWeight = FontWeight.Bold)
+                    } else {
+                        Text(text = if (isAdding) "Adding..." else "Add to cart", fontWeight = FontWeight.Bold)
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(text = KitchenFormatters.money(selection.total), fontWeight = FontWeight.Bold)
+                    }
                 }
             }
         }

@@ -43,6 +43,9 @@ class MenuItem(
     @Column(name = "max_quantity_per_order")
     var maxQuantityPerOrder: Int? = null,
 
+    @Column(name = "daily_batch_limit")
+    var dailyBatchLimit: Int? = null,
+
     @Column(name = "is_sold_out", nullable = false)
     var isSoldOut: Boolean = false,
 

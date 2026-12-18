@@ -15,7 +15,8 @@ data class DeliveryDetailsRequestDto(
     val buildingFloor: String?,  // Optional: building, floor, apartment
     val notes: String? = null,   // Optional special instructions
     val deliveryLat: Double? = null,
-    val deliveryLng: Double? = null
+    val deliveryLng: Double? = null,
+    val fulfillmentType: String = "DELIVERY"
 )
 
 data class DeliveryDetailsResponseDto(

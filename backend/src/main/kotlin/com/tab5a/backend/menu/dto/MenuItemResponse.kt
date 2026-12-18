@@ -1,6 +1,7 @@
 package com.tab5a.backend.menu.dto
 
 import com.tab5a.backend.menu.model.AllergenTag
+import com.tab5a.backend.menu.model.DailyBatchSnapshot
 import com.tab5a.backend.menu.model.MenuItem
 import java.math.BigDecimal
 import java.time.Instant
@@ -16,7 +17,13 @@ data class MenuItemResponse(
     val imageUrl: String?,
     val thumbnailUrl: String?,
     val maxQuantityPerOrder: Int?,
+    val dailyBatchLimit: Int?,
+    val portionsOrderedToday: Int,
+    val remainingDailyPortions: Int?,
+    val batchStartTime: Instant?,
+    val selloutTime: Instant?,
     val isSoldOut: Boolean,
+    val isManuallySoldOut: Boolean,
     val isAvailable: Boolean,
     val allergens: Set<AllergenTag> = emptySet(),
     val version: Long,
@@ -27,7 +34,8 @@ data class MenuItemResponse(
         fun from(
             item: MenuItem,
             imageUrl: String? = null,
-            thumbnailUrl: String? = null
+            thumbnailUrl: String? = null,
+            dailyBatch: DailyBatchSnapshot? = null
         ): MenuItemResponse = MenuItemResponse(
             id = item.id,
             name = item.name,
@@ -39,7 +47,13 @@ data class MenuItemResponse(
             imageUrl = imageUrl,
             thumbnailUrl = thumbnailUrl,
             maxQuantityPerOrder = item.maxQuantityPerOrder,
-            isSoldOut = item.isSoldOut,
+            dailyBatchLimit = dailyBatch?.dailyBatchLimit ?: item.dailyBatchLimit,
+            portionsOrderedToday = dailyBatch?.portionsOrderedToday ?: 0,
+            remainingDailyPortions = dailyBatch?.remainingDailyPortions,
+            batchStartTime = dailyBatch?.batchStartTime,
+            selloutTime = dailyBatch?.selloutTime,
+            isSoldOut = item.isSoldOut || !item.isAvailable || dailyBatch?.isDailyLimitReached == true,
+            isManuallySoldOut = item.isSoldOut,
             isAvailable = item.isAvailable,
             allergens = item.allergens.toSet(),
             version = item.version,

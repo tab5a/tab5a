@@ -33,6 +33,8 @@ private const val BASE_URL = "http://10.0.2.2:8080"
 
     val vendorMenuApi: VendorMenuApi = retrofit.create(VendorMenuApi::class.java)
 
+    val vendorAnalyticsApi: VendorAnalyticsApi = retrofit.create(VendorAnalyticsApi::class.java)
+
     val vendorOnboardingApi: VendorOnboardingApi = retrofit.create(VendorOnboardingApi::class.java)
 
     val adminVendorApplicationsApi: AdminVendorApplicationsApi =

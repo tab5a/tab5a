@@ -25,6 +25,8 @@ data class CartItemResponse(
     val quantity: Int,
     val lineTotal: BigDecimal,
     val maxQuantityPerOrder: Int?,
+    val dailyBatchLimit: Int? = null,
+    val remainingDailyPortions: Int? = null,
     val isSoldOut: Boolean,
     val isAvailable: Boolean,
     val imageKey: String?,

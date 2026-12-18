@@ -33,6 +33,14 @@ class Order(
     @Enumerated(EnumType.STRING)
     var status: OrderStatus = OrderStatus.PENDING,
 
+    @Column(name = "cancellation_reason", length = 32)
+    @Enumerated(EnumType.STRING)
+    var cancellationReason: CancellationReason? = null,
+
+    @Column(name = "fulfillment_type", nullable = false, length = 24)
+    @Enumerated(EnumType.STRING)
+    var fulfillmentType: FulfillmentType = FulfillmentType.DELIVERY,
+
     @Column(name = "subtotal", nullable = false, precision = 10, scale = 2)
     val subtotal: BigDecimal,
 
@@ -140,4 +148,12 @@ enum class OrderStatus {
     REJECTED, EXPIRED, CANCELLED, REFUSED,
     @Deprecated("Replaced by PLACED + PaymentStatus (TAB-304)") CONFIRMED,
     @Deprecated("Replaced by PLACED + PaymentStatus.PAID (TAB-304)") PAID
+}
+
+enum class CancellationReason {
+    CUSTOMER_REQUEST, VENDOR_UNAVAILABLE, PAYMENT_ISSUE, OTHER
+}
+
+enum class FulfillmentType {
+    DELIVERY, PICKUP, MEETING_POINT
 }

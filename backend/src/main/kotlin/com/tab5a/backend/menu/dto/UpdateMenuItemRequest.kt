@@ -34,6 +34,9 @@ data class UpdateMenuItemRequest(
     @field:Min(value = 1, message = "Max quantity per order must be at least 1")
     val maxQuantityPerOrder: Int? = null,
 
+    @field:Min(value = 1, message = "Daily preparation limit must be at least 1")
+    val dailyBatchLimit: Int? = null,
+
     val isAvailable: Boolean = true,
 
     val allergens: Set<AllergenTag> = emptySet(),

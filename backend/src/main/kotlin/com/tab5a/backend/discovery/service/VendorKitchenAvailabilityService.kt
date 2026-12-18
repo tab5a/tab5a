@@ -5,6 +5,7 @@ import com.tab5a.backend.discovery.dto.VendorKitchenAvailabilityResponse
 import com.tab5a.backend.discovery.model.Kitchen
 import com.tab5a.backend.discovery.model.KitchenAvailabilityStatus
 import com.tab5a.backend.discovery.repository.KitchenRepository
+import com.tab5a.backend.menu.service.DailyBatchService
 import org.springframework.http.HttpStatus
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
@@ -16,6 +17,7 @@ import java.time.Duration
 @Service
 class VendorKitchenAvailabilityService(
     private val kitchenRepository: KitchenRepository,
+    private val dailyBatchService: DailyBatchService,
     // tests pass a fixed clock
     private val clock: Clock = Clock.systemUTC()
 ) {
@@ -42,7 +44,11 @@ class VendorKitchenAvailabilityService(
             null
         }
         kitchen.updatedAt = now
-        return toResponse(kitchenRepository.save(kitchen))
+        val saved = kitchenRepository.save(kitchen)
+        if (status == KitchenAvailabilityStatus.OPEN) {
+            dailyBatchService.noteKitchenBecameAvailable(vendorUserId, now)
+        }
+        return toResponse(saved)
     }
 
     private fun findOwnKitchen(vendorUserId: Long): Kitchen =
