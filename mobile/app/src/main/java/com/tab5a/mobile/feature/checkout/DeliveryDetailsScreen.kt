@@ -51,9 +51,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -331,41 +333,25 @@ private fun PhoneInputField(
     onValueChange: (String) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val context = LocalContext.current
-    var formattedValue by remember { mutableStateOf(value) }
+    // the caret lives with the text, so formatting while typing doesn't make it jump
+    var field by remember { mutableStateOf(TextFieldValue(value, TextRange(value.length))) }
 
     LaunchedEffect(value) {
-        formattedValue = value
+        if (field.text != value) field = TextFieldValue(value, TextRange(value.length))
     }
 
     OutlinedTextField(
-        value = formattedValue,
+        value = field,
         onValueChange = { newValue ->
             // Allow empty value (user can clear the field)
-            if (newValue.isBlank()) {
-                formattedValue = ""
+            if (newValue.text.isBlank()) {
+                field = TextFieldValue("")
                 onValueChange("")
             } else {
-                // Keep only digits
-                val digitsOnly = newValue.replace("\\D".toRegex(), "")
-
-                // Format for display: local Egyptian format (010 xxx xxx xxx)
-                var formatted = ""
-                if (digitsOnly.isNotEmpty()) {
-                    if (digitsOnly.startsWith("20")) {
-                        // Convert +20 format to local format for display
-                        val localNumber = "0${digitsOnly.substring(2)}"
-                        formatted = formatLocalEgyptianPhone(localNumber)
-                    } else if (digitsOnly.startsWith("0")) {
-                        formatted = formatLocalEgyptianPhone(digitsOnly)
-                    } else {
-                        // Assume local format without leading 0
-                        formatted = formatLocalEgyptianPhone("0$digitsOnly")
-                    }
-                }
-                formattedValue = formatted
-                // Send the raw digits to ViewModel for validation (will convert to +20 for backend)
-                onValueChange(digitsOnly)
+                // Show 010 xxx xxx xxx with the caret after the digit it was after; the ViewModel gets the digits
+                val formatted = PhoneInputFormatting.format(newValue.text, newValue.selection.end)
+                field = TextFieldValue(formatted.text, TextRange(formatted.caret))
+                onValueChange(newValue.text.replace("\\D".toRegex(), ""))
             }
         },
         label = { Text("Phone Number", fontSize = 13.sp, color = Tab5aTextSecondary) },
@@ -410,17 +396,6 @@ private fun PhoneInputField(
             modifier = Modifier.padding(start = 12.dp, top = 4.dp)
         )
     }
-}
-
-/**
- * Formats a local Egyptian phone number (010xxxxxxxx) as "010 xxx xxx xxx" for display.
- */
-private fun formatLocalEgyptianPhone(digits: String): String {
-    if (digits.length <= 3) return digits
-    val prefix = digits.substring(0, 3)
-    val rest = digits.substring(3)
-    val grouped = rest.chunked(3).joinToString(" ")
-    return "$prefix $grouped"
 }
 
 @Composable
