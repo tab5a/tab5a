@@ -2,7 +2,7 @@ package com.tab5a.mobile.feature.orders
 
 import com.tab5a.mobile.core.network.VendorAvailabilityApi
 import com.tab5a.mobile.core.network.VendorOrdersApi
-import com.tab5a.mobile.data.repository.VendorOrderActionException
+import com.tab5a.mobile.data.repository.OrderActionException
 import com.tab5a.mobile.data.repository.VendorOrdersRepository
 import io.mockk.coEvery
 import io.mockk.mockk
@@ -33,7 +33,7 @@ class VendorOrdersRepositoryTest {
         try {
             repository.accept(7, 30)
             fail("expected an error")
-        } catch (e: VendorOrderActionException) {
+        } catch (e: OrderActionException) {
             assertEquals("ORDER_STATUS_CHANGED", e.code)
             assertEquals("This order is already EXPIRED", e.message)
         }
@@ -45,7 +45,7 @@ class VendorOrdersRepositoryTest {
         try {
             repository.reject(7, "TOO_BUSY", null)
             fail("expected an error")
-        } catch (e: VendorOrderActionException) {
+        } catch (e: OrderActionException) {
             assertNull(e.code)
             assertEquals("Something went wrong. Please try again.", e.message)
         }

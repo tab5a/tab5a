@@ -2,7 +2,7 @@ package com.tab5a.mobile.feature.orders
 
 import com.tab5a.mobile.core.network.VendorKitchenAvailabilityDto
 import com.tab5a.mobile.core.network.VendorOrderDto
-import com.tab5a.mobile.data.repository.VendorOrderActionException
+import com.tab5a.mobile.data.repository.OrderActionException
 import com.tab5a.mobile.data.repository.VendorOrdersRepository
 import io.mockk.coEvery
 import io.mockk.coVerify
@@ -176,7 +176,7 @@ class VendorOrdersViewModelTest {
     fun `an order someone else already updated shows a message and reloads the queue`() = runTest {
         val viewModel = loaded(order(7, "PLACED"))
         advanceUntilIdle()
-        coEvery { repository.accept(7, 30) } throws VendorOrderActionException("ORDER_STATUS_CHANGED", "This order is already EXPIRED")
+        coEvery { repository.accept(7, 30) } throws OrderActionException("ORDER_STATUS_CHANGED", "This order is already EXPIRED")
         coEvery { repository.getActiveOrders() } returns emptyList()
 
         viewModel.accept(7, 30)
@@ -191,7 +191,7 @@ class VendorOrdersViewModelTest {
     fun `other errors show the server's message and keep the card`() = runTest {
         val viewModel = loaded(order(7, "PLACED"))
         advanceUntilIdle()
-        coEvery { repository.reject(7, "OTHER", "x") } throws VendorOrderActionException("NOTE_REQUIRED", "Tell the customer why")
+        coEvery { repository.reject(7, "OTHER", "x") } throws OrderActionException("NOTE_REQUIRED", "Tell the customer why")
 
         viewModel.reject(7, OrderReasons.REJECT.last(), "x")
         advanceUntilIdle()
@@ -267,7 +267,7 @@ class VendorOrdersViewModelTest {
     fun `a step someone else already took reloads the queue`() = runTest {
         val viewModel = loaded(order(7, "READY"))
         advanceUntilIdle()
-        coEvery { repository.markOutForDelivery(7) } throws VendorOrderActionException("ORDER_STATUS_CHANGED", "This order is already CANCELLED")
+        coEvery { repository.markOutForDelivery(7) } throws OrderActionException("ORDER_STATUS_CHANGED", "This order is already CANCELLED")
         coEvery { repository.getActiveOrders() } returns emptyList()
 
         viewModel.markOutForDelivery(7)

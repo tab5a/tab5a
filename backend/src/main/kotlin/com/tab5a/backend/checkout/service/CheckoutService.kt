@@ -269,32 +269,6 @@ class CheckoutService(
         }
     }
 
-    @Transactional
-    fun cancelOrder(
-        userId: Long,
-        orderId: Long,
-        reason: CancellationReason = CancellationReason.CUSTOMER_REQUEST
-    ) {
-        val order = orderRepository.findByIdAndUserIdForUpdate(orderId, userId)
-            ?: throw ResponseStatusException(HttpStatus.NOT_FOUND, "Order not found")
-        if (order.status == OrderStatus.CANCELLED) return
-        // the customer can only cancel before the kitchen starts (ORD-05 TAB-323 adds the 2-minute window)
-        if (order.status !in setOf(OrderStatus.PENDING, OrderStatus.PLACED)) {
-            throw ResponseStatusException(
-                HttpStatus.CONFLICT,
-                "Order $orderId cannot be cancelled while it is ${order.status}"
-            )
-        }
-
-        val now = Instant.now()
-        order.cancellationReason = reason
-        orderStatusService.move(
-            order, OrderStatus.CANCELLED, OrderActor.CUSTOMER, userId,
-            reasonCode = reason.name, at = now
-        )
-        dailyBatchService.reconcileCancelledOrder(order, now)
-    }
-
     @Transactional(readOnly = true)
     fun getOrder(userId: Long, orderId: Long): CheckoutOrderResponse {
         val order = orderRepository.findByIdAndUserId(orderId, userId)

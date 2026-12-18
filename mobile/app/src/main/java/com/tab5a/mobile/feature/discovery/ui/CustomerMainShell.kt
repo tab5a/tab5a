@@ -2,6 +2,10 @@ package com.tab5a.mobile.feature.discovery.ui
 
 import com.tab5a.mobile.core.network.OrderStatuses
 import androidx.activity.compose.BackHandler
+import com.tab5a.mobile.feature.orders.CustomerOrdersViewModel
+import com.tab5a.mobile.feature.orders.OrderTrackingViewModel
+import com.tab5a.mobile.feature.orders.ui.CustomerOrdersScreen
+import com.tab5a.mobile.feature.orders.ui.OrderTrackingScreen
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -153,7 +157,10 @@ fun CustomerMainShell(
     onLogout: () -> Unit,
     vendorKitchenContent: @Composable (openSettings: Boolean, onOpenSettingsChange: (Boolean) -> Unit) -> Unit = { _, _ -> },
     // ORD-02 (TAB-314): the vendor's live order queue, their first tab
-    vendorOrdersContent: @Composable () -> Unit = {}
+    vendorOrdersContent: @Composable () -> Unit = {},
+    // ORD-05 (TAB-324 / TAB-325): the customer's orders and tracking
+    customerOrdersViewModel: CustomerOrdersViewModel? = null,
+    orderTrackingViewModel: OrderTrackingViewModel? = null
 ) {
     var selectedTab by rememberSaveable {
         mutableStateOf(if (isVendor) MainShellTab.ORDERS else MainShellTab.HOME)
@@ -163,6 +170,8 @@ fun CustomerMainShell(
     var isProfileSubRouteOpen by rememberSaveable { mutableStateOf(false) }
     // Kitchen page opened from Home (KIT-01); null shows the Home list.
     var openKitchenId by rememberSaveable { mutableStateOf<Long?>(null) }
+    // Order tracking opened from the Orders tab or after placing an order (ORD-05); null shows the list.
+    var openOrderId by rememberSaveable { mutableStateOf<Long?>(null) }
     // Checkout flow state
     var checkoutStep by remember { mutableStateOf(CheckoutStep.NONE) }
     var checkoutCart by remember { mutableStateOf<CartDto?>(null) }
@@ -204,7 +213,8 @@ fun CustomerMainShell(
             checkoutStep = CheckoutStep.NONE
             checkoutCart = null
             deliveryDetailsResponse = null
-            selectedTab = MainShellTab.HOME
+            selectedTab = MainShellTab.ORDERS
+            openOrderId = event.orderId
             openKitchenId = null
             cartViewModel.reset()
             cartViewModel.loadCart()
@@ -236,7 +246,8 @@ fun CustomerMainShell(
                             checkoutStep = CheckoutStep.NONE
                             checkoutCart = null
                             deliveryDetailsResponse = null
-                            selectedTab = MainShellTab.HOME
+                            selectedTab = MainShellTab.ORDERS
+                            openOrderId = digitalOrderId
                             openKitchenId = null
                             cartViewModel.reset()
                             cartViewModel.loadCart()
@@ -366,6 +377,7 @@ fun CustomerMainShell(
             topBar = {
                 val hideTopBar = (checkoutStep == CheckoutStep.NONE && selectedTab == MainShellTab.MY_KITCHEN) ||
                     (checkoutStep == CheckoutStep.NONE && isVendor && selectedTab == MainShellTab.ORDERS) ||
+                    (checkoutStep == CheckoutStep.NONE && !isVendor && selectedTab == MainShellTab.ORDERS && openOrderId != null) ||
                     (checkoutStep == CheckoutStep.NONE && selectedTab == MainShellTab.PROFILE && isProfileSubRouteOpen)
                 if (!hideTopBar) {
                     CustomerShellTopBar(
@@ -551,7 +563,8 @@ fun CustomerMainShell(
                                                     checkoutStep = CheckoutStep.NONE
                                                     checkoutCart = null
                                                     deliveryDetailsResponse = null
-                                                    selectedTab = MainShellTab.HOME
+                                                    selectedTab = MainShellTab.ORDERS
+                                                    openOrderId = awaitingOrderId
                                                     openKitchenId = null
                                                     cartViewModel.reset()
                                                     cartViewModel.loadCart()
@@ -603,7 +616,8 @@ fun CustomerMainShell(
                                             checkoutStep = CheckoutStep.NONE
                                             checkoutCart = null
                                             deliveryDetailsResponse = null
-                                            selectedTab = MainShellTab.HOME
+                                            selectedTab = MainShellTab.ORDERS
+                                            openOrderId = paymentResponse.orderId
                                             openKitchenId = null
                                             cartViewModel.loadCart()
                                             Toast.makeText(
@@ -678,7 +692,28 @@ fun CustomerMainShell(
                             }
 
                             MainShellTab.ORDERS -> {
-                                if (isVendor) vendorOrdersContent() else OrdersPlaceholderScreen()
+                                val trackedOrderId = openOrderId
+                                when {
+                                    isVendor -> vendorOrdersContent()
+                                    customerOrdersViewModel == null || orderTrackingViewModel == null -> OrdersPlaceholderScreen()
+                                    trackedOrderId != null -> {
+                                        val closeTracking = {
+                                            openOrderId = null
+                                            orderTrackingViewModel.close()
+                                            customerOrdersViewModel.refresh()
+                                        }
+                                        BackHandler { closeTracking() }
+                                        OrderTrackingScreen(
+                                            viewModel = orderTrackingViewModel,
+                                            orderId = trackedOrderId,
+                                            onBack = closeTracking
+                                        )
+                                    }
+                                    else -> CustomerOrdersScreen(
+                                        viewModel = customerOrdersViewModel,
+                                        onOpenOrder = { openOrderId = it }
+                                    )
+                                }
                             }
 
                             MainShellTab.MY_KITCHEN -> {
