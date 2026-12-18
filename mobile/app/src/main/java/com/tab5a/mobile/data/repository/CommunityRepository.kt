@@ -105,9 +105,9 @@ class CommunityRepository(
         api.getPendingFollowRequests()
     }
 
-    suspend fun acceptFollowRequest(followerId: Long): Result<Unit> = safeUnitApiCall {
+    suspend fun acceptFollowRequest(followerId: Long): Result<Unit> = safeApiCall {
         api.acceptFollowRequest(followerId)
-    }
+    }.map { }
 
     suspend fun rejectFollowRequest(followerId: Long): Result<Unit> = safeUnitApiCall {
         api.rejectFollowRequest(followerId)

@@ -15,4 +15,9 @@ interface UserFollowRepository : JpaRepository<UserFollow, Long> {
         followerId: Long,
         followingId: Long
     ): UserFollow?
+
+    fun findAllByFollowerIdAndFollowingIdIn(
+        followerId: Long,
+        followingIds: Collection<Long>
+    ): List<UserFollow>
 }

@@ -5,6 +5,7 @@ import com.tab5a.backend.community.dto.CommentResponse
 import com.tab5a.backend.community.dto.MentionSummaryDto
 import com.tab5a.backend.community.dto.PostImageResponse
 import com.tab5a.backend.community.dto.PostResponse
+import com.tab5a.backend.community.model.FollowStatus
 import com.tab5a.backend.community.model.Post
 import com.tab5a.backend.community.model.PostComment
 import com.tab5a.backend.community.model.PostImage
@@ -40,6 +41,7 @@ class PostResponseMapper(
         mentions: List<PostMention>,
         isLikedByMe: Boolean = false,
         isBookmarked: Boolean = false,
+        followStatus: FollowStatus? = null,
         topComment: CommentResponse? = null
     ): PostResponse = toPostResponse(
         post = post,
@@ -49,6 +51,7 @@ class PostResponseMapper(
         mentionedKitchenIds = mentions.mapNotNull { it.mentionedKitchenId },
         isLikedByMe = isLikedByMe,
         isBookmarked = isBookmarked,
+        followStatus = followStatus,
         topComment = topComment
     )
 
@@ -60,6 +63,7 @@ class PostResponseMapper(
         mentionedKitchenIds: List<Long>,
         isLikedByMe: Boolean = false,
         isBookmarked: Boolean = false,
+        followStatus: FollowStatus? = null,
         topComment: CommentResponse? = null
     ): PostResponse {
         val postId = checkNotNull(post.id) { "Post ID cannot be null" }
@@ -77,7 +81,7 @@ class PostResponseMapper(
         }
 
         val mentionedKitchens = if (mentionedKitchenIds.isNotEmpty()) {
-            kitchenRepository.findAllById(mentionedKitchenIds.distinct()).mapNotNull { kitchen ->
+            kitchenRepository.findAllById(mentionedKitchenIds.distinct()).map { kitchen ->
                 MentionSummaryDto(
                     id = kitchen.id,
                     name = kitchen.name
@@ -117,6 +121,7 @@ class PostResponseMapper(
             createdAt = post.createdAt,
             isLikedByMe = isLikedByMe,
             isBookmarked = isBookmarked,
+            followStatus = followStatus,
             topComment = topComment
         )
     }

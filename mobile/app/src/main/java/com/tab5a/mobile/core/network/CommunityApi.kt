@@ -54,12 +54,11 @@ interface CommunityApi {
     suspend fun deleteComment(@Path("commentId") commentId: Long): Response<Unit>
 
 
-    @POST("api/community/users/{targetUserId}/follow")
+    @POST("api/community/follows/{targetUserId}")
     suspend fun followUser(@Path("targetUserId") targetUserId: Long): Response<FollowActionResponse>
 
-    @DELETE("api/community/users/{targetUserId}/follow")
+    @DELETE("api/community/follows/{targetUserId}")
     suspend fun unfollowUser(@Path("targetUserId") targetUserId: Long): Response<Unit>
-
 
     @Multipart
     @POST("api/community/posts/images")
@@ -92,10 +91,10 @@ interface CommunityApi {
     @GET("api/community/follow-requests/pending")
     suspend fun getPendingFollowRequests(): Response<List<FollowRequestResponse>>
 
-    @POST("api/community/follow-requests/{followerId}/accept")
-    suspend fun acceptFollowRequest(@Path("followerId") followerId: Long): Response<Unit>
+    @POST("api/community/follows/requests/{followerId}/accept")
+    suspend fun acceptFollowRequest(@Path("followerId") followerId: Long): Response<FollowActionResponse>
 
-    @POST("api/community/follow-requests/{followerId}/reject")
+    @POST("api/community/follows/requests/{followerId}/reject")
     suspend fun rejectFollowRequest(@Path("followerId") followerId: Long): Response<Unit>
 
     @GET("api/community/feed/search")
@@ -136,6 +135,7 @@ data class PostResponse(
     val createdAt: String,
     val isLikedByMe: Boolean = false,
     val isBookmarked: Boolean = false,
+    val followStatus: String? = null,
     val topComment: CommentResponse? = null
 )
 

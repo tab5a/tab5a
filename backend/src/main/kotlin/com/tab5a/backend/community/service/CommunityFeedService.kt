@@ -16,6 +16,7 @@ import com.tab5a.backend.community.repository.PostImageRepository
 import com.tab5a.backend.community.repository.PostLikeRepository
 import com.tab5a.backend.community.repository.PostMentionRepository
 import com.tab5a.backend.community.repository.PostRepository
+import com.tab5a.backend.community.repository.UserFollowRepository
 import com.tab5a.backend.discovery.repository.KitchenRepository
 import com.tab5a.backend.identity.repository.UserRepository
 import com.tab5a.backend.image.service.ImageStorageService
@@ -38,8 +39,9 @@ class CommunityFeedService(
     private val userRepository: UserRepository,
     private val postResponseMapper: PostResponseMapper,
     private val kitchenRepository: KitchenRepository,
-    private val imageStorageService: ImageStorageService
-) {
+    private val imageStorageService: ImageStorageService,
+    private val userFollowRepository: UserFollowRepository,
+    ) {
 
     @Transactional(readOnly = true)
     fun getForYouFeed(
@@ -150,6 +152,16 @@ class CommunityFeedService(
             .findAllByPostIdIn(postIds)
             .groupBy { it.postId }
 
+        val authorIds = posts.map { it.authorId }.distinct()
+        val followStatusByAuthorId = if (currentUserId != null && authorIds.isNotEmpty()) {
+            userFollowRepository
+                .findAllByFollowerIdAndFollowingIdIn(currentUserId, authorIds)
+                .filter { it.status == FollowStatus.ACCEPTED || it.status == FollowStatus.PENDING }
+                .associate { it.followingId to it.status }
+        } else {
+            emptyMap()
+        }
+
         val content = posts.map { post ->
             val id = checkNotNull(post.id) { "Loaded Post has null ID" }
             val author = userRepository.findById(post.authorId).orElseThrow {
@@ -177,6 +189,7 @@ class CommunityFeedService(
                 mentions = mentionsByPostId[id].orEmpty(),
                 isLikedByMe = isLikedByMe,
                 isBookmarked = isBookmarked,
+                followStatus = followStatusByAuthorId[post.authorId],
                 topComment = topComment
             )
         }

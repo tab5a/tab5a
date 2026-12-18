@@ -144,6 +144,7 @@ fun CustomerMainShell(
     profileViewModel: ProfileViewModel,
     communityFeedViewModel: CommunityFeedViewModel,
     onOpenCreatePost: () -> Unit,
+    onEditPost: (com.tab5a.mobile.core.network.PostResponse) -> Unit = {},
     isVendor: Boolean = false,
     cartItemCount: Int = 0,
     paymentReturnEvent: PaymentReturnEvent? = null,
@@ -161,6 +162,8 @@ fun CustomerMainShell(
     var isProfileSubRouteOpen by rememberSaveable { mutableStateOf(false) }
     // Kitchen page opened from Home (KIT-01); null shows the Home list.
     var openKitchenId by rememberSaveable { mutableStateOf<Long?>(null) }
+
+    var pendingPublicProfileUserId by rememberSaveable { mutableStateOf<Long?>(null) }
     // Checkout flow state
     var checkoutStep by remember { mutableStateOf(CheckoutStep.NONE) }
     var checkoutCart by remember { mutableStateOf<CartDto?>(null) }
@@ -372,7 +375,7 @@ fun CustomerMainShell(
             containerColor = Tab5aBackground,
             topBar = {
                 val hideTopBar = (checkoutStep == CheckoutStep.NONE && selectedTab == MainShellTab.MY_KITCHEN) ||
-                    (checkoutStep == CheckoutStep.NONE && selectedTab == MainShellTab.PROFILE && isProfileSubRouteOpen)
+                        (checkoutStep == CheckoutStep.NONE && selectedTab == MainShellTab.PROFILE && isProfileSubRouteOpen)
                 if (!hideTopBar) {
                     CustomerShellTopBar(
                         selectedTab = selectedTab,
@@ -487,10 +490,10 @@ fun CustomerMainShell(
                         val forward = targetState.ordinal > initialState.ordinal
                         if (forward) {
                             (slideInHorizontally(animationSpec = tween(260)) { it / 3 } + fadeIn(tween(260))) togetherWith
-                                (slideOutHorizontally(animationSpec = tween(260)) { -it / 3 } + fadeOut(tween(200)))
+                                    (slideOutHorizontally(animationSpec = tween(260)) { -it / 3 } + fadeOut(tween(200)))
                         } else {
                             (slideInHorizontally(animationSpec = tween(260)) { -it / 3 } + fadeIn(tween(260))) togetherWith
-                                (slideOutHorizontally(animationSpec = tween(260)) { it / 3 } + fadeOut(tween(200)))
+                                    (slideOutHorizontally(animationSpec = tween(260)) { it / 3 } + fadeOut(tween(200)))
                         }
                     },
                     label = "CheckoutStepTransition"
@@ -498,253 +501,261 @@ fun CustomerMainShell(
                     when (step) {
                         // Cart screen
                         CheckoutStep.CART -> {
-                        CartScreen(
-                            viewModel = cartViewModel,
-                            onBackClick = { checkoutStep = CheckoutStep.NONE },
-                            onAddItemsClick = { checkoutStep = CheckoutStep.NONE },
-                            onBrowseKitchensClick = { checkoutStep = CheckoutStep.NONE },
-                            onProceedToCheckout = { cart ->
-                                checkoutCart = cart
-                                checkoutStep = CheckoutStep.DELIVERY_DETAILS
-                            }
-                        )
-                    }
-                    // Checkout flow: Delivery Details
-                    CheckoutStep.DELIVERY_DETAILS -> {
-                        checkoutCart?.let { cart ->
-                            DeliveryDetailsScreen(
-                                viewModel = deliveryDetailsViewModel,
-                                onBackClick = { checkoutStep = CheckoutStep.CART },
-                                onDeliveryDetailsSubmitted = { response ->
-                                    deliveryDetailsResponse = response
-                                    checkoutStep = CheckoutStep.PAYMENT_METHOD
+                            CartScreen(
+                                viewModel = cartViewModel,
+                                onBackClick = { checkoutStep = CheckoutStep.NONE },
+                                onAddItemsClick = { checkoutStep = CheckoutStep.NONE },
+                                onBrowseKitchensClick = { checkoutStep = CheckoutStep.NONE },
+                                onProceedToCheckout = { cart ->
+                                    checkoutCart = cart
+                                    checkoutStep = CheckoutStep.DELIVERY_DETAILS
                                 }
                             )
                         }
-                    }
-                    // Checkout flow: Payment Method
-                    CheckoutStep.PAYMENT_METHOD -> {
-                        if (isAwaitingBrowserReturn && pendingDigitalOrderId != null) {
-                            val awaitingOrderId = pendingDigitalOrderId!!
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxSize()
-                                    .padding(horizontal = 24.dp),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Column(
-                                    horizontalAlignment = Alignment.CenterHorizontally,
-                                    verticalArrangement = Arrangement.spacedBy(14.dp)
-                                ) {
-                                    CircularProgressIndicator(color = HarissaRed)
-                                    Text(
-                                        text = "Waiting for Payment Confirmation",
-                                        fontSize = 17.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        color = Tab5aTextPrimary
-                                    )
-                                    Text(
-                                        text = "Complete your payment in the browser. You will be taken to the home screen automatically once Paymob confirms it.",
-                                        fontSize = 13.sp,
-                                        color = Tab5aTextSecondary
-                                    )
-                                    Button(
-                                        onClick = {
-                                            paymentMethodViewModel.checkOrderStatusOnce(awaitingOrderId) { status, _ ->
-                                                if (OrderStatuses.isPlaced(status)) {
-                                                    isAwaitingBrowserReturn = false
-                                                    pendingDigitalOrderId = null
-                                                    checkoutStep = CheckoutStep.NONE
-                                                    checkoutCart = null
-                                                    deliveryDetailsResponse = null
-                                                    selectedTab = MainShellTab.HOME
-                                                    openKitchenId = null
-                                                    cartViewModel.reset()
-                                                    cartViewModel.loadCart()
-                                                    Toast.makeText(
-                                                        context,
-                                                        "Payment confirmed! Your order is on its way.",
-                                                        Toast.LENGTH_LONG
-                                                    ).show()
-                                                } else {
-                                                    Toast.makeText(
-                                                        context,
-                                                        "Still awaiting confirmation from Paymob.",
-                                                        Toast.LENGTH_SHORT
-                                                    ).show()
-                                                }
-                                            }
-                                        },
-                                        colors = ButtonDefaults.buttonColors(containerColor = HarissaRed)
-                                    ) {
-                                        Text("Check Payment Status")
-                                    }
-                                    TextButton(
-                                        onClick = {
-                                            isAwaitingBrowserReturn = false
-                                            pendingDigitalOrderId = null
-                                        }
-                                    ) {
-                                        Text("Choose Another Method", color = Tab5aTextSecondary)
-                                    }
-                                }
-                            }
-                        } else {
-                            deliveryDetailsResponse?.let { response ->
-                                PaymentMethodScreen(
-                                    viewModel = paymentMethodViewModel,
-                                    deliverySummary = response,
-                                    onBackClick = { checkoutStep = CheckoutStep.DELIVERY_DETAILS },
-                                    onPaymentConfirmed = { paymentResponse ->
-                                        val url = paymentResponse.redirectUrl
-                                        if (!url.isNullOrBlank()) {
-                                            pendingDigitalOrderId = paymentResponse.orderId
-                                            if (url.startsWith("http", ignoreCase = true)) {
-                                                isAwaitingBrowserReturn = true
-                                                context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
-                                            } else {
-                                                isAwaitingBrowserReturn = false
-                                            }
-                                        } else {
-                                            checkoutStep = CheckoutStep.NONE
-                                            checkoutCart = null
-                                            deliveryDetailsResponse = null
-                                            selectedTab = MainShellTab.HOME
-                                            openKitchenId = null
-                                            cartViewModel.loadCart()
-                                            Toast.makeText(
-                                                context,
-                                                "Order confirmed! Pay cash on delivery.",
-                                                Toast.LENGTH_LONG
-                                            ).show()
-                                        }
+                        // Checkout flow: Delivery Details
+                        CheckoutStep.DELIVERY_DETAILS -> {
+                            checkoutCart?.let { cart ->
+                                DeliveryDetailsScreen(
+                                    viewModel = deliveryDetailsViewModel,
+                                    onBackClick = { checkoutStep = CheckoutStep.CART },
+                                    onDeliveryDetailsSubmitted = { response ->
+                                        deliveryDetailsResponse = response
+                                        checkoutStep = CheckoutStep.PAYMENT_METHOD
                                     }
                                 )
                             }
                         }
-                    }
-                    // Normal navigation
-                    CheckoutStep.NONE -> {
-                        when (selectedTab) {
-                            MainShellTab.HOME -> {
-                                AnimatedContent(
-                                    targetState = openKitchenId,
-                                    transitionSpec = {
-                                        val opening = targetState != null
-                                        if (opening) {
-                                            (slideInHorizontally(tween(260)) { it / 4 } +
-                                                scaleIn(tween(260), initialScale = 0.96f) +
-                                                fadeIn(tween(260))) togetherWith
-                                                (slideOutHorizontally(tween(220)) { -it / 6 } + fadeOut(tween(200)))
-                                        } else {
-                                            (slideInHorizontally(tween(240)) { -it / 6 } + fadeIn(tween(240))) togetherWith
-                                                (slideOutHorizontally(tween(240)) { it / 4 } +
-                                                    scaleOut(tween(240), targetScale = 0.96f) +
-                                                    fadeOut(tween(200)))
-                                        }
-                                    },
-                                    label = "KitchenNavigationTransition"
-                                ) { kitchenId ->
-                                    if (kitchenId != null) {
-                                        BackHandler { openKitchenId = null }
-                                        KitchenDetailsScreen(
-                                            kitchenId = kitchenId,
-                                            viewModel = kitchenDetailsViewModel,
-                                            onBack = { openKitchenId = null },
-                                            onAddToCart = { selection, onAdded ->
-                                                if (isVendor) {
-                                                    Toast.makeText(
-                                                        context,
-                                                        "Ordering from a vendor account isn't available yet.",
-                                                        Toast.LENGTH_SHORT
-                                                    ).show()
-                                                    onAdded()
-                                                } else {
-                                                    cartViewModel.addItem(
-                                                        menuItemId = selection.menuItemId,
-                                                        quantity = selection.quantity,
-                                                        optionIds = selection.optionIds,
-                                                        onAdded = {
-                                                            onAdded()
-                                                            Toast.makeText(context, "Added to cart", Toast.LENGTH_SHORT).show()
-                                                        }
-                                                    )
+                        // Checkout flow: Payment Method
+                        CheckoutStep.PAYMENT_METHOD -> {
+                            if (isAwaitingBrowserReturn && pendingDigitalOrderId != null) {
+                                val awaitingOrderId = pendingDigitalOrderId!!
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxSize()
+                                        .padding(horizontal = 24.dp),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Column(
+                                        horizontalAlignment = Alignment.CenterHorizontally,
+                                        verticalArrangement = Arrangement.spacedBy(14.dp)
+                                    ) {
+                                        CircularProgressIndicator(color = HarissaRed)
+                                        Text(
+                                            text = "Waiting for Payment Confirmation",
+                                            fontSize = 17.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = Tab5aTextPrimary
+                                        )
+                                        Text(
+                                            text = "Complete your payment in the browser. You will be taken to the home screen automatically once Paymob confirms it.",
+                                            fontSize = 13.sp,
+                                            color = Tab5aTextSecondary
+                                        )
+                                        Button(
+                                            onClick = {
+                                                paymentMethodViewModel.checkOrderStatusOnce(awaitingOrderId) { status, _ ->
+                                                    if (OrderStatuses.isPlaced(status)) {
+                                                        isAwaitingBrowserReturn = false
+                                                        pendingDigitalOrderId = null
+                                                        checkoutStep = CheckoutStep.NONE
+                                                        checkoutCart = null
+                                                        deliveryDetailsResponse = null
+                                                        selectedTab = MainShellTab.HOME
+                                                        openKitchenId = null
+                                                        cartViewModel.reset()
+                                                        cartViewModel.loadCart()
+                                                        Toast.makeText(
+                                                            context,
+                                                            "Payment confirmed! Your order is on its way.",
+                                                            Toast.LENGTH_LONG
+                                                        ).show()
+                                                    } else {
+                                                        Toast.makeText(
+                                                            context,
+                                                            "Still awaiting confirmation from Paymob.",
+                                                            Toast.LENGTH_SHORT
+                                                        ).show()
+                                                    }
                                                 }
                                             },
-                                            isAddingToCart = !isVendor && cartState.isMutating,
-                                            showTopBar = false
-                                        )
-                                    } else {
-                                        CustomerHomeScreen(
-                                            viewModel = customerHomeViewModel,
-                                            onKitchenClick = { kitchen -> openKitchenId = kitchen.id }
-                                        )
+                                            colors = ButtonDefaults.buttonColors(containerColor = HarissaRed)
+                                        ) {
+                                            Text("Check Payment Status")
+                                        }
+                                        TextButton(
+                                            onClick = {
+                                                isAwaitingBrowserReturn = false
+                                                pendingDigitalOrderId = null
+                                            }
+                                        ) {
+                                            Text("Choose Another Method", color = Tab5aTextSecondary)
+                                        }
                                     }
                                 }
-                            }
-
-                            MainShellTab.ORDERS -> {
-                                OrdersPlaceholderScreen()
-                            }
-
-                            MainShellTab.MY_KITCHEN -> {
-                                vendorKitchenContent(openVendorSettings) { openVendorSettings = it }
-                            }
-
-                            MainShellTab.COMMUNITY -> {
-                                CommunityFeedScreen(
-                                    viewModel = communityFeedViewModel,
-                                    currentUserId = profileUiState.profile?.id,
-                                    onNewPostClick = onOpenCreatePost,
-                                    onKitchenClick = { kitchenId ->
-                                        openKitchenId = kitchenId
-                                        selectedTab = MainShellTab.HOME
-                                    }
-                                )
-                            }
-
-                            MainShellTab.PROFILE -> {
-                                val fallbackName = authUiState.userName.ifBlank {
-                                    authUiState.userEmail.substringBefore("@").ifBlank { "Tab5a Foodie" }
+                            } else {
+                                deliveryDetailsResponse?.let { response ->
+                                    PaymentMethodScreen(
+                                        viewModel = paymentMethodViewModel,
+                                        deliverySummary = response,
+                                        onBackClick = { checkoutStep = CheckoutStep.DELIVERY_DETAILS },
+                                        onPaymentConfirmed = { paymentResponse ->
+                                            val url = paymentResponse.redirectUrl
+                                            if (!url.isNullOrBlank()) {
+                                                pendingDigitalOrderId = paymentResponse.orderId
+                                                if (url.startsWith("http", ignoreCase = true)) {
+                                                    isAwaitingBrowserReturn = true
+                                                    context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+                                                } else {
+                                                    isAwaitingBrowserReturn = false
+                                                }
+                                            } else {
+                                                checkoutStep = CheckoutStep.NONE
+                                                checkoutCart = null
+                                                deliveryDetailsResponse = null
+                                                selectedTab = MainShellTab.HOME
+                                                openKitchenId = null
+                                                cartViewModel.loadCart()
+                                                Toast.makeText(
+                                                    context,
+                                                    "Order confirmed! Pay cash on delivery.",
+                                                    Toast.LENGTH_LONG
+                                                ).show()
+                                            }
+                                        }
+                                    )
                                 }
-                                ProfileFlow(
-                                    profileViewModel = profileViewModel,
-                                    isVendor = isVendor,
-                                    fallbackName = fallbackName,
-                                    authWarningMessage = authUiState.warningMessage,
-                                    onboardingViewModel = if (isVendor) null else onboardingViewModel,
-                                    showSettingsSheet = showProfileSettingsSheet,
-                                    onOpenSettingsSheet = { showProfileSettingsSheet = true },
-                                    onDismissSettingsSheet = { showProfileSettingsSheet = false },
-                                    onBecomeVendorClick = onBecomeVendorClick,
-                                    onEnterVendorMode = onEnterVendorMode,
-                                    onOpenOwnKitchen = {
-                                        if (isVendor) {
-                                            openVendorSettings = false
-                                            selectedTab = MainShellTab.MY_KITCHEN
+                            }
+                        }
+                        // Normal navigation
+                        CheckoutStep.NONE -> {
+                            when (selectedTab) {
+                                MainShellTab.HOME -> {
+                                    AnimatedContent(
+                                        targetState = openKitchenId,
+                                        transitionSpec = {
+                                            val opening = targetState != null
+                                            if (opening) {
+                                                (slideInHorizontally(tween(260)) { it / 4 } +
+                                                        scaleIn(tween(260), initialScale = 0.96f) +
+                                                        fadeIn(tween(260))) togetherWith
+                                                        (slideOutHorizontally(tween(220)) { -it / 6 } + fadeOut(tween(200)))
+                                            } else {
+                                                (slideInHorizontally(tween(240)) { -it / 6 } + fadeIn(tween(240))) togetherWith
+                                                        (slideOutHorizontally(tween(240)) { it / 4 } +
+                                                                scaleOut(tween(240), targetScale = 0.96f) +
+                                                                fadeOut(tween(200)))
+                                            }
+                                        },
+                                        label = "KitchenNavigationTransition"
+                                    ) { kitchenId ->
+                                        if (kitchenId != null) {
+                                            BackHandler { openKitchenId = null }
+                                            KitchenDetailsScreen(
+                                                kitchenId = kitchenId,
+                                                viewModel = kitchenDetailsViewModel,
+                                                onBack = { openKitchenId = null },
+                                                onAddToCart = { selection, onAdded ->
+                                                    if (isVendor) {
+                                                        Toast.makeText(
+                                                            context,
+                                                            "Ordering from a vendor account isn't available yet.",
+                                                            Toast.LENGTH_SHORT
+                                                        ).show()
+                                                        onAdded()
+                                                    } else {
+                                                        cartViewModel.addItem(
+                                                            menuItemId = selection.menuItemId,
+                                                            quantity = selection.quantity,
+                                                            optionIds = selection.optionIds,
+                                                            onAdded = {
+                                                                onAdded()
+                                                                Toast.makeText(context, "Added to cart", Toast.LENGTH_SHORT).show()
+                                                            }
+                                                        )
+                                                    }
+                                                },
+                                                isAddingToCart = !isVendor && cartState.isMutating,
+                                                showTopBar = false
+                                            )
+                                        } else {
+                                            CustomerHomeScreen(
+                                                viewModel = customerHomeViewModel,
+                                                onKitchenClick = { kitchen -> openKitchenId = kitchen.id }
+                                            )
                                         }
-                                    },
-                                    onOpenKitchenSettings = {
-                                        if (isVendor) {
-                                            openVendorSettings = true
-                                            selectedTab = MainShellTab.MY_KITCHEN
+                                    }
+                                }
+
+                                MainShellTab.ORDERS -> {
+                                    OrdersPlaceholderScreen()
+                                }
+
+                                MainShellTab.MY_KITCHEN -> {
+                                    vendorKitchenContent(openVendorSettings) { openVendorSettings = it }
+                                }
+
+                                MainShellTab.COMMUNITY -> {
+                                    CommunityFeedScreen(
+                                        viewModel = communityFeedViewModel,
+                                        currentUserId = profileUiState.profile?.id,
+                                        onNewPostClick = onOpenCreatePost,
+                                        onEditPostClick = onEditPost,
+                                        onUserClick = { userId ->
+                                            pendingPublicProfileUserId = userId
+                                            selectedTab = MainShellTab.PROFILE
+                                        },
+                                        onKitchenClick = { kitchenId ->
+                                            openKitchenId = kitchenId
+                                            selectedTab = MainShellTab.HOME
                                         }
-                                    },
-                                    onOpenKitchenDetails = { kitchenId ->
-                                        openKitchenId = kitchenId
-                                        selectedTab = MainShellTab.HOME
-                                    },
-                                    onLogout = {
-                                        showProfileSettingsSheet = false
-                                        authViewModel.logout()
-                                        onLogout()
-                                    },
-                                    onSubRouteChanged = { isProfileSubRouteOpen = it }
-                                )
+                                    )
+                                }
+
+                                MainShellTab.PROFILE -> {
+                                    val fallbackName = authUiState.userName.ifBlank {
+                                        authUiState.userEmail.substringBefore("@").ifBlank { "Tab5a Foodie" }
+                                    }
+                                    ProfileFlow(
+                                        profileViewModel = profileViewModel,
+                                        isVendor = isVendor,
+                                        fallbackName = fallbackName,
+                                        authWarningMessage = authUiState.warningMessage,
+                                        onboardingViewModel = if (isVendor) null else onboardingViewModel,
+                                        showSettingsSheet = showProfileSettingsSheet,
+                                        onOpenSettingsSheet = { showProfileSettingsSheet = true },
+                                        onDismissSettingsSheet = { showProfileSettingsSheet = false },
+                                        onBecomeVendorClick = onBecomeVendorClick,
+                                        onEnterVendorMode = onEnterVendorMode,
+                                        onOpenOwnKitchen = {
+                                            if (isVendor) {
+                                                openVendorSettings = false
+                                                selectedTab = MainShellTab.MY_KITCHEN
+                                            }
+                                        },
+                                        onOpenKitchenSettings = {
+                                            if (isVendor) {
+                                                openVendorSettings = true
+                                                selectedTab = MainShellTab.MY_KITCHEN
+                                            }
+                                        },
+                                        onOpenKitchenDetails = { kitchenId ->
+                                            openKitchenId = kitchenId
+                                            selectedTab = MainShellTab.HOME
+                                        },
+                                        onLogout = {
+                                            showProfileSettingsSheet = false
+                                            authViewModel.logout()
+                                            onLogout()
+                                        },
+                                        onSubRouteChanged = { isProfileSubRouteOpen = it },
+                                        onNewPostClick = onOpenCreatePost,
+                                        pendingPublicProfileUserId = pendingPublicProfileUserId,
+                                        onPendingPublicProfileConsumed = { pendingPublicProfileUserId = null }
+                                    )
+                                }
                             }
                         }
                     }
-                }
                 }
             }
         }
@@ -1151,4 +1162,3 @@ private fun OrdersPlaceholderScreen() {
         }
     }
 }
-

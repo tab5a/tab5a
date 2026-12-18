@@ -1,5 +1,7 @@
 package com.tab5a.mobile.feature.community
 
+import android.content.Context
+import android.content.Intent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -20,7 +22,11 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -30,21 +36,28 @@ import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.tab5a.mobile.R
+import com.tab5a.mobile.core.network.PostResponse
 import com.tab5a.mobile.feature.community.components.CommentsBottomSheet
 import com.tab5a.mobile.feature.community.components.PostCard
 import com.tab5a.mobile.ui.theme.HarissaRed
@@ -57,28 +70,25 @@ import com.tab5a.mobile.ui.theme.Tab5aSurface
 import com.tab5a.mobile.ui.theme.Tab5aTextPrimary
 import com.tab5a.mobile.ui.theme.Tab5aTextSecondary
 import com.tab5a.mobile.ui.theme.TahiniIvory
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.pulltorefresh.PullToRefreshBox
-import android.content.Context
-import android.content.Intent
-import androidx.compose.ui.platform.LocalContext
-import com.tab5a.mobile.core.network.PostResponse
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun CommunityFeedScreen(
     onNewPostClick: () -> Unit = {},
+    onEditPostClick: (PostResponse) -> Unit = {},
     onUserClick: (Long) -> Unit = {},
     onKitchenClick: (Long) -> Unit = {},
     currentUserId: Long? = null,
     viewModel: CommunityFeedViewModel = viewModel(),
     showTitleRow: Boolean = true
-)
-{
+) {
     val uiState by viewModel.uiState.collectAsState()
     val listState = rememberLazyListState()
     val snackbarHostState = remember { SnackbarHostState() }
     val context = LocalContext.current
+
+    var postToDelete by remember { mutableStateOf<PostResponse?>(null) }
+    var isMutatingPost by remember { mutableStateOf(false) }
 
     val isFabExpanded by remember {
         derivedStateOf {
@@ -209,9 +219,10 @@ fun CommunityFeedScreen(
                                     onBookmarkClick = { viewModel.toggleBookmark(post.id) },
                                     onShareClick = { sharePost(context, post) },
                                     onKitchenClick = onKitchenClick,
-                                    onUserClick = onUserClick
+                                    onUserClick = onUserClick,
+                                    onEditClick = { onEditPostClick(post) },
+                                    onDeleteClick = { postToDelete = post }
                                 )
-
                             }
 
                             if (uiState.isLoadingMore) {
@@ -264,6 +275,53 @@ fun CommunityFeedScreen(
                 }
             },
             onDismiss = viewModel::closeSearch
+        )
+    }
+
+    postToDelete?.let { targetPost ->
+        AlertDialog(
+            onDismissRequest = { if (!isMutatingPost) postToDelete = null },
+            containerColor = Tab5aSurface,
+            title = {
+                Text(
+                    text = "Delete Post?",
+                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                    color = Tab5aTextPrimary
+                )
+            },
+            text = {
+                Text(
+                    text = "Are you sure you want to delete this post? This action cannot be undone.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = Tab5aTextSecondary
+                )
+            },
+            confirmButton = {
+                Button(
+                    enabled = !isMutatingPost,
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = HarissaRed,
+                        contentColor = Color.White
+                    ),
+                    onClick = {
+                        isMutatingPost = true
+                        viewModel.deletePost(targetPost.id) { success ->
+                            isMutatingPost = false
+                            if (success) postToDelete = null
+                        }
+                    }
+                ) {
+                    Text(if (isMutatingPost) "Deleting..." else "Delete")
+                }
+            },
+            dismissButton = {
+                TextButton(
+                    enabled = !isMutatingPost,
+                    onClick = { postToDelete = null }
+                ) {
+                    Text("Cancel", color = Tab5aTextSecondary)
+                }
+            }
         )
     }
 }
@@ -403,4 +461,3 @@ private fun sharePost(context: Context, post: PostResponse) {
     val chooser = Intent.createChooser(sendIntent, "Share post via")
     context.startActivity(chooser)
 }
-

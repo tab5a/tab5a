@@ -1,5 +1,6 @@
 package com.tab5a.backend.community.dto
 
+import com.tab5a.backend.community.model.FollowStatus
 import java.time.Instant
 import com.tab5a.backend.community.model.PostCategory
 
@@ -29,5 +30,6 @@ data class PostResponse(
     val createdAt: Instant,
     val isLikedByMe: Boolean = false,
     val isBookmarked: Boolean = false,
+    val followStatus: FollowStatus? = null,
     val topComment: CommentResponse? = null
 )

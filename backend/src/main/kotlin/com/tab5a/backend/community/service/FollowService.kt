@@ -63,7 +63,7 @@ class FollowService(
         val newStatus = if (targetUser.isPrivate) FollowStatus.PENDING else FollowStatus.ACCEPTED
 
         val savedFollow = if (existing != null) {
-            // كان REJECTED قبل كده، فنحدّث نفس الصف
+
             existing.status = newStatus
             existing.updatedAt = Instant.now()
             userFollowRepository.save(existing)

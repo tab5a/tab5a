@@ -150,6 +150,7 @@ class MainActivity : ComponentActivity() {
             var showBecomeVendor by rememberSaveable { mutableStateOf(false) }
             var showCreateCategory by rememberSaveable { mutableStateOf(false) }
             var showCreatePost by rememberSaveable { mutableStateOf(false) }
+            var editingPost by remember { mutableStateOf<com.tab5a.mobile.core.network.PostResponse?>(null) }
 
             LaunchedEffect(state.isLoggedIn, state.userRole) {
                 if (state.isLoggedIn) {
@@ -169,6 +170,7 @@ class MainActivity : ComponentActivity() {
                     showBecomeVendor = false
                     showCreateCategory = false
                     showCreatePost = false
+                    editingPost = null
                     vendorOnboardingViewModel.reset()
                     cartViewModel.reset()
                     profileViewModel.reset()
@@ -211,8 +213,12 @@ class MainActivity : ComponentActivity() {
                     var editingItemId by rememberSaveable { mutableStateOf<Long?>(null) }
                     val notificationState by vendorNotificationsViewModel.uiState.collectAsState()
 
-                    if (showCreatePost) {
-                        BackHandler { showCreatePost = false }
+                    if (showCreatePost || editingPost != null) {
+                        val currentEditingPost = editingPost
+                        BackHandler {
+                            showCreatePost = false
+                            editingPost = null
+                        }
                         Tab5aTheme {
                             Surface(modifier = Modifier.fillMaxSize()) {
                                 CreatePostScreen(
@@ -220,11 +226,21 @@ class MainActivity : ComponentActivity() {
                                         state.userEmail.substringBefore("@").ifBlank { "Tab5a User" }
                                     },
                                     authorAvatarUrl = null,
-                                    onClose = { showCreatePost = false },
-                                    onPostCreated = {
+                                    initialPost = currentEditingPost,
+                                    onClose = {
                                         showCreatePost = false
+                                        editingPost = null
+                                    },
+                                    onPostCreated = {
+                                        val wasEdit = currentEditingPost != null
+                                        showCreatePost = false
+                                        editingPost = null
                                         communityFeedViewModel.refresh()
-                                        Toast.makeText(this@MainActivity, "Post published!", Toast.LENGTH_SHORT).show()
+                                        Toast.makeText(
+                                            this@MainActivity,
+                                            if (wasEdit) "Post updated!" else "Post published!",
+                                            Toast.LENGTH_SHORT
+                                        ).show()
                                     }
                                 )
                             }
@@ -328,7 +344,11 @@ class MainActivity : ComponentActivity() {
                             cartViewModel = cartViewModel,
                             profileViewModel = profileViewModel,
                             communityFeedViewModel = communityFeedViewModel,
-                            onOpenCreatePost = { showCreatePost = true },
+                            onOpenCreatePost = {
+                                editingPost = null
+                                showCreatePost = true
+                            },
+                            onEditPost = { post -> editingPost = post },
                             isVendor = isVendor,
                             cartItemCount = if (isVendor) 0 else cartState.cart.itemCount,
                             paymentReturnEvent = paymentReturnEventState,

@@ -76,8 +76,17 @@ fun CreatePostScreen(
     authorAvatarUrl: String?,
     onClose: () -> Unit,
     onPostCreated: (PostResponse) -> Unit,
+    initialPost: PostResponse? = null,
     viewModel: CreatePostViewModel = remember { CreatePostViewModel() }
 ) {
+    LaunchedEffect(initialPost?.id) {
+        if (initialPost != null) {
+            viewModel.loadPostForEdit(initialPost)
+        } else {
+            viewModel.reset()
+        }
+    }
+
     val uiState by viewModel.uiState.collectAsState()
     val context = LocalContext.current
     val snackbarHostState = remember { SnackbarHostState() }
@@ -125,7 +134,7 @@ fun CreatePostScreen(
                     }
 
                     Text(
-                        text = "New Post",
+                        text = if (uiState.isEditMode) "Edit Post" else "New Post",
                         style = MaterialTheme.typography.titleMedium,
                         color = Tab5aTextPrimary
                     )
@@ -156,7 +165,7 @@ fun CreatePostScreen(
                             )
                         } else {
                             Text(
-                                text = "Post",
+                                text = if (uiState.isEditMode) "Save" else "Post",
                                 style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold)
                             )
                         }
@@ -315,6 +324,39 @@ fun CreatePostScreen(
                 contentPadding = PaddingValues(horizontal = 16.dp),
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
+                items(uiState.existingImages, key = { "existing_${it.id}" }) { img ->
+                    Box(
+                        modifier = Modifier
+                            .size(104.dp)
+                            .clip(RoundedCornerShape(14.dp))
+                            .background(Tab5aFieldBackground)
+                    ) {
+                        AsyncImage(
+                            model = img.imageUrl ?: img.thumbnailUrl,
+                            contentDescription = "Existing photo",
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier.fillMaxSize()
+                        )
+                        Box(
+                            modifier = Modifier
+                                .align(Alignment.TopEnd)
+                                .padding(6.dp)
+                                .size(24.dp)
+                                .clip(CircleShape)
+                                .background(Color.Black.copy(alpha = 0.65f))
+                                .clickable { viewModel.removeExistingImage(img.id) },
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Close,
+                                contentDescription = "Remove photo",
+                                tint = Color.White,
+                                modifier = Modifier.size(14.dp)
+                            )
+                        }
+                    }
+                }
+
                 items(uiState.selectedImageUris, key = { it.toString() }) { uri ->
                     Box(
                         modifier = Modifier
@@ -348,7 +390,7 @@ fun CreatePostScreen(
                     }
                 }
 
-                if (uiState.selectedImageUris.size < 5) {
+                if (uiState.totalImagesCount < 5) {
                     item {
                         Column(
                             modifier = Modifier

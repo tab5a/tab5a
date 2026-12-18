@@ -66,6 +66,11 @@ import com.tab5a.mobile.ui.theme.TahiniIvory
 import java.time.Duration
 import java.time.Instant
 import com.tab5a.mobile.core.network.MentionSummaryDto
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 
 @Composable
 fun PostCard(
@@ -77,6 +82,8 @@ fun PostCard(
     onCommentClick: () -> Unit,
     onBookmarkClick: () -> Unit,
     onShareClick: () -> Unit = {},
+    onEditClick: () -> Unit = {},
+    onDeleteClick: () -> Unit = {},
     onKitchenClick: (Long) -> Unit = {},
     onUserClick: (Long) -> Unit = {},
     modifier: Modifier = Modifier
@@ -107,8 +114,12 @@ fun PostCard(
                 createdAt = post.createdAt,
                 followStatus = followStatus,
                 isOwnPost = isOwnPost,
-                onFollowClick = onFollowClick
+                onAuthorClick = { onUserClick(post.author.id) },
+                onFollowClick = onFollowClick,
+                onEditClick = onEditClick,
+                onDeleteClick = onDeleteClick
             )
+
 
             // 2. Category Pill + Optional Review Verdict Badge
             Row(
@@ -319,6 +330,9 @@ private fun AuthorHeaderRow(
     isPrivate: Boolean,
     createdAt: String,
     followStatus: String?,
+    onAuthorClick: () -> Unit,
+    onEditClick: () -> Unit = {},
+    onDeleteClick: () -> Unit = {},
     onFollowClick: () -> Unit,
     isOwnPost: Boolean,
 ) {
@@ -330,7 +344,11 @@ private fun AuthorHeaderRow(
         Row(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(10.dp),
-            modifier = Modifier.weight(1f)
+            modifier = Modifier
+                .weight(1f)
+                .clip(RoundedCornerShape(10.dp))
+                .clickable(onClick = onAuthorClick)
+                .padding(vertical = 2.dp)
         ) {
             // Avatar
             Box(
@@ -417,7 +435,59 @@ private fun AuthorHeaderRow(
                     style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold)
                 )
             }
+        } else {
+            var menuExpanded by remember { mutableStateOf(false) }
+            Box {
+                IconButton(
+                    onClick = { menuExpanded = true },
+                    modifier = Modifier.size(34.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.MoreVert,
+                        contentDescription = "Post options",
+                        tint = Tab5aTextSecondary
+                    )
+                }
+
+                DropdownMenu(
+                    expanded = menuExpanded,
+                    onDismissRequest = { menuExpanded = false },
+                    containerColor = Tab5aSurface
+                ) {
+                    DropdownMenuItem(
+                        text = { Text("Edit Post", color = Tab5aTextPrimary) },
+                        leadingIcon = {
+                            Icon(
+                                imageVector = Icons.Filled.Edit,
+                                contentDescription = null,
+                                tint = Tab5aTextPrimary,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        },
+                        onClick = {
+                            menuExpanded = false
+                            onEditClick()
+                        }
+                    )
+                    DropdownMenuItem(
+                        text = { Text("Delete Post", color = HarissaRed) },
+                        leadingIcon = {
+                            Icon(
+                                imageVector = Icons.Filled.Delete,
+                                contentDescription = null,
+                                tint = HarissaRed,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        },
+                        onClick = {
+                            menuExpanded = false
+                            onDeleteClick()
+                        }
+                    )
+                }
+            }
         }
+
     }
 }
 
