@@ -71,6 +71,7 @@ import com.tab5a.mobile.feature.kitchen.KitchenDetailsViewModel
 import com.tab5a.mobile.feature.kitchen.VendorKitchenSettingsViewModel
 import com.tab5a.mobile.feature.kitchen.ui.VendorKitchenSettingsScreen
 import com.tab5a.mobile.feature.discovery.ui.CustomerMainShell
+import com.tab5a.mobile.feature.discovery.ui.MainShellTab
 import com.tab5a.mobile.feature.discovery.ui.PaymentReturnEvent
 import com.tab5a.mobile.feature.menu.VendorMenuViewModel
 import com.tab5a.mobile.feature.menu.ui.AddEditDishScreen
@@ -203,6 +204,8 @@ class MainActivity : ComponentActivity() {
             var showSignUp by rememberSaveable { mutableStateOf(false) }
             var showForgotPassword by rememberSaveable { mutableStateOf(false) }
             var showBecomeVendor by rememberSaveable { mutableStateOf(false) }
+            // the main shell's tab, kept here because add dish, new post and the like replace the shell while open
+            var shellTab by rememberSaveable { mutableStateOf<MainShellTab?>(null) }
             var showCreateCategory by rememberSaveable { mutableStateOf(false) }
             var showCreatePost by rememberSaveable { mutableStateOf(false) }
 
@@ -230,6 +233,7 @@ class MainActivity : ComponentActivity() {
                     showBecomeVendor = false
                     showCreateCategory = false
                     showCreatePost = false
+                    shellTab = null
                     vendorOnboardingViewModel.reset()
                     cartViewModel.reset()
                     profileViewModel.reset()
@@ -399,6 +403,8 @@ class MainActivity : ComponentActivity() {
                             onPaymentReturnConsumed = { paymentReturnEventState = null },
                             orderPushOpenEvent = orderPushOpenEventState,
                             onOrderPushOpenConsumed = { orderPushOpenEventState = null },
+                            initialTab = shellTab,
+                            onTabChange = { shellTab = it },
                             onBecomeVendorClick = {
                                 vendorOnboardingViewModel.clearMessages()
                                 showBecomeVendor = true
