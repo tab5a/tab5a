@@ -18,14 +18,19 @@ import com.tab5a.backend.checkout.model.Order
 import com.tab5a.backend.checkout.model.OrderItem
 import com.tab5a.backend.checkout.model.OrderStatus
 import com.tab5a.backend.checkout.model.CancellationReason
+import com.tab5a.backend.checkout.model.OrderActor
+import com.tab5a.backend.checkout.model.OrderStatusHistory
 import com.tab5a.backend.checkout.model.PaymentTransaction
 import com.tab5a.backend.checkout.model.PaymentTransactionStatus
 import com.tab5a.backend.checkout.repository.CustomerSavedPaymentMethodRepository
 import com.tab5a.backend.checkout.repository.OrderRepository
+import com.tab5a.backend.checkout.repository.OrderStatusHistoryRepository
 import com.tab5a.backend.checkout.repository.PaymentTransactionRepository
 import com.tab5a.backend.discovery.model.PaymentMethod
 import com.tab5a.backend.discovery.repository.KitchenRepository
 import com.tab5a.backend.identity.repository.UserRepository
+import com.tab5a.backend.menu.model.MenuItemOption
+import com.tab5a.backend.menu.repository.MenuItemOptionRepository
 import com.tab5a.backend.menu.repository.MenuItemRepository
 import com.tab5a.backend.menu.service.DailyBatchService
 import org.springframework.http.HttpStatus
@@ -45,6 +50,7 @@ import kotlin.math.sqrt
 class CheckoutService(
     private val cartRepository: CartRepository,
     private val orderRepository: OrderRepository,
+    private val orderStatusHistoryRepository: OrderStatusHistoryRepository,
     private val kitchenRepository: KitchenRepository,
     private val menuItemRepository: MenuItemRepository,
     private val dailyBatchService: DailyBatchService,
@@ -52,7 +58,8 @@ class CheckoutService(
     private val savedPaymentMethodRepository: CustomerSavedPaymentMethodRepository,
     private val paymentTransactionRepository: PaymentTransactionRepository,
     private val paymobIntentionService: PaymobIntentionService,
-    private val paymentGateway: PaymentGateway
+    private val paymentGateway: PaymentGateway,
+    private val optionRepository: MenuItemOptionRepository
 ) {
 
     @Transactional
@@ -78,9 +85,11 @@ class CheckoutService(
         }
         val portionsByMenuItemId = cart.items.groupBy { it.menuItemId }
             .mapValues { (_, lines) -> lines.sumOf { it.quantity } }
-
         val now = Instant.now()
         dailyBatchService.reserveForCheckout(lockedMenuItems, portionsByMenuItemId, now)
+
+        val optionsById = optionRepository.findAllById(cart.items.flatMap { it.optionIds }.toSet())
+            .associateBy { it.id }
 
         val subtotal = cart.items.fold(BigDecimal.ZERO) { acc, item ->
             acc.add(item.unitPrice.multiply(BigDecimal(item.quantity)))
@@ -108,14 +117,15 @@ class CheckoutService(
         )
 
         cart.items.forEach { cartItem ->
-            val menuItem = menuItemsById.getValue(cartItem.menuItemId)
+            val menuItem = menuItemsById[cartItem.menuItemId]
             val lineTotal = cartItem.unitPrice.multiply(BigDecimal(cartItem.quantity))
             order.items.add(
                 OrderItem(
                     order = order,
                     menuItemId = cartItem.menuItemId,
-                    menuItemName = menuItem.name,
+                    menuItemName = menuItem?.name ?: "Menu Item #${cartItem.menuItemId}",
                     optionIds = cartItem.optionIds.toMutableSet(),
+                    optionsText = optionsTextOf(cartItem.optionIds, optionsById),
                     quantity = cartItem.quantity,
                     unitPrice = cartItem.unitPrice,
                     totalPrice = lineTotal,
@@ -271,18 +281,32 @@ class CheckoutService(
         val order = orderRepository.findByIdAndUserIdForUpdate(orderId, userId)
             ?: throw ResponseStatusException(HttpStatus.NOT_FOUND, "Order not found")
         if (order.status == OrderStatus.CANCELLED) return
-        if (order.status != OrderStatus.PENDING && order.status != OrderStatus.CONFIRMED) {
+        if (order.status !in setOf(OrderStatus.PENDING, OrderStatus.PLACED, OrderStatus.CONFIRMED)) {
             throw ResponseStatusException(
                 HttpStatus.CONFLICT,
                 "Order $orderId cannot be cancelled while it is ${order.status}"
             )
         }
 
+        val previousStatus = order.status
         val now = Instant.now()
         order.status = OrderStatus.CANCELLED
         order.cancellationReason = reason
+        order.reasonCode = reason.name
+        order.cancelledBy = OrderActor.CUSTOMER
         order.updatedAt = now
         orderRepository.saveAndFlush(order)
+        orderStatusHistoryRepository.save(
+            OrderStatusHistory(
+                orderId = order.id,
+                fromStatus = previousStatus,
+                toStatus = OrderStatus.CANCELLED,
+                changedByType = OrderActor.CUSTOMER,
+                changedByUserId = userId,
+                reasonCode = reason.name,
+                changedAt = now
+            )
+        )
         dailyBatchService.reconcileCancelledOrder(order, now)
     }
 
@@ -358,6 +382,14 @@ class CheckoutService(
         val calculated = kitchen.baseDeliveryFee.add(extra).setScale(2, RoundingMode.HALF_UP)
         return calculated.min(MAX_DELIVERY_FEE)
     }
+
+    /** The chosen options as one line of text, in menu order ("Large, Extra cheese"); null when none. */
+    private fun optionsTextOf(optionIds: Collection<Long>, optionsById: Map<Long, MenuItemOption>): String? =
+        optionIds.mapNotNull { optionsById[it] }
+            .sortedWith(compareBy({ it.groupId }, { it.sortOrder }, { it.id }))
+            .joinToString(", ") { it.name }
+            .takeIf { it.isNotEmpty() }
+            ?.take(OPTIONS_TEXT_MAX_LENGTH)
 
     private fun haversineKm(lat1: Double, lon1: Double, lat2: Double, lon2: Double): Double {
         val earthRadiusKm = 6371.0
@@ -435,5 +467,6 @@ class CheckoutService(
         val DEFAULT_DELIVERY_FEE: BigDecimal = BigDecimal("25.00")
         val MAX_DELIVERY_FEE: BigDecimal = BigDecimal("70.00")
         const val DEFAULT_ETA_MINUTES = 40
+        private const val OPTIONS_TEXT_MAX_LENGTH = 500
     }
 }

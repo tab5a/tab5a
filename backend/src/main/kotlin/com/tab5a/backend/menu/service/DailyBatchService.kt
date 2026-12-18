@@ -278,6 +278,10 @@ class DailyBatchService(
         val BUSINESS_ZONE: ZoneId = KitchenAvailability.ZONE
         private val ACTIVE_ORDER_STATUSES = listOf(
             OrderStatus.PENDING,
+            OrderStatus.PLACED,
+            OrderStatus.PREPARING,
+            OrderStatus.READY,
+            OrderStatus.OUT_FOR_DELIVERY,
             OrderStatus.CONFIRMED,
             OrderStatus.PAID,
             OrderStatus.DELIVERED

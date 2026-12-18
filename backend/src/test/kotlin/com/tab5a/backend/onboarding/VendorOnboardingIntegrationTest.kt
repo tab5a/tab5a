@@ -6,6 +6,7 @@ import com.ninjasquad.springmockk.SpykBean
 import com.tab5a.backend.identity.model.AuditAction
 import com.tab5a.backend.identity.model.Role
 import com.tab5a.backend.identity.model.User
+import com.tab5a.backend.discovery.repository.KitchenRepository
 import com.tab5a.backend.identity.repository.AuditLogRepository
 import com.tab5a.backend.identity.repository.UserRepository
 import com.tab5a.backend.identity.service.AuditLogService
@@ -15,6 +16,7 @@ import com.tab5a.backend.onboarding.dto.VendorApplicationDecisionRequest
 import com.tab5a.backend.onboarding.model.CulinaryCategory
 import com.tab5a.backend.onboarding.model.VendorApplication
 import com.tab5a.backend.onboarding.model.VendorApplicationStatus
+import com.tab5a.backend.notification.repository.VendorNotificationRepository
 import com.tab5a.backend.onboarding.repository.VendorApplicationRepository
 import com.tab5a.backend.onboarding.service.AdminVendorApplicationService
 import com.tab5a.backend.onboarding.service.VendorApplicationService
@@ -35,6 +37,7 @@ import org.junit.jupiter.api.Test
 import org.mockito.Mockito.doThrow
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.context.SpringBootTest
+import org.mockito.ArgumentMatchers
 import org.springframework.boot.test.mock.mockito.MockBean
 import org.springframework.boot.test.mock.mockito.SpyBean
 import org.springframework.data.domain.PageRequest
@@ -92,9 +95,18 @@ class VendorOnboardingIntegrationTest {
     @Autowired
     private lateinit var auditLogRepository: AuditLogRepository
 
+    @Autowired
+    private lateinit var kitchenRepository: KitchenRepository
+
+    @Autowired
+    private lateinit var vendorNotificationRepository: VendorNotificationRepository
+
     @BeforeEach
     fun setUp() {
+        // rows that point at users go first: approving a vendor now also creates a kitchen and a notification
         auditLogRepository.deleteAll()
+        vendorNotificationRepository.deleteAll()
+        kitchenRepository.deleteAll()
         vendorApplicationRepository.deleteAll()
         userRepository.deleteAll()
     }
@@ -410,7 +422,16 @@ class VendorOnboardingIntegrationTest {
 
         doThrow(RuntimeException("Simulated audit log persistence failure"))
             .`when`(auditLogService)
-            .record(admin.id, AuditAction.VENDOR_APPLICATION_APPROVED, applicant.id)
+            // createdAt defaults to Instant.now(), so it must be a matcher; the "?: value" fallbacks keep
+            // Kotlin's null checks away from Mockito's matcher placeholders
+            .record(
+                ArgumentMatchers.eq(admin.id) ?: admin.id,
+                ArgumentMatchers.eq(AuditAction.VENDOR_APPLICATION_APPROVED) ?: AuditAction.VENDOR_APPLICATION_APPROVED,
+                ArgumentMatchers.eq(applicant.id) ?: applicant.id,
+                ArgumentMatchers.isNull(),
+                ArgumentMatchers.isNull(),
+                ArgumentMatchers.any(Instant::class.java) ?: Instant.EPOCH
+            )
 
         assertThrows(RuntimeException::class.java) {
             adminVendorApplicationService.decideApplication(

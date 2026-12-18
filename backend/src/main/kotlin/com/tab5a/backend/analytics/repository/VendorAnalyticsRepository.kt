@@ -102,7 +102,7 @@ class VendorAnalyticsRepository(
     fun findCancellationReasons(vendorId: Long, start: Timestamp, endExclusive: Timestamp): List<CancellationReasonAggregate> =
         jdbcTemplate.query(
             """
-            SELECT COALESCE(cancellation_reason, 'UNSPECIFIED') AS reason,
+            SELECT COALESCE(cancellation_reason, reason_code, 'UNSPECIFIED') AS reason,
                    COUNT(*) AS cancelled_orders
             FROM orders
             WHERE vendor_id = ?
@@ -138,7 +138,7 @@ class VendorAnalyticsRepository(
                 INNER JOIN orders ON orders.id = order_item.order_id
                 WHERE orders.vendor_id = ?
                   AND orders.created_at >= ? AND orders.created_at < ?
-                  AND orders.status IN ('CONFIRMED', 'PAID', 'DELIVERED')
+                  AND orders.status IN ('CONFIRMED', 'PAID', 'PLACED', 'PREPARING', 'READY', 'OUT_FOR_DELIVERY', 'DELIVERED')
                 GROUP BY order_item.menu_item_id
             ) sales ON sales.menu_item_id = menu_item.id
             WHERE menu_item.vendor_id = ?
@@ -168,7 +168,7 @@ class VendorAnalyticsRepository(
             FROM orders
             WHERE vendor_id = ?
               AND created_at >= ? AND created_at < ?
-              AND status IN ('CONFIRMED', 'PAID', 'DELIVERED')
+              AND status IN ('CONFIRMED', 'PAID', 'PLACED', 'PREPARING', 'READY', 'OUT_FOR_DELIVERY', 'DELIVERED')
             GROUP BY fulfillment_type
             """.trimIndent(),
             { result, _ ->
@@ -190,7 +190,7 @@ class VendorAnalyticsRepository(
             FROM orders
             WHERE vendor_id = ?
               AND created_at >= ? AND created_at < ?
-              AND status IN ('CONFIRMED', 'PAID', 'DELIVERED')
+              AND status IN ('CONFIRMED', 'PAID', 'PLACED', 'PREPARING', 'READY', 'OUT_FOR_DELIVERY', 'DELIVERED')
             ORDER BY created_at ASC, id ASC
             """.trimIndent(),
             { result, _ ->
