@@ -108,7 +108,7 @@ class VendorAnalyticsRepository(
             WHERE vendor_id = ?
               AND status = 'CANCELLED'
               AND created_at >= ? AND created_at < ?
-            GROUP BY cancellation_reason
+            GROUP BY COALESCE(cancellation_reason, reason_code, 'UNSPECIFIED')
             ORDER BY cancelled_orders DESC, reason ASC
             """.trimIndent(),
             { result, _ ->
