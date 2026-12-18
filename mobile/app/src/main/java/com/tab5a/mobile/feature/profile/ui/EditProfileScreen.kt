@@ -102,7 +102,7 @@ fun EditProfileScreen(
             showAvatarDialog = true
         },
         onError = { message ->
-            Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
+            Toast.makeText(context, message, Toast.LENGTH_LONG).show()
         }
     )
 

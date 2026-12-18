@@ -34,7 +34,15 @@ data class VendorOrderResponse(
     /** Cash to collect at the door; null when it's already paid online. */
     val collectAmount: BigDecimal?,
     /** The kitchen's usual prep time, pre-filled in the Accept sheet (ORD-03). */
-    val defaultPrepTimeMinutes: Int? = null
+    val defaultPrepTimeMinutes: Int? = null,
+    val orderNumber: String = "TB-$id",
+    val placedAt: Instant? = null,
+    val acceptedAt: Instant? = null,
+    val deliveredAt: Instant? = null,
+    val reasonCode: String? = null,
+    val reasonNote: String? = null,
+    val cancelledBy: String? = null,
+    val rating: Double? = null
 )
 
 /** ORD-03 (TAB-316): 5 to 600 minutes. */
@@ -81,5 +89,33 @@ data class VendorOrderItemResponse(
     val quantity: Int,
     /** The chosen options as one line ("Large, Extra cheese"); null when none. */
     val optionsText: String?,
-    val allergens: List<AllergenTag>
+    val allergens: List<AllergenTag>,
+    val unitPrice: BigDecimal? = null,
+    val totalPrice: BigDecimal? = null,
+    val isOffer: Boolean = false
+)
+
+data class VendorOrderSummaryResponse(
+    val activeCount: Long,
+    val needsConfirmationCount: Long,
+    val preparingCount: Long,
+    val pastCount: Long,
+    val completedCount: Long,
+    val averageRating: Double?,
+    val ratingCount: Int,
+    val prepSpeedPercent: Int?,
+    val onTimeSampleSize: Long,
+    val avgAcceptSeconds: Long?,
+    val kitchenArea: String?
+)
+
+data class VendorPastOrdersPageResponse(
+    val orders: List<VendorOrderResponse>,
+    val page: Int,
+    val size: Int,
+    val hasNext: Boolean,
+    val totalElements: Long,
+    val completedCount: Long,
+    val averageRating: Double?,
+    val ratingCount: Int
 )

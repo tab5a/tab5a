@@ -8,6 +8,7 @@ import com.tab5a.mobile.core.network.DishSalesRankingResponseDto
 import com.tab5a.mobile.core.network.FulfillmentRevenueResponseDto
 import com.tab5a.mobile.core.network.AverageOrderValueTrendResponseDto
 import com.tab5a.mobile.core.network.SelloutDurationAnalyticsResponseDto
+import com.tab5a.mobile.core.network.VendorAnalyticsOverviewResponseDto
 import com.tab5a.mobile.data.repository.VendorAnalyticsRepository
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -26,6 +27,10 @@ data class AnalyticsPanelState<T>(
 )
 
 data class VendorAnalyticsUiState(
+    val overviewPeriod: String = "MOM",
+    val isLoadingOverview: Boolean = false,
+    val overview: VendorAnalyticsOverviewResponseDto? = null,
+    val overviewError: String? = null,
     val selloutDuration: AnalyticsPanelState<SelloutDurationAnalyticsResponseDto> = AnalyticsPanelState(),
     val cancellations: AnalyticsPanelState<CancellationAnalyticsResponseDto> = AnalyticsPanelState(),
     val dishRankings: AnalyticsPanelState<DishSalesRankingResponseDto> = AnalyticsPanelState(),
@@ -38,6 +43,44 @@ class VendorAnalyticsViewModel(
 ) : ViewModel() {
     private val _uiState = MutableStateFlow(VendorAnalyticsUiState())
     val uiState: StateFlow<VendorAnalyticsUiState> = _uiState.asStateFlow()
+
+    fun loadAll() {
+        loadOverview()
+        loadSelloutDurations()
+        loadCancellationAnalytics()
+        loadDishSalesRanking()
+        loadFulfillmentRevenue()
+        loadAverageOrderValue()
+    }
+
+    fun reset() {
+        _uiState.value = VendorAnalyticsUiState()
+    }
+
+    fun loadOverview(period: String = _uiState.value.overviewPeriod) {
+        val normalized = period.uppercase()
+        if (normalized != "MOM" && normalized != "YOY") return
+        _uiState.update { it.copy(overviewPeriod = normalized, isLoadingOverview = true, overviewError = null) }
+        viewModelScope.launch {
+            try {
+                val response = repository.getOverview(normalized)
+                _uiState.update { state ->
+                    if (state.overviewPeriod == normalized) {
+                        state.copy(isLoadingOverview = false, overview = response, overviewError = null)
+                    } else state
+                }
+            } catch (exception: CancellationException) {
+                throw exception
+            } catch (exception: Exception) {
+                val message = analyticsErrorMessage(exception)
+                _uiState.update { state ->
+                    if (state.overviewPeriod == normalized) {
+                        state.copy(isLoadingOverview = false, overviewError = message)
+                    } else state
+                }
+            }
+        }
+    }
 
     fun loadSelloutDurations(periodDays: Int = _uiState.value.selloutDuration.periodDays) {
         if (periodDays != 7 && periodDays != 30) return

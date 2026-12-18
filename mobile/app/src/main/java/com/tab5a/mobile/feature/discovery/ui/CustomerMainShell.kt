@@ -15,6 +15,7 @@ import androidx.compose.animation.scaleOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -26,6 +27,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -122,12 +124,21 @@ enum class MainShellTab {
 
 /**
  * The tab to start on. [saved] is the tab the user was on before a full-screen form (add dish, new post, ...)
- * replaced this shell; without it a customer starts on Home and a kitchen on Orders. A customer never lands on My Kitchen.
+ * replaced this shell; without it a customer starts on Home and a vendor starts on My Kitchen.
+ * A customer (or a vendor previewing Customer Mode) never lands on My Kitchen.
  */
-internal fun resolveStartTab(isVendor: Boolean, saved: MainShellTab?): MainShellTab = when {
-    saved == null -> if (isVendor) MainShellTab.ORDERS else MainShellTab.HOME
-    saved == MainShellTab.MY_KITCHEN && !isVendor -> MainShellTab.HOME
-    else -> saved
+internal fun resolveStartTab(
+    isVendor: Boolean,
+    saved: MainShellTab?,
+    isCustomerPreview: Boolean = false
+): MainShellTab {
+    val vendorShell = isVendor && !isCustomerPreview
+    return when {
+        saved == null -> if (vendorShell) MainShellTab.MY_KITCHEN else MainShellTab.HOME
+        saved == MainShellTab.MY_KITCHEN && !vendorShell -> MainShellTab.HOME
+        saved == MainShellTab.ORDERS && vendorShell -> MainShellTab.MY_KITCHEN
+        else -> saved
+    }
 }
 
 enum class CheckoutStep {
@@ -171,7 +182,11 @@ fun CustomerMainShell(
     onBecomeVendorClick: () -> Unit,
     onEnterVendorMode: () -> Unit,
     onLogout: () -> Unit,
-    vendorKitchenContent: @Composable (openSettings: Boolean, onOpenSettingsChange: (Boolean) -> Unit) -> Unit = { _, _ -> },
+    vendorKitchenContent: @Composable (
+        openSettings: Boolean,
+        onOpenSettingsChange: (Boolean) -> Unit,
+        onOpenCommunity: () -> Unit
+    ) -> Unit = { _, _, _ -> },
     // ORD-02 (TAB-314): the vendor's live order queue, their first tab
     vendorOrdersContent: @Composable () -> Unit = {},
     // ORD-05 (TAB-324 / TAB-325): the customer's orders and tracking
@@ -182,10 +197,15 @@ fun CustomerMainShell(
     onOrderPushOpenConsumed: () -> Unit = {},
     // The caller keeps the tab while a full-screen form replaces this shell, so closing it returns to the same tab
     initialTab: MainShellTab? = null,
-    onTabChange: (MainShellTab) -> Unit = {}
+    onTabChange: (MainShellTab) -> Unit = {},
+    // Customer Mode preview for vendor accounts (switches bottom nav to Customer 4-tab layout; ordering stays disabled)
+    isCustomerPreviewMode: Boolean = false,
+    onExitCustomerPreviewMode: () -> Unit = {},
+    onVendorOrderPushOpen: () -> Unit = {}
 ) {
+    val showVendorShell = isVendor && !isCustomerPreviewMode
     var selectedTab by rememberSaveable {
-        mutableStateOf(resolveStartTab(isVendor, initialTab))
+        mutableStateOf(resolveStartTab(isVendor, initialTab, isCustomerPreviewMode))
     }
     LaunchedEffect(selectedTab) { onTabChange(selectedTab) }
     var openVendorSettings by rememberSaveable { mutableStateOf(false) }
@@ -210,9 +230,13 @@ fun CustomerMainShell(
     val authUiState by authViewModel.uiState.collectAsState()
     val profileUiState by profileViewModel.uiState.collectAsState()
 
-    LaunchedEffect(isVendor) {
-        if (!isVendor && selectedTab == MainShellTab.MY_KITCHEN) {
+    LaunchedEffect(isVendor, isCustomerPreviewMode) {
+        val vendorShell = isVendor && !isCustomerPreviewMode
+        if (!vendorShell && selectedTab == MainShellTab.MY_KITCHEN) {
             selectedTab = MainShellTab.HOME
+        }
+        if (vendorShell && selectedTab == MainShellTab.ORDERS) {
+            selectedTab = MainShellTab.MY_KITCHEN
         }
         if (isVendor && checkoutStep != CheckoutStep.NONE) {
             checkoutStep = CheckoutStep.NONE
@@ -226,15 +250,21 @@ fun CustomerMainShell(
         }
     }
 
-    // ORD-06 (TAB-329): a tapped notification opens Orders; a customer lands on that order's tracking.
+    // ORD-06 (TAB-329): a tapped notification opens Orders (inside My Kitchen for vendors); a customer lands on that order's tracking.
     // Only allowed outside checkout, so a half-filled checkout isn't thrown away.
     LaunchedEffect(orderPushOpenEvent?.timestamp) {
         val event = orderPushOpenEvent ?: return@LaunchedEffect
         onOrderPushOpenConsumed()
         if (checkoutStep != CheckoutStep.NONE) return@LaunchedEffect
         openKitchenId = null
-        selectedTab = MainShellTab.ORDERS
-        if (!isVendor && event.orderId != null) openOrderId = event.orderId
+        if (isVendor) {
+            if (isCustomerPreviewMode) onExitCustomerPreviewMode()
+            selectedTab = MainShellTab.MY_KITCHEN
+            onVendorOrderPushOpen()
+        } else {
+            selectedTab = MainShellTab.ORDERS
+            if (event.orderId != null) openOrderId = event.orderId
+        }
     }
 
     // Handle direct deep-link return from Paymob (tab5a://payment-return?success=...&orderId=...)
@@ -397,9 +427,9 @@ fun CustomerMainShell(
         }
     }
 
-    val navTabs = remember(isVendor) {
-        if (isVendor) {
-            listOf(MainShellTab.ORDERS, MainShellTab.HOME, MainShellTab.MY_KITCHEN, MainShellTab.COMMUNITY, MainShellTab.PROFILE)
+    val navTabs = remember(showVendorShell) {
+        if (showVendorShell) {
+            listOf(MainShellTab.HOME, MainShellTab.MY_KITCHEN, MainShellTab.COMMUNITY, MainShellTab.PROFILE)
         } else {
             listOf(MainShellTab.HOME, MainShellTab.ORDERS, MainShellTab.COMMUNITY, MainShellTab.PROFILE)
         }
@@ -410,11 +440,20 @@ fun CustomerMainShell(
             containerColor = Tab5aBackground,
             topBar = {
                 val hideTopBar = (checkoutStep == CheckoutStep.NONE && selectedTab == MainShellTab.MY_KITCHEN) ||
-                    (checkoutStep == CheckoutStep.NONE && isVendor && selectedTab == MainShellTab.ORDERS) ||
+                    (checkoutStep == CheckoutStep.NONE && showVendorShell && selectedTab == MainShellTab.ORDERS) ||
                     (checkoutStep == CheckoutStep.NONE && !isVendor && selectedTab == MainShellTab.ORDERS && openOrderId != null) ||
                     (checkoutStep == CheckoutStep.NONE && selectedTab == MainShellTab.PROFILE && isProfileSubRouteOpen)
-                if (!hideTopBar) {
-                    CustomerShellTopBar(
+                Column {
+                    if (isVendor && isCustomerPreviewMode) {
+                        CustomerPreviewModeBanner(
+                            onBackToVendor = {
+                                onExitCustomerPreviewMode()
+                                selectedTab = MainShellTab.MY_KITCHEN
+                            }
+                        )
+                    }
+                    if (!hideTopBar) {
+                        CustomerShellTopBar(
                         selectedTab = selectedTab,
                         isVendor = isVendor,
                         openKitchenId = openKitchenId,
@@ -439,7 +478,8 @@ fun CustomerMainShell(
                                 openKitchenId = null
                             }
                         }
-                    )
+                        )
+                    }
                 }
             },
             bottomBar = {
@@ -737,6 +777,12 @@ fun CustomerMainShell(
                             MainShellTab.ORDERS -> {
                                 val trackedOrderId = openOrderId
                                 when {
+                                    isVendor && isCustomerPreviewMode -> VendorCustomerOrdersPreviewCard(
+                                        onBackToVendor = {
+                                            onExitCustomerPreviewMode()
+                                            selectedTab = MainShellTab.MY_KITCHEN
+                                        }
+                                    )
                                     isVendor -> vendorOrdersContent()
                                     customerOrdersViewModel == null || orderTrackingViewModel == null -> OrdersPlaceholderScreen()
                                     trackedOrderId != null -> {
@@ -760,7 +806,11 @@ fun CustomerMainShell(
                             }
 
                             MainShellTab.MY_KITCHEN -> {
-                                vendorKitchenContent(openVendorSettings) { openVendorSettings = it }
+                                vendorKitchenContent(
+                                    openVendorSettings,
+                                    { openVendorSettings = it },
+                                    { selectedTab = MainShellTab.COMMUNITY }
+                                )
                             }
 
                             MainShellTab.COMMUNITY -> {
@@ -787,12 +837,14 @@ fun CustomerMainShell(
                                     onEnterVendorMode = onEnterVendorMode,
                                     onOpenOwnKitchen = {
                                         if (isVendor) {
+                                            if (isCustomerPreviewMode) onExitCustomerPreviewMode()
                                             openVendorSettings = false
                                             selectedTab = MainShellTab.MY_KITCHEN
                                         }
                                     },
                                     onOpenKitchenSettings = {
                                         if (isVendor) {
+                                            if (isCustomerPreviewMode) onExitCustomerPreviewMode()
                                             openVendorSettings = true
                                             selectedTab = MainShellTab.MY_KITCHEN
                                         }
@@ -806,12 +858,119 @@ fun CustomerMainShell(
                                         authViewModel.logout()
                                         onLogout()
                                     },
-                                    onSubRouteChanged = { isProfileSubRouteOpen = it }
+                                    onSubRouteChanged = { isProfileSubRouteOpen = it },
+                                    onNewPostClick = onOpenCreatePost
                                 )
                             }
                         }
                     }
                 }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun CustomerPreviewModeBanner(onBackToVendor: () -> Unit) {
+    Surface(
+        color = RosewaterWash,
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .statusBarsPadding()
+                .padding(horizontal = 14.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Icon(
+                painter = painterResource(id = R.drawable.ic_visibility),
+                contentDescription = null,
+                tint = HarissaRed,
+                modifier = Modifier.size(16.dp)
+            )
+            Text(
+                text = "Customer Mode preview · Ordering disabled",
+                fontSize = 12.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = Tab5aTextPrimary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f)
+            )
+            Surface(
+                color = HarissaRed,
+                shape = CircleShape,
+                modifier = Modifier
+                    .clip(CircleShape)
+                    .clickable(onClick = onBackToVendor)
+            ) {
+                Text(
+                    text = "Back to Vendor",
+                    fontSize = 11.5.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = Tab5aSurface,
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun VendorCustomerOrdersPreviewCard(onBackToVendor: () -> Unit) {
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(24.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Surface(
+            color = Tab5aSurface,
+            shape = RoundedCornerShape(20.dp),
+            shadowElevation = 1.dp,
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Column(
+                modifier = Modifier.padding(24.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(48.dp)
+                        .clip(CircleShape)
+                        .background(RosewaterWash),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        painter = painterResource(id = R.drawable.ic_receipt_long),
+                        contentDescription = null,
+                        tint = HarissaRed,
+                        modifier = Modifier.size(24.dp)
+                    )
+                }
+                Text(
+                    text = "Customer Orders Preview",
+                    fontSize = 17.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = Tab5aTextPrimary
+                )
+                Text(
+                    text = "Ordering from a vendor account isn't available yet. Switch back to Vendor Mode to manage your kitchen's incoming and past orders.",
+                    fontSize = 13.sp,
+                    color = Tab5aTextSecondary,
+                    textAlign = TextAlign.Center
+                )
+                Spacer(modifier = Modifier.height(4.dp))
+                Button(
+                    onClick = onBackToVendor,
+                    shape = CircleShape,
+                    colors = ButtonDefaults.buttonColors(containerColor = HarissaRed)
+                ) {
+                    Text("Back to My Kitchen", fontWeight = FontWeight.Bold)
                 }
             }
         }

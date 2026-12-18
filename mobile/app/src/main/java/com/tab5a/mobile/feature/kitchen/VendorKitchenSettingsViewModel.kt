@@ -77,6 +77,38 @@ class VendorKitchenSettingsViewModel(
         _uiState.value = VendorKitchenSettingsUiState()
     }
 
+    fun saveHours(
+        opensAtText: String,
+        closesAtText: String,
+        onSuccess: () -> Unit = {},
+        onError: (String) -> Unit = {}
+    ) {
+        val cleanOpens = opensAtText.trim().take(5).takeIf { it.isNotEmpty() }
+        val cleanCloses = closesAtText.trim().take(5).takeIf { it.isNotEmpty() }
+        if ((cleanOpens == null) != (cleanCloses == null)) {
+            onError("Set both opening and closing times, or clear both")
+            return
+        }
+        if (cleanOpens != null && (!TIME_HH_MM_REGEX.matches(cleanOpens) || !TIME_HH_MM_REGEX.matches(cleanCloses!!))) {
+            onError("Times must use HH:mm format")
+            return
+        }
+        viewModelScope.launch {
+            _uiState.update { it.copy(isSaving = true, formErrorMessage = null) }
+            try {
+                val updated = repository.updateHours(cleanOpens, cleanCloses)
+                _uiState.update { it.copy(isSaving = false, settings = updated, formErrorMessage = null) }
+                onSuccess()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                val msg = extractError(e, "Failed to save operating hours")
+                _uiState.update { it.copy(isSaving = false, formErrorMessage = msg) }
+                onError(msg)
+            }
+        }
+    }
+
     fun saveSettings(
         name: String,
         bio: String,

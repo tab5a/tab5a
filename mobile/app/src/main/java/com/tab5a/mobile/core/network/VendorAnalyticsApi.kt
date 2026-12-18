@@ -73,7 +73,76 @@ data class AverageOrderValueTrendResponseDto(
     val buckets: List<AverageOrderValueBucketDto> = emptyList()
 )
 
+data class TopSellingDishDto(
+    val menuItemId: Long,
+    val dishName: String,
+    val quantitySold: Long,
+    val orderCount: Long
+)
+
+data class LowProfitAlertDto(
+    val menuItemId: Long,
+    val dishName: String,
+    val quantitySold: Long,
+    val cogsPercent: Double,
+    val marginPercent: Double
+)
+
+data class DishProfitComparisonDto(
+    val menuItemId: Long,
+    val dishName: String,
+    val quantitySold: Long,
+    val revenue: Double,
+    val netProfit: Double? = null,
+    val cogsPercent: Double? = null,
+    val hasCostData: Boolean = false
+)
+
+data class GrowthSeriesPointDto(
+    val label: String,
+    val year: Int,
+    val month: Int,
+    val currentRevenue: Double,
+    val previousYearRevenue: Double
+)
+
+data class OrderedTogetherPairDto(
+    val firstMenuItemId: Long,
+    val firstDishName: String,
+    val secondMenuItemId: Long,
+    val secondDishName: String,
+    val pairOrderCount: Long,
+    val coOccurrencePercent: Double
+)
+
+data class VendorAnalyticsOverviewResponseDto(
+    val period: String = "MOM",
+    val startDate: String = "",
+    val endDate: String = "",
+    val currency: String = "EGP",
+    val totalRevenue: Double = 0.0,
+    val totalRevenueDeltaPercent: Double? = null,
+    val deliveredOrderCount: Long = 0,
+    val netProfit: Double? = null,
+    val netProfitDeltaPercent: Double? = null,
+    val avgProfitMarginPercent: Double? = null,
+    val avgProfitMarginDeltaPoints: Double? = null,
+    val hasCostData: Boolean = false,
+    val costCoveragePercent: Double = 0.0,
+    val topSellingDish: TopSellingDishDto? = null,
+    val lowProfitAlert: LowProfitAlertDto? = null,
+    val dishProfitComparison: List<DishProfitComparisonDto> = emptyList(),
+    val growthSeries: List<GrowthSeriesPointDto> = emptyList(),
+    val frequentlyOrderedTogether: List<OrderedTogetherPairDto> = emptyList(),
+    val multiItemOrderCount: Long = 0
+)
+
 interface VendorAnalyticsApi {
+    @GET("/api/vendor/analytics/overview")
+    suspend fun getOverview(
+        @Query("period") period: String = "MOM"
+    ): VendorAnalyticsOverviewResponseDto
+
     @GET("/api/vendor/analytics/sellout-duration")
     suspend fun getSelloutDurations(
         @Query("periodDays") periodDays: Int

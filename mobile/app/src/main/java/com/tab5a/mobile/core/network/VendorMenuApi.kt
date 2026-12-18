@@ -23,7 +23,8 @@ data class CreateMenuItemRequestDto(
     val maxQuantityPerOrder: Int? = null,
     val dailyBatchLimit: Int? = null,
     val isAvailable: Boolean = true,
-    val allergens: List<String> = emptyList()
+    val allergens: List<String> = emptyList(),
+    val costPrice: Double? = null
 )
 
 // menu-02: request payload for PUT /api/vendor/menu-items/{id}
@@ -39,12 +40,24 @@ data class UpdateMenuItemRequestDto(
     val isAvailable: Boolean = true,
     val allergens: List<String> = emptyList(),
     // optimistic locking version for conflict detection (menu-09)
-    val version: Long? = null
+    val version: Long? = null,
+    val costPrice: Double? = null
 )
 
 // menu-04: request payload for PATCH /api/vendor/menu-items/{id}/availability
 data class UpdateAvailabilityRequestDto(
     val isAvailable: Boolean
+)
+
+data class UpdateMenuItemPriceRequestDto(
+    val price: Double,
+    val version: Long? = null
+)
+
+data class UpdateMenuItemOfferRequestDto(
+    val offerPrice: Double? = null,
+    val offerEndsAt: String? = null,
+    val version: Long? = null
 )
 
 // menu-05: request and response dtos for vendor categories
@@ -100,7 +113,8 @@ data class MenuItemDto(
     val allergens: List<String> = emptyList(),
     val version: Long,
     val createdAt: String,
-    val updatedAt: String
+    val updatedAt: String,
+    val costPrice: Double? = null
 )
 
 // IMG-01 Validate uploaded image
@@ -130,6 +144,18 @@ interface VendorMenuApi {
     suspend fun updateAvailability(
         @Path("id") id: Long,
         @Body request: UpdateAvailabilityRequestDto
+    ): MenuItemDto
+
+    @PATCH("/api/vendor/menu-items/{id}/price")
+    suspend fun updatePrice(
+        @Path("id") id: Long,
+        @Body request: UpdateMenuItemPriceRequestDto
+    ): MenuItemDto
+
+    @PATCH("/api/vendor/menu-items/{id}/offer")
+    suspend fun updateOffer(
+        @Path("id") id: Long,
+        @Body request: UpdateMenuItemOfferRequestDto
     ): MenuItemDto
 
     @GET("/api/vendor/categories")

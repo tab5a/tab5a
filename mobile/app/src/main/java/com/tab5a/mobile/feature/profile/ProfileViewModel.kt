@@ -2,6 +2,7 @@ package com.tab5a.mobile.feature.profile
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.google.gson.JsonParser
 import com.tab5a.mobile.core.network.ApiClient
 import com.tab5a.mobile.core.network.CommunityPostDto
 import com.tab5a.mobile.core.network.UserProfileDto
@@ -12,6 +13,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import retrofit2.HttpException
 
 enum class ProfileSegment {
     MY_POSTS,
@@ -220,6 +222,17 @@ class ProfileViewModel(
         }
     }
 
+    fun refreshAfterPostCreated() {
+        val state = _uiState.value
+        if (state.profile == null) return
+        if (state.selectedSegment == ProfileSegment.MY_POSTS) {
+            loadProfileAndActiveSegment(isRefresh = false)
+        } else {
+            _uiState.update { it.copy(myPostsLoaded = false) }
+            refreshProfileSilently()
+        }
+    }
+
     fun uploadAvatar(
         bytes: ByteArray,
         fileName: String,
@@ -237,16 +250,33 @@ class ProfileViewModel(
                 onSuccess(updated)
             } catch (e: CancellationException) {
                 throw e
+            } catch (e: HttpException) {
+                if (token != generation) return@launch
+                val serverMessage = extractHttpErrorMessage(e)
+                _uiState.update {
+                    it.copy(
+                        isUploadingAvatar = false,
+                        avatarError = serverMessage ?: "Couldn't upload your photo. Please try again."
+                    )
+                }
             } catch (_: Exception) {
                 if (token != generation) return@launch
                 _uiState.update {
                     it.copy(
                         isUploadingAvatar = false,
-                        avatarError = "Couldn't upload your photo. Please try a JPEG or PNG under 5 MB."
+                        avatarError = "Couldn't upload your photo. Please try again."
                     )
                 }
             }
         }
+    }
+
+    private fun extractHttpErrorMessage(ex: HttpException): String? {
+        val rawBody = runCatching { ex.response()?.errorBody()?.string() }.getOrNull() ?: return null
+        val json = runCatching { JsonParser.parseString(rawBody).asJsonObject }.getOrNull() ?: return null
+        val message = json.get("message")?.takeIf { !it.isJsonNull }?.asString?.trim()?.takeIf { it.isNotEmpty() }
+        if (message != null) return message
+        return json.get("error")?.takeIf { !it.isJsonNull }?.asString?.trim()?.takeIf { it.isNotEmpty() }
     }
 
     fun removeAvatar(onSuccess: (UserProfileDto) -> Unit = {}) {

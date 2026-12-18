@@ -3,6 +3,7 @@ package com.tab5a.backend.checkout.repository
 import com.tab5a.backend.checkout.model.Order
 import com.tab5a.backend.checkout.model.OrderStatus
 import jakarta.persistence.LockModeType
+import org.springframework.data.domain.Page
 import org.springframework.data.domain.Pageable
 import org.springframework.data.domain.Slice
 import org.springframework.data.jpa.repository.JpaRepository
@@ -42,6 +43,80 @@ interface OrderRepository : JpaRepository<Order, Long> {
         @Param("now") now: Instant,
         @Param("inProgress") inProgress: Collection<OrderStatus>
     ): List<Order>
+
+    @Query(
+        """
+        SELECT o FROM Order o
+        WHERE o.vendorId = :vendorId
+          AND o.placedAt IS NOT NULL
+          AND o.status IN :statuses
+          AND (:fromInstant IS NULL OR COALESCE(o.deliveredAt, o.updatedAt, o.createdAt) >= :fromInstant)
+          AND (
+            :hasSearch = false
+            OR (:searchId IS NOT NULL AND o.id = :searchId)
+            OR LOWER(o.address) LIKE :searchPattern
+            OR (:hasMatchingUsers = true AND o.userId IN :matchingUserIds)
+          )
+        ORDER BY COALESCE(o.deliveredAt, o.updatedAt, o.createdAt) DESC, o.id DESC
+        """
+    )
+    fun findVendorPastOrders(
+        @Param("vendorId") vendorId: Long,
+        @Param("statuses") statuses: Collection<OrderStatus>,
+        @Param("fromInstant") fromInstant: Instant?,
+        @Param("hasSearch") hasSearch: Boolean,
+        @Param("searchId") searchId: Long?,
+        @Param("searchPattern") searchPattern: String,
+        @Param("hasMatchingUsers") hasMatchingUsers: Boolean,
+        @Param("matchingUserIds") matchingUserIds: Collection<Long>,
+        pageable: Pageable
+    ): Page<Order>
+
+    @Query(
+        """
+        SELECT COUNT(o) FROM Order o
+        WHERE o.vendorId = :vendorId
+          AND o.placedAt IS NOT NULL
+          AND o.status IN :statuses
+        """
+    )
+    fun countPlacedByVendorAndStatusIn(
+        @Param("vendorId") vendorId: Long,
+        @Param("statuses") statuses: Collection<OrderStatus>
+    ): Long
+
+    @Query(
+        """
+        SELECT COUNT(o),
+               SUM(CASE WHEN o.deliveredAt <= o.promisedAt THEN 1 ELSE 0 END)
+        FROM Order o
+        WHERE o.vendorId = :vendorId
+          AND o.status = com.tab5a.backend.checkout.model.OrderStatus.DELIVERED
+          AND o.deliveredAt IS NOT NULL
+          AND o.promisedAt IS NOT NULL
+          AND o.deliveredAt >= :since
+        """
+    )
+    fun countOnTimeDeliveriesSince(
+        @Param("vendorId") vendorId: Long,
+        @Param("since") since: Instant
+    ): List<Array<Any?>>
+
+    @Query(
+        """
+        SELECT o.sentToKitchenAt, o.acceptedAt
+        FROM Order o
+        WHERE o.vendorId = :vendorId
+          AND o.sentToKitchenAt IS NOT NULL
+          AND o.acceptedAt IS NOT NULL
+          AND o.acceptedAt >= o.sentToKitchenAt
+          AND o.acceptedAt >= :since
+        """
+    )
+    fun findAcceptTimestampsSince(
+        @Param("vendorId") vendorId: Long,
+        @Param("since") since: Instant
+    ): List<Array<Any?>>
 
     fun findByIdAndVendorId(id: Long, vendorId: Long): Order?
 

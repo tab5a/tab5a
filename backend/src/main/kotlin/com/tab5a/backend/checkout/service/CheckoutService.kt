@@ -27,6 +27,7 @@ import com.tab5a.backend.checkout.repository.OrderRepository
 import com.tab5a.backend.checkout.repository.PaymentTransactionRepository
 import com.tab5a.backend.discovery.model.PaymentMethod
 import com.tab5a.backend.discovery.repository.KitchenRepository
+import com.tab5a.backend.discovery.service.MenuOffers
 import com.tab5a.backend.identity.repository.UserRepository
 import com.tab5a.backend.menu.model.MenuItemOption
 import com.tab5a.backend.menu.repository.MenuItemOptionRepository
@@ -121,6 +122,13 @@ class CheckoutService(
         cart.items.forEach { cartItem ->
             val menuItem = menuItemsById[cartItem.menuItemId]
             val lineTotal = cartItem.unitPrice.multiply(BigDecimal(cartItem.quantity))
+            val optionsExtra = cartItem.optionIds
+                .mapNotNull { optionsById[it]?.extraPrice }
+                .fold(BigDecimal.ZERO, BigDecimal::add)
+            val baseUnitPrice = cartItem.unitPrice.subtract(optionsExtra)
+            val isOfferLine = menuItem != null &&
+                MenuOffers.activeOffer(menuItem, now) != null &&
+                baseUnitPrice < menuItem.price
             order.items.add(
                 OrderItem(
                     order = order,
@@ -131,6 +139,8 @@ class CheckoutService(
                     quantity = cartItem.quantity,
                     unitPrice = cartItem.unitPrice,
                     totalPrice = lineTotal,
+                    unitCost = menuItem?.costPrice,
+                    isOffer = isOfferLine,
                     createdAt = now
                 )
             )

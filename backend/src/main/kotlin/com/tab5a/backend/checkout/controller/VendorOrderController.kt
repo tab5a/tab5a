@@ -4,6 +4,8 @@ import com.tab5a.backend.checkout.dto.AcceptOrderRequest
 import com.tab5a.backend.checkout.dto.ExtendEtaRequest
 import com.tab5a.backend.checkout.dto.OrderReasonRequest
 import com.tab5a.backend.checkout.dto.VendorOrderResponse
+import com.tab5a.backend.checkout.dto.VendorOrderSummaryResponse
+import com.tab5a.backend.checkout.dto.VendorPastOrdersPageResponse
 import com.tab5a.backend.checkout.service.VendorOrderActionService
 import com.tab5a.backend.checkout.service.VendorOrderService
 import com.tab5a.backend.security.AuthenticatedUser
@@ -16,6 +18,7 @@ import org.springframework.web.bind.annotation.PathVariable
 import org.springframework.web.bind.annotation.PostMapping
 import org.springframework.web.bind.annotation.RequestBody
 import org.springframework.web.bind.annotation.RequestMapping
+import org.springframework.web.bind.annotation.RequestParam
 import org.springframework.web.bind.annotation.RestController
 import org.springframework.web.server.ResponseStatusException
 
@@ -33,6 +36,22 @@ class VendorOrderController(
         @CurrentUser currentUser: AuthenticatedUser? = null
     ): ResponseEntity<List<VendorOrderResponse>> =
         ResponseEntity.ok(vendorOrderService.getActiveOrders(requireUserId(currentUser)))
+
+    @GetMapping("/summary")
+    fun getOrderSummary(
+        @CurrentUser currentUser: AuthenticatedUser? = null
+    ): ResponseEntity<VendorOrderSummaryResponse> =
+        ResponseEntity.ok(vendorOrderService.getOrderSummary(requireUserId(currentUser)))
+
+    @GetMapping("/past")
+    fun getPastOrders(
+        @RequestParam(defaultValue = "0") page: Int,
+        @RequestParam(defaultValue = "20") size: Int,
+        @RequestParam(required = false) search: String?,
+        @RequestParam(defaultValue = "ALL") filter: String?,
+        @CurrentUser currentUser: AuthenticatedUser? = null
+    ): ResponseEntity<VendorPastOrdersPageResponse> =
+        ResponseEntity.ok(vendorOrderService.getPastOrders(requireUserId(currentUser), page, size, search, filter))
 
     @GetMapping("/{orderId}")
     fun getOrder(

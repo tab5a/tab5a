@@ -126,7 +126,7 @@ fun ProfileScreen(
             showAvatarDialog = true
         },
         onError = { message ->
-            Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
+            Toast.makeText(context, message, Toast.LENGTH_LONG).show()
         }
     )
 
@@ -528,10 +528,7 @@ fun ProfileScreen(
         }
 
         ExtendedFloatingActionButton(
-            onClick = {
-                onNewPostClick()
-                showComingSoon("New Post composer")
-            },
+            onClick = onNewPostClick,
             shape = CircleShape,
             containerColor = PomegranateRuby,
             contentColor = Tab5aSurface,

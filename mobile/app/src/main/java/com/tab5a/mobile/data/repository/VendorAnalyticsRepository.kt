@@ -2,22 +2,26 @@ package com.tab5a.mobile.data.repository
 
 import com.tab5a.mobile.core.network.SelloutDurationAnalyticsResponseDto
 import com.tab5a.mobile.core.network.VendorAnalyticsApi
+import com.tab5a.mobile.core.network.VendorAnalyticsOverviewResponseDto
 
-class VendorAnalyticsRepository(
+open class VendorAnalyticsRepository(
     private val vendorAnalyticsApi: VendorAnalyticsApi
 ) {
-    suspend fun getSelloutDurations(periodDays: Int): SelloutDurationAnalyticsResponseDto =
+    open suspend fun getOverview(period: String): VendorAnalyticsOverviewResponseDto =
+        vendorAnalyticsApi.getOverview(period)
+
+    open suspend fun getSelloutDurations(periodDays: Int): SelloutDurationAnalyticsResponseDto =
         vendorAnalyticsApi.getSelloutDurations(periodDays)
 
-    suspend fun getCancellationAnalytics(periodDays: Int) =
+    open suspend fun getCancellationAnalytics(periodDays: Int) =
         vendorAnalyticsApi.getCancellationAnalytics(periodDays)
 
-    suspend fun getDishSalesRanking(periodDays: Int) =
+    open suspend fun getDishSalesRanking(periodDays: Int) =
         vendorAnalyticsApi.getDishSalesRanking(periodDays)
 
-    suspend fun getFulfillmentRevenue(periodDays: Int) =
+    open suspend fun getFulfillmentRevenue(periodDays: Int) =
         vendorAnalyticsApi.getFulfillmentRevenue(periodDays)
 
-    suspend fun getAverageOrderValueTrend(periodDays: Int) =
+    open suspend fun getAverageOrderValueTrend(periodDays: Int) =
         vendorAnalyticsApi.getAverageOrderValueTrend(periodDays)
 }

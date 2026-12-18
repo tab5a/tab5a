@@ -19,6 +19,9 @@ interface UserRepository : JpaRepository<User, Long> {
     fun existsByHandleAndIdNot(handle: String, id: Long): Boolean
     fun countByRoleAndIsBannedFalseAndDeletedAtIsNull(role: Role): Long
 
+    @Query("SELECT u.id FROM User u WHERE LOWER(u.name) LIKE LOWER(CONCAT('%', :query, '%'))")
+    fun findIdsByNameContainingIgnoreCase(@Param("query") query: String): List<Long>
+
     @Query(
         """
         SELECT u FROM User u

@@ -39,3 +39,8 @@ data class UpdateVendorKitchenSettingsRequest(
     val closesAt: LocalTime? = null,
     val acceptedPaymentMethods: Set<PaymentMethod> = setOf(PaymentMethod.CASH_ON_DELIVERY)
 )
+
+data class UpdateKitchenHoursRequest(
+    val opensAt: LocalTime? = null,
+    val closesAt: LocalTime? = null
+)

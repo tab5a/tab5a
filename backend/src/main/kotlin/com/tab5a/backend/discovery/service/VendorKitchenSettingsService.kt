@@ -1,5 +1,6 @@
 package com.tab5a.backend.discovery.service
 
+import com.tab5a.backend.discovery.dto.UpdateKitchenHoursRequest
 import com.tab5a.backend.discovery.dto.UpdateVendorKitchenSettingsRequest
 import com.tab5a.backend.discovery.dto.VendorKitchenSettingsResponse
 import com.tab5a.backend.discovery.model.Kitchen
@@ -100,6 +101,27 @@ class VendorKitchenSettingsService(
         kitchen.acceptedPaymentMethods = request.acceptedPaymentMethods.toMutableSet()
         kitchen.updatedAt = Instant.now()
 
+        val saved = kitchenRepository.save(kitchen)
+        dailyBatchService.noteKitchenBecameAvailable(vendorUserId, kitchen.updatedAt)
+        return toResponse(saved)
+    }
+
+    @Transactional
+    fun updateHours(
+        vendorUserId: Long,
+        request: UpdateKitchenHoursRequest
+    ): VendorKitchenSettingsResponse {
+        val kitchen = kitchenRepository.findByOwnerUserId(vendorUserId)
+            ?: throw ResponseStatusException(HttpStatus.NOT_FOUND, "Kitchen not found")
+        if ((request.opensAt == null) != (request.closesAt == null)) {
+            throw ResponseStatusException(
+                HttpStatus.BAD_REQUEST,
+                "Set both opening and closing times, or leave both empty"
+            )
+        }
+        kitchen.opensAt = request.opensAt
+        kitchen.closesAt = request.closesAt
+        kitchen.updatedAt = Instant.now()
         val saved = kitchenRepository.save(kitchen)
         dailyBatchService.noteKitchenBecameAvailable(vendorUserId, kitchen.updatedAt)
         return toResponse(saved)

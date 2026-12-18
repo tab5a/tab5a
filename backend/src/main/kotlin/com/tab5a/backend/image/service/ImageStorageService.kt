@@ -1,15 +1,20 @@
 package com.tab5a.backend.image.service
 
 import com.tab5a.backend.config.S3Properties
-import com.tab5a.backend.menu.model.UploadedImageKeys
 import com.tab5a.backend.image.model.ProcessedImage
+import com.tab5a.backend.image.model.StoredMediaObject
+import com.tab5a.backend.menu.model.UploadedImageKeys
 import org.slf4j.LoggerFactory
 import org.springframework.stereotype.Service
 import software.amazon.awssdk.core.exception.SdkException
 import software.amazon.awssdk.core.sync.RequestBody
 import software.amazon.awssdk.services.s3.S3Client
 import software.amazon.awssdk.services.s3.model.DeleteObjectRequest
+import software.amazon.awssdk.services.s3.model.GetObjectRequest
+import software.amazon.awssdk.services.s3.model.NoSuchBucketException
+import software.amazon.awssdk.services.s3.model.NoSuchKeyException
 import software.amazon.awssdk.services.s3.model.PutObjectRequest
+import java.util.Locale
 import java.util.UUID
 
 @Service
@@ -18,18 +23,52 @@ class ImageStorageService(
     private val s3Properties: S3Properties
 ) {
 
+    companion object {
+        const val PREFIX_MENU_ITEMS = "menu-items"
+        const val PREFIX_PROFILE_IMAGES = "profile-images"
+        const val PREFIX_COMMUNITY_POSTS = "community-posts"
+        const val PREFIX_DONATIONS = "donations"
+        const val IMMUTABLE_CACHE_CONTROL = "public, max-age=31536000, immutable"
+
+        val PUBLIC_PREFIXES = setOf(
+            PREFIX_MENU_ITEMS,
+            PREFIX_PROFILE_IMAGES,
+            PREFIX_COMMUNITY_POSTS,
+            PREFIX_DONATIONS
+        )
+
+        private val SAFE_KEY_REGEX = Regex("^[a-zA-Z0-9][a-zA-Z0-9._/-]*$")
+        private val ALLOWED_PUBLIC_CONTENT_TYPES = setOf(
+            "image/jpeg",
+            "image/png",
+            "image/webp",
+            "image/gif"
+        )
+    }
+
     private val logger = LoggerFactory.getLogger(ImageStorageService::class.java)
 
-    fun upload(vendorId: Long, processed: ProcessedImage): UploadedImageKeys {
-        val baseId = UUID.randomUUID().toString()
-        val displayKey = "menu-items/$vendorId/${baseId}_display.jpg"
-        val thumbnailKey = "menu-items/$vendorId/${baseId}_thumb.jpg"
+    fun upload(vendorId: Long, processed: ProcessedImage): UploadedImageKeys =
+        uploadPair(PREFIX_MENU_ITEMS, vendorId, processed)
 
+    fun uploadDonationImage(vendorId: Long, processed: ProcessedImage): UploadedImageKeys =
+        uploadPair(PREFIX_DONATIONS, vendorId, processed)
+
+    private fun uploadPair(prefix: String, ownerId: Long, processed: ProcessedImage): UploadedImageKeys {
+        val baseId = UUID.randomUUID().toString()
+        val displayKey = "$prefix/$ownerId/${baseId}_display.jpg"
+        val thumbnailKey = "$prefix/$ownerId/${baseId}_thumb.jpg"
+
+        var uploadedDisplay = false
         try {
             putBytes(displayKey, processed.displayBytes, processed.contentType)
+            uploadedDisplay = true
             putBytes(thumbnailKey, processed.thumbnailBytes, processed.contentType)
             return UploadedImageKeys(imageKey = displayKey, thumbnailKey = thumbnailKey)
         } catch (ex: SdkException) {
+            if (uploadedDisplay) {
+                deleteImagesSafely(displayKey)
+            }
             throw ImageStorageException("Failed to upload image to storage", ex)
         }
     }
@@ -39,9 +78,55 @@ class ImageStorageService(
             .bucket(s3Properties.bucket)
             .key(key)
             .contentType(contentType)
+            .cacheControl(IMMUTABLE_CACHE_CONTROL)
             .build()
 
         s3Client.putObject(request, RequestBody.fromBytes(bytes))
+    }
+
+    /**
+     * Reads an object strictly from the configured public media bucket ([S3Properties.bucket])
+     * under an allowlisted domain prefix. Never reads [S3Properties.kycBucket].
+     * Returns `null` when the bucket/key is disallowed or does not exist.
+     */
+    fun downloadPublicImage(bucket: String, objectKey: String): StoredMediaObject? {
+        if (bucket != s3Properties.bucket || !isSafePublicKey(objectKey)) {
+            return null
+        }
+
+        return try {
+            val request = GetObjectRequest.builder()
+                .bucket(s3Properties.bucket)
+                .key(objectKey)
+                .build()
+            val response = s3Client.getObjectAsBytes(request)
+            val rawType = response.response().contentType()
+                ?.substringBefore(';')
+                ?.trim()
+                ?.lowercase(Locale.ROOT)
+            val safeType = if (rawType in ALLOWED_PUBLIC_CONTENT_TYPES) rawType!! else "application/octet-stream"
+            StoredMediaObject(
+                bytes = response.asByteArray(),
+                contentType = safeType,
+                eTag = response.response().eTag()
+            )
+        } catch (_: NoSuchKeyException) {
+            null
+        } catch (_: NoSuchBucketException) {
+            null
+        } catch (ex: SdkException) {
+            throw ImageStorageException("Failed to retrieve image from storage", ex)
+        }
+    }
+
+    private fun isSafePublicKey(key: String): Boolean {
+        if (key.isBlank() || key.startsWith('/') || key.endsWith('/') || !SAFE_KEY_REGEX.matches(key)) {
+            return false
+        }
+        val segments = key.split('/')
+        if (segments.size != 3) return false
+        if (segments[0] !in PUBLIC_PREFIXES) return false
+        return segments.all { it.isNotEmpty() && it != "." && it != ".." }
     }
 
     fun resolveUrl(imageKey: String?): String? {
@@ -91,7 +176,7 @@ class ImageStorageService(
     }
 
     fun uploadProfileImage(userId: Long, processed: ProcessedImage): String {
-        val key = "profile-images/$userId/${UUID.randomUUID()}.jpg"
+        val key = "$PREFIX_PROFILE_IMAGES/$userId/${UUID.randomUUID()}.jpg"
         try {
             putBytes(key, processed.displayBytes, processed.contentType)
             return key
@@ -107,8 +192,8 @@ class ImageStorageService(
         try {
             for (processed in processedImages) {
                 val baseId = UUID.randomUUID().toString()
-                val displayKey = "community-posts/$userId/${baseId}_display.jpg"
-                val thumbnailKey = "community-posts/$userId/${baseId}_thumb.jpg"
+                val displayKey = "$PREFIX_COMMUNITY_POSTS/$userId/${baseId}_display.jpg"
+                val thumbnailKey = "$PREFIX_COMMUNITY_POSTS/$userId/${baseId}_thumb.jpg"
 
                 putBytes(displayKey, processed.displayBytes, processed.contentType)
                 uploadedKeysForCleanup.add(displayKey)

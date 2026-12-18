@@ -10,6 +10,8 @@ import com.tab5a.backend.menu.dto.MenuCategoryResponse
 import com.tab5a.backend.menu.dto.MenuItemResponse
 import com.tab5a.backend.menu.dto.ReplaceMenuItemOptionsRequest
 import com.tab5a.backend.menu.dto.UpdateAvailabilityRequest
+import com.tab5a.backend.menu.dto.UpdateMenuItemOfferRequest
+import com.tab5a.backend.menu.dto.UpdateMenuItemPriceRequest
 import com.tab5a.backend.menu.dto.UpdateMenuItemRequest
 import com.tab5a.backend.menu.dto.UploadedImageUrls
 import com.tab5a.backend.menu.dto.VendorOptionDto
@@ -82,6 +84,7 @@ class VendorMenuService(
         if (request.price <= BigDecimal.ZERO) {
             throw ResponseStatusException(HttpStatus.BAD_REQUEST, "Price must be greater than zero")
         }
+        validateCostPrice(request.costPrice)
 
         val trimmedCategory = request.category.trim()
         if (trimmedCategory.isEmpty()) {
@@ -94,6 +97,7 @@ class VendorMenuService(
             name = trimmedName,
             description = request.description.trim(),
             price = request.price,
+            costPrice = request.costPrice,
             offerPrice = request.offerPrice,
             offerEndsAt = request.offerEndsAt,
             category = trimmedCategory,
@@ -129,6 +133,7 @@ class VendorMenuService(
         if (request.price <= BigDecimal.ZERO) {
             throw ResponseStatusException(HttpStatus.BAD_REQUEST, "Price must be greater than zero")
         }
+        validateCostPrice(request.costPrice)
 
         val trimmedCategory = request.category.trim()
         if (trimmedCategory.isEmpty()) {
@@ -143,6 +148,7 @@ class VendorMenuService(
         item.name = trimmedName
         item.description = request.description.trim()
         item.price = request.price
+        item.costPrice = request.costPrice
         item.offerPrice = request.offerPrice
         item.offerEndsAt = request.offerEndsAt
         item.category = trimmedCategory
@@ -157,6 +163,60 @@ class VendorMenuService(
         if (!wasManuallyOrderable && saved.isAvailable && !saved.isSoldOut) {
             dailyBatchService.noteItemBecameAvailable(saved, now)
         }
+        return toResponse(saved, dailyBatchService.getCurrentStates(listOf(saved), now)[saved.id])
+    }
+
+    private fun validateCostPrice(costPrice: BigDecimal?) {
+        if (costPrice != null && costPrice < BigDecimal.ZERO) {
+            throw ResponseStatusException(HttpStatus.BAD_REQUEST, "Cost price must be zero or greater")
+        }
+    }
+
+    @Transactional
+    fun updatePrice(vendorId: Long, itemId: Long, request: UpdateMenuItemPriceRequest): MenuItemResponse {
+        requireApprovedVendor(vendorId)
+        val item = menuItemRepository.findActiveByIdForUpdate(itemId)
+            .orElseThrow { ResponseStatusException(HttpStatus.NOT_FOUND, "Menu item not found") }
+        if (item.vendorId != vendorId) {
+            throw ResponseStatusException(HttpStatus.FORBIDDEN, "You do not own this menu item")
+        }
+        if (request.version != null && request.version != item.version) {
+            throw ResponseStatusException(HttpStatus.CONFLICT, "Menu item was modified elsewhere, please reload")
+        }
+        if (request.price <= BigDecimal.ZERO) {
+            throw ResponseStatusException(HttpStatus.BAD_REQUEST, "Price must be greater than zero")
+        }
+        val activeOffer = item.offerPrice
+        if (activeOffer != null && activeOffer >= request.price) {
+            throw ResponseStatusException(
+                HttpStatus.BAD_REQUEST,
+                "Regular price must stay higher than the active offer price"
+            )
+        }
+        item.price = request.price
+        val now = Instant.now()
+        item.updatedAt = now
+        val saved = menuItemRepository.save(item)
+        return toResponse(saved, dailyBatchService.getCurrentStates(listOf(saved), now)[saved.id])
+    }
+
+    @Transactional
+    fun updateOffer(vendorId: Long, itemId: Long, request: UpdateMenuItemOfferRequest): MenuItemResponse {
+        requireApprovedVendor(vendorId)
+        val item = menuItemRepository.findActiveByIdForUpdate(itemId)
+            .orElseThrow { ResponseStatusException(HttpStatus.NOT_FOUND, "Menu item not found") }
+        if (item.vendorId != vendorId) {
+            throw ResponseStatusException(HttpStatus.FORBIDDEN, "You do not own this menu item")
+        }
+        if (request.version != null && request.version != item.version) {
+            throw ResponseStatusException(HttpStatus.CONFLICT, "Menu item was modified elsewhere, please reload")
+        }
+        validateOffer(item.price, request.offerPrice, request.offerEndsAt)
+        item.offerPrice = request.offerPrice
+        item.offerEndsAt = request.offerEndsAt
+        val now = Instant.now()
+        item.updatedAt = now
+        val saved = menuItemRepository.save(item)
         return toResponse(saved, dailyBatchService.getCurrentStates(listOf(saved), now)[saved.id])
     }
 

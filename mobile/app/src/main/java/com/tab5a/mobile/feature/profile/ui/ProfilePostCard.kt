@@ -34,6 +34,7 @@ import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import com.tab5a.mobile.R
 import com.tab5a.mobile.core.network.CommunityPostDto
+import com.tab5a.mobile.core.network.MediaUrlResolver
 import com.tab5a.mobile.feature.profile.ProfileFormatters
 import com.tab5a.mobile.ui.theme.PistachioWash
 import com.tab5a.mobile.ui.theme.PomegranateRuby
@@ -59,8 +60,10 @@ fun ProfilePostCard(
     modifier: Modifier = Modifier
 ) {
     val coverImage = post.images.sortedBy { it.displayOrder }.firstOrNull()
-    val coverUrl = coverImage?.imageUrl?.takeIf { it.isNotBlank() }
-        ?: coverImage?.thumbnailUrl?.takeIf { it.isNotBlank() }
+    val coverUrl = MediaUrlResolver.resolve(
+        coverImage?.imageUrl?.takeIf { it.isNotBlank() }
+            ?: coverImage?.thumbnailUrl?.takeIf { it.isNotBlank() }
+    )
     val categoryText = ProfileFormatters.categoryLabel(post.category)
     val relativeTime = ProfileFormatters.formatRelativeTime(post.createdAt)
     val (title, excerpt) = ProfileFormatters.displayTitleAndExcerpt(post.title, post.caption)

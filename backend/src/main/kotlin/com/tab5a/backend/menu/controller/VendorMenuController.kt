@@ -7,6 +7,8 @@ import com.tab5a.backend.menu.dto.ImageValidationResponse
 import com.tab5a.backend.menu.dto.MenuItemResponse
 import com.tab5a.backend.menu.dto.ReplaceMenuItemOptionsRequest
 import com.tab5a.backend.menu.dto.UpdateAvailabilityRequest
+import com.tab5a.backend.menu.dto.UpdateMenuItemOfferRequest
+import com.tab5a.backend.menu.dto.UpdateMenuItemPriceRequest
 import com.tab5a.backend.menu.dto.UpdateMenuItemRequest
 import com.tab5a.backend.menu.dto.VendorOptionGroupDto
 import com.tab5a.backend.image.service.ImageValidationService
@@ -99,6 +101,30 @@ class VendorMenuController(
             ?: throw ResponseStatusException(HttpStatus.UNAUTHORIZED, "User not authenticated")
 
         return ResponseEntity.ok(vendorMenuService.updateAvailability(vendorId, id, request))
+    }
+
+    @PatchMapping("/menu-items/{id}/price")
+    @PreAuthorize("hasRole('VENDOR')")
+    fun updatePrice(
+        @PathVariable id: Long,
+        @Valid @RequestBody request: UpdateMenuItemPriceRequest,
+        @CurrentUser currentUser: AuthenticatedUser? = null
+    ): ResponseEntity<MenuItemResponse> {
+        val vendorId = currentUser?.userId
+            ?: throw ResponseStatusException(HttpStatus.UNAUTHORIZED, "User not authenticated")
+        return ResponseEntity.ok(vendorMenuService.updatePrice(vendorId, id, request))
+    }
+
+    @PatchMapping("/menu-items/{id}/offer")
+    @PreAuthorize("hasRole('VENDOR')")
+    fun updateOffer(
+        @PathVariable id: Long,
+        @Valid @RequestBody request: UpdateMenuItemOfferRequest,
+        @CurrentUser currentUser: AuthenticatedUser? = null
+    ): ResponseEntity<MenuItemResponse> {
+        val vendorId = currentUser?.userId
+            ?: throw ResponseStatusException(HttpStatus.UNAUTHORIZED, "User not authenticated")
+        return ResponseEntity.ok(vendorMenuService.updateOffer(vendorId, id, request))
     }
 
     @GetMapping("/categories")

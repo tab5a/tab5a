@@ -31,7 +31,8 @@ data class VendorMenuUiState(
     val vendorApprovalMessage: String? = null,
     val selectedCategory: String = ALL_CATEGORIES,
     val optionGroups: List<VendorOptionGroupDto> = emptyList(),
-    val isLoadingOptions: Boolean = false
+    val isLoadingOptions: Boolean = false,
+    val actionMessage: String? = null
 ) {
     companion object {
         const val ALL_CATEGORIES = "All Dishes"
@@ -148,6 +149,30 @@ class VendorMenuViewModel(
         _uiState.update { it.copy(formErrorMessage = null, hasEditConflict = false) }
     }
 
+    fun clearError() {
+        _uiState.update { it.copy(errorMessage = null) }
+    }
+
+    fun clearActionMessage() {
+        _uiState.update { it.copy(actionMessage = null) }
+    }
+
+    fun reset() {
+        createdItemId = null
+        _uiState.value = VendorMenuUiState()
+    }
+
+    private fun parseAndValidateCostPrice(costText: String): Pair<Boolean, Double?> {
+        val trimmed = costText.trim()
+        if (trimmed.isEmpty()) return true to null
+        val parsed = trimmed.toDoubleOrNull()
+        if (parsed == null || parsed < 0.0) {
+            _uiState.update { it.copy(formErrorMessage = "Ingredient cost must be 0 or greater") }
+            return false to null
+        }
+        return true to parsed
+    }
+
     // menu-12: load or clear option groups when opening Add/Edit dish screen
     fun loadMenuItemOptions(itemId: Long) {
         viewModelScope.launch {
@@ -200,6 +225,7 @@ class VendorMenuViewModel(
         offerEndsAtText: String = "",
         dailyBatchLimitText: String = "",
         optionGroups: List<VendorOptionGroupDto> = emptyList(),
+        costPriceText: String = "",
         onSuccess: () -> Unit
     ) {
         val trimmedName = name.trim()
@@ -217,6 +243,8 @@ class VendorMenuViewModel(
         val offer = parseAndValidateOffer(price, offerPriceText, offerEndsAtText) ?: return
         val (limitValid, dailyBatchLimit) = parseAndValidateDailyBatchLimit(dailyBatchLimitText)
         if (!limitValid) return
+        val (costValid, costPrice) = parseAndValidateCostPrice(costPriceText)
+        if (!costValid) return
         val optionError = validateOptionGroups(optionGroups)
         if (optionError != null) {
             _uiState.update { it.copy(formErrorMessage = optionError) }
@@ -243,7 +271,8 @@ class VendorMenuViewModel(
                             category = cleanCategory,
                             dailyBatchLimit = dailyBatchLimit,
                             isAvailable = isAvailable,
-                            allergens = allergens
+                            allergens = allergens,
+                            costPrice = costPrice
                         )
                     ).id
                 } else {
@@ -258,7 +287,8 @@ class VendorMenuViewModel(
                             category = cleanCategory,
                             dailyBatchLimit = dailyBatchLimit,
                             isAvailable = isAvailable,
-                            allergens = allergens
+                            allergens = allergens,
+                            costPrice = costPrice
                         )
                     ).id
                 }
@@ -326,6 +356,7 @@ class VendorMenuViewModel(
         offerEndsAtText: String = "",
         dailyBatchLimitText: String = "",
         optionGroups: List<VendorOptionGroupDto> = emptyList(),
+        costPriceText: String = "",
         onSuccess: () -> Unit
     ) {
         val trimmedName = name.trim()
@@ -343,6 +374,8 @@ class VendorMenuViewModel(
         val offer = parseAndValidateOffer(price, offerPriceText, offerEndsAtText) ?: return
         val (limitValid, dailyBatchLimit) = parseAndValidateDailyBatchLimit(dailyBatchLimitText)
         if (!limitValid) return
+        val (costValid, costPrice) = parseAndValidateCostPrice(costPriceText)
+        if (!costValid) return
         val optionError = validateOptionGroups(optionGroups)
         if (optionError != null) {
             _uiState.update { it.copy(formErrorMessage = optionError) }
@@ -364,7 +397,8 @@ class VendorMenuViewModel(
                         dailyBatchLimit = dailyBatchLimit,
                         isAvailable = isAvailable,
                         allergens = allergens,
-                        version = version
+                        version = version,
+                        costPrice = costPrice
                     )
                 )
 
@@ -439,10 +473,22 @@ class VendorMenuViewModel(
         }
     }
 
-    // menu-04: toggle item availability / sold out and reload menu list
+    // menu-04: optimistic availability toggle with rollback on failure, then server refresh
     fun toggleAvailability(itemId: Long, isAvailable: Boolean) {
         viewModelScope.launch {
-            _uiState.update { it.copy(isRefreshing = true, errorMessage = null) }
+            val previousItems = _uiState.value.items
+            val optimisticItems = previousItems.map { item ->
+                if (item.id == itemId) {
+                    item.copy(
+                        isAvailable = isAvailable,
+                        isManuallySoldOut = !isAvailable,
+                        isSoldOut = !isAvailable
+                    )
+                } else {
+                    item
+                }
+            }
+            _uiState.update { it.copy(items = optimisticItems, errorMessage = null) }
             try {
                 repository.updateAvailability(itemId, isAvailable)
                 val updatedItems = repository.getMenuItems()
@@ -450,20 +496,129 @@ class VendorMenuViewModel(
                     it.copy(
                         items = updatedItems,
                         isRefreshing = false,
-                        errorMessage = null
+                        errorMessage = null,
+                        actionMessage = if (isAvailable) "Marked in stock" else "Marked unavailable"
                     )
                 }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
+                val msg = formatMenuError(e, "Failed to update availability")
                 _uiState.update {
                     it.copy(
+                        items = previousItems,
                         isRefreshing = false,
-                        errorMessage = formatMenuError(e, "Failed to update availability")
+                        errorMessage = msg,
+                        actionMessage = msg
                     )
                 }
             }
         }
+    }
+
+    fun updateQuickPrice(
+        itemId: Long,
+        priceText: String,
+        version: Long?,
+        onSuccess: () -> Unit = {},
+        onError: (String) -> Unit = {}
+    ) {
+        val price = priceText.trim().toDoubleOrNull()
+        if (price == null || price <= 0.0) {
+            onError("Enter a valid price greater than 0")
+            return
+        }
+        viewModelScope.launch {
+            _uiState.update { it.copy(isSubmitting = true, errorMessage = null) }
+            try {
+                val updated = repository.updatePrice(itemId, price, version)
+                _uiState.update { state ->
+                    state.copy(
+                        items = state.items.map { if (it.id == itemId) updated else it },
+                        isSubmitting = false,
+                        actionMessage = "Price updated"
+                    )
+                }
+                onSuccess()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                val msg = extractServerMessage(e) ?: formatMenuError(e, "Failed to update price")
+                _uiState.update { it.copy(isSubmitting = false, errorMessage = msg) }
+                onError(msg)
+            }
+        }
+    }
+
+    fun updateQuickOffer(
+        itemId: Long,
+        regularPrice: Double,
+        offerPriceText: String,
+        offerEndsAtText: String,
+        version: Long?,
+        onSuccess: () -> Unit = {},
+        onError: (String) -> Unit = {}
+    ) {
+        val trimmedPrice = offerPriceText.trim()
+        val trimmedEnds = offerEndsAtText.trim()
+        val parsedOfferPrice: Double?
+        val parsedEndsAt: String?
+        if (trimmedPrice.isEmpty()) {
+            if (trimmedEnds.isNotEmpty()) {
+                onError("Offer end time requires an offer price")
+                return
+            }
+            parsedOfferPrice = null
+            parsedEndsAt = null
+        } else {
+            val value = trimmedPrice.toDoubleOrNull()
+            if (value == null || value <= 0.0) {
+                onError("Offer price must be greater than 0")
+                return
+            }
+            if (value >= regularPrice) {
+                onError("Offer price must be lower than regular price")
+                return
+            }
+            parsedOfferPrice = value
+            if (trimmedEnds.isNotEmpty()) {
+                val instant = runCatching { Instant.parse(trimmedEnds) }.getOrNull()
+                if (instant == null || !instant.isAfter(clock())) {
+                    onError("Offer end time must be in the future")
+                    return
+                }
+                parsedEndsAt = instant.toString()
+            } else {
+                parsedEndsAt = null
+            }
+        }
+
+        viewModelScope.launch {
+            _uiState.update { it.copy(isSubmitting = true, errorMessage = null) }
+            try {
+                val updated = repository.updateOffer(itemId, parsedOfferPrice, parsedEndsAt, version)
+                _uiState.update { state ->
+                    state.copy(
+                        items = state.items.map { if (it.id == itemId) updated else it },
+                        isSubmitting = false,
+                        actionMessage = if (parsedOfferPrice != null) "Flash offer published" else "Offer removed"
+                    )
+                }
+                onSuccess()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                val msg = extractServerMessage(e) ?: formatMenuError(e, "Failed to update offer")
+                _uiState.update { it.copy(isSubmitting = false, errorMessage = msg) }
+                onError(msg)
+            }
+        }
+    }
+
+    private fun extractServerMessage(e: Exception): String? {
+        if (e !is HttpException) return null
+        val body = runCatching { e.response()?.errorBody()?.string() }.getOrNull().orEmpty()
+        return Regex("\"message\"\\s*:\\s*\"([^\"]+)\"").find(body)?.groupValues?.getOrNull(1)
     }
 
     // menu-05: create a custom category for the vendor, assign selected items, and refresh

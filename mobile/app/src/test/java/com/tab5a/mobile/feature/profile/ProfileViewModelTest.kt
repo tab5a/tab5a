@@ -15,6 +15,8 @@ import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.ResponseBody.Companion.toResponseBody
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -23,6 +25,8 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
+import retrofit2.HttpException
+import retrofit2.Response
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class ProfileViewModelTest {
@@ -210,5 +214,52 @@ class ProfileViewModelTest {
         advanceUntilIdle()
         assertNotNull(viewModel.uiState.value.avatarError)
         assertFalse(viewModel.uiState.value.isUploadingAvatar)
+    }
+
+    @Test
+    fun `uploadAvatar surfaces server error message from HttpException`() = runTest {
+        val body = """{"status":503,"error":"Image storage service is currently unavailable"}"""
+            .toResponseBody("application/json".toMediaType())
+        coEvery { repository.uploadAvatar(any(), "a.jpg", "image/jpeg") } throws HttpException(Response.error<Any>(503, body))
+
+        viewModel.uploadAvatar(byteArrayOf(1), "a.jpg", "image/jpeg")
+        advanceUntilIdle()
+
+        assertEquals("Image storage service is currently unavailable", viewModel.uiState.value.avatarError)
+        assertFalse(viewModel.uiState.value.isUploadingAvatar)
+    }
+
+    @Test
+    fun `refreshAfterPostCreated reloads posts when on MY_POSTS and invalidates when on another segment`() = runTest {
+        coEvery { repository.getMyProfile() } returnsMany listOf(
+            sampleProfile().copy(postsCount = 1),
+            sampleProfile().copy(postsCount = 2),
+            sampleProfile().copy(postsCount = 3)
+        )
+        coEvery { repository.getMyPosts(0, 10) } returnsMany listOf(
+            PostsPageResponseDto(content = listOf(samplePost(1L))),
+            PostsPageResponseDto(content = listOf(samplePost(2L), samplePost(1L)))
+        )
+        coEvery { repository.getMySavedPosts(0, 10) } returns PostsPageResponseDto()
+
+        // No-op before initial profile load
+        viewModel.refreshAfterPostCreated()
+        advanceUntilIdle()
+        coVerify(exactly = 0) { repository.getMyProfile() }
+
+        viewModel.loadIfNeeded()
+        advanceUntilIdle()
+
+        viewModel.refreshAfterPostCreated()
+        advanceUntilIdle()
+        assertEquals(2L, viewModel.uiState.value.profile?.postsCount)
+        assertEquals(listOf(2L, 1L), viewModel.uiState.value.myPosts.map { it.id })
+
+        viewModel.selectSegment(ProfileSegment.SAVED_POSTS)
+        advanceUntilIdle()
+        viewModel.refreshAfterPostCreated()
+        advanceUntilIdle()
+        assertEquals(3L, viewModel.uiState.value.profile?.postsCount)
+        assertFalse(viewModel.uiState.value.myPostsLoaded)
     }
 }

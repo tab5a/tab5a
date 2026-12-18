@@ -6,6 +6,8 @@ import com.tab5a.mobile.core.network.MenuCategoryResponseDto
 import com.tab5a.mobile.core.network.MenuItemDto
 import com.tab5a.mobile.core.network.ReplaceMenuItemOptionsRequestDto
 import com.tab5a.mobile.core.network.UpdateAvailabilityRequestDto
+import com.tab5a.mobile.core.network.UpdateMenuItemOfferRequestDto
+import com.tab5a.mobile.core.network.UpdateMenuItemPriceRequestDto
 import com.tab5a.mobile.core.network.UpdateMenuItemRequestDto
 import com.tab5a.mobile.core.network.VendorMenuApi
 import com.tab5a.mobile.core.network.VendorOptionGroupDto
@@ -50,6 +52,19 @@ open class VendorMenuRepository(
 
     open suspend fun updateAvailability(id: Long, isAvailable: Boolean): MenuItemDto {
         return vendorMenuApi.updateAvailability(id, UpdateAvailabilityRequestDto(isAvailable))
+    }
+
+    open suspend fun updatePrice(id: Long, price: Double, version: Long? = null): MenuItemDto {
+        return vendorMenuApi.updatePrice(id, UpdateMenuItemPriceRequestDto(price, version))
+    }
+
+    open suspend fun updateOffer(
+        id: Long,
+        offerPrice: Double?,
+        offerEndsAt: String?,
+        version: Long? = null
+    ): MenuItemDto {
+        return vendorMenuApi.updateOffer(id, UpdateMenuItemOfferRequestDto(offerPrice, offerEndsAt, version))
     }
 
     open suspend fun getCategories(): List<String> {

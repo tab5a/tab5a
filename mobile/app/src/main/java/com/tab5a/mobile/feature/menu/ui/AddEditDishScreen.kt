@@ -82,7 +82,8 @@ fun AddEditDishScreen(
         offerPriceText: String,
         offerEndsAtText: String,
         dailyBatchLimitText: String,
-        optionGroups: List<VendorOptionGroupDto>
+        optionGroups: List<VendorOptionGroupDto>,
+        costPriceText: String
     ) -> Unit
 ) {
     AddEditDishContent(
@@ -128,7 +129,8 @@ private fun AddEditDishContent(
         offerPriceText: String,
         offerEndsAtText: String,
         dailyBatchLimitText: String,
-        optionGroups: List<VendorOptionGroupDto>
+        optionGroups: List<VendorOptionGroupDto>,
+        costPriceText: String
     ) -> Unit
 ) {
     val initialPrice = initialItem?.price?.let { price ->
@@ -137,11 +139,15 @@ private fun AddEditDishContent(
     val initialOfferPrice = initialItem?.offerPrice?.let { price ->
         if (price % 1.0 == 0.0) price.toLong().toString() else String.format(Locale.US, "%.2f", price)
     } ?: ""
+    val initialCostPrice = initialItem?.costPrice?.let { cost ->
+        if (cost % 1.0 == 0.0) cost.toLong().toString() else String.format(Locale.US, "%.2f", cost)
+    } ?: ""
 
     var name by rememberSaveable(initialItem?.id) { mutableStateOf(initialItem?.name ?: "") }
     var category by rememberSaveable(initialItem?.id) { mutableStateOf(initialItem?.category ?: "Single Portions") }
     var description by rememberSaveable(initialItem?.id) { mutableStateOf(initialItem?.description ?: "") }
     var priceText by rememberSaveable(initialItem?.id) { mutableStateOf(initialPrice) }
+    var costPriceText by rememberSaveable(initialItem?.id) { mutableStateOf(initialCostPrice) }
     var dailyBatchLimitText by rememberSaveable(initialItem?.id) {
         mutableStateOf(initialItem?.dailyBatchLimit?.toString() ?: "")
     }
@@ -416,6 +422,42 @@ private fun AddEditDishContent(
                     )
                 }
 
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text(
+                        text = "Ingredient Cost / COGS (Optional)",
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = Tab5aTextPrimary
+                    )
+                    OutlinedTextField(
+                        value = costPriceText,
+                        onValueChange = { costPriceText = it },
+                        placeholder = { Text("e.g. 95 (optional)") },
+                        prefix = {
+                            Text(
+                                text = "EGP ",
+                                color = ToastedPistachio,
+                                fontWeight = FontWeight.Bold
+                            )
+                        },
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                        shape = RoundedCornerShape(14.dp),
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedContainerColor = Color.White,
+                            unfocusedContainerColor = Color.White,
+                            focusedBorderColor = HarissaRed,
+                            unfocusedBorderColor = FormWarmBorder
+                        ),
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    Text(
+                        text = "Private to your kitchen. Used to calculate net profit & margin in My Analytics.",
+                        fontSize = 12.sp,
+                        color = Tab5aTextSecondary
+                    )
+                }
+
                 val dailyLimitTrimmed = dailyBatchLimitText.trim()
                 val dailyLimitError = if (dailyLimitTrimmed.isEmpty()) {
                     null
@@ -677,7 +719,8 @@ private fun AddEditDishContent(
                             offerPriceText,
                             offerEndsAtText,
                             dailyBatchLimitText,
-                            optionGroups.map { it.toDto() }
+                            optionGroups.map { it.toDto() },
+                            costPriceText
                         )
                     },
                     enabled = !isSubmitting,
@@ -779,7 +822,7 @@ private fun AddEditDishScreenPreview() {
         isSubmitting = false,
         errorMessage = null,
         onBackClick = {},
-        onSubmit = { _, _, _, _, _, _, _, _, _, _, _ -> }
+        onSubmit = { _, _, _, _, _, _, _, _, _, _, _, _ -> }
     )
 }
 

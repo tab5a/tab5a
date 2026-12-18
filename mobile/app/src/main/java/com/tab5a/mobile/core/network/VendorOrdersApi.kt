@@ -5,6 +5,7 @@ import retrofit2.http.GET
 import retrofit2.http.PATCH
 import retrofit2.http.POST
 import retrofit2.http.Path
+import retrofit2.http.Query
 
 /** One card in the vendor's live order queue (ORD-02). Times are UTC ISO strings. */
 data class VendorOrderDto(
@@ -29,7 +30,15 @@ data class VendorOrderDto(
     /** Cash to collect at the door; null when it's paid online. */
     val collectAmount: Double? = null,
     /** The kitchen's usual prep time, pre-filled in the Accept sheet (ORD-03). */
-    val defaultPrepTimeMinutes: Int? = null
+    val defaultPrepTimeMinutes: Int? = null,
+    val orderNumber: String? = null,
+    val placedAt: String? = null,
+    val acceptedAt: String? = null,
+    val deliveredAt: String? = null,
+    val reasonCode: String? = null,
+    val reasonNote: String? = null,
+    val cancelledBy: String? = null,
+    val rating: Double? = null
 )
 
 data class AcceptOrderRequestDto(val prepTimeMinutes: Int)
@@ -43,12 +52,51 @@ data class VendorOrderItemDto(
     val name: String,
     val quantity: Int,
     val optionsText: String? = null,
-    val allergens: List<String> = emptyList()
+    val allergens: List<String> = emptyList(),
+    val unitPrice: Double? = null,
+    val totalPrice: Double? = null,
+    val isOffer: Boolean = false
+)
+
+data class VendorOrderSummaryDto(
+    val activeCount: Long = 0,
+    val needsConfirmationCount: Long = 0,
+    val preparingCount: Long = 0,
+    val pastCount: Long = 0,
+    val completedCount: Long = 0,
+    val averageRating: Double? = null,
+    val ratingCount: Int = 0,
+    val prepSpeedPercent: Int? = null,
+    val onTimeSampleSize: Long = 0,
+    val avgAcceptSeconds: Long? = null,
+    val kitchenArea: String? = null
+)
+
+data class VendorPastOrdersPageDto(
+    val orders: List<VendorOrderDto> = emptyList(),
+    val page: Int = 0,
+    val size: Int = 20,
+    val hasNext: Boolean = false,
+    val totalElements: Long = 0,
+    val completedCount: Long = 0,
+    val averageRating: Double? = null,
+    val ratingCount: Int = 0
 )
 
 interface VendorOrdersApi {
     @GET("/api/vendor/orders/active")
     suspend fun getActiveOrders(): List<VendorOrderDto>
+
+    @GET("/api/vendor/orders/summary")
+    suspend fun getOrderSummary(): VendorOrderSummaryDto
+
+    @GET("/api/vendor/orders/past")
+    suspend fun getPastOrders(
+        @Query("page") page: Int = 0,
+        @Query("size") size: Int = 20,
+        @Query("search") search: String? = null,
+        @Query("filter") filter: String = "ALL"
+    ): VendorPastOrdersPageDto
 
     @GET("/api/vendor/orders/{orderId}")
     suspend fun getOrder(@Path("orderId") orderId: Long): VendorOrderDto
