@@ -73,6 +73,10 @@ class VendorKitchenSettingsViewModel(
         _uiState.update { it.copy(formErrorMessage = null, saveSuccess = false) }
     }
 
+    fun reset() {
+        _uiState.value = VendorKitchenSettingsUiState()
+    }
+
     fun saveSettings(
         name: String,
         bio: String,

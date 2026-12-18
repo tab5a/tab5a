@@ -29,7 +29,7 @@ class FlywayChecksumRealignment {
         private val log = LoggerFactory.getLogger(FlywayChecksumRealignment::class.java)
 
         /** Migrations rewritten on purpose after they had already run on team databases. */
-        val REWRITTEN_MIGRATIONS = setOf("22", "25")
+        val REWRITTEN_MIGRATIONS = setOf("22", "25", "27", "29", "30")
 
         /** Returns true when the stored checksums were updated. */
         fun realignRewrittenMigrations(flyway: Flyway, rewritten: Set<String> = REWRITTEN_MIGRATIONS): Boolean {

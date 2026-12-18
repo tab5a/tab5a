@@ -1,6 +1,7 @@
 -- TAB-363: daily kitchen preparation limits and per-Cairo-day batch history.
 ALTER TABLE menu_items
-    ADD COLUMN daily_batch_limit INT NULL AFTER max_quantity_per_order,
+    ADD COLUMN daily_batch_limit INT NULL AFTER max_quantity_per_order;
+ALTER TABLE menu_items
     ADD CONSTRAINT chk_menu_items_daily_batch_limit_positive
         CHECK (daily_batch_limit IS NULL OR daily_batch_limit > 0);
 

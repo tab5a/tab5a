@@ -1,11 +1,15 @@
 package com.tab5a.mobile.core.network
 
+import okhttp3.MultipartBody
 import retrofit2.Response
 import retrofit2.http.Body
 import retrofit2.http.DELETE
 import retrofit2.http.GET
+import retrofit2.http.Multipart
 import retrofit2.http.POST
+import retrofit2.http.Part
 import retrofit2.http.Path
+import retrofit2.http.Query
 
 // vend-01 (TAB-160): culinary categories matching backend CulinaryCategory enum
 enum class CulinaryCategoryOption(
@@ -48,6 +52,49 @@ object VendorApplicationStatuses {
     const val WITHDRAWN = "WITHDRAWN"
 }
 
+object KycDocumentTypes {
+    const val NATIONAL_ID_FRONT = "NATIONAL_ID_FRONT"
+    const val NATIONAL_ID_BACK = "NATIONAL_ID_BACK"
+    const val SELFIE = "SELFIE"
+}
+
+object PhoneVerificationStatuses {
+    const val PENDING = "PENDING"
+    const val VERIFIED = "VERIFIED"
+    const val EXPIRED = "EXPIRED"
+    const val CONSUMED = "CONSUMED"
+}
+
+data class StartPhoneVerificationRequestDto(
+    val phoneNumber: String
+)
+
+data class StartPhoneVerificationResponseDto(
+    val challengeId: String,
+    val phoneNumber: String,
+    val code: String,
+    val whatsappUrl: String? = null,
+    val status: String,
+    val expiresAt: String,
+    val isSimulated: Boolean = false
+)
+
+data class PhoneVerificationStatusResponseDto(
+    val challengeId: String,
+    val phoneNumber: String,
+    val status: String,
+    val expiresAt: String,
+    val verifiedAt: String? = null
+)
+
+data class KycDocumentUploadResponseDto(
+    val documentId: String,
+    val documentType: String,
+    val contentType: String,
+    val sizeBytes: Long,
+    val uploadedAt: String
+)
+
 // vend-01 (TAB-160): request payload for POST /api/vendor-applications
 data class SubmitVendorApplicationRequestDto(
     val kitchenName: String,
@@ -56,7 +103,11 @@ data class SubmitVendorApplicationRequestDto(
     val exactAddress: String,
     val primaryCategory: String,
     val kitchenBio: String? = null,
-    val acceptedTerms: Boolean = true
+    val acceptedTerms: Boolean = true,
+    val phoneVerificationId: String = "",
+    val nationalIdFrontId: String = "",
+    val nationalIdBackId: String = "",
+    val selfieId: String = ""
 )
 
 // vend-01 & vend-03: applicant-facing response DTO (intentionally omits private exactAddress)
@@ -70,7 +121,11 @@ data class VendorApplicationResponseDto(
     val status: String,
     val submittedAt: String,
     val reviewedAt: String? = null,
-    val rejectionReason: String? = null
+    val rejectionReason: String? = null,
+    val phoneVerifiedAt: String? = null,
+    val hasNationalIdFront: Boolean = false,
+    val hasNationalIdBack: Boolean = false,
+    val hasSelfie: Boolean = false
 )
 
 // structured 400 validation error payload returned by backend GlobalExceptionHandler
@@ -82,6 +137,28 @@ data class ValidationErrorResponseDto(
 )
 
 interface VendorOnboardingApi {
+    @POST("/api/vendor-applications/phone-verification/start")
+    suspend fun startPhoneVerification(
+        @Body request: StartPhoneVerificationRequestDto
+    ): Response<StartPhoneVerificationResponseDto>
+
+    @GET("/api/vendor-applications/phone-verification/{challengeId}")
+    suspend fun getPhoneVerificationStatus(
+        @Path("challengeId") challengeId: String
+    ): Response<PhoneVerificationStatusResponseDto>
+
+    @POST("/api/vendor-applications/phone-verification/{challengeId}/simulate")
+    suspend fun simulatePhoneVerification(
+        @Path("challengeId") challengeId: String
+    ): Response<PhoneVerificationStatusResponseDto>
+
+    @Multipart
+    @POST("/api/vendor-applications/kyc-documents")
+    suspend fun uploadKycDocument(
+        @Query("type") type: String,
+        @Part file: MultipartBody.Part
+    ): Response<KycDocumentUploadResponseDto>
+
     @POST("/api/vendor-applications")
     suspend fun submitApplication(
         @Body request: SubmitVendorApplicationRequestDto
