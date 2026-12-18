@@ -4,14 +4,19 @@ import com.tab5a.backend.community.dto.AuthorSummaryDto
 import com.tab5a.backend.community.dto.CreatePostRequest
 import com.tab5a.backend.community.dto.OwnedKitchenSummaryDto
 import com.tab5a.backend.community.dto.UpdatePostRequest
+import com.tab5a.backend.community.mapper.PostResponseMapper
 import com.tab5a.backend.community.model.Post
 import com.tab5a.backend.community.model.PostCategory
 import com.tab5a.backend.community.repository.PostBookmarkRepository
+import com.tab5a.backend.community.repository.PostCommentRepository
 import com.tab5a.backend.community.repository.PostImageRepository
 import com.tab5a.backend.community.repository.PostLikeRepository
 import com.tab5a.backend.community.repository.PostMentionRepository
 import com.tab5a.backend.community.repository.PostRepository
+import com.tab5a.backend.community.repository.UserFollowRepository
 import com.tab5a.backend.identity.model.Role
+import com.tab5a.backend.identity.model.User
+import com.tab5a.backend.identity.repository.UserRepository
 import com.tab5a.backend.image.service.ImageProcessingService
 import com.tab5a.backend.image.service.ImageStorageService
 import com.tab5a.backend.image.service.ImageValidationService
@@ -31,8 +36,21 @@ class PostServiceTest {
     private lateinit var postMentionRepository: PostMentionRepository
     private lateinit var postLikeRepository: PostLikeRepository
     private lateinit var postBookmarkRepository: PostBookmarkRepository
+    private lateinit var postCommentRepository: PostCommentRepository
+    private lateinit var userFollowRepository: UserFollowRepository
+    private lateinit var userRepository: UserRepository
     private lateinit var authorSummaryResolver: AuthorSummaryResolver
     private lateinit var postService: PostService
+
+    private val vendorUser = User(
+        id = 5L,
+        firebaseUid = "uid-5",
+        email = "nadia@tab5a.com",
+        name = "Chef Nadia",
+        handle = "nadia_cooks",
+        role = Role.VENDOR,
+        isVerified = true
+    )
 
     private val vendorAuthor = AuthorSummaryDto(
         id = 5L,
@@ -51,17 +69,25 @@ class PostServiceTest {
         postMentionRepository = mockk()
         postLikeRepository = mockk()
         postBookmarkRepository = mockk()
+        postCommentRepository = mockk()
+        userFollowRepository = mockk()
+        userRepository = mockk()
         authorSummaryResolver = mockk()
+        val imageStorageService = mockk<ImageStorageService>(relaxed = true)
+        every { userRepository.findById(5L) } returns Optional.of(vendorUser)
         postService = PostService(
             postRepository = postRepository,
             postImageRepository = postImageRepository,
             postMentionRepository = postMentionRepository,
             postLikeRepository = postLikeRepository,
             postBookmarkRepository = postBookmarkRepository,
-            authorSummaryResolver = authorSummaryResolver,
+            postCommentRepository = postCommentRepository,
+            userFollowRepository = userFollowRepository,
+            userRepository = userRepository,
+            postResponseMapper = PostResponseMapper(imageStorageService, authorSummaryResolver),
             imageValidationService = mockk<ImageValidationService>(relaxed = true),
             imageProcessingService = mockk<ImageProcessingService>(relaxed = true),
-            imageStorageService = mockk<ImageStorageService>(relaxed = true)
+            imageStorageService = imageStorageService
         )
     }
 
@@ -78,7 +104,7 @@ class PostServiceTest {
                 isPublic = p.isPublic
             )
         }
-        every { authorSummaryResolver.resolveAll(listOf(5L)) } returns mapOf(5L to vendorAuthor)
+        every { authorSummaryResolver.resolveOne(vendorUser) } returns vendorAuthor
 
         val response = postService.createPost(
             userId = 5L,
@@ -92,7 +118,7 @@ class PostServiceTest {
         assertEquals(42L, response.id)
         assertEquals("Kunafa Nabulsiya", response.title)
         assertEquals("Mama Nadia", response.author?.ownedKitchen?.name)
-        assertFalse(response.isLiked)
+        assertFalse(response.isLikedByMe)
         assertFalse(response.isBookmarked)
     }
 
@@ -103,7 +129,7 @@ class PostServiceTest {
         every { postRepository.save(existing) } returns existing
         every { postImageRepository.findAllByPostIdOrderByDisplayOrderAsc(42L) } returns emptyList()
         every { postMentionRepository.findAllByPostId(42L) } returns emptyList()
-        every { authorSummaryResolver.resolveAll(listOf(5L)) } returns mapOf(5L to vendorAuthor)
+        every { authorSummaryResolver.resolveOne(vendorUser) } returns vendorAuthor
         every { postLikeRepository.existsByUserIdAndPostId(5L, 42L) } returns true
         every { postBookmarkRepository.existsByUserIdAndPostId(5L, 42L) } returns true
 
@@ -120,7 +146,7 @@ class PostServiceTest {
         assertEquals("Updated Title", response.title)
         assertEquals("Updated body", response.caption)
         assertEquals("Mama Nadia", response.author?.ownedKitchen?.name)
-        assertTrue(response.isLiked)
+        assertTrue(response.isLikedByMe)
         assertTrue(response.isBookmarked)
     }
 }

@@ -75,7 +75,7 @@ class ProfileService(
     fun getMyPosts(userId: Long, page: Int = 0, size: Int = DEFAULT_PAGE_SIZE): PostsPageResponse {
         requireActiveUser(userId)
         val pageable = PageRequest.of(page.coerceAtLeast(0), size.coerceIn(1, MAX_PAGE_SIZE))
-        val postsPage = postRepository.findAllByAuthorIdAndDeletedAtIsNullOrderByCreatedAtDescIdDesc(userId, pageable)
+        val postsPage = postRepository.findAllByAuthorIdOrderByCreatedAtDescIdDesc(userId, pageable)
         return toPostsPageResponse(postsPage, viewerUserId = userId, allBookmarked = false)
     }
 
@@ -313,7 +313,7 @@ class ProfileService(
             followGraphRepository.existsByFollowerIdAndFollowingIdAndStatus(target.id, viewerId, FollowStatus.ACCEPTED)
         }
         val canViewContent = isMe || !target.isPrivate || followStatusByMe == FollowStatus.ACCEPTED.name
-        val postsCount = postRepository.countByAuthorIdAndDeletedAtIsNull(target.id)
+        val postsCount = postRepository.countByAuthorId(target.id)
         val ownedKitchen = authorSummaryResolver.resolveOwnedKitchen(target)
 
         return PublicProfileResponse(
@@ -354,7 +354,7 @@ class ProfileService(
             )
         }
         val pageable = PageRequest.of(page.coerceAtLeast(0), size.coerceIn(1, MAX_PAGE_SIZE))
-        val postsPage = postRepository.findAllByAuthorIdAndDeletedAtIsNullOrderByCreatedAtDescIdDesc(target.id, pageable)
+        val postsPage = postRepository.findAllByAuthorIdOrderByCreatedAtDescIdDesc(target.id, pageable)
         return toPostsPageResponse(postsPage, viewerUserId = viewerId, allBookmarked = false)
     }
 
@@ -394,7 +394,7 @@ class ProfileService(
     }
 
     private fun toProfileResponse(user: User): UserProfileResponse {
-        val postsCount = postRepository.countByAuthorIdAndDeletedAtIsNull(user.id)
+        val postsCount = postRepository.countByAuthorId(user.id)
         val savedPostsCount = postBookmarkRepository.countVisibleByUserId(user.id)
         val ownedKitchen = authorSummaryResolver.resolveOwnedKitchen(user)
 
@@ -476,7 +476,7 @@ class ProfileService(
                 isRecommended = post.isRecommended,
                 likesCount = post.likesCount,
                 commentsCount = post.commentsCount,
-                isLiked = postId in likedPostIds,
+                isLikedByMe = postId in likedPostIds,
                 isBookmarked = postId in bookmarkedPostIds,
                 images = imagesByPostId[postId].orEmpty().map { img ->
                     PostImageResponse(

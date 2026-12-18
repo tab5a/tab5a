@@ -25,8 +25,5 @@ class PostComment(
     var content: String,
 
     @Column(name = "created_at", nullable = false, updatable = false)
-    val createdAt: Instant = Instant.now(),
-
-    @Column(name = "deleted_at")
-    var deletedAt: Instant? = null
+    val createdAt: Instant = Instant.now()
 )

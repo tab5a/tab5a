@@ -52,7 +52,10 @@ import com.tab5a.mobile.feature.auth.ui.ForgotPasswordScreen
 import com.tab5a.mobile.feature.auth.ui.LoginScreen
 import com.tab5a.mobile.feature.auth.ui.RoleResolutionScreen
 import com.tab5a.mobile.feature.auth.ui.SignUpScreen
+import android.widget.Toast
 import com.tab5a.mobile.feature.cart.CartViewModel
+import com.tab5a.mobile.feature.community.CommunityFeedViewModel
+import com.tab5a.mobile.feature.community.CreatePostScreen
 import com.tab5a.mobile.feature.discovery.CustomerHomeViewModel
 import com.tab5a.mobile.feature.kitchen.KitchenDetailsViewModel
 import com.tab5a.mobile.feature.kitchen.VendorKitchenSettingsViewModel
@@ -76,6 +79,7 @@ import com.tab5a.mobile.ui.theme.Tab5aFieldBackground
 import com.tab5a.mobile.ui.theme.Tab5aSurface
 import com.tab5a.mobile.ui.theme.Tab5aTextPrimary
 import com.tab5a.mobile.ui.theme.Tab5aTextSecondary
+import com.tab5a.mobile.ui.theme.Tab5aTheme
 
 class MainActivity : ComponentActivity() {
     private val authViewModel: AuthViewModel by viewModels()
@@ -92,6 +96,7 @@ class MainActivity : ComponentActivity() {
     private val kitchenDetailsViewModel: KitchenDetailsViewModel by viewModels()
     private val vendorKitchenSettingsViewModel: VendorKitchenSettingsViewModel by viewModels()
     private val profileViewModel: ProfileViewModel by viewModels()
+    private val communityFeedViewModel: CommunityFeedViewModel by viewModels()
 
     // auth-03: google account picker. the web client id is generated from google-services.json
     private val googleSignInClient: GoogleSignInClient by lazy {
@@ -144,6 +149,7 @@ class MainActivity : ComponentActivity() {
             var showForgotPassword by rememberSaveable { mutableStateOf(false) }
             var showBecomeVendor by rememberSaveable { mutableStateOf(false) }
             var showCreateCategory by rememberSaveable { mutableStateOf(false) }
+            var showCreatePost by rememberSaveable { mutableStateOf(false) }
 
             LaunchedEffect(state.isLoggedIn, state.userRole) {
                 if (state.isLoggedIn) {
@@ -162,6 +168,7 @@ class MainActivity : ComponentActivity() {
                 } else {
                     showBecomeVendor = false
                     showCreateCategory = false
+                    showCreatePost = false
                     vendorOnboardingViewModel.reset()
                     cartViewModel.reset()
                     profileViewModel.reset()
@@ -204,7 +211,25 @@ class MainActivity : ComponentActivity() {
                     var editingItemId by rememberSaveable { mutableStateOf<Long?>(null) }
                     val notificationState by vendorNotificationsViewModel.uiState.collectAsState()
 
-                    if (isVendor && showVendorAnalytics) {
+                    if (showCreatePost) {
+                        BackHandler { showCreatePost = false }
+                        Tab5aTheme {
+                            Surface(modifier = Modifier.fillMaxSize()) {
+                                CreatePostScreen(
+                                    authorName = state.userName.ifBlank {
+                                        state.userEmail.substringBefore("@").ifBlank { "Tab5a User" }
+                                    },
+                                    authorAvatarUrl = null,
+                                    onClose = { showCreatePost = false },
+                                    onPostCreated = {
+                                        showCreatePost = false
+                                        communityFeedViewModel.refresh()
+                                        Toast.makeText(this@MainActivity, "Post published!", Toast.LENGTH_SHORT).show()
+                                    }
+                                )
+                            }
+                        }
+                    } else if (isVendor && showVendorAnalytics) {
                         BackHandler { showVendorAnalytics = false }
                         VendorAnalyticsScreen(
                             viewModel = vendorAnalyticsViewModel,
@@ -302,6 +327,8 @@ class MainActivity : ComponentActivity() {
                             kitchenDetailsViewModel = kitchenDetailsViewModel,
                             cartViewModel = cartViewModel,
                             profileViewModel = profileViewModel,
+                            communityFeedViewModel = communityFeedViewModel,
+                            onOpenCreatePost = { showCreatePost = true },
                             isVendor = isVendor,
                             cartItemCount = if (isVendor) 0 else cartState.cart.itemCount,
                             paymentReturnEvent = paymentReturnEventState,
@@ -508,7 +535,8 @@ private fun VendorKitchenTabContent(
                     onAddDishClick = onAddDishClick,
                     onEditDishClick = onEditDishClick,
                     onAddCategoryClick = onAddCategoryClick,
-                    onAnalyticsClick = onAnalyticsClick
+                    onAnalyticsClick = onAnalyticsClick,
+                    onLogoutClick = onLogout
                 )
             }
         }

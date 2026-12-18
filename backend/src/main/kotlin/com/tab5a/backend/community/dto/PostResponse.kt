@@ -15,10 +15,11 @@ data class PostResponse(
     val isRecommended: Boolean?,
     val likesCount: Int,
     val commentsCount: Int,
-    val isLiked: Boolean = false,
-    val isBookmarked: Boolean = false,
     val images: List<PostImageResponse>,
     val mentionedUserIds: List<Long>,
     val mentionedKitchenIds: List<Long>,
-    val createdAt: Instant
+    val createdAt: Instant,
+    val isLikedByMe: Boolean = false,
+    val isBookmarked: Boolean = false,
+    val topComment: CommentResponse? = null
 )

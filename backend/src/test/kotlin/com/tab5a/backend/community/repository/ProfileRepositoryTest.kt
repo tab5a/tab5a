@@ -43,7 +43,7 @@ class ProfileRepositoryTest {
     private lateinit var postCommentRepository: PostCommentRepository
 
     @Test
-    fun `bookmarked post queries order by bookmark recency and filter deleted or private posts`() {
+    fun `bookmarked post queries order by bookmark recency and filter private posts`() {
         val viewer = userRepository.save(
             User(firebaseUid = "v1", email = "viewer@tab5a.com", name = "Viewer", role = Role.CUSTOMER, handle = "viewer_1")
         )
@@ -57,9 +57,6 @@ class ProfileRepositoryTest {
         val privateOther = postRepository.save(
             Post(authorId = other.id, category = PostCategory.RECIPES, title = "Secret", caption = "B", isPublic = false)
         )
-        val deletedOther = postRepository.save(
-            Post(authorId = other.id, category = PostCategory.RECIPES, title = "Gone", caption = "C", isPublic = true, deletedAt = Instant.now())
-        )
         val privateOwn = postRepository.save(
             Post(authorId = viewer.id, category = PostCategory.QA, title = "Draft", caption = "D", isPublic = false)
         )
@@ -70,7 +67,6 @@ class ProfileRepositoryTest {
             listOf(
                 PostBookmark(userId = viewer.id, postId = publicOther.id!!, createdAt = t1),
                 PostBookmark(userId = viewer.id, postId = privateOther.id!!, createdAt = t2),
-                PostBookmark(userId = viewer.id, postId = deletedOther.id!!, createdAt = t2),
                 PostBookmark(userId = viewer.id, postId = privateOwn.id!!, createdAt = t2)
             )
         )
@@ -80,7 +76,7 @@ class ProfileRepositoryTest {
         val visibleCount = postBookmarkRepository.countVisibleByUserId(viewer.id)
         val visiblePage = postBookmarkRepository.findVisibleBookmarkedPosts(viewer.id, PageRequest.of(0, 10))
         val likedIds = postLikeRepository.findLikedPostIds(viewer.id, listOf(publicOther.id!!, privateOwn.id!!))
-        val comments = postCommentRepository.findAllByPostIdAndDeletedAtIsNullOrderByCreatedAtAscIdAsc(
+        val comments = postCommentRepository.findAllByPostIdOrderByCreatedAtAscIdAsc(
             publicOther.id!!,
             PageRequest.of(0, 10)
         )
@@ -90,8 +86,8 @@ class ProfileRepositoryTest {
         assertEquals(listOf(publicOther.id), likedIds)
         assertEquals(1, comments.content.size)
         assertEquals("Enjoy!", comments.content.single().content)
-        assertEquals(1L, postRepository.countByAuthorIdAndDeletedAtIsNull(viewer.id))
-        assertEquals(2L, postRepository.countByAuthorIdAndDeletedAtIsNull(other.id))
+        assertEquals(1L, postRepository.countByAuthorId(viewer.id))
+        assertEquals(2L, postRepository.countByAuthorId(other.id))
     }
 
     @Test

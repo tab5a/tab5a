@@ -43,7 +43,6 @@ class User(
 
     @Column(name = "location", length = 100)
     var location: String? = null,
-
     @Column(name = "profile_image_key", length = 512)
     var profileImageKey: String? = null,
 

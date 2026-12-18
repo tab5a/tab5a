@@ -17,5 +17,6 @@ data class AuthorSummaryDto(
     val role: Role,
     val profileImageUrl: String?,
     val isVerified: Boolean,
-    val ownedKitchen: OwnedKitchenSummaryDto?
+    val ownedKitchen: OwnedKitchenSummaryDto?,
+    val isPrivate: Boolean = false
 )

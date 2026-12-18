@@ -1,0 +1,209 @@
+package com.tab5a.mobile.feature.community
+
+import android.content.ContentResolver
+import android.net.Uri
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.tab5a.mobile.core.network.CreatePostRequest
+import com.tab5a.mobile.core.network.PostImageInput
+import com.tab5a.mobile.core.network.PostResponse
+import com.tab5a.mobile.data.repository.CommunityRepository
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import okhttp3.MediaType.Companion.toMediaTypeOrNull
+import okhttp3.MultipartBody
+import okhttp3.RequestBody.Companion.toRequestBody
+
+enum class PostCategoryOption(
+    val apiValue: String,
+    val emoji: String,
+    val label: String,
+    val placeholder: String
+) {
+    RECIPE(
+        apiValue = "RECIPES",
+        emoji = "🍝",
+        label = "Recipe",
+        placeholder = "Share your recipe, kitchen secret, or food review with the Alexandria community..."
+    ),
+    REVIEW(
+        apiValue = "REVIEWS",
+        emoji = "⭐",
+        label = "Review",
+        placeholder = "Share your honest review of a dish or cloud kitchen..."
+    ),
+    KITCHEN_HACKS(
+        apiValue = "KITCHEN_HACKS",
+        emoji = "💡",
+        label = "Kitchen Hacks",
+        placeholder = "Share a clever cooking tip or kitchen hack..."
+    ),
+    QA(
+        apiValue = "QA",
+        emoji = "❓",
+        label = "Q&A",
+        placeholder = "Ask the Alexandria food community a question..."
+    ),
+    HEALTHY(
+        apiValue = "HEALTHY",
+        emoji = "🥗",
+        label = "Healthy",
+        placeholder = "Share a nutritious recipe or healthy eating tip..."
+    )
+}
+
+data class CreatePostUiState(
+    val selectedCategory: PostCategoryOption = PostCategoryOption.RECIPE,
+    val isPublic: Boolean = true,
+    val caption: String = "",
+    val selectedImageUris: List<Uri> = emptyList(),
+    val prepTimeBadge: String = "",
+    val isRecommended: Boolean? = null, // true = Recommended, false = Not Recommended
+    val isSubmitting: Boolean = false,
+    val errorMessage: String? = null
+) {
+    val canSubmit: Boolean
+        get() = !isSubmitting && (caption.isNotBlank() || selectedImageUris.isNotEmpty())
+}
+
+class CreatePostViewModel(
+    private val repository: CommunityRepository = CommunityRepository()
+) : ViewModel() {
+
+    private val _uiState = MutableStateFlow(CreatePostUiState())
+    val uiState: StateFlow<CreatePostUiState> = _uiState.asStateFlow()
+
+    fun selectCategory(category: PostCategoryOption) {
+        _uiState.update { it.copy(selectedCategory = category) }
+    }
+
+    fun togglePrivacy() {
+        _uiState.update { it.copy(isPublic = !it.isPublic) }
+    }
+
+    fun updateCaption(text: String) {
+        if (text.length <= 1000) {
+            _uiState.update { it.copy(caption = text) }
+        }
+    }
+
+    fun addImages(uris: List<Uri>) {
+        _uiState.update { state ->
+            val combined = (state.selectedImageUris + uris).distinct().take(5)
+            state.copy(selectedImageUris = combined)
+        }
+    }
+
+    fun removeImage(uri: Uri) {
+        _uiState.update { state ->
+            state.copy(selectedImageUris = state.selectedImageUris.filterNot { it == uri })
+        }
+    }
+
+    fun updatePrepTime(value: String) {
+        _uiState.update { it.copy(prepTimeBadge = value) }
+    }
+
+    fun selectVerdict(recommended: Boolean) {
+        _uiState.update { it.copy(isRecommended = recommended) }
+    }
+
+    fun clearError() {
+        _uiState.update { it.copy(errorMessage = null) }
+    }
+
+    fun reset() {
+        _uiState.value = CreatePostUiState()
+    }
+
+    fun submitPost(
+        contentResolver: ContentResolver,
+        onSuccess: (PostResponse) -> Unit
+    ) {
+        val state = _uiState.value
+        if (!state.canSubmit) return
+
+        _uiState.update { it.copy(isSubmitting = true, errorMessage = null) }
+
+        viewModelScope.launch {
+            try {
+                // 1. Upload images first if any
+                val uploadedImages = if (state.selectedImageUris.isNotEmpty()) {
+                    val parts = withContext(Dispatchers.IO) {
+                        state.selectedImageUris.mapIndexedNotNull { index, uri ->
+                            uriToMultipartPart(contentResolver, uri, index)
+                        }
+                    }
+                    val uploadResult = repository.uploadPostImages(parts)
+                    if (uploadResult.isFailure) {
+                        _uiState.update {
+                            it.copy(
+                                isSubmitting = false,
+                                errorMessage = uploadResult.exceptionOrNull()?.message
+                                    ?: "Failed to upload images"
+                            )
+                        }
+                        return@launch
+                    }
+                    uploadResult.getOrDefault(emptyList()).map {
+                        PostImageInput(imageKey = it.imageKey, thumbnailKey = it.thumbnailKey)
+                    }
+                } else {
+                    emptyList()
+                }
+
+                // 2. Create Post
+                val request = CreatePostRequest(
+                    category = state.selectedCategory.apiValue,
+                    caption = state.caption.trim().ifBlank { null },
+                    isPublic = state.isPublic,
+                    prepTimeBadge = if (state.selectedCategory == PostCategoryOption.RECIPE) {
+                        state.prepTimeBadge.trim().ifBlank { null }
+                    } else null,
+                    isRecommended = if (state.selectedCategory == PostCategoryOption.REVIEW) {
+                        state.isRecommended
+                    } else null,
+                    images = uploadedImages
+                )
+
+                repository.createPost(request)
+                    .onSuccess { createdPost ->
+                        reset()
+                        onSuccess(createdPost)
+                    }
+                    .onFailure { error ->
+                        _uiState.update {
+                            it.copy(
+                                isSubmitting = false,
+                                errorMessage = error.message ?: "Failed to publish post"
+                            )
+                        }
+                    }
+            } catch (e: Exception) {
+                _uiState.update {
+                    it.copy(
+                        isSubmitting = false,
+                        errorMessage = e.message ?: "Unexpected error"
+                    )
+                }
+            }
+        }
+    }
+
+    private fun uriToMultipartPart(
+        contentResolver: ContentResolver,
+        uri: Uri,
+        index: Int
+    ): MultipartBody.Part? {
+        val mimeType = contentResolver.getType(uri) ?: "image/jpeg"
+        val bytes = contentResolver.openInputStream(uri)?.use { it.readBytes() } ?: return null
+        val ext = if (mimeType.contains("png")) "png" else "jpg"
+        val requestBody = bytes.toRequestBody(mimeType.toMediaTypeOrNull())
+        return MultipartBody.Part.createFormData("files", "post_image_$index.$ext", requestBody)
+    }
+}
