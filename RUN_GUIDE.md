@@ -95,6 +95,8 @@ INITIAL_ADMIN_EMAIL=
 S3_BUCKET=tab5a-menu-images
 S3_REGION=us-east-1
 S3_ENDPOINT=http://localhost:9000
+# Optional, real phone only: the PC's Wi-Fi address, so the phone can load images (the emulator works without it)
+# S3_PUBLIC_ENDPOINT=http://192.168.1.23:9000
 AWS_ACCESS_KEY_ID=minioadmin
 AWS_SECRET_ACCESS_KEY=minioadmin
 ```

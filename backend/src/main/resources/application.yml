@@ -41,6 +41,7 @@ app:
     kyc-bucket: ${S3_KYC_BUCKET:tab5a-vendor-kyc}
     region: ${S3_REGION:us-east-1}
     endpoint: ${S3_ENDPOINT:}
+    public-endpoint: ${S3_PUBLIC_ENDPOINT:}
     access-key: ${AWS_ACCESS_KEY_ID:}
     secret-key: ${AWS_SECRET_ACCESS_KEY:}
   discovery:

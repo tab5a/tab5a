@@ -56,13 +56,18 @@ class ImageStorageService(
             return trimmedKey
         }
 
-        return if (s3Properties.endpoint.isNotBlank()) {
-            val publicEndpoint = s3Properties.endpoint.trimEnd('/')
-                .replace("localhost", "10.0.2.2")
-                .replace("127.0.0.1", "10.0.2.2")
-            "$publicEndpoint/${s3Properties.bucket}/$trimmedKey"
-        } else {
-            "https://${s3Properties.bucket}.s3.${s3Properties.region}.amazonaws.com/$trimmedKey"
+        return when {
+            // a real phone needs an address it can reach, e.g. the PC's Wi-Fi address
+            s3Properties.publicEndpoint.isNotBlank() ->
+                "${s3Properties.publicEndpoint.trimEnd('/')}/${s3Properties.bucket}/$trimmedKey"
+            // local storage with nothing else set: the Android emulator reaches the PC as 10.0.2.2
+            s3Properties.endpoint.isNotBlank() -> {
+                val emulatorEndpoint = s3Properties.endpoint.trimEnd('/')
+                    .replace("localhost", "10.0.2.2")
+                    .replace("127.0.0.1", "10.0.2.2")
+                "$emulatorEndpoint/${s3Properties.bucket}/$trimmedKey"
+            }
+            else -> "https://${s3Properties.bucket}.s3.${s3Properties.region}.amazonaws.com/$trimmedKey"
         }
     }
 
