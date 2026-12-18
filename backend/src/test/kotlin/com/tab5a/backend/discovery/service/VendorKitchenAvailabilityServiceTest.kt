@@ -32,7 +32,7 @@ class VendorKitchenAvailabilityServiceTest {
     @BeforeEach
     fun setUp() {
         kitchenRepository = mockk()
-        service = VendorKitchenAvailabilityService(kitchenRepository, Clock.fixed(now, ZoneOffset.UTC))
+        service = VendorKitchenAvailabilityService(kitchenRepository, mockk(relaxed = true), Clock.fixed(now, ZoneOffset.UTC))
         kitchen = Kitchen(
             id = 1L,
             ownerUserId = 101L,

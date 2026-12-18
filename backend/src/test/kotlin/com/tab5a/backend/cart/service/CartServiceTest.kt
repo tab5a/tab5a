@@ -1,5 +1,6 @@
 package com.tab5a.backend.cart.service
 
+import com.tab5a.backend.menu.service.DailyBatchService
 import com.tab5a.backend.cart.dto.AddCartItemRequest
 import com.tab5a.backend.cart.model.Cart
 import com.tab5a.backend.cart.model.CartItem
@@ -65,6 +66,7 @@ class CartServiceTest {
             userRepository,
             optionGroupRepository,
             optionRepository,
+            mockk<DailyBatchService>(relaxed = true).also { every { it.getCurrentStates(any(), any()) } returns emptyMap() },
             Clock.fixed(now, ZoneOffset.UTC)
         )
         // dishes have no option groups unless a test says otherwise

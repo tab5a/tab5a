@@ -1,5 +1,6 @@
 package com.tab5a.backend.discovery.service
 
+import com.tab5a.backend.menu.service.DailyBatchService
 import com.tab5a.backend.discovery.dto.UpdateVendorKitchenSettingsRequest
 import com.tab5a.backend.discovery.model.Kitchen
 import com.tab5a.backend.discovery.model.PaymentMethod
@@ -20,7 +21,7 @@ import java.time.LocalTime
 class VendorKitchenSettingsServiceTest {
 
     private val kitchenRepository: KitchenRepository = mock(KitchenRepository::class.java)
-    private val service = VendorKitchenSettingsService(kitchenRepository)
+    private val service = VendorKitchenSettingsService(kitchenRepository, mock(DailyBatchService::class.java))
 
     private fun sampleKitchen(ownerUserId: Long = 5L) = Kitchen(
         id = 10L,

@@ -1,5 +1,7 @@
 package com.tab5a.backend.menu.service
 
+import org.mockito.ArgumentMatchers.anyLong
+import com.tab5a.backend.menu.service.DailyBatchService
 import com.tab5a.backend.menu.model.MenuItem
 import com.tab5a.backend.menu.model.ProcessedDishImages
 import com.tab5a.backend.menu.model.UploadedImageKeys
@@ -38,11 +40,17 @@ class VendorMenuServiceImageCleanupTest {
         menuItemOptionRepository = menuItemOptionRepository,
         vendorApplicationRepository = vendorApplicationRepository,
         imageStorageService = imageStorageService,
-        imageProcessingService = imageProcessingService
+        imageProcessingService = imageProcessingService,
+        // Mockito returns empty maps, so no dish has a daily batch limit here
+        dailyBatchService = mock(DailyBatchService::class.java)
     )
 
     @BeforeEach
     fun setUp() {
+        // update / delete load the dish with a row lock; answer it like the plain lookup each test stubs
+        `when`(menuItemRepository.findActiveByIdForUpdate(anyLong())).thenAnswer {
+            menuItemRepository.findByIdAndDeletedAtIsNull(it.getArgument(0))
+        }
         TransactionSynchronizationManager.initSynchronization()
         `when`(vendorApplicationRepository.existsByUserIdAndStatus(1L, VendorApplicationStatus.APPROVED))
             .thenReturn(true)

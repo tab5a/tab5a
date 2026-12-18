@@ -1,5 +1,6 @@
 package com.tab5a.backend.discovery.service
 
+import com.tab5a.backend.menu.service.DailyBatchService
 import com.tab5a.backend.discovery.model.Kitchen
 import com.tab5a.backend.discovery.repository.KitchenRepository
 import com.tab5a.backend.menu.model.AllergenTag
@@ -41,7 +42,7 @@ class KitchenMenuServiceTest {
         menuItemRepository = mockk()
         optionGroupRepository = mockk()
         optionRepository = mockk()
-        service = KitchenMenuService(kitchenRepository, menuItemRepository, optionGroupRepository, optionRepository)
+        service = KitchenMenuService(kitchenRepository, menuItemRepository, optionGroupRepository, optionRepository, noDailyLimits())
         every { kitchenRepository.findByIdAndIsActiveTrue(7L) } returns Optional.of(kitchen())
     }
 
@@ -57,9 +58,12 @@ class KitchenMenuServiceTest {
     private val now = Instant.parse("2026-12-10T12:00:00Z")
 
     private fun serviceAt(instant: Instant) = KitchenMenuService(
-        kitchenRepository, menuItemRepository, optionGroupRepository, optionRepository,
+        kitchenRepository, menuItemRepository, optionGroupRepository, optionRepository, noDailyLimits(),
         Clock.fixed(instant, ZoneOffset.UTC)
     )
+
+    // no dish has a daily batch limit in these tests
+    private fun noDailyLimits() = mockk<DailyBatchService>(relaxed = true).also { every { it.getCurrentStates(any(), any()) } returns emptyMap() }
 
     private fun item(
         id: Long,
