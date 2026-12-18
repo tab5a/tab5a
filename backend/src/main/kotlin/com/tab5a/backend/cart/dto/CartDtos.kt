@@ -1,6 +1,7 @@
 package com.tab5a.backend.cart.dto
 
 import jakarta.validation.constraints.Min
+import com.tab5a.backend.discovery.dto.KitchenAvailabilityResponse
 import java.math.BigDecimal
 
 data class AddCartItemRequest(
@@ -50,7 +51,9 @@ data class CartResponse(
     val etaMaxMinutes: Int,
     val items: List<CartItemResponse>,
     val itemCount: Int,
-    val subtotal: BigDecimal
+    val subtotal: BigDecimal,
+    // ORD-01 (TAB-311): whether the cart's kitchen takes orders right now; null for an empty cart
+    val availability: KitchenAvailabilityResponse? = null
 ) {
     companion object {
         fun empty() = CartResponse(

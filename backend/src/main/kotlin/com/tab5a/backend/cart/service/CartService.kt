@@ -9,6 +9,9 @@ import com.tab5a.backend.cart.model.CartItem
 import com.tab5a.backend.cart.model.optionsKeyOf
 import com.tab5a.backend.cart.repository.CartItemRepository
 import com.tab5a.backend.cart.repository.CartRepository
+import com.tab5a.backend.discovery.dto.KitchenAvailabilityResponse
+import com.tab5a.backend.discovery.repository.KitchenRepository
+import com.tab5a.backend.discovery.service.KitchenAvailability
 import com.tab5a.backend.discovery.service.MenuOffers
 import com.tab5a.backend.identity.repository.UserRepository
 import com.tab5a.backend.menu.model.MenuItem
@@ -46,6 +49,8 @@ class CartService(
     private val optionGroupRepository: MenuItemOptionGroupRepository,
     private val optionRepository: MenuItemOptionRepository,
     private val dailyBatchService: DailyBatchService,
+    // ORD-01 (TAB-311): the cart says when its kitchen isn't taking orders
+    private val kitchenRepository: KitchenRepository,
     // offer prices are checked against UTC "now"; tests pass a fixed clock
     private val clock: Clock = Clock.systemUTC()
 ) {
@@ -324,7 +329,10 @@ class CartService(
             etaMaxMinutes = DEFAULT_ETA_MAX,
             items = itemResponses, // Return all items so UI can grey out unavailable ones
             itemCount = itemCount,
-            subtotal = subtotal
+            subtotal = subtotal,
+            availability = kitchenRepository.findByOwnerUserId(cart.vendorId)?.let {
+                KitchenAvailabilityResponse.from(KitchenAvailability.evaluate(it, clock.instant()))
+            }
         )
     }
 
