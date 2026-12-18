@@ -12,12 +12,24 @@ class VendorAnalyticsRepository(
     suspend fun getCancellationAnalytics(periodDays: Int) =
         vendorAnalyticsApi.getCancellationAnalytics(periodDays)
 
+    suspend fun getRepeatCustomerRate(periodDays: Int) =
+        vendorAnalyticsApi.getRepeatCustomerRate(periodDays)
+
     suspend fun getDishSalesRanking(periodDays: Int) =
         vendorAnalyticsApi.getDishSalesRanking(periodDays)
+
+    suspend fun getNewVsReturningCustomers(periodDays: Int) =
+        vendorAnalyticsApi.getNewVsReturningCustomers(periodDays)
 
     suspend fun getFulfillmentRevenue(periodDays: Int) =
         vendorAnalyticsApi.getFulfillmentRevenue(periodDays)
 
+    suspend fun getOrderTimingAnalytics(periodDays: Int) =
+        vendorAnalyticsApi.getOrderTimingAnalytics(periodDays)
+
     suspend fun getAverageOrderValueTrend(periodDays: Int) =
         vendorAnalyticsApi.getAverageOrderValueTrend(periodDays)
+
+    suspend fun getRevenueOverTime(periodDays: Int, granularity: String) =
+        vendorAnalyticsApi.getRevenueOverTime(periodDays, granularity)
 }

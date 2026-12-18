@@ -28,9 +28,14 @@ data class AnalyticsPanelState<T>(
 data class VendorAnalyticsUiState(
     val selloutDuration: AnalyticsPanelState<SelloutDurationAnalyticsResponseDto> = AnalyticsPanelState(),
     val cancellations: AnalyticsPanelState<CancellationAnalyticsResponseDto> = AnalyticsPanelState(),
+    val repeatCustomerRate: AnalyticsPanelState<com.tab5a.mobile.core.network.RepeatCustomerRateResponseDto> = AnalyticsPanelState(),
     val dishRankings: AnalyticsPanelState<DishSalesRankingResponseDto> = AnalyticsPanelState(),
+    val newReturningCustomers: AnalyticsPanelState<com.tab5a.mobile.core.network.NewReturningCustomersResponseDto> = AnalyticsPanelState(),
     val fulfillmentRevenue: AnalyticsPanelState<FulfillmentRevenueResponseDto> = AnalyticsPanelState(),
-    val averageOrderValue: AnalyticsPanelState<AverageOrderValueTrendResponseDto> = AnalyticsPanelState()
+    val orderTiming: AnalyticsPanelState<com.tab5a.mobile.core.network.OrderTimingAnalyticsResponseDto> = AnalyticsPanelState(),
+    val averageOrderValue: AnalyticsPanelState<AverageOrderValueTrendResponseDto> = AnalyticsPanelState(),
+    val revenueOverTime: AnalyticsPanelState<com.tab5a.mobile.core.network.RevenueOverTimeResponseDto> = AnalyticsPanelState(),
+    val revenueGranularity: String = "DAILY"
 )
 
 class VendorAnalyticsViewModel(
@@ -91,6 +96,26 @@ class VendorAnalyticsViewModel(
         }
     }
 
+    fun loadRepeatCustomerRate(periodDays: Int = _uiState.value.repeatCustomerRate.periodDays) {
+        if (periodDays != 7 && periodDays != 30) return
+        _uiState.update { it.copy(repeatCustomerRate = it.repeatCustomerRate.copy(periodDays = periodDays, isLoading = true, errorMessage = null)) }
+        viewModelScope.launch {
+            try {
+                val response = repository.getRepeatCustomerRate(periodDays)
+                _uiState.update { state ->
+                    if (state.repeatCustomerRate.periodDays == periodDays) state.copy(repeatCustomerRate = state.repeatCustomerRate.copy(isLoading = false, data = response)) else state
+                }
+            } catch (exception: CancellationException) {
+                throw exception
+            } catch (exception: Exception) {
+                val message = analyticsErrorMessage(exception)
+                _uiState.update { state ->
+                    if (state.repeatCustomerRate.periodDays == periodDays) state.copy(repeatCustomerRate = state.repeatCustomerRate.copy(isLoading = false, errorMessage = message)) else state
+                }
+            }
+        }
+    }
+
     fun loadDishSalesRanking(periodDays: Int = _uiState.value.dishRankings.periodDays) {
         if (periodDays != 7 && periodDays != 30) return
         _uiState.update { state ->
@@ -112,6 +137,26 @@ class VendorAnalyticsViewModel(
                     if (state.dishRankings.periodDays == periodDays) {
                         state.copy(dishRankings = state.dishRankings.copy(isLoading = false, errorMessage = message))
                     } else state
+                }
+            }
+        }
+    }
+
+    fun loadNewVsReturningCustomers(periodDays: Int = _uiState.value.newReturningCustomers.periodDays) {
+        if (periodDays != 7 && periodDays != 30) return
+        _uiState.update { it.copy(newReturningCustomers = it.newReturningCustomers.copy(periodDays = periodDays, isLoading = true, errorMessage = null)) }
+        viewModelScope.launch {
+            try {
+                val response = repository.getNewVsReturningCustomers(periodDays)
+                _uiState.update { state ->
+                    if (state.newReturningCustomers.periodDays == periodDays) state.copy(newReturningCustomers = state.newReturningCustomers.copy(isLoading = false, data = response)) else state
+                }
+            } catch (exception: CancellationException) {
+                throw exception
+            } catch (exception: Exception) {
+                val message = analyticsErrorMessage(exception)
+                _uiState.update { state ->
+                    if (state.newReturningCustomers.periodDays == periodDays) state.copy(newReturningCustomers = state.newReturningCustomers.copy(isLoading = false, errorMessage = message)) else state
                 }
             }
         }
@@ -143,6 +188,26 @@ class VendorAnalyticsViewModel(
         }
     }
 
+    fun loadOrderTiming(periodDays: Int = _uiState.value.orderTiming.periodDays) {
+        if (periodDays != 7 && periodDays != 30) return
+        _uiState.update { it.copy(orderTiming = it.orderTiming.copy(periodDays = periodDays, isLoading = true, errorMessage = null)) }
+        viewModelScope.launch {
+            try {
+                val response = repository.getOrderTimingAnalytics(periodDays)
+                _uiState.update { state ->
+                    if (state.orderTiming.periodDays == periodDays) state.copy(orderTiming = state.orderTiming.copy(isLoading = false, data = response)) else state
+                }
+            } catch (exception: CancellationException) {
+                throw exception
+            } catch (exception: Exception) {
+                val message = analyticsErrorMessage(exception)
+                _uiState.update { state ->
+                    if (state.orderTiming.periodDays == periodDays) state.copy(orderTiming = state.orderTiming.copy(isLoading = false, errorMessage = message)) else state
+                }
+            }
+        }
+    }
+
     fun loadAverageOrderValue(periodDays: Int = _uiState.value.averageOrderValue.periodDays) {
         if (periodDays != 7 && periodDays != 30) return
         _uiState.update { state ->
@@ -163,6 +228,39 @@ class VendorAnalyticsViewModel(
                 _uiState.update { state ->
                     if (state.averageOrderValue.periodDays == periodDays) {
                         state.copy(averageOrderValue = state.averageOrderValue.copy(isLoading = false, errorMessage = message))
+                    } else state
+                }
+            }
+        }
+    }
+
+    fun loadRevenueOverTime(
+        periodDays: Int = _uiState.value.revenueOverTime.periodDays,
+        granularity: String = _uiState.value.revenueGranularity
+    ) {
+        if (periodDays != 7 && periodDays != 30) return
+        if (granularity !in setOf("DAILY", "WEEKLY", "MONTHLY")) return
+        _uiState.update { state ->
+            state.copy(
+                revenueOverTime = state.revenueOverTime.copy(periodDays = periodDays, isLoading = true, errorMessage = null),
+                revenueGranularity = granularity
+            )
+        }
+        viewModelScope.launch {
+            try {
+                val response = repository.getRevenueOverTime(periodDays, granularity)
+                _uiState.update { state ->
+                    if (state.revenueOverTime.periodDays == periodDays && state.revenueGranularity == granularity) {
+                        state.copy(revenueOverTime = state.revenueOverTime.copy(isLoading = false, data = response))
+                    } else state
+                }
+            } catch (exception: CancellationException) {
+                throw exception
+            } catch (exception: Exception) {
+                val message = analyticsErrorMessage(exception)
+                _uiState.update { state ->
+                    if (state.revenueOverTime.periodDays == periodDays && state.revenueGranularity == granularity) {
+                        state.copy(revenueOverTime = state.revenueOverTime.copy(isLoading = false, errorMessage = message))
                     } else state
                 }
             }
