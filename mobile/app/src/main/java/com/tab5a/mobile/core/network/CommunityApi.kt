@@ -65,6 +65,12 @@ interface CommunityApi {
         @Query("size") size: Int = 15
     ): Response<CommunityKitchensPageResponse>
 
+    @GET("api/community/search/mentions")
+    suspend fun searchMentions(
+        @Query("q") query: String,
+        @Query("limit") limit: Int = 8
+    ): Response<List<MentionSuggestionDto>>
+
     @GET("api/community/posts/{postId}/comments")
     suspend fun getPostComments(
         @Path("postId") postId: Long,
@@ -78,14 +84,21 @@ interface CommunityApi {
         @Body request: CreateCommentRequest
     ): Response<CommentResponse>
 
+    @PUT("api/community/posts/{postId}/comments/{commentId}")
+    suspend fun editPostComment(
+        @Path("postId") postId: Long,
+        @Path("commentId") commentId: Long,
+        @Body request: UpdateCommentRequest
+    ): Response<CommentResponse>
+
     @DELETE("api/community/posts/{postId}/comments/{commentId}")
     suspend fun deletePostComment(
         @Path("postId") postId: Long,
         @Path("commentId") commentId: Long
-    ): Response<Unit>
+    ): Response<DeleteCommentResponse>
 
     @DELETE("api/community/comments/{commentId}")
-    suspend fun deleteComment(@Path("commentId") commentId: Long): Response<Unit>
+    suspend fun deleteComment(@Path("commentId") commentId: Long): Response<DeleteCommentResponse>
 
 
     @POST("api/community/follows/{targetUserId}")
@@ -145,6 +158,33 @@ data class PagedFeedResponse(
     val hasNext: Boolean
 )
 
+data class PostMentionDto(
+    val targetType: String = "USER", // "USER" or "KITCHEN"
+    val targetId: Long = 0,
+    val label: String = "",
+    val displayName: String? = null,
+    val handle: String? = null,
+    val isActive: Boolean = true
+)
+
+data class PostMentionRequestDto(
+    val targetType: String,
+    val targetId: Long,
+    val label: String? = null
+)
+
+data class MentionSuggestionDto(
+    val targetType: String = "USER",
+    val targetId: Long = 0,
+    val displayName: String = "",
+    val handle: String? = null,
+    val insertLabel: String = "",
+    val imageUrl: String? = null,
+    val isVerified: Boolean = false,
+    val ownedKitchenName: String? = null,
+    val neighborhoodArea: String? = null
+)
+
 data class QuotedPostSummaryDto(
     val id: Long = 0,
     val authorId: Long = 0,
@@ -155,7 +195,10 @@ data class QuotedPostSummaryDto(
     val isPublic: Boolean = true,
     val thumbnailUrl: String? = null,
     val imageCount: Int = 0,
-    val createdAt: String = ""
+    val mentions: List<PostMentionDto> = emptyList(),
+    val createdAt: String = "",
+    val editedAt: String? = null,
+    val isEdited: Boolean = false
 )
 
 data class PostResponse(
@@ -172,7 +215,10 @@ data class PostResponse(
     val images: List<PostImageResponse>,
     val mentionedUserIds: List<Long>,
     val mentionedKitchenIds: List<Long>,
+    val mentions: List<PostMentionDto> = emptyList(),
     val createdAt: String,
+    val editedAt: String? = null,
+    val isEdited: Boolean = false,
     val isLikedByMe: Boolean = false,
     val isBookmarked: Boolean = false,
     val topComment: CommentResponse? = null,
@@ -197,7 +243,8 @@ data class PostAuthorResponse(
     val profileImageUrl: String?,
     val isVerified: Boolean,
     val isPrivate: Boolean,
-    val ownedKitchen: OwnedKitchenSummaryDto? = null
+    val ownedKitchen: OwnedKitchenSummaryDto? = null,
+    val handle: String? = null
 )
 
 data class PostImageResponse(
@@ -214,7 +261,15 @@ data class CommentResponse(
     val postId: Long,
     val author: PostAuthorResponse,
     val content: String,
-    val createdAt: String
+    val createdAt: String,
+    val parentCommentId: Long? = null,
+    val replyToUserId: Long? = null,
+    val replyToAuthorName: String? = null,
+    val replyToAuthorHandle: String? = null,
+    val editedAt: String? = null,
+    val isEdited: Boolean = false,
+    val replyCount: Int = 0,
+    val replies: List<CommentResponse> = emptyList()
 )
 
 data class PagedCommentsResponse(
@@ -227,7 +282,18 @@ data class PagedCommentsResponse(
 )
 
 data class CreateCommentRequest(
+    val content: String,
+    val parentCommentId: Long? = null
+)
+
+data class UpdateCommentRequest(
     val content: String
+)
+
+data class DeleteCommentResponse(
+    val deletedCommentId: Long = 0,
+    val deletedCount: Int = 1,
+    val commentsCount: Int = 0
 )
 
 data class LikeToggleResponse(
@@ -312,6 +378,7 @@ data class PostImageInput(
 
 data class CreatePostRequest(
     val category: String,
+    val title: String? = null,
     val caption: String? = null,
     val isPublic: Boolean? = null,
     val prepTimeBadge: String? = null,
@@ -320,11 +387,13 @@ data class CreatePostRequest(
     val images: List<PostImageInput> = emptyList(),
     val mentionedUserIds: List<Long> = emptyList(),
     val mentionedKitchenIds: List<Long> = emptyList(),
+    val mentions: List<PostMentionRequestDto>? = null,
     val quotedPostId: Long? = null
 )
 
 data class UpdatePostRequest(
     val category: String,
+    val title: String? = null,
     val caption: String? = null,
     val isPublic: Boolean? = null,
     val prepTimeBadge: String? = null,
@@ -333,6 +402,7 @@ data class UpdatePostRequest(
     val images: List<PostImageInput> = emptyList(),
     val mentionedUserIds: List<Long> = emptyList(),
     val mentionedKitchenIds: List<Long> = emptyList(),
+    val mentions: List<PostMentionRequestDto>? = null,
     val quotedPostId: Long? = null
 )
 

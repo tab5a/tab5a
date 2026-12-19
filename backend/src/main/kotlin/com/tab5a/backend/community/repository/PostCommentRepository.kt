@@ -16,6 +16,15 @@ interface PostCommentRepository : JpaRepository<PostComment, Long> {
         pageable: Pageable
     ): Page<PostComment>
 
+    fun findAllByPostIdAndParentCommentIdIsNullOrderByCreatedAtAscIdAsc(
+        postId: Long,
+        pageable: Pageable
+    ): Page<PostComment>
+
+    fun findAllByParentCommentIdInOrderByCreatedAtAscIdAsc(
+        parentCommentIds: Collection<Long>
+    ): List<PostComment>
+
     @Query(
         """
         SELECT c FROM PostComment c
@@ -24,6 +33,10 @@ interface PostCommentRepository : JpaRepository<PostComment, Long> {
         """
     )
     fun findLatestByPostIdIn(@Param("postIds") postIds: Collection<Long>): List<PostComment>
+
+    @Modifying
+    @Query("DELETE FROM PostComment c WHERE c.parentCommentId = :parentId")
+    fun deleteByParentCommentIdReturningCount(@Param("parentId") parentId: Long): Int
 
     @Modifying
     @Query("DELETE FROM PostComment c WHERE c.id = :commentId")

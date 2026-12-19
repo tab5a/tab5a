@@ -4,6 +4,7 @@ import com.tab5a.backend.community.dto.CommunityKitchenSearchItem
 import com.tab5a.backend.community.dto.CommunityKitchensPageResponse
 import com.tab5a.backend.community.dto.CommunityUserSearchItem
 import com.tab5a.backend.community.dto.CommunityUsersPageResponse
+import com.tab5a.backend.community.dto.MentionSuggestionDto
 import com.tab5a.backend.community.model.FollowStatus
 import com.tab5a.backend.community.repository.UserFollowRepository
 import com.tab5a.backend.discovery.repository.KitchenRepository
@@ -121,6 +122,66 @@ class CommunitySearchService(
         )
     }
 
+    @Transactional(readOnly = true)
+    fun searchMentions(
+        viewerUserId: Long?,
+        query: String?,
+        limit: Int = DEFAULT_MENTION_LIMIT
+    ): List<MentionSuggestionDto> {
+        val safeLimit = limit.coerceIn(1, MAX_MENTION_LIMIT)
+        val cleaned = query?.trim()?.removePrefix("@")?.trim()
+        val pattern = CommunityTextSanitizer.toLikePattern(cleaned, MAX_QUERY_LENGTH)
+        val pageable = PageRequest.of(0, safeLimit)
+
+        val users = userRepository.searchCommunityUsers(pattern, pageable).content
+        val kitchens = kitchenRepository.searchCommunityKitchens(pattern, pageable).content
+
+        val userSummaries = if (users.isEmpty()) emptyMap() else authorSummaryResolver.resolveAll(users.map { it.id })
+        val ownerIds = kitchens.map { it.ownerUserId }.distinct()
+        val ownersById = if (ownerIds.isEmpty()) emptyMap() else userRepository.findAllById(ownerIds).associateBy { it.id }
+
+        val userSuggestions = users.map { user ->
+            val summary = userSummaries[user.id]
+            val handle = user.handle?.trim()?.takeIf { it.isNotEmpty() }
+            val displayName = user.name.trim().ifEmpty { handle ?: "Tab5a User" }
+            MentionSuggestionDto(
+                targetType = "USER",
+                targetId = user.id,
+                displayName = displayName,
+                handle = handle,
+                insertLabel = handle ?: displayName,
+                imageUrl = summary?.profileImageUrl ?: imageStorageService.resolveUrl(user.profileImageKey),
+                isVerified = user.isVerified,
+                ownedKitchenName = summary?.ownedKitchen?.name?.takeIf { it.isNotBlank() }
+            )
+        }
+
+        val kitchenSuggestions = kitchens.map { kitchen ->
+            val owner = ownersById[kitchen.ownerUserId]
+            val name = kitchen.name.trim()
+            MentionSuggestionDto(
+                targetType = "KITCHEN",
+                targetId = kitchen.id,
+                displayName = name,
+                handle = null,
+                insertLabel = name,
+                imageUrl = imageStorageService.resolveUrl(kitchen.imageUrl),
+                isVerified = owner?.isVerified == true,
+                neighborhoodArea = kitchen.neighborhoodArea.takeIf { it.isNotBlank() }
+            )
+        }
+
+        // Interleave users and kitchens evenly up to safeLimit so both surface when matching.
+        val merged = ArrayList<MentionSuggestionDto>(safeLimit)
+        val maxLen = maxOf(userSuggestions.size, kitchenSuggestions.size)
+        for (i in 0 until maxLen) {
+            if (i < userSuggestions.size && merged.size < safeLimit) merged.add(userSuggestions[i])
+            if (i < kitchenSuggestions.size && merged.size < safeLimit) merged.add(kitchenSuggestions[i])
+            if (merged.size >= safeLimit) break
+        }
+        return merged
+    }
+
     private fun resolveFollowStatuses(viewerUserId: Long?, targetIds: List<Long>): Map<Long, String> {
         if (viewerUserId == null) return emptyMap()
         val nonSelf = targetIds.filter { it != viewerUserId }.distinct()
@@ -137,6 +198,8 @@ class CommunitySearchService(
     companion object {
         private const val DEFAULT_PAGE_SIZE = 15
         private const val MAX_PAGE_SIZE = 50
+        private const val DEFAULT_MENTION_LIMIT = 8
+        private const val MAX_MENTION_LIMIT = 8
         private const val MAX_QUERY_LENGTH = 100
     }
 }

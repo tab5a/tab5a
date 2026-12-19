@@ -28,5 +28,9 @@ data class UpdatePostRequest(
     val images: List<PostImageRequest> = emptyList(),
 
     val mentionedUserIds: List<Long> = emptyList(),
-    val mentionedKitchenIds: List<Long> = emptyList()
+    val mentionedKitchenIds: List<Long> = emptyList(),
+
+    @field:Valid
+    @field:Size(max = 20, message = "A post can have at most 20 mentions")
+    val mentions: List<PostMentionRequest>? = null
 )

@@ -14,6 +14,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ExitToApp
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
@@ -62,6 +63,7 @@ fun ProfileSettingsSheet(
     onBecomeVendorClick: () -> Unit,
     onOpenKitchenSettings: () -> Unit,
     onOpenPersonalOrders: () -> Unit = {},
+    onOpenSupport: () -> Unit = {},
     onLogout: () -> Unit,
     onDismiss: () -> Unit
 ) {
@@ -205,6 +207,34 @@ fun ProfileSettingsSheet(
                     }
                 )
             }
+
+            HorizontalDivider(color = Tab5aBorder.copy(alpha = 0.6f))
+
+            Text(
+                text = "Help & Support",
+                fontSize = 11.5.sp,
+                fontWeight = FontWeight.Bold,
+                color = Tab5aTextSecondary,
+                modifier = Modifier.padding(top = 6.dp, bottom = 2.dp)
+            )
+
+            SettingsActionRow(
+                icon = {
+                    Icon(
+                        imageVector = Icons.Default.Info,
+                        contentDescription = null,
+                        tint = PotBrown,
+                        modifier = Modifier.padding(10.dp)
+                    )
+                },
+                iconBg = TahiniIvory,
+                title = "Support",
+                subtitle = "Contact platform support & track requests",
+                onClick = {
+                    onDismiss()
+                    onOpenSupport()
+                }
+            )
 
             HorizontalDivider(color = Tab5aBorder.copy(alpha = 0.6f))
 

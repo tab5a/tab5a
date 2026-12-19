@@ -3,10 +3,12 @@ package com.tab5a.backend.community.service
 import com.tab5a.backend.community.dto.BookmarkStatusResponse
 import com.tab5a.backend.community.dto.CommentResponse
 import com.tab5a.backend.community.dto.CreateCommentRequest
+import com.tab5a.backend.community.dto.DeleteCommentResponse
 import com.tab5a.backend.community.dto.LikeStatusResponse
 import com.tab5a.backend.community.dto.PagedCommentsResponse
 import com.tab5a.backend.community.dto.PagedFeedResponse
 import com.tab5a.backend.community.dto.RepostStatusResponse
+import com.tab5a.backend.community.dto.UpdateCommentRequest
 import com.tab5a.backend.community.exception.CommunityException
 import com.tab5a.backend.community.mapper.PostResponseMapper
 import com.tab5a.backend.community.model.FollowStatus
@@ -142,20 +144,28 @@ class PostInteractionService(
     @Transactional
     fun addComment(userId: Long, postId: Long, request: CreateCommentRequest): CommentResponse {
         getAccessiblePost(postId, userId)
-        val sanitized = CommunityTextSanitizer.sanitize(request.content)
-        if (sanitized.isEmpty()) {
-            throw CommunityException(
-                status = HttpStatus.BAD_REQUEST,
-                code = "COMMENT_CONTENT_BLANK",
-                message = "Comment content cannot be blank"
-            )
-        }
-        if (sanitized.length > MAX_COMMENT_LENGTH) {
-            throw CommunityException(
-                status = HttpStatus.BAD_REQUEST,
-                code = "COMMENT_CONTENT_TOO_LONG",
-                message = "Comment cannot exceed $MAX_COMMENT_LENGTH characters"
-            )
+        val sanitized = sanitizeAndValidateComment(request.content)
+
+        var rootParentId: Long? = null
+        var replyToUserId: Long? = null
+        if (request.parentCommentId != null) {
+            val parent = postCommentRepository.findById(request.parentCommentId).orElseThrow {
+                CommunityException(
+                    status = HttpStatus.BAD_REQUEST,
+                    code = "INVALID_PARENT_COMMENT",
+                    message = "Parent comment ${request.parentCommentId} does not exist"
+                )
+            }
+            if (parent.postId != postId) {
+                throw CommunityException(
+                    status = HttpStatus.BAD_REQUEST,
+                    code = "INVALID_PARENT_COMMENT",
+                    message = "Parent comment ${request.parentCommentId} does not belong to post $postId"
+                )
+            }
+            // Flatten nested replies to 1 level deep under the top-level parent comment.
+            rootParentId = parent.parentCommentId ?: parent.id
+            replyToUserId = parent.authorId
         }
 
         val author = userRepository.findById(userId).orElseThrow {
@@ -166,12 +176,63 @@ class PostInteractionService(
             PostComment(
                 postId = postId,
                 authorId = userId,
-                content = sanitized
+                content = sanitized,
+                parentCommentId = rootParentId,
+                replyToUserId = replyToUserId
             )
         )
         postRepository.incrementCommentsCount(postId)
 
-        return postResponseMapper.toCommentResponse(savedComment, author)
+        val replyToAuthor = replyToUserId?.let { rid ->
+            if (rid == userId) authorSummaryResolver.resolveOne(author)
+            else userRepository.findById(rid).orElse(null)?.let(authorSummaryResolver::resolveOne)
+        }
+
+        return postResponseMapper.toCommentResponse(
+            comment = savedComment,
+            author = authorSummaryResolver.resolveOne(author),
+            replyToAuthor = replyToAuthor
+        )
+    }
+
+    @Transactional
+    fun editComment(
+        userId: Long,
+        commentId: Long,
+        request: UpdateCommentRequest,
+        expectedPostId: Long? = null
+    ): CommentResponse {
+        val comment = postCommentRepository.findById(commentId).orElseThrow {
+            CommunityException(HttpStatus.NOT_FOUND, "COMMENT_NOT_FOUND", "Comment $commentId not found")
+        }
+        if (expectedPostId != null && comment.postId != expectedPostId) {
+            throw CommunityException(HttpStatus.NOT_FOUND, "COMMENT_NOT_FOUND", "Comment $commentId not found on post $expectedPostId")
+        }
+        // Strict rule: ONLY the comment owner may edit (not even the post owner).
+        if (comment.authorId != userId) {
+            throw CommunityException(
+                status = HttpStatus.FORBIDDEN,
+                code = "COMMENT_EDIT_FORBIDDEN",
+                message = "Only the author of comment $commentId can edit it"
+            )
+        }
+        val sanitized = sanitizeAndValidateComment(request.content)
+        comment.content = sanitized
+        comment.editedAt = Instant.now()
+        val saved = postCommentRepository.save(comment)
+
+        val userIdsToResolve = listOfNotNull(saved.authorId, saved.replyToUserId).distinct()
+        val authorsById = authorSummaryResolver.resolveAll(userIdsToResolve)
+        val author = authorsById[saved.authorId]
+            ?: userRepository.findById(saved.authorId).orElse(null)?.let(authorSummaryResolver::resolveOne)
+            ?: throw CommunityException(HttpStatus.NOT_FOUND, "USER_NOT_FOUND", "User ${saved.authorId} not found")
+        val replyToAuthor = saved.replyToUserId?.let { authorsById[it] }
+
+        return postResponseMapper.toCommentResponse(
+            comment = saved,
+            author = author,
+            replyToAuthor = replyToAuthor
+        )
     }
 
     @Transactional(readOnly = true)
@@ -179,9 +240,9 @@ class PostInteractionService(
         getAccessiblePost(postId, userId)
 
         val pageable = PageRequest.of(page.coerceAtLeast(0), size.coerceIn(1, MAX_PAGE_SIZE))
-        val commentsPage = postCommentRepository.findAllByPostIdOrderByCreatedAtAscIdAsc(postId, pageable)
-        val comments = commentsPage.content
-        if (comments.isEmpty()) {
+        val commentsPage = postCommentRepository.findAllByPostIdAndParentCommentIdIsNullOrderByCreatedAtAscIdAsc(postId, pageable)
+        val topLevel = commentsPage.content
+        if (topLevel.isEmpty()) {
             return PagedCommentsResponse(
                 content = emptyList(),
                 page = commentsPage.number,
@@ -192,11 +253,39 @@ class PostInteractionService(
             )
         }
 
-        val authorsById = authorSummaryResolver.resolveAll(comments.map { it.authorId }.distinct())
-        val content = comments.mapNotNull { comment ->
-            authorsById[comment.authorId]?.let { author ->
-                postResponseMapper.toCommentResponse(comment, author)
+        val parentIds = topLevel.mapNotNull { it.id }
+        val replies = if (parentIds.isEmpty()) {
+            emptyList()
+        } else {
+            postCommentRepository.findAllByParentCommentIdInOrderByCreatedAtAscIdAsc(parentIds)
+        }
+        val repliesByParentId = replies.groupBy { it.parentCommentId }
+
+        val allUserIds = buildList {
+            topLevel.forEach { add(it.authorId) }
+            replies.forEach {
+                add(it.authorId)
+                it.replyToUserId?.let(::add)
             }
+        }.distinct()
+        val authorsById = authorSummaryResolver.resolveAll(allUserIds)
+
+        val content = topLevel.mapNotNull { comment ->
+            val cid = comment.id ?: return@mapNotNull null
+            val author = authorsById[comment.authorId] ?: return@mapNotNull null
+            val childDtos = repliesByParentId[cid].orEmpty().mapNotNull { reply ->
+                val replyAuthor = authorsById[reply.authorId] ?: return@mapNotNull null
+                postResponseMapper.toCommentResponse(
+                    comment = reply,
+                    author = replyAuthor,
+                    replyToAuthor = reply.replyToUserId?.let { authorsById[it] }
+                )
+            }
+            postResponseMapper.toCommentResponse(
+                comment = comment,
+                author = author,
+                replies = childDtos
+            )
         }
 
         return PagedCommentsResponse(
@@ -210,7 +299,7 @@ class PostInteractionService(
     }
 
     @Transactional
-    fun deleteComment(userId: Long, commentId: Long, expectedPostId: Long? = null) {
+    fun deleteComment(userId: Long, commentId: Long, expectedPostId: Long? = null): DeleteCommentResponse {
         val comment = postCommentRepository.findById(commentId).orElseThrow {
             CommunityException(HttpStatus.NOT_FOUND, "COMMENT_NOT_FOUND", "Comment $commentId not found")
         }
@@ -230,10 +319,43 @@ class PostInteractionService(
             )
         }
 
-        val deleted = postCommentRepository.deleteByIdReturningCount(commentId)
-        if (deleted > 0) {
-            postRepository.decrementCommentsCount(comment.postId)
+        // Cascade delete children first so the exact count decrement is accurate.
+        val deletedReplies = if (comment.parentCommentId == null) {
+            postCommentRepository.deleteByParentCommentIdReturningCount(commentId)
+        } else {
+            0
         }
+        val deletedSelf = postCommentRepository.deleteByIdReturningCount(commentId)
+        val totalDeleted = deletedSelf + deletedReplies
+        if (totalDeleted > 0) {
+            postRepository.decrementCommentsCountBy(comment.postId, totalDeleted)
+        }
+        val remaining = postRepository.findCommentsCount(comment.postId)
+            ?: (post.commentsCount - totalDeleted).coerceAtLeast(0)
+        return DeleteCommentResponse(
+            deletedCommentId = commentId,
+            deletedCount = totalDeleted,
+            commentsCount = remaining
+        )
+    }
+
+    private fun sanitizeAndValidateComment(raw: String): String {
+        val sanitized = CommunityTextSanitizer.sanitize(raw)
+        if (sanitized.isEmpty()) {
+            throw CommunityException(
+                status = HttpStatus.BAD_REQUEST,
+                code = "COMMENT_CONTENT_BLANK",
+                message = "Comment content cannot be blank"
+            )
+        }
+        if (sanitized.length > MAX_COMMENT_LENGTH) {
+            throw CommunityException(
+                status = HttpStatus.BAD_REQUEST,
+                code = "COMMENT_CONTENT_TOO_LONG",
+                message = "Comment cannot exceed $MAX_COMMENT_LENGTH characters"
+            )
+        }
+        return sanitized
     }
 
     // ==================== HELPER ====================

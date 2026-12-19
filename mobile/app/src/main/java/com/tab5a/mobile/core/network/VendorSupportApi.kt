@@ -32,13 +32,13 @@ data class AdminVendorSupportRequestDto(
 )
 
 interface VendorSupportApi {
-    @POST("/api/vendor/support-requests")
+    @POST("/api/support-requests")
     suspend fun submit(@Body request: SubmitVendorSupportRequestDto): VendorSupportRequestDto
 
-    @GET("/api/vendor/support-requests")
+    @GET("/api/support-requests")
     suspend fun mine(@Query("page") page: Int = 0, @Query("size") size: Int = 50): SupportPageDto<VendorSupportRequestDto>
 
-    @GET("/api/vendor/support-requests/{id}")
+    @GET("/api/support-requests/{id}")
     suspend fun getMine(@Path("id") id: Long): VendorSupportRequestDto
 
     @GET("/api/admin/vendor-support-requests")

@@ -114,11 +114,14 @@ fun ProfileScreen(
     onOpenFollowList: (FollowListTab) -> Unit = {},
     onNewPostClick: () -> Unit = {},
     onOpenPersonalOrders: () -> Unit = {},
+    onOpenSupport: () -> Unit = {},
     onOpenPost: (postId: Long, focusComposer: Boolean) -> Unit = { _, _ -> },
     onOpenUserProfile: (Long) -> Unit = {},
     onLikePost: (CommunityPostDto) -> Unit = {},
     onBookmarkPost: (CommunityPostDto) -> Unit = {},
-    onSharePost: (CommunityPostDto) -> Unit = {}
+    onSharePost: (CommunityPostDto) -> Unit = {},
+    onEditPost: (CommunityPostDto) -> Unit = {},
+    onDeletePost: (CommunityPostDto) -> Unit = {}
 ) {
     val context = LocalContext.current
     val uiState by profileViewModel.uiState.collectAsState()
@@ -472,6 +475,9 @@ fun ProfileScreen(
                                             profileViewModel.loadMore()
                                         }
                                     }
+                                    val isOwnOriginalPost = profile?.id != null &&
+                                        (post.author?.id ?: post.authorId) == profile.id &&
+                                        post.repostedBy == null
                                     ProfilePostCard(
                                         post = post,
                                         showAuthorHeader = uiState.selectedSegment == ProfileSegment.SAVED_POSTS,
@@ -493,7 +499,9 @@ fun ProfileScreen(
                                             } else {
                                                 onOpenKitchenDetails(kitchenId)
                                             }
-                                        }
+                                        },
+                                        onEditClick = if (isOwnOriginalPost) ({ onEditPost(post) }) else null,
+                                        onDeleteClick = if (isOwnOriginalPost) ({ onDeletePost(post) }) else null
                                     )
                                 }
 
@@ -585,6 +593,7 @@ fun ProfileScreen(
             onBecomeVendorClick = onBecomeVendorClick,
             onOpenKitchenSettings = onOpenKitchenSettings,
             onOpenPersonalOrders = onOpenPersonalOrders,
+            onOpenSupport = onOpenSupport,
             onLogout = onLogout,
             onDismiss = onDismissSettingsSheet
         )

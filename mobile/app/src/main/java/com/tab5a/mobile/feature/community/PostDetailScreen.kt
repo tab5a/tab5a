@@ -28,14 +28,17 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.outlined.FavoriteBorder
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -75,6 +78,7 @@ import com.tab5a.mobile.R
 import com.tab5a.mobile.core.network.CommentResponse
 import com.tab5a.mobile.core.network.MediaUrlResolver
 import com.tab5a.mobile.core.network.PostResponse
+import com.tab5a.mobile.feature.community.components.MentionText
 import com.tab5a.mobile.feature.community.components.PostImageViewerDialog
 import com.tab5a.mobile.feature.community.components.PostMediaGrid
 import com.tab5a.mobile.feature.community.components.QuotedPostPreview
@@ -117,7 +121,9 @@ fun PostDetailScreen(
     onAvatarClick: (displayName: String, imageUrl: String?, userId: Long) -> Unit,
     onKitchenClick: (Long) -> Unit,
     onOpenPost: (Long) -> Unit,
-    onOpenShareSheet: (ShareSheetTarget) -> Unit
+    onOpenShareSheet: (ShareSheetTarget) -> Unit,
+    onEditPost: (PostResponse) -> Unit = {},
+    onPostDeleted: () -> Unit = {}
 ) {
     val context = LocalContext.current
     val uiState by viewModel.uiState.collectAsState()
@@ -125,7 +131,11 @@ fun PostDetailScreen(
     val scope = rememberCoroutineScope()
     val composerFocusRequester = remember { FocusRequester() }
     var draftComment by rememberSaveable(postId) { mutableStateOf("") }
+    var replyingTo by remember(postId) { mutableStateOf<CommentResponse?>(null) }
+    var editingCommentId by remember(postId) { mutableStateOf<Long?>(null) }
+    var editingCommentDraft by remember(postId) { mutableStateOf("") }
     var commentToDelete by remember { mutableStateOf<CommentResponse?>(null) }
+    var confirmDeletePost by remember { mutableStateOf(false) }
     var viewerStartIndex by remember { mutableStateOf<Int?>(null) }
     var didAutoFocus by rememberSaveable(postId) { mutableStateOf(false) }
 
@@ -252,6 +262,7 @@ fun PostDetailScreen(
                             isBookmarkPending = uiState.isBookmarkPending,
                             isFollowPending = uiState.isFollowPending,
                             onAuthorClick = { onAuthorClick(post.author.id) },
+                            onUserMentionClick = onAuthorClick,
                             onAvatarClick = {
                                 onAvatarClick(post.author.name, post.author.profileImageUrl, post.author.id)
                             },
@@ -267,7 +278,9 @@ fun PostDetailScreen(
                                 }
                             },
                             onShareClick = { onOpenShareSheet(post.toShareTarget()) },
-                            onBookmarkClick = viewModel::toggleBookmark
+                            onBookmarkClick = viewModel::toggleBookmark,
+                            onEditPostClick = { onEditPost(post) },
+                            onDeletePostClick = { confirmDeletePost = true }
                         )
                     }
 
@@ -319,19 +332,136 @@ fun PostDetailScreen(
                         }
                         else -> {
                             items(uiState.comments, key = { "c_${it.id}" }) { comment ->
-                                val canDelete = currentUserId != null &&
-                                    (comment.author.id == currentUserId || post.author.id == currentUserId)
+                                val isExpanded = comment.id in uiState.expandedThreadIds
+                                val startReply: (CommentResponse) -> Unit = { target ->
+                                    replyingTo = target
+                                    try {
+                                        composerFocusRequester.requestFocus()
+                                    } catch (_: Exception) {
+                                    }
+                                }
                                 CommentRow(
                                     comment = comment,
-                                    canDelete = canDelete,
+                                    isReply = false,
+                                    canEdit = currentUserId != null && comment.author.id == currentUserId,
+                                    canDelete = currentUserId != null &&
+                                        (comment.author.id == currentUserId || post.author.id == currentUserId),
+                                    isEditingInline = editingCommentId == comment.id,
+                                    editDraft = if (editingCommentId == comment.id) editingCommentDraft else "",
+                                    isSavingEdit = comment.id in uiState.editingCommentIds,
                                     isDeleting = comment.id in uiState.deletingCommentIds,
                                     onAuthorClick = { onAuthorClick(comment.author.id) },
                                     onAvatarClick = {
                                         onAvatarClick(comment.author.name, comment.author.profileImageUrl, comment.author.id)
                                     },
                                     onKitchenClick = onKitchenClick,
+                                    onReplyToUserClick = onAuthorClick,
+                                    onReplyClick = { startReply(comment) },
+                                    onStartEdit = {
+                                        editingCommentId = comment.id
+                                        editingCommentDraft = comment.content
+                                    },
+                                    onEditDraftChange = { next ->
+                                        if (next.length <= PostDetailViewModel.MAX_COMMENT_LENGTH) {
+                                            editingCommentDraft = next
+                                        }
+                                    },
+                                    onCancelEdit = {
+                                        editingCommentId = null
+                                        editingCommentDraft = ""
+                                    },
+                                    onSaveEdit = {
+                                        viewModel.editComment(comment.id, editingCommentDraft) {
+                                            editingCommentId = null
+                                            editingCommentDraft = ""
+                                        }
+                                    },
                                     onDeleteClick = { commentToDelete = comment }
                                 )
+
+                                if (comment.replies.isNotEmpty()) {
+                                    val replyCount = comment.replies.size
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(start = 58.dp, end = 16.dp, bottom = 4.dp),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        TextButton(
+                                            onClick = { viewModel.toggleThreadExpanded(comment.id) },
+                                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp),
+                                            modifier = Modifier.heightIn(min = 36.dp)
+                                        ) {
+                                            Box(
+                                                modifier = Modifier
+                                                    .width(18.dp)
+                                                    .height(1.dp)
+                                                    .background(Tab5aBorder)
+                                            )
+                                            Spacer(modifier = Modifier.width(8.dp))
+                                            Text(
+                                                text = if (isExpanded) {
+                                                    "Hide replies"
+                                                } else {
+                                                    "View $replyCount ${if (replyCount == 1) "reply" else "replies"}"
+                                                },
+                                                fontSize = 12.sp,
+                                                fontWeight = FontWeight.SemiBold,
+                                                color = HarissaRed
+                                            )
+                                        }
+                                    }
+
+                                    if (isExpanded) {
+                                        Column(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .padding(start = 24.dp, bottom = 4.dp)
+                                        ) {
+                                            comment.replies.forEach { reply ->
+                                                    CommentRow(
+                                                        comment = reply,
+                                                        isReply = true,
+                                                        canEdit = currentUserId != null && reply.author.id == currentUserId,
+                                                        canDelete = currentUserId != null &&
+                                                            (reply.author.id == currentUserId || post.author.id == currentUserId),
+                                                        isEditingInline = editingCommentId == reply.id,
+                                                        editDraft = if (editingCommentId == reply.id) editingCommentDraft else "",
+                                                        isSavingEdit = reply.id in uiState.editingCommentIds,
+                                                        isDeleting = reply.id in uiState.deletingCommentIds,
+                                                        onAuthorClick = { onAuthorClick(reply.author.id) },
+                                                        onAvatarClick = {
+                                                            onAvatarClick(reply.author.name, reply.author.profileImageUrl, reply.author.id)
+                                                        },
+                                                        onKitchenClick = onKitchenClick,
+                                                        onReplyToUserClick = onAuthorClick,
+                                                        onReplyClick = { startReply(reply) },
+                                                        onStartEdit = {
+                                                            editingCommentId = reply.id
+                                                            editingCommentDraft = reply.content
+                                                        },
+                                                        onEditDraftChange = { next ->
+                                                            if (next.length <= PostDetailViewModel.MAX_COMMENT_LENGTH) {
+                                                                editingCommentDraft = next
+                                                            }
+                                                        },
+                                                        onCancelEdit = {
+                                                            editingCommentId = null
+                                                            editingCommentDraft = ""
+                                                        },
+                                                        onSaveEdit = {
+                                                            viewModel.editComment(reply.id, editingCommentDraft) {
+                                                                editingCommentId = null
+                                                                editingCommentDraft = ""
+                                                            }
+                                                        },
+                                                        onDeleteClick = { commentToDelete = reply }
+                                                    )
+                                                }
+                                        }
+                                    }
+                                }
+
                                 HorizontalDivider(
                                     color = Tab5aBorder.copy(alpha = 0.45f),
                                     modifier = Modifier.padding(start = 66.dp, end = 16.dp)
@@ -383,6 +513,39 @@ fun PostDetailScreen(
                 ) {
                     Column(modifier = Modifier.fillMaxWidth()) {
                         HorizontalDivider(color = Tab5aBorder, thickness = 1.dp)
+                        replyingTo?.let { target ->
+                            val label = target.author.handle?.takeIf { it.isNotBlank() }?.let { "@$it" }
+                                ?: target.author.name
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .background(Tab5aFieldBackground)
+                                    .padding(start = 16.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Text(
+                                    text = "Replying to $label",
+                                    style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.SemiBold),
+                                    color = Tab5aTextSecondary,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.weight(1f)
+                                )
+                                IconButton(
+                                    onClick = { replyingTo = null },
+                                    modifier = Modifier.size(36.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.Close,
+                                        contentDescription = "Cancel reply",
+                                        tint = Tab5aTextSecondary,
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                }
+                            }
+                            HorizontalDivider(color = Tab5aBorder.copy(alpha = 0.5f), thickness = 1.dp)
+                        }
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -427,7 +590,7 @@ fun PostDetailScreen(
                                 },
                                 placeholder = {
                                     Text(
-                                        text = "Post your reply...",
+                                        text = if (replyingTo != null) "Write a reply..." else "Post your reply...",
                                         style = MaterialTheme.typography.bodyMedium,
                                         color = Tab5aTextSecondary
                                     )
@@ -451,11 +614,15 @@ fun PostDetailScreen(
                             val canSend = draftComment.trim().isNotEmpty() && !uiState.isSubmittingComment
                             Button(
                                 onClick = {
-                                    viewModel.addComment(draftComment) {
+                                    val parentId = replyingTo?.id
+                                    viewModel.addComment(draftComment, parentCommentId = parentId) {
                                         draftComment = ""
-                                        scope.launch {
-                                            val lastIdx = (listState.layoutInfo.totalItemsCount - 1).coerceAtLeast(0)
-                                            listState.animateScrollToItem(lastIdx)
+                                        replyingTo = null
+                                        if (parentId == null) {
+                                            scope.launch {
+                                                val lastIdx = (listState.layoutInfo.totalItemsCount - 1).coerceAtLeast(0)
+                                                listState.animateScrollToItem(lastIdx)
+                                            }
                                         }
                                     }
                                 },
@@ -496,10 +663,16 @@ fun PostDetailScreen(
     }
 
     commentToDelete?.let { target ->
+        val replyCount = if (target.parentCommentId == null) target.replies.size else 0
+        val message = if (replyCount > 0) {
+            "This will permanently remove this comment and $replyCount ${if (replyCount == 1) "reply" else "replies"}."
+        } else {
+            "This reply will be permanently removed."
+        }
         AlertDialog(
             onDismissRequest = { commentToDelete = null },
-            title = { Text("Delete reply?", fontWeight = FontWeight.Bold) },
-            text = { Text("This reply will be permanently removed.") },
+            title = { Text(if (target.parentCommentId == null) "Delete comment?" else "Delete reply?", fontWeight = FontWeight.Bold) },
+            text = { Text(message) },
             confirmButton = {
                 Button(
                     onClick = {
@@ -518,6 +691,34 @@ fun PostDetailScreen(
             }
         )
     }
+
+    if (confirmDeletePost) {
+        AlertDialog(
+            onDismissRequest = { confirmDeletePost = false },
+            title = { Text("Delete post?", fontWeight = FontWeight.Bold) },
+            text = { Text("This post will be permanently removed.") },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        confirmDeletePost = false
+                        viewModel.deletePost {
+                            Toast.makeText(context, "Post deleted", Toast.LENGTH_SHORT).show()
+                            onPostDeleted()
+                        }
+                    },
+                    enabled = !uiState.isDeletingPost,
+                    colors = ButtonDefaults.buttonColors(containerColor = HarissaRed)
+                ) {
+                    Text("Delete")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirmDeletePost = false }) {
+                    Text("Cancel")
+                }
+            }
+        )
+    }
 }
 
 @Composable
@@ -529,6 +730,7 @@ private fun FullPostSection(
     isBookmarkPending: Boolean,
     isFollowPending: Boolean,
     onAuthorClick: () -> Unit,
+    onUserMentionClick: (Long) -> Unit = {},
     onAvatarClick: () -> Unit,
     onKitchenClick: (Long) -> Unit,
     onFollowClick: () -> Unit,
@@ -537,7 +739,9 @@ private fun FullPostSection(
     onLikeClick: () -> Unit,
     onCommentClick: () -> Unit,
     onShareClick: () -> Unit,
-    onBookmarkClick: () -> Unit
+    onBookmarkClick: () -> Unit,
+    onEditPostClick: () -> Unit = {},
+    onDeletePostClick: () -> Unit = {}
 ) {
     val avatarUrl = remember(post.author.profileImageUrl) {
         MediaUrlResolver.resolve(post.author.profileImageUrl)
@@ -669,6 +873,37 @@ private fun FullPostSection(
                     ) {
                         Text(label, fontWeight = FontWeight.Bold, fontSize = 12.5.sp, maxLines = 1, softWrap = false)
                     }
+                } else {
+                    var menuExpanded by remember { mutableStateOf(false) }
+                    Box {
+                        IconButton(
+                            onClick = { menuExpanded = true },
+                            modifier = Modifier.size(44.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.MoreVert,
+                                contentDescription = "Post options",
+                                tint = Tab5aTextSecondary,
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
+                        DropdownMenu(expanded = menuExpanded, onDismissRequest = { menuExpanded = false }) {
+                            DropdownMenuItem(
+                                text = { Text("Edit Post") },
+                                onClick = {
+                                    menuExpanded = false
+                                    onEditPostClick()
+                                }
+                            )
+                            DropdownMenuItem(
+                                text = { Text("Delete Post", color = HarissaRed) },
+                                onClick = {
+                                    menuExpanded = false
+                                    onDeletePostClick()
+                                }
+                            )
+                        }
+                    }
                 }
             }
 
@@ -681,10 +916,13 @@ private fun FullPostSection(
             }
 
             if (!post.caption.isNullOrBlank()) {
-                Text(
+                MentionText(
                     text = post.caption,
+                    mentions = post.mentions,
                     style = MaterialTheme.typography.bodyLarge.copy(fontSize = 16.sp, lineHeight = 24.sp),
-                    color = Tab5aTextPrimary
+                    color = Tab5aTextPrimary,
+                    onUserMentionClick = onUserMentionClick,
+                    onKitchenMentionClick = onKitchenClick
                 )
             }
 
@@ -700,12 +938,22 @@ private fun FullPostSection(
             }
 
             if (post.hasQuotedPost) {
-                QuotedPostPreview(quoted = post.quotedPost, onClick = onQuotedPostClick)
+                QuotedPostPreview(
+                    quoted = post.quotedPost,
+                    onClick = onQuotedPostClick,
+                    onUserMentionClick = onUserMentionClick,
+                    onKitchenMentionClick = onKitchenClick
+                )
             }
 
-            if (fullTimestamp.isNotEmpty()) {
+            val isEdited = post.isEdited || post.editedAt != null
+            if (fullTimestamp.isNotEmpty() || isEdited) {
                 Text(
-                    text = fullTimestamp,
+                    text = when {
+                        fullTimestamp.isNotEmpty() && isEdited -> "$fullTimestamp · Edited"
+                        isEdited -> "Edited"
+                        else -> fullTimestamp
+                    },
                     style = MaterialTheme.typography.bodySmall,
                     color = Tab5aTextSecondary
                 )
@@ -808,11 +1056,22 @@ private fun StatChip(count: Int, label: String) {
 @Composable
 private fun CommentRow(
     comment: CommentResponse,
+    isReply: Boolean,
+    canEdit: Boolean,
     canDelete: Boolean,
+    isEditingInline: Boolean,
+    editDraft: String,
+    isSavingEdit: Boolean,
     isDeleting: Boolean,
     onAuthorClick: () -> Unit,
     onAvatarClick: () -> Unit,
     onKitchenClick: (Long) -> Unit,
+    onReplyToUserClick: (Long) -> Unit,
+    onReplyClick: () -> Unit,
+    onStartEdit: () -> Unit,
+    onEditDraftChange: (String) -> Unit,
+    onCancelEdit: () -> Unit,
+    onSaveEdit: () -> Unit,
     onDeleteClick: () -> Unit
 ) {
     val avatarUrl = remember(comment.author.profileImageUrl) {
@@ -822,17 +1081,33 @@ private fun CommentRow(
     val relativeTime = remember(comment.createdAt) {
         ProfileFormatters.formatRelativeTime(comment.createdAt)
     }
+    val isEdited = comment.isEdited || comment.editedAt != null
+    val avatarSize = if (isReply) 30.dp else 40.dp
+    val showMenu = canEdit || canDelete
 
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 12.dp),
+            .padding(
+                start = if (isReply) 10.dp else 16.dp,
+                end = 8.dp,
+                top = if (isReply) 8.dp else 12.dp,
+                bottom = 6.dp
+            ),
         horizontalArrangement = Arrangement.spacedBy(10.dp),
         verticalAlignment = Alignment.Top
     ) {
+        if (isReply) {
+            Box(
+                modifier = Modifier
+                    .width(2.dp)
+                    .height(34.dp)
+                    .background(Tab5aBorder)
+            )
+        }
         Box(
             modifier = Modifier
-                .size(40.dp)
+                .size(avatarSize)
                 .clip(CircleShape)
                 .background(SteamCream)
                 .clickable(onClick = onAvatarClick),
@@ -848,7 +1123,7 @@ private fun CommentRow(
             } else {
                 Text(
                     text = comment.author.name.take(1).uppercase(),
-                    fontSize = 14.sp,
+                    fontSize = if (isReply) 12.sp else 14.sp,
                     fontWeight = FontWeight.Bold,
                     color = PotBrown
                 )
@@ -879,9 +1154,13 @@ private fun CommentRow(
                         modifier = Modifier.size(14.dp)
                     )
                 }
-                if (relativeTime.isNotEmpty()) {
+                val meta = buildString {
+                    if (relativeTime.isNotEmpty()) append("· $relativeTime")
+                    if (isEdited) append(" · Edited")
+                }
+                if (meta.isNotEmpty()) {
                     Text(
-                        text = "· $relativeTime",
+                        text = meta,
                         style = MaterialTheme.typography.bodySmall,
                         color = Tab5aTextSecondary,
                         maxLines = 1
@@ -917,26 +1196,128 @@ private fun CommentRow(
                     )
                 }
             }
+            if (isReply) {
+                val replyLabel = comment.replyToAuthorHandle?.takeIf { it.isNotBlank() }?.let { "@$it" }
+                    ?: comment.replyToAuthorName?.takeIf { it.isNotBlank() }
+                if (replyLabel != null) {
+                    val rid = comment.replyToUserId
+                    Text(
+                        text = "Replying to $replyLabel",
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = HarissaRed,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = if (rid != null && rid > 0L) {
+                            Modifier
+                                .clip(RoundedCornerShape(4.dp))
+                                .clickable { onReplyToUserClick(rid) }
+                        } else Modifier
+                    )
+                }
+            }
             Spacer(modifier = Modifier.height(2.dp))
-            Text(
-                text = comment.content,
-                style = MaterialTheme.typography.bodyMedium.copy(lineHeight = 20.sp),
-                color = Tab5aTextPrimary
-            )
+            if (isEditingInline) {
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    OutlinedTextField(
+                        value = editDraft,
+                        onValueChange = onEditDraftChange,
+                        enabled = !isSavingEdit,
+                        maxLines = 4,
+                        shape = RoundedCornerShape(14.dp),
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedContainerColor = Tab5aFieldBackground,
+                            unfocusedContainerColor = Tab5aFieldBackground,
+                            focusedBorderColor = HarissaRed,
+                            unfocusedBorderColor = Tab5aBorder,
+                            focusedTextColor = Tab5aTextPrimary,
+                            unfocusedTextColor = Tab5aTextPrimary
+                        ),
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Button(
+                            onClick = onSaveEdit,
+                            enabled = !isSavingEdit && editDraft.trim().isNotEmpty(),
+                            shape = CircleShape,
+                            colors = ButtonDefaults.buttonColors(containerColor = HarissaRed, contentColor = TahiniIvory),
+                            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 0.dp),
+                            modifier = Modifier.height(36.dp)
+                        ) {
+                            if (isSavingEdit) {
+                                CircularProgressIndicator(color = TahiniIvory, strokeWidth = 2.dp, modifier = Modifier.size(14.dp))
+                            } else {
+                                Text("Save", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                            }
+                        }
+                        TextButton(
+                            onClick = onCancelEdit,
+                            enabled = !isSavingEdit,
+                            modifier = Modifier.height(36.dp)
+                        ) {
+                            Text("Cancel", fontSize = 12.sp, color = Tab5aTextSecondary)
+                        }
+                    }
+                }
+            } else {
+                Text(
+                    text = comment.content,
+                    style = MaterialTheme.typography.bodyMedium.copy(lineHeight = 20.sp),
+                    color = Tab5aTextPrimary
+                )
+                TextButton(
+                    onClick = onReplyClick,
+                    contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp),
+                    modifier = Modifier.heightIn(min = 32.dp)
+                ) {
+                    Text(
+                        text = "Reply",
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = Tab5aTextSecondary
+                    )
+                }
+            }
         }
 
-        if (canDelete) {
-            IconButton(
-                onClick = onDeleteClick,
-                enabled = !isDeleting,
-                modifier = Modifier.size(36.dp)
-            ) {
-                Icon(
-                    imageVector = Icons.Default.Delete,
-                    contentDescription = "Delete reply",
-                    tint = if (isDeleting) Color.Gray else Tab5aTextSecondary,
-                    modifier = Modifier.size(18.dp)
-                )
+        if (showMenu) {
+            var menuExpanded by remember { mutableStateOf(false) }
+            Box {
+                IconButton(
+                    onClick = { menuExpanded = true },
+                    enabled = !isDeleting && !isSavingEdit,
+                    modifier = Modifier.size(44.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.MoreVert,
+                        contentDescription = "Comment options",
+                        tint = if (isDeleting) Color.Gray else Tab5aTextSecondary,
+                        modifier = Modifier.size(18.dp)
+                    )
+                }
+                DropdownMenu(expanded = menuExpanded, onDismissRequest = { menuExpanded = false }) {
+                    if (canEdit) {
+                        DropdownMenuItem(
+                            text = { Text("Edit") },
+                            onClick = {
+                                menuExpanded = false
+                                onStartEdit()
+                            }
+                        )
+                    }
+                    if (canDelete) {
+                        DropdownMenuItem(
+                            text = { Text("Delete", color = HarissaRed) },
+                            onClick = {
+                                menuExpanded = false
+                                onDeleteClick()
+                            }
+                        )
+                    }
+                }
             }
         }
     }

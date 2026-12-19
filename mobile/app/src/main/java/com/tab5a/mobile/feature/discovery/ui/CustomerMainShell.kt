@@ -87,6 +87,8 @@ import androidx.compose.ui.unit.sp
 import com.tab5a.mobile.R
 import com.tab5a.mobile.core.network.CartDto
 import com.tab5a.mobile.core.network.DeliveryDetailsResponseDto
+import com.tab5a.mobile.core.network.MediaUrlResolver
+import com.tab5a.mobile.core.network.PostResponse
 import com.tab5a.mobile.feature.auth.AuthViewModel
 import com.tab5a.mobile.feature.cart.CartViewModel
 import com.tab5a.mobile.feature.cart.ui.CartScreen
@@ -97,11 +99,13 @@ import com.tab5a.mobile.feature.checkout.PaymentMethodScreen
 import com.tab5a.mobile.feature.checkout.PaymentMethodViewModel
 import com.tab5a.mobile.feature.community.CommunityFeedScreen
 import com.tab5a.mobile.feature.community.CommunityFeedViewModel
+import com.tab5a.mobile.feature.community.CreatePostScreen
 import com.tab5a.mobile.feature.community.PostDetailScreen
 import com.tab5a.mobile.feature.community.QuotePostScreen
 import com.tab5a.mobile.feature.community.components.PostShareSheet
 import com.tab5a.mobile.feature.community.components.ShareSheetTarget
 import com.tab5a.mobile.feature.community.components.toShareTarget
+import com.tab5a.mobile.feature.community.toEditablePostResponse
 import com.tab5a.mobile.feature.discovery.CustomerHomeViewModel
 import com.tab5a.mobile.ui.components.AnimatedTab5aLogo
 import com.tab5a.mobile.ui.components.Tab5aSearchField
@@ -146,6 +150,15 @@ enum class MainShellTab {
  * replaced this shell; without it a customer starts on Home and a vendor starts on My Kitchen.
  * A customer (or a vendor previewing Customer Mode) never lands on My Kitchen.
  */
+internal fun bottomNavTabs(
+    isVendor: Boolean,
+    isCustomerPreview: Boolean = false
+): List<MainShellTab> = if (isVendor && !isCustomerPreview) {
+    listOf(MainShellTab.HOME, MainShellTab.MY_KITCHEN, MainShellTab.COMMUNITY, MainShellTab.PROFILE)
+} else {
+    listOf(MainShellTab.HOME, MainShellTab.ORDERS, MainShellTab.COMMUNITY, MainShellTab.PROFILE)
+}
+
 internal fun resolveStartTab(
     isVendor: Boolean,
     saved: MainShellTab?,
@@ -154,7 +167,7 @@ internal fun resolveStartTab(
     val vendorShell = isVendor && !isCustomerPreview
     return when {
         saved == null -> if (vendorShell) MainShellTab.MY_KITCHEN else MainShellTab.HOME
-        saved in setOf(MainShellTab.MY_KITCHEN, MainShellTab.SUPPORT) && !vendorShell -> MainShellTab.HOME
+        saved == MainShellTab.MY_KITCHEN && !vendorShell -> MainShellTab.HOME
         saved == MainShellTab.ORDERS && vendorShell -> MainShellTab.MY_KITCHEN
         else -> saved
     }
@@ -190,6 +203,7 @@ private sealed interface CommunityOverlay {
     data class PostDetail(val postId: Long, val focusComposer: Boolean = false) : CommunityOverlay
     data class PublicProfile(val userId: Long) : CommunityOverlay
     data class FollowList(val route: ProfileRoute.FollowList) : CommunityOverlay
+    data object Support : CommunityOverlay
 }
 
 private data class AvatarLightboxTarget(
@@ -282,6 +296,8 @@ fun CustomerMainShell(
     var overlayStack by remember { mutableStateOf<List<CommunityOverlay>>(emptyList()) }
     var shareSheetTarget by remember { mutableStateOf<ShareSheetTarget?>(null) }
     var quotePostTarget by remember { mutableStateOf<ShareSheetTarget?>(null) }
+    var editingPostTarget by remember { mutableStateOf<PostResponse?>(null) }
+    var postToDeleteId by remember { mutableStateOf<Long?>(null) }
     var avatarLightboxTarget by remember { mutableStateOf<AvatarLightboxTarget?>(null) }
 
     val openPostOverlay: (Long, Boolean) -> Unit = { postId, focusComposer ->
@@ -314,7 +330,10 @@ fun CustomerMainShell(
     }
 
     // Surface bookmark/repost toast & error feedback when triggered outside the Community tab (e.g. Profile/PostDetail)
-    val communityScreenVisible = selectedTab == MainShellTab.COMMUNITY && overlayStack.isEmpty() && quotePostTarget == null
+    val communityScreenVisible = selectedTab == MainShellTab.COMMUNITY &&
+        overlayStack.isEmpty() &&
+        quotePostTarget == null &&
+        editingPostTarget == null
     LaunchedEffect(communityUiState.toastMessage, communityScreenVisible) {
         if (!communityScreenVisible) {
             communityUiState.toastMessage?.let { msg ->
@@ -351,7 +370,7 @@ fun CustomerMainShell(
 
     LaunchedEffect(isVendor, isCustomerPreviewMode) {
         val vendorShell = isVendor && !isCustomerPreviewMode
-        if (!vendorShell && selectedTab in setOf(MainShellTab.MY_KITCHEN, MainShellTab.SUPPORT)) {
+        if (!vendorShell && selectedTab == MainShellTab.MY_KITCHEN) {
             selectedTab = MainShellTab.HOME
         }
         if (vendorShell && selectedTab == MainShellTab.ORDERS) {
@@ -525,12 +544,8 @@ fun CustomerMainShell(
         }
     }
 
-    val navTabs = remember(showVendorShell) {
-        if (showVendorShell) {
-            listOf(MainShellTab.HOME, MainShellTab.MY_KITCHEN, MainShellTab.COMMUNITY, MainShellTab.SUPPORT, MainShellTab.PROFILE)
-        } else {
-            listOf(MainShellTab.HOME, MainShellTab.ORDERS, MainShellTab.COMMUNITY, MainShellTab.PROFILE)
-        }
+    val navTabs = remember(isVendor, isCustomerPreviewMode) {
+        bottomNavTabs(isVendor = isVendor, isCustomerPreview = isCustomerPreviewMode)
     }
 
     Tab5aTheme {
@@ -658,7 +673,7 @@ fun CustomerMainShell(
                                     },
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
-                                    fontSize = if (navTabs.size > 4) 10.5.sp else 11.5.sp,
+                                    fontSize = 11.5.sp,
                                     fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium
                                 )
                             },
@@ -945,6 +960,8 @@ fun CustomerMainShell(
                                         avatarLightboxTarget = AvatarLightboxTarget(name, url, uid)
                                     },
                                     onOpenShareSheet = { target -> shareSheetTarget = target },
+                                    onEditPost = { post -> editingPostTarget = post },
+                                    onDeletePost = { postId -> postToDeleteId = postId },
                                     onFollowStatusChanged = { authorId, status ->
                                         kitchenDetailsViewModel.syncFollowStatus(authorId, status)
                                         profileViewModel.refreshProfileSilently()
@@ -1004,6 +1021,12 @@ fun CustomerMainShell(
                                         communityFeedViewModel.toggleBookmarkForPost(post.id, post.isBookmarked)
                                     },
                                     onSharePost = { post -> shareSheetTarget = post.toShareTarget() },
+                                    onEditPost = { post -> editingPostTarget = post.toEditablePostResponse() },
+                                    onDeletePost = { post -> postToDeleteId = post.id },
+                                    onOpenSupport = {
+                                        showProfileSettingsSheet = false
+                                        overlayStack = overlayStack + CommunityOverlay.Support
+                                    },
                                     onOpenPersonalOrders = {
                                         showProfileSettingsSheet = false
                                         if (isVendor && !isCustomerPreviewMode) onEnterCustomerMode()
@@ -1025,7 +1048,22 @@ fun CustomerMainShell(
             ?: authUiState.userName.ifBlank { authUiState.userEmail.substringBefore("@").ifBlank { "Tab5a User" } }
         val currentAuthorAvatar = profileUiState.profile?.profileImageUrl
 
-        if (quotePostTarget != null) {
+        if (editingPostTarget != null) {
+            val targetPost = editingPostTarget!!
+            BackHandler { editingPostTarget = null }
+            Surface(modifier = Modifier.fillMaxSize(), color = Tab5aBackground) {
+                CreatePostScreen(
+                    authorName = currentAuthorName,
+                    authorAvatarUrl = MediaUrlResolver.resolve(currentAuthorAvatar),
+                    editingPost = targetPost,
+                    onClose = { editingPostTarget = null },
+                    onPostCreated = {
+                        editingPostTarget = null
+                        Toast.makeText(context, "Post updated", Toast.LENGTH_SHORT).show()
+                    }
+                )
+            }
+        } else if (quotePostTarget != null) {
             Surface(modifier = Modifier.fillMaxSize(), color = Tab5aBackground) {
                 QuotePostScreen(
                     target = quotePostTarget!!,
@@ -1052,7 +1090,9 @@ fun CustomerMainShell(
                         },
                         onKitchenClick = openKitchenFromAnywhere,
                         onOpenPost = { quotedId -> openPostOverlay(quotedId, false) },
-                        onOpenShareSheet = { target -> shareSheetTarget = target }
+                        onOpenShareSheet = { target -> shareSheetTarget = target },
+                        onEditPost = { post -> editingPostTarget = post },
+                        onPostDeleted = { overlayStack = overlayStack.dropLast(1) }
                     )
                 }
                 is CommunityOverlay.PublicProfile -> {
@@ -1114,6 +1154,12 @@ fun CustomerMainShell(
                         }
                     )
                 }
+                CommunityOverlay.Support -> {
+                    PlatformSupportOverlay(
+                        viewModel = vendorSupportViewModel,
+                        onBack = { overlayStack = overlayStack.dropLast(1) }
+                    )
+                }
             }
             }
         }
@@ -1135,6 +1181,30 @@ fun CustomerMainShell(
             )
         }
 
+        postToDeleteId?.let { targetId ->
+            AlertDialog(
+                onDismissRequest = { postToDeleteId = null },
+                title = { Text("Delete post?", fontWeight = FontWeight.Bold) },
+                text = { Text("This post will be permanently removed.") },
+                confirmButton = {
+                    Button(
+                        onClick = {
+                            communityFeedViewModel.deletePost(targetId)
+                            postToDeleteId = null
+                        },
+                        colors = ButtonDefaults.buttonColors(containerColor = HarissaRed)
+                    ) {
+                        Text("Delete")
+                    }
+                },
+                dismissButton = {
+                    TextButton(onClick = { postToDeleteId = null }) {
+                        Text("Cancel")
+                    }
+                }
+            )
+        }
+
         avatarLightboxTarget?.let { target ->
             val isSelf = currentUserId != null && target.userId == currentUserId
             AvatarViewerDialog(
@@ -1150,6 +1220,58 @@ fun CustomerMainShell(
             )
         }
         }
+    }
+}
+
+@Composable
+private fun PlatformSupportOverlay(
+    viewModel: VendorSupportViewModel,
+    onBack: () -> Unit
+) {
+    BackHandler(onBack = onBack)
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Tab5aBackground)
+            .statusBarsPadding()
+    ) {
+        Surface(color = Tab5aSurface, shadowElevation = Tab5aTokens.TopBarElevation) {
+            Column(modifier = Modifier.fillMaxWidth()) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Surface(
+                        shape = CircleShape,
+                        color = Tab5aFieldBackground,
+                        modifier = Modifier.size(44.dp)
+                    ) {
+                        IconButton(onClick = onBack) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                                contentDescription = "Back",
+                                tint = Tab5aTextPrimary
+                            )
+                        }
+                    }
+                    Text(
+                        text = "Platform Support",
+                        style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
+                        color = Tab5aTextPrimary
+                    )
+                }
+                HorizontalDivider(color = Tab5aBorder, thickness = 1.dp)
+            }
+        }
+        VendorSupportScreen(
+            viewModel = viewModel,
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxWidth()
+        )
     }
 }
 

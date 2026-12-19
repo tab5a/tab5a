@@ -25,9 +25,12 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.outlined.FavoriteBorder
 import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -61,6 +64,7 @@ import com.tab5a.mobile.R
 import com.tab5a.mobile.core.network.CommentResponse
 import com.tab5a.mobile.core.network.MediaUrlResolver
 import com.tab5a.mobile.core.network.OwnedKitchenSummaryDto
+import com.tab5a.mobile.core.network.PostMentionDto
 import com.tab5a.mobile.core.network.PostResponse
 import com.tab5a.mobile.ui.components.rememberReducedMotion
 import com.tab5a.mobile.ui.theme.HarissaRed
@@ -95,6 +99,8 @@ fun PostCard(
     onKitchenClick: (Long) -> Unit = {},
     onQuotedPostClick: (Long) -> Unit = {},
     onRepostedByClick: (Long) -> Unit = {},
+    onEditClick: (() -> Unit)? = null,
+    onDeleteClick: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     var viewerStartIndex by remember { mutableStateOf<Int?>(null) }
@@ -151,13 +157,16 @@ fun PostCard(
                 isPrivate = post.author.isPrivate,
                 ownedKitchen = post.author.ownedKitchen,
                 createdAt = post.createdAt,
+                isEdited = post.isEdited || post.editedAt != null,
                 followStatus = followStatus,
                 isOwnPost = isOwnPost,
                 isFollowPending = isFollowPending,
                 onAuthorClick = { onAuthorClick(post.author.id) },
                 onAvatarClick = { onAvatarClick(post.author.name, post.author.profileImageUrl, post.author.id) },
                 onKitchenClick = onKitchenClick,
-                onFollowClick = onFollowClick
+                onFollowClick = onFollowClick,
+                onEditClick = onEditClick,
+                onDeleteClick = onDeleteClick
             )
 
             // 2. Category Pill
@@ -167,12 +176,20 @@ fun PostCard(
             val isTextHackCard = post.category == "KITCHEN_HACKS" && post.images.isEmpty()
             if (!post.caption.isNullOrBlank()) {
                 if (isTextHackCard) {
-                    KitchenHackHighlightBox(caption = post.caption)
+                    KitchenHackHighlightBox(
+                        caption = post.caption,
+                        mentions = post.mentions,
+                        onUserMentionClick = onAuthorClick,
+                        onKitchenMentionClick = onKitchenClick
+                    )
                 } else {
-                    Text(
+                    MentionText(
                         text = post.caption,
+                        mentions = post.mentions,
                         style = MaterialTheme.typography.bodyLarge.copy(lineHeight = 22.sp),
-                        color = Tab5aTextPrimary
+                        color = Tab5aTextPrimary,
+                        onUserMentionClick = onAuthorClick,
+                        onKitchenMentionClick = onKitchenClick
                     )
                 }
             }
@@ -221,7 +238,9 @@ fun PostCard(
             if (post.hasQuotedPost) {
                 QuotedPostPreview(
                     quoted = post.quotedPost,
-                    onClick = onQuotedPostClick
+                    onClick = onQuotedPostClick,
+                    onUserMentionClick = onAuthorClick,
+                    onKitchenMentionClick = onKitchenClick
                 )
             }
 
@@ -270,13 +289,16 @@ private fun AuthorHeaderRow(
     isPrivate: Boolean,
     ownedKitchen: OwnedKitchenSummaryDto?,
     createdAt: String,
+    isEdited: Boolean = false,
     followStatus: String?,
     isOwnPost: Boolean,
     isFollowPending: Boolean,
     onAuthorClick: () -> Unit,
     onAvatarClick: () -> Unit,
     onKitchenClick: (Long) -> Unit,
-    onFollowClick: () -> Unit
+    onFollowClick: () -> Unit,
+    onEditClick: (() -> Unit)? = null,
+    onDeleteClick: (() -> Unit)? = null
 ) {
     val resolvedAvatarUrl = remember(avatarUrl) { MediaUrlResolver.resolve(avatarUrl) }
     val activeKitchen = ownedKitchen?.takeIf { it.name.isNotBlank() }
@@ -380,8 +402,9 @@ private fun AuthorHeaderRow(
                         )
                     }
                 }
+                val timeLabel = formatRelativeTime(createdAt)
                 Text(
-                    text = formatRelativeTime(createdAt),
+                    text = if (isEdited) "$timeLabel · Edited" else timeLabel,
                     style = MaterialTheme.typography.bodySmall,
                     color = Tab5aTextSecondary
                 )
@@ -413,6 +436,44 @@ private fun AuthorHeaderRow(
                     maxLines = 1,
                     softWrap = false
                 )
+            }
+        } else if (onEditClick != null || onDeleteClick != null) {
+            var menuExpanded by remember { mutableStateOf(false) }
+            Box {
+                IconButton(
+                    onClick = { menuExpanded = true },
+                    modifier = Modifier.size(44.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.MoreVert,
+                        contentDescription = "Post options",
+                        tint = Tab5aTextSecondary,
+                        modifier = Modifier.size(20.dp)
+                    )
+                }
+                DropdownMenu(
+                    expanded = menuExpanded,
+                    onDismissRequest = { menuExpanded = false }
+                ) {
+                    if (onEditClick != null) {
+                        DropdownMenuItem(
+                            text = { Text("Edit Post") },
+                            onClick = {
+                                menuExpanded = false
+                                onEditClick()
+                            }
+                        )
+                    }
+                    if (onDeleteClick != null) {
+                        DropdownMenuItem(
+                            text = { Text("Delete Post", color = HarissaRed) },
+                            onClick = {
+                                menuExpanded = false
+                                onDeleteClick()
+                            }
+                        )
+                    }
+                }
             }
         }
     }
@@ -446,7 +507,12 @@ private fun CategoryBadge(category: String) {
 }
 
 @Composable
-private fun KitchenHackHighlightBox(caption: String) {
+private fun KitchenHackHighlightBox(
+    caption: String,
+    mentions: List<PostMentionDto> = emptyList(),
+    onUserMentionClick: ((Long) -> Unit)? = null,
+    onKitchenMentionClick: ((Long) -> Unit)? = null
+) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -464,10 +530,13 @@ private fun KitchenHackHighlightBox(caption: String) {
                 .size(20.dp)
                 .padding(top = 2.dp)
         )
-        Text(
+        MentionText(
             text = caption,
+            mentions = mentions,
             style = MaterialTheme.typography.bodyLarge.copy(lineHeight = 22.sp),
-            color = Tab5aTextPrimary
+            color = Tab5aTextPrimary,
+            onUserMentionClick = onUserMentionClick,
+            onKitchenMentionClick = onKitchenMentionClick
         )
     }
 }

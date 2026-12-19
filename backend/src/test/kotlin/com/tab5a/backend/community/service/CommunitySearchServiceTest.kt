@@ -104,4 +104,36 @@ class CommunitySearchServiceTest {
         assertEquals("PENDING", item.followStatusByMe)
         assertEquals(4.8, item.rating, 0.001)
     }
+
+    @Test
+    fun `searchMentions strips leading at, interleaves users and kitchens, and caps limit at 8`() {
+        val users = (1..6).map { i ->
+            User(id = i.toLong(), firebaseUid = "u$i", email = "u$i@t.com", name = "Sara $i", handle = "sara_$i")
+        }
+        val kitchens = (1..6).map { i ->
+            Kitchen(
+                id = (100 + i).toLong(),
+                ownerUserId = 1L,
+                name = "Sara Kitchen $i",
+                phoneNumber = "01000000000",
+                neighborhoodArea = "Maadi",
+                primaryCategory = "SAVORY_HOME_FEASTS",
+                rating = BigDecimal("4.5")
+            )
+        }
+        every { userRepository.searchCommunityUsers("%sara%", any()) } returns PageImpl(users, PageRequest.of(0, 8), 6)
+        every { kitchenRepository.searchCommunityKitchens("%sara%", any()) } returns PageImpl(kitchens, PageRequest.of(0, 8), 6)
+        every { authorSummaryResolver.resolveAll(any()) } returns users.associate { u ->
+            u.id to AuthorSummaryDto(u.id, u.name, u.handle, Role.CUSTOMER, null, false, null)
+        }
+        every { userRepository.findAllById(listOf(1L)) } returns listOf(users.first())
+        every { imageStorageService.resolveUrl(null) } returns null
+
+        val results = service.searchMentions(viewerUserId = 1L, query = "@Sara", limit = 25)
+        assertEquals(8, results.size)
+        assertEquals("USER", results[0].targetType)
+        assertEquals("sara_1", results[0].insertLabel)
+        assertEquals("KITCHEN", results[1].targetType)
+        assertEquals("Sara Kitchen 1", results[1].insertLabel)
+    }
 }

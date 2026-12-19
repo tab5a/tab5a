@@ -2,6 +2,7 @@ package com.tab5a.mobile.feature.community
 
 import com.tab5a.mobile.core.network.BookmarkToggleResponse
 import com.tab5a.mobile.core.network.CommentResponse
+import com.tab5a.mobile.core.network.DeleteCommentResponse
 import com.tab5a.mobile.core.network.LikeToggleResponse
 import com.tab5a.mobile.core.network.PagedCommentsResponse
 import com.tab5a.mobile.core.network.PostAuthorResponse
@@ -128,8 +129,8 @@ class PostDetailViewModelTest {
         coEvery { repository.getPostComments(10L, 0, 20) } returns Result.success(
             PagedCommentsResponse(emptyList(), 0, 20, 0, 0, false)
         )
-        coEvery { repository.addComment(10L, "Great dish") } returns Result.success(sampleComment(55L, "Great dish"))
-        coEvery { repository.deletePostComment(10L, 55L) } returns Result.success(Unit)
+        coEvery { repository.addComment(10L, "Great dish", null) } returns Result.success(sampleComment(55L, "Great dish"))
+        coEvery { repository.deletePostComment(10L, 55L) } returns Result.success(DeleteCommentResponse(55L, 1, 1))
 
         val vm = PostDetailViewModel(repository)
         vm.load(10L)
@@ -137,7 +138,7 @@ class PostDetailViewModelTest {
 
         vm.addComment("   ")
         advanceUntilIdle()
-        coVerify(exactly = 0) { repository.addComment(any(), any()) }
+        coVerify(exactly = 0) { repository.addComment(any(), any(), any()) }
 
         var cleared = false
         vm.addComment("  Great dish  ") { cleared = true }
@@ -175,5 +176,69 @@ class PostDetailViewModelTest {
         advanceUntilIdle()
         assertTrue(vm.uiState.value.post?.isBookmarked == true)
         assertEquals("Saved to bookmarks", vm.uiState.value.toastMessage)
+    }
+
+    @Test
+    fun `threaded reply auto-expands parent, edit updates inline, and cascade delete updates exact count`() = runTest {
+        val parent = sampleComment(10L, "Parent comment")
+        val child = CommentResponse(
+            id = 11L,
+            postId = 10L,
+            author = sampleAuthor(4L),
+            content = "Child reply",
+            createdAt = "2026-12-18T12:06:00Z",
+            parentCommentId = 10L,
+            replyToUserId = 3L,
+            replyToAuthorHandle = "chef3"
+        )
+        coEvery { repository.getPostById(10L) } returns Result.success(samplePost(10L).copy(commentsCount = 1))
+        coEvery { repository.getPostComments(10L, 0, 20) } returns Result.success(
+            PagedCommentsResponse(listOf(parent), 0, 20, 1, 1, false)
+        )
+        coEvery { repository.addComment(10L, "Child reply", 10L) } returns Result.success(child)
+        coEvery { repository.editPostComment(10L, 11L, "Edited child") } returns Result.success(
+            child.copy(content = "Edited child", isEdited = true, editedAt = "2026-12-18T12:07:00Z")
+        )
+        coEvery { repository.deletePostComment(10L, 10L) } returns Result.success(DeleteCommentResponse(10L, 2, 0))
+
+        val vm = PostDetailViewModel(repository)
+        vm.load(10L)
+        advanceUntilIdle()
+
+        vm.addComment("Child reply", parentCommentId = 10L)
+        advanceUntilIdle()
+        assertTrue(10L in vm.uiState.value.expandedThreadIds)
+        assertEquals(2, vm.uiState.value.post?.commentsCount)
+        assertEquals(1, vm.uiState.value.comments.single().replies.size)
+
+        vm.editComment(11L, "Edited child")
+        advanceUntilIdle()
+        val editedReply = vm.uiState.value.comments.single().replies.single()
+        assertEquals("Edited child", editedReply.content)
+        assertTrue(editedReply.isEdited)
+
+        vm.deleteComment(10L)
+        advanceUntilIdle()
+        assertTrue(vm.uiState.value.comments.isEmpty())
+        assertEquals(0, vm.uiState.value.post?.commentsCount)
+    }
+
+    @Test
+    fun `PostUpdated sync event updates caption, mentions, and edited flag in place`() = runTest {
+        coEvery { repository.getPostById(10L) } returns Result.success(samplePost(10L))
+        coEvery { repository.getPostComments(10L, 0, 20) } returns Result.success(
+            PagedCommentsResponse(emptyList(), 0, 20, 0, 0, false)
+        )
+        val vm = PostDetailViewModel(repository)
+        vm.load(10L)
+        advanceUntilIdle()
+
+        CommunityPostSync.emit(
+            PostSyncEvent.PostUpdated(samplePost(10L).copy(caption = "New caption", isEdited = true, editedAt = "2026-12-18T12:15:00Z"))
+        )
+        advanceUntilIdle()
+
+        assertEquals("New caption", vm.uiState.value.post?.caption)
+        assertTrue(vm.uiState.value.post?.isEdited == true)
     }
 }

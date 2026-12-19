@@ -8,13 +8,16 @@ import com.tab5a.mobile.core.network.CommunityKitchensPageResponse
 import com.tab5a.mobile.core.network.CommunityUsersPageResponse
 import com.tab5a.mobile.core.network.CreateCommentRequest
 import com.tab5a.mobile.core.network.CreatePostRequest
+import com.tab5a.mobile.core.network.DeleteCommentResponse
 import com.tab5a.mobile.core.network.FollowActionResponse
 import com.tab5a.mobile.core.network.FollowRequestResponse
 import com.tab5a.mobile.core.network.LikeToggleResponse
+import com.tab5a.mobile.core.network.MentionSuggestionDto
 import com.tab5a.mobile.core.network.PagedCommentsResponse
 import com.tab5a.mobile.core.network.PagedFeedResponse
 import com.tab5a.mobile.core.network.PostResponse
 import com.tab5a.mobile.core.network.RepostStatusResponse
+import com.tab5a.mobile.core.network.UpdateCommentRequest
 import com.tab5a.mobile.core.network.UpdatePostRequest
 import com.tab5a.mobile.core.network.UploadedPostImageResponse
 import kotlinx.coroutines.CancellationException
@@ -69,6 +72,13 @@ open class CommunityRepository(
         api.searchKitchens(query = query.trim(), page = page, size = size)
     }
 
+    open suspend fun searchMentions(
+        query: String,
+        limit: Int = 8
+    ): Result<List<MentionSuggestionDto>> = safeApiCall {
+        api.searchMentions(query = query.trim(), limit = limit)
+    }
+
 
     suspend fun uploadPostImages(
         files: List<MultipartBody.Part>
@@ -84,11 +94,11 @@ open class CommunityRepository(
         api.getPostById(postId)
     }
 
-    suspend fun updatePost(postId: Long, request: UpdatePostRequest): Result<PostResponse> = safeApiCall {
+    open suspend fun updatePost(postId: Long, request: UpdatePostRequest): Result<PostResponse> = safeApiCall {
         api.updatePost(postId, request)
     }
 
-    suspend fun deletePost(postId: Long): Result<Unit> = safeUnitApiCall {
+    open suspend fun deletePost(postId: Long): Result<Unit> = safeUnitApiCall {
         api.deletePost(postId)
     }
 
@@ -131,15 +141,27 @@ open class CommunityRepository(
         api.getPostComments(postId = postId, page = page, size = size)
     }
 
-    open suspend fun addComment(postId: Long, content: String): Result<CommentResponse> = safeApiCall {
-        api.addComment(postId, CreateCommentRequest(content))
+    open suspend fun addComment(
+        postId: Long,
+        content: String,
+        parentCommentId: Long? = null
+    ): Result<CommentResponse> = safeApiCall {
+        api.addComment(postId, CreateCommentRequest(content = content, parentCommentId = parentCommentId))
     }
 
-    open suspend fun deletePostComment(postId: Long, commentId: Long): Result<Unit> = safeUnitApiCall {
+    open suspend fun editPostComment(
+        postId: Long,
+        commentId: Long,
+        content: String
+    ): Result<CommentResponse> = safeApiCall {
+        api.editPostComment(postId, commentId, UpdateCommentRequest(content = content))
+    }
+
+    open suspend fun deletePostComment(postId: Long, commentId: Long): Result<DeleteCommentResponse> = safeApiCall {
         api.deletePostComment(postId, commentId)
     }
 
-    suspend fun deleteComment(commentId: Long): Result<Unit> = safeUnitApiCall {
+    open suspend fun deleteComment(commentId: Long): Result<DeleteCommentResponse> = safeApiCall {
         api.deleteComment(commentId)
     }
 

@@ -37,6 +37,13 @@ interface PostRepository : JpaRepository<Post, Long> {
     fun decrementCommentsCount(@Param("id") id: Long): Int
 
     @Modifying
+    @Query("UPDATE Post p SET p.commentsCount = CASE WHEN p.commentsCount >= :delta THEN p.commentsCount - :delta ELSE 0 END WHERE p.id = :id")
+    fun decrementCommentsCountBy(@Param("id") id: Long, @Param("delta") delta: Int): Int
+
+    @Query("SELECT p.commentsCount FROM Post p WHERE p.id = :id")
+    fun findCommentsCount(@Param("id") id: Long): Int?
+
+    @Modifying
     @Query("UPDATE Post p SET p.repostsCount = p.repostsCount + 1 WHERE p.id = :id")
     fun incrementRepostsCount(@Param("id") id: Long): Int
 

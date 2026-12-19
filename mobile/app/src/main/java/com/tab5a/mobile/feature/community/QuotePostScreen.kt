@@ -39,7 +39,9 @@ import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -49,17 +51,27 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import com.tab5a.mobile.core.network.CreatePostRequest
 import com.tab5a.mobile.core.network.MediaUrlResolver
+import com.tab5a.mobile.core.network.MentionSuggestionDto
 import com.tab5a.mobile.data.repository.CommunityRepository
+import com.tab5a.mobile.feature.community.components.MentionAutocompletePanel
 import com.tab5a.mobile.feature.community.components.QuotedPostPreview
 import com.tab5a.mobile.feature.community.components.ShareSheetTarget
+import kotlinx.coroutines.delay
 import com.tab5a.mobile.ui.theme.HarissaRed
 import com.tab5a.mobile.ui.theme.PotBrown
 import com.tab5a.mobile.ui.theme.SteamCream
@@ -94,8 +106,51 @@ fun QuotePostScreen(
         QuoteCategories.firstOrNull { it.first.equals(target.category, ignoreCase = true) }?.first ?: "RECIPES"
     }
     var selectedCategory by rememberSaveable(target.postId) { mutableStateOf(defaultCategory) }
-    var caption by rememberSaveable(target.postId) { mutableStateOf("") }
+    var captionField by remember(target.postId) { mutableStateOf(TextFieldValue("")) }
+    var mentions by remember(target.postId) { mutableStateOf<List<MentionDraft>>(emptyList()) }
+    var activeToken by remember(target.postId) { mutableStateOf<ActiveMentionToken?>(null) }
+    var suggestions by remember(target.postId) { mutableStateOf<List<MentionSuggestionDto>>(emptyList()) }
+    var isSearchingMentions by remember(target.postId) { mutableStateOf(false) }
+    var selectedMentionIdx by remember(target.postId) { mutableIntStateOf(0) }
     var isSubmitting by remember { mutableStateOf(false) }
+
+    LaunchedEffect(activeToken?.query, activeToken?.startIndex) {
+        val token = activeToken
+        if (token == null) {
+            suggestions = emptyList()
+            isSearchingMentions = false
+            return@LaunchedEffect
+        }
+        delay(250L)
+        isSearchingMentions = true
+        repository.searchMentions(token.query, limit = 8)
+            .onSuccess {
+                suggestions = it
+                selectedMentionIdx = 0
+                isSearchingMentions = false
+            }
+            .onFailure {
+                suggestions = emptyList()
+                isSearchingMentions = false
+            }
+    }
+
+    val applySuggestion: (MentionSuggestionDto) -> Unit = { suggestion ->
+        activeToken?.let { token ->
+            val label = suggestion.insertLabel.trim().removePrefix("@").ifEmpty { suggestion.displayName.trim() }
+            val (nextText, nextCursor) = insertMentionToken(captionField.text, token, label)
+            if (nextText.length <= 1000) {
+                captionField = TextFieldValue(nextText, TextRange(nextCursor))
+                val draft = MentionDraft(suggestion.targetType.uppercase(), suggestion.targetId, label)
+                mentions = mentions.filterNot {
+                    it.targetType.equals(draft.targetType, ignoreCase = true) && it.targetId == draft.targetId
+                } + draft
+                activeToken = null
+                suggestions = emptyList()
+                selectedMentionIdx = 0
+            }
+        }
+    }
 
     BackHandler(enabled = !isSubmitting, onBack = onClose)
 
@@ -130,14 +185,18 @@ fun QuotePostScreen(
                     )
                     Button(
                         onClick = {
-                            val clean = caption.trim()
+                            val clean = captionField.text.trim()
                             if (clean.isEmpty() || isSubmitting) return@Button
+                            val activeMentions = pruneMentionsForText(clean, mentions)
                             isSubmitting = true
                             scope.launch {
                                 repository.createPost(
                                     CreatePostRequest(
                                         category = selectedCategory,
                                         caption = clean,
+                                        mentionedUserIds = activeMentions.filter { it.targetType == "USER" }.map { it.targetId },
+                                        mentionedKitchenIds = activeMentions.filter { it.targetType == "KITCHEN" }.map { it.targetId },
+                                        mentions = activeMentions.map { it.toRequest() },
                                         quotedPostId = target.postId
                                     )
                                 ).onSuccess {
@@ -161,7 +220,7 @@ fun QuotePostScreen(
                                 }
                             }
                         },
-                        enabled = caption.trim().isNotEmpty() && !isSubmitting,
+                        enabled = captionField.text.trim().isNotEmpty() && !isSubmitting,
                         shape = CircleShape,
                         colors = ButtonDefaults.buttonColors(
                             containerColor = HarissaRed,
@@ -254,37 +313,78 @@ fun QuotePostScreen(
                 }
             }
 
-            Surface(
-                color = Tab5aSurface,
-                shape = RoundedCornerShape(14.dp),
-                border = BorderStroke(1.dp, Tab5aBorder),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Column(modifier = Modifier.fillMaxWidth()) {
-                    OutlinedTextField(
-                        value = caption,
-                        onValueChange = { if (it.length <= 1000) caption = it },
-                        placeholder = { Text("Add a comment...", color = Tab5aTextSecondary) },
-                        enabled = !isSubmitting,
-                        colors = OutlinedTextFieldDefaults.colors(
-                            focusedContainerColor = Color.Transparent,
-                            unfocusedContainerColor = Color.Transparent,
-                            focusedBorderColor = Color.Transparent,
-                            unfocusedBorderColor = Color.Transparent,
-                            focusedTextColor = Tab5aTextPrimary,
-                            unfocusedTextColor = Tab5aTextPrimary
-                        ),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .heightIn(min = 110.dp)
-                    )
-                    Text(
-                        text = "${caption.length}/1000",
-                        fontSize = 11.sp,
-                        color = Tab5aTextSecondary,
-                        modifier = Modifier
-                            .align(Alignment.End)
-                            .padding(end = 12.dp, bottom = 8.dp)
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Surface(
+                    color = Tab5aSurface,
+                    shape = RoundedCornerShape(14.dp),
+                    border = BorderStroke(1.dp, Tab5aBorder),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(modifier = Modifier.fillMaxWidth()) {
+                        OutlinedTextField(
+                            value = captionField,
+                            onValueChange = { next ->
+                                if (next.text.length <= 1000) {
+                                    captionField = next
+                                    activeToken = findActiveMentionToken(next.text, next.selection.end)
+                                }
+                            },
+                            placeholder = { Text("Add a comment... Type @ to mention", color = Tab5aTextSecondary) },
+                            enabled = !isSubmitting,
+                            colors = OutlinedTextFieldDefaults.colors(
+                                focusedContainerColor = Color.Transparent,
+                                unfocusedContainerColor = Color.Transparent,
+                                focusedBorderColor = Color.Transparent,
+                                unfocusedBorderColor = Color.Transparent,
+                                focusedTextColor = Tab5aTextPrimary,
+                                unfocusedTextColor = Tab5aTextPrimary
+                            ),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = 110.dp)
+                                .onPreviewKeyEvent { event ->
+                                    if (event.type != KeyEventType.KeyDown || activeToken == null) false
+                                    else when (event.key) {
+                                        Key.DirectionDown -> {
+                                            if (suggestions.isNotEmpty()) selectedMentionIdx = (selectedMentionIdx + 1) % suggestions.size
+                                            true
+                                        }
+                                        Key.DirectionUp -> {
+                                            if (suggestions.isNotEmpty()) selectedMentionIdx = (selectedMentionIdx - 1 + suggestions.size) % suggestions.size
+                                            true
+                                        }
+                                        Key.Enter -> {
+                                            val chosen = suggestions.getOrNull(selectedMentionIdx)
+                                            if (chosen != null) {
+                                                applySuggestion(chosen)
+                                                true
+                                            } else false
+                                        }
+                                        Key.Escape -> {
+                                            activeToken = null
+                                            suggestions = emptyList()
+                                            true
+                                        }
+                                        else -> false
+                                    }
+                                }
+                        )
+                        Text(
+                            text = "${captionField.text.length}/1000",
+                            fontSize = 11.sp,
+                            color = Tab5aTextSecondary,
+                            modifier = Modifier
+                                .align(Alignment.End)
+                                .padding(end = 12.dp, bottom = 8.dp)
+                        )
+                    }
+                }
+                if (activeToken != null) {
+                    MentionAutocompletePanel(
+                        suggestions = suggestions,
+                        isLoading = isSearchingMentions,
+                        selectedIndex = selectedMentionIdx,
+                        onSelect = applySuggestion
                     )
                 }
             }

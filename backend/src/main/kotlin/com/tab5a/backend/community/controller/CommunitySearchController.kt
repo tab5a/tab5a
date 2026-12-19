@@ -2,6 +2,7 @@ package com.tab5a.backend.community.controller
 
 import com.tab5a.backend.community.dto.CommunityKitchensPageResponse
 import com.tab5a.backend.community.dto.CommunityUsersPageResponse
+import com.tab5a.backend.community.dto.MentionSuggestionDto
 import com.tab5a.backend.community.service.CommunitySearchService
 import com.tab5a.backend.security.AuthenticatedUser
 import com.tab5a.backend.security.CurrentUser
@@ -34,4 +35,12 @@ class CommunitySearchController(
         @RequestParam(defaultValue = "15") size: Int
     ): ResponseEntity<CommunityKitchensPageResponse> =
         ResponseEntity.ok(communitySearchService.searchKitchens(currentUser.userId, q, page, size))
+
+    @GetMapping("/mentions")
+    fun searchMentions(
+        @CurrentUser currentUser: AuthenticatedUser,
+        @RequestParam(required = false) q: String?,
+        @RequestParam(defaultValue = "8") limit: Int
+    ): ResponseEntity<List<MentionSuggestionDto>> =
+        ResponseEntity.ok(communitySearchService.searchMentions(currentUser.userId, q, limit))
 }

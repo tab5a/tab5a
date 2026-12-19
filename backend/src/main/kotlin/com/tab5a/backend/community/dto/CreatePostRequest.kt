@@ -2,9 +2,20 @@ package com.tab5a.backend.community.dto
 
 import com.tab5a.backend.community.model.PostCategory
 import jakarta.validation.Valid
+import jakarta.validation.constraints.NotBlank
 import jakarta.validation.constraints.NotNull
 import jakarta.validation.constraints.Size
 
+data class PostMentionRequest(
+    @field:NotBlank(message = "Mention targetType is required")
+    val targetType: String, // "USER" or "KITCHEN"
+
+    @field:NotNull(message = "Mention targetId is required")
+    val targetId: Long,
+
+    @field:Size(max = 120, message = "Mention label cannot exceed 120 characters")
+    val label: String? = null
+)
 
 data class CreatePostRequest(
     @field:NotNull(message = "Category is required")
@@ -30,5 +41,10 @@ data class CreatePostRequest(
 
     val mentionedUserIds: List<Long> = emptyList(),
     val mentionedKitchenIds: List<Long> = emptyList(),
+
+    @field:Valid
+    @field:Size(max = 20, message = "A post can have at most 20 mentions")
+    val mentions: List<PostMentionRequest>? = null,
+
     val quotedPostId: Long? = null
 )

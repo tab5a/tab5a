@@ -593,6 +593,20 @@ class CommunityFeedViewModel(
         }
     }
 
+    fun deletePost(postId: Long, onDeleted: () -> Unit = {}) {
+        viewModelScope.launch {
+            repository.deletePost(postId)
+                .onSuccess {
+                    CommunityPostSync.emit(PostSyncEvent.PostDeleted(postId))
+                    _uiState.update { it.copy(toastMessage = "Post deleted") }
+                    onDeleted()
+                }
+                .onFailure { error ->
+                    _uiState.update { it.copy(errorMessage = error.message ?: "Couldn't delete post.") }
+                }
+        }
+    }
+
     private fun applySyncEvent(event: PostSyncEvent) {
         when (event) {
             is PostSyncEvent.InteractionUpdated -> {
@@ -615,6 +629,22 @@ class CommunityFeedViewModel(
                 }
             }
             is PostSyncEvent.FollowUpdated -> syncFollowStatus(event.userId, event.status)
+            is PostSyncEvent.PostUpdated -> {
+                val u = event.post
+                _uiState.update { state ->
+                    state.copy(
+                        posts = state.posts.map { p ->
+                            if (p.id != u.id) p else u.copy(
+                                repostedBy = p.repostedBy,
+                                repostedAt = p.repostedAt,
+                                feedItemKey = p.feedItemKey,
+                                authorFollowStatus = p.authorFollowStatus,
+                                topComment = p.topComment ?: u.topComment
+                            )
+                        }
+                    )
+                }
+            }
             is PostSyncEvent.PostDeleted -> {
                 _uiState.update { state ->
                     state.copy(posts = state.posts.filterNot { it.id == event.postId })

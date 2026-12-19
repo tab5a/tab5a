@@ -81,6 +81,7 @@ class SecurityConfig(
                     // Admin-only routes
                     .requestMatchers("/api/admin/**").hasRole("ADMIN")
                     .requestMatchers("/api/vendor/applications/**", "/api/vendor/application/**").hasAnyRole("CUSTOMER", "VENDOR", "ADMIN")
+                    .requestMatchers("/api/vendor/support-requests", "/api/vendor/support-requests/**").hasAnyRole("CUSTOMER", "VENDOR")
                     .requestMatchers("/api/vendor/**").hasRole("VENDOR")
                     // All other domain endpoints require an active synced role
                     .anyRequest().hasAnyRole("CUSTOMER", "VENDOR", "ADMIN")

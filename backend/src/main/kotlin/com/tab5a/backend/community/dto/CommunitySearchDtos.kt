@@ -47,3 +47,15 @@ data class CommunityKitchensPageResponse(
     val totalPages: Int,
     val hasNext: Boolean
 )
+
+data class MentionSuggestionDto(
+    val targetType: String, // "USER" or "KITCHEN"
+    val targetId: Long,
+    val displayName: String,
+    val handle: String? = null,
+    val insertLabel: String,
+    val imageUrl: String? = null,
+    val isVerified: Boolean = false,
+    val ownedKitchenName: String? = null,
+    val neighborhoodArea: String? = null
+)

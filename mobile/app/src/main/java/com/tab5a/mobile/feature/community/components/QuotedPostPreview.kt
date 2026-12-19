@@ -52,6 +52,8 @@ import com.tab5a.mobile.ui.theme.Tab5aTextSecondary
 fun QuotedPostPreview(
     quoted: QuotedPostSummaryDto?,
     onClick: ((Long) -> Unit)? = null,
+    onUserMentionClick: ((Long) -> Unit)? = null,
+    onKitchenMentionClick: ((Long) -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     if (quoted == null) {
@@ -151,9 +153,13 @@ fun QuotedPostPreview(
                         modifier = Modifier.size(13.dp)
                     )
                 }
-                if (relativeTime.isNotEmpty()) {
+                val isEdited = quoted.isEdited || quoted.editedAt != null
+                if (relativeTime.isNotEmpty() || isEdited) {
                     Text(
-                        text = "· $relativeTime",
+                        text = buildString {
+                            if (relativeTime.isNotEmpty()) append("· $relativeTime")
+                            if (isEdited) append(" · Edited")
+                        },
                         fontSize = 11.5.sp,
                         color = Tab5aTextSecondary,
                         maxLines = 1
@@ -184,12 +190,15 @@ fun QuotedPostPreview(
             }
 
             if (!snippet.isNullOrBlank()) {
-                Text(
+                MentionText(
                     text = snippet,
+                    mentions = quoted.mentions,
                     style = MaterialTheme.typography.bodySmall.copy(lineHeight = 17.sp),
                     color = Tab5aTextPrimary,
                     maxLines = 3,
-                    overflow = TextOverflow.Ellipsis
+                    overflow = TextOverflow.Ellipsis,
+                    onUserMentionClick = onUserMentionClick,
+                    onKitchenMentionClick = onKitchenMentionClick
                 )
             }
 

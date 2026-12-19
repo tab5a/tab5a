@@ -1,9 +1,12 @@
 package com.tab5a.backend.community.service
 
 import com.tab5a.backend.community.dto.CreatePostRequest
+import com.tab5a.backend.community.dto.PostMentionDto
+import com.tab5a.backend.community.dto.PostMentionRequest
 import com.tab5a.backend.community.dto.PostResponse
 import com.tab5a.backend.community.dto.UpdatePostRequest
 import com.tab5a.backend.community.dto.UploadedPostImageResponse
+import com.tab5a.backend.discovery.repository.KitchenRepository
 import com.tab5a.backend.community.exception.CommunityException
 import com.tab5a.backend.community.mapper.PostResponseMapper
 import com.tab5a.backend.community.model.FollowStatus
@@ -45,10 +48,13 @@ class PostService(
     private val imageValidationService: ImageValidationService,
     private val imageProcessingService: ImageProcessingService,
     private val imageStorageService: ImageStorageService,
-    private val postHydrator: PostHydrator? = null
+    private val postHydrator: PostHydrator? = null,
+    private val kitchenRepository: KitchenRepository? = null
 ) {
     companion object {
         const val MAX_POST_IMAGES = 5
+        private fun mentionKey(userId: Long?, kitchenId: Long?): String =
+            if (userId != null) "U:$userId" else "K:${kitchenId ?: -1L}"
     }
 
     fun uploadPostImages(userId: Long, files: List<MultipartFile>): List<UploadedPostImageResponse> {
@@ -150,6 +156,13 @@ class PostService(
             target to targetAuthor
         }
 
+        val normalizedMentions = normalizeMentionInputs(
+            structured = request.mentions,
+            legacyUserIds = request.mentionedUserIds,
+            legacyKitchenIds = request.mentionedKitchenIds
+        )
+        val validatedMentions = validateMentions(normalizedMentions, existingUserIds = emptySet(), existingKitchenIds = emptySet())
+
         val savedPost = postRepository.save(
             Post(
                 authorId = userId,
@@ -187,14 +200,22 @@ class PostService(
             emptyList()
         }
 
-        val distinctUserMentions = request.mentionedUserIds.distinct()
-        val distinctKitchenMentions = request.mentionedKitchenIds.distinct()
-
-        val allMentions = distinctUserMentions.map { PostMention(postId = postId, mentionedUserId = it) } +
-                distinctKitchenMentions.map { PostMention(postId = postId, mentionedKitchenId = it) }
+        val allMentions = validatedMentions.map { item ->
+            PostMention(
+                postId = postId,
+                mentionedUserId = item.userId,
+                mentionedKitchenId = item.kitchenId,
+                label = item.label
+            )
+        }
 
         if (allMentions.isNotEmpty()) {
             postMentionRepository.saveAll(allMentions)
+        }
+
+        if (postHydrator != null) {
+            postMentionRepository.flush()
+            return postHydrator.hydrateSingle(savedPost, userId)
         }
 
         val quotedSummary = quotedPost?.let { (target, targetAuthor) ->
@@ -208,6 +229,7 @@ class PostService(
             author = author,
             images = savedImages,
             mentions = allMentions,
+            resolvedMentions = validatedMentions.map { it.toDto() },
             quotedPost = quotedSummary
         )
     }
@@ -302,6 +324,21 @@ class PostService(
             )
         }
 
+        val oldMentions = postMentionRepository.findAllByPostId(postId)
+        val oldUserIds = oldMentions.mapNotNull { it.mentionedUserId }.toSet()
+        val oldKitchenIds = oldMentions.mapNotNull { it.mentionedKitchenId }.toSet()
+        val normalizedMentions = normalizeMentionInputs(
+            structured = request.mentions,
+            legacyUserIds = request.mentionedUserIds,
+            legacyKitchenIds = request.mentionedKitchenIds
+        )
+        val validatedMentions = validateMentions(
+            inputs = normalizedMentions,
+            existingUserIds = oldUserIds,
+            existingKitchenIds = oldKitchenIds
+        )
+
+        val now = Instant.now()
         post.category = request.category
         post.title = cleanTitle
         post.caption = cleanCaption
@@ -317,7 +354,8 @@ class PostService(
         }
         post.kitchenId = if (request.category == PostCategory.REVIEWS) request.kitchenId else null
         post.isRecommended = if (request.category == PostCategory.REVIEWS) request.isRecommended else null
-        post.updatedAt = Instant.now()
+        post.updatedAt = now
+        post.editedAt = now
 
         val savedPost = postRepository.save(post)
 
@@ -355,36 +393,53 @@ class PostService(
 
 
 
-        val oldMentions = postMentionRepository.findAllByPostId(postId)
-        val newUserIds = request.mentionedUserIds.distinct().toSet()
-        val newKitchenIds = request.mentionedKitchenIds.distinct().toSet()
-
-
+        val desiredByKey = validatedMentions.associateBy { it.key }
         val removedMentions = oldMentions.filter { mention ->
-            (mention.mentionedUserId != null && mention.mentionedUserId !in newUserIds) ||
-                    (mention.mentionedKitchenId != null && mention.mentionedKitchenId !in newKitchenIds)
+            val key = mentionKey(mention.mentionedUserId, mention.mentionedKitchenId)
+            key !in desiredByKey
         }
         if (removedMentions.isNotEmpty()) {
             postMentionRepository.deleteAll(removedMentions)
         }
 
-        val oldUserIds = oldMentions.mapNotNull { it.mentionedUserId }.toSet()
-        val oldKitchenIds = oldMentions.mapNotNull { it.mentionedKitchenId }.toSet()
-
-        val addedMentions = (newUserIds - oldUserIds).map { PostMention(postId = postId, mentionedUserId = it) } +
-                (newKitchenIds - oldKitchenIds).map { PostMention(postId = postId, mentionedKitchenId = it) }
-
-        if (addedMentions.isNotEmpty()) {
-            postMentionRepository.saveAll(addedMentions)
+        val existingByKey = oldMentions.associateBy { mentionKey(it.mentionedUserId, it.mentionedKitchenId) }
+        val mentionsToSave = validatedMentions.mapNotNull { desired ->
+            val existing = existingByKey[desired.key]
+            if (existing != null) {
+                if (existing.label != desired.label) {
+                    existing.label = desired.label
+                    existing
+                } else {
+                    null
+                }
+            } else {
+                PostMention(
+                    postId = postId,
+                    mentionedUserId = desired.userId,
+                    mentionedKitchenId = desired.kitchenId,
+                    label = desired.label
+                )
+            }
+        }
+        if (mentionsToSave.isNotEmpty()) {
+            postMentionRepository.saveAll(mentionsToSave)
         }
 
-
         if (removedS3Keys.isNotEmpty()) {
-            TransactionSynchronizationManager.registerSynchronization(object : TransactionSynchronization {
-                override fun afterCommit() {
-                    imageStorageService.deleteImagesSafely(*removedS3Keys.toTypedArray())
-                }
-            })
+            if (TransactionSynchronizationManager.isSynchronizationActive()) {
+                TransactionSynchronizationManager.registerSynchronization(object : TransactionSynchronization {
+                    override fun afterCommit() {
+                        imageStorageService.deleteImagesSafely(*removedS3Keys.toTypedArray())
+                    }
+                })
+            } else {
+                imageStorageService.deleteImagesSafely(*removedS3Keys.toTypedArray())
+            }
+        }
+
+        if (postHydrator != null) {
+            postMentionRepository.flush()
+            return postHydrator.hydrateSingle(savedPost, userId)
         }
 
         val isLikedByMe = postLikeRepository.existsByUserIdAndPostId(userId, postId)
@@ -394,8 +449,9 @@ class PostService(
             post = savedPost,
             author = author,
             images = savedImages,
-            mentionedUserIds = newUserIds.toList(),
-            mentionedKitchenIds = newKitchenIds.toList(),
+            mentionedUserIds = validatedMentions.mapNotNull { it.userId },
+            mentionedKitchenIds = validatedMentions.mapNotNull { it.kitchenId },
+            resolvedMentions = validatedMentions.map { it.toDto() },
             isLikedByMe = isLikedByMe,
             isBookmarked = isBookmarked
         )
@@ -474,6 +530,138 @@ class PostService(
         )
     }
 
+
+    private data class NormalizedMention(
+        val userId: Long? = null,
+        val kitchenId: Long? = null,
+        val rawLabel: String? = null
+    ) {
+        val key: String get() = mentionKey(userId, kitchenId)
+    }
+
+    private data class ValidatedMention(
+        val userId: Long? = null,
+        val kitchenId: Long? = null,
+        val label: String,
+        val displayName: String? = null,
+        val handle: String? = null,
+        val isActive: Boolean = true
+    ) {
+        val key: String get() = mentionKey(userId, kitchenId)
+        fun toDto() = PostMentionDto(
+            targetType = if (userId != null) "USER" else "KITCHEN",
+            targetId = userId ?: kitchenId!!,
+            label = label,
+            displayName = displayName,
+            handle = handle,
+            isActive = isActive
+        )
+    }
+
+    private fun normalizeMentionInputs(
+        structured: List<PostMentionRequest>?,
+        legacyUserIds: List<Long>,
+        legacyKitchenIds: List<Long>
+    ): List<NormalizedMention> {
+        val combined = LinkedHashMap<String, NormalizedMention>()
+        if (structured != null) {
+            for (req in structured) {
+                val type = req.targetType.trim().uppercase()
+                val cleanLabel = req.label
+                    ?.let(CommunityTextSanitizer::sanitize)
+                    ?.removePrefix("@")
+                    ?.trim()
+                    ?.take(120)
+                    ?.takeIf { it.isNotEmpty() }
+                val entry = when (type) {
+                    "USER" -> NormalizedMention(userId = req.targetId, rawLabel = cleanLabel)
+                    "KITCHEN" -> NormalizedMention(kitchenId = req.targetId, rawLabel = cleanLabel)
+                    else -> throw CommunityException(
+                        status = HttpStatus.BAD_REQUEST,
+                        code = "INVALID_MENTION_TYPE",
+                        message = "Unsupported mention targetType '${req.targetType}'"
+                    )
+                }
+                combined.putIfAbsent(entry.key, entry)
+            }
+        }
+        for (uid in legacyUserIds.distinct()) {
+            val entry = NormalizedMention(userId = uid)
+            combined.putIfAbsent(entry.key, entry)
+        }
+        for (kid in legacyKitchenIds.distinct()) {
+            val entry = NormalizedMention(kitchenId = kid)
+            combined.putIfAbsent(entry.key, entry)
+        }
+        if (combined.size > 20) {
+            throw CommunityException(
+                status = HttpStatus.BAD_REQUEST,
+                code = "MENTIONS_LIMIT_EXCEEDED",
+                message = "A post can have at most 20 mentions"
+            )
+        }
+        return combined.values.toList()
+    }
+
+    private fun validateMentions(
+        inputs: List<NormalizedMention>,
+        existingUserIds: Set<Long>,
+        existingKitchenIds: Set<Long>
+    ): List<ValidatedMention> {
+        if (inputs.isEmpty()) return emptyList()
+        val userIds = inputs.mapNotNull { it.userId }.distinct()
+        val kitchenIds = inputs.mapNotNull { it.kitchenId }.distinct()
+        val usersById = if (userIds.isEmpty()) emptyMap() else userRepository.findAllById(userIds).associateBy { it.id }
+        val kitchensById = if (kitchenIds.isEmpty() || kitchenRepository == null) {
+            emptyMap()
+        } else {
+            kitchenRepository.findAllById(kitchenIds).associateBy { it.id }
+        }
+        return inputs.map { input ->
+            val uid = input.userId
+            val kid = input.kitchenId
+            if (uid != null) {
+                val user = usersById[uid]
+                val active = user != null && !user.isDeleted && !user.isBanned
+                if (!active && uid !in existingUserIds) {
+                    throw CommunityException(
+                        status = HttpStatus.BAD_REQUEST,
+                        code = "INVALID_MENTION_TARGET",
+                        message = "Mentioned user $uid does not exist or is unavailable"
+                    )
+                }
+                val handle = user?.handle?.trim()?.takeIf { it.isNotEmpty() }
+                val displayName = user?.name?.trim()?.takeIf { it.isNotEmpty() }
+                val label = input.rawLabel ?: handle ?: displayName ?: "user"
+                ValidatedMention(
+                    userId = uid,
+                    label = label.take(120),
+                    displayName = displayName,
+                    handle = handle,
+                    isActive = active
+                )
+            } else {
+                val kitchenId = checkNotNull(kid)
+                val kitchen = kitchensById[kitchenId]
+                val active = if (kitchenRepository == null) true else (kitchen != null && kitchen.isActive)
+                if (!active && kitchenId !in existingKitchenIds) {
+                    throw CommunityException(
+                        status = HttpStatus.BAD_REQUEST,
+                        code = "INVALID_MENTION_TARGET",
+                        message = "Mentioned kitchen $kitchenId does not exist or is inactive"
+                    )
+                }
+                val displayName = kitchen?.name?.trim()?.takeIf { it.isNotEmpty() }
+                val label = input.rawLabel ?: displayName ?: "kitchen"
+                ValidatedMention(
+                    kitchenId = kitchenId,
+                    label = label.take(120),
+                    displayName = displayName,
+                    isActive = active
+                )
+            }
+        }
+    }
 
     private fun canViewPost(post: Post, author: User, currentUserId: Long?): Boolean {
         if (post.isPublic || !author.isPrivate) return true

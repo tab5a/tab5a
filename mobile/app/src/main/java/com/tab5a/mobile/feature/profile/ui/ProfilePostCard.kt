@@ -15,13 +15,22 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.outlined.FavoriteBorder
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -35,6 +44,7 @@ import coil.compose.AsyncImage
 import com.tab5a.mobile.R
 import com.tab5a.mobile.core.network.CommunityPostDto
 import com.tab5a.mobile.core.network.MediaUrlResolver
+import com.tab5a.mobile.feature.community.components.MentionText
 import com.tab5a.mobile.feature.community.components.QuotedPostPreview
 import com.tab5a.mobile.feature.profile.ProfileFormatters
 import com.tab5a.mobile.ui.theme.PistachioWash
@@ -63,6 +73,8 @@ fun ProfilePostCard(
     onQuotedPostClick: ((Long) -> Unit)? = null,
     onRepostedByClick: ((Long) -> Unit)? = null,
     onKitchenClick: ((Long) -> Unit)? = null,
+    onEditClick: (() -> Unit)? = null,
+    onDeleteClick: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     val coverImage = post.images.sortedBy { it.displayOrder }.firstOrNull()
@@ -71,7 +83,13 @@ fun ProfilePostCard(
             ?: coverImage?.thumbnailUrl?.takeIf { it.isNotBlank() }
     )
     val categoryText = ProfileFormatters.categoryLabel(post.category)
-    val relativeTime = ProfileFormatters.formatRelativeTime(post.createdAt)
+    val rawRelativeTime = ProfileFormatters.formatRelativeTime(post.createdAt)
+    val isEdited = post.isEdited || post.editedAt != null
+    val relativeTime = when {
+        rawRelativeTime.isNotEmpty() && isEdited -> "$rawRelativeTime · Edited"
+        isEdited -> "Edited"
+        else -> rawRelativeTime
+    }
     val (title, excerpt) = ProfileFormatters.displayTitleAndExcerpt(post.title, post.caption)
     val (chipBg, chipFg) = when (post.category.uppercase()) {
         "HEALTHY" -> PistachioWash to ToastedPistachio
@@ -120,21 +138,68 @@ fun ProfilePostCard(
                 }
             }
             val author = post.author
-            if (author != null && (showAuthorHeader || post.repostedBy != null || author.ownedKitchen != null)) {
-                AuthorIdentityLine(
-                    author = author,
-                    avatarSize = 32.dp,
-                    onKitchenClick = onKitchenClick,
-                    modifier = Modifier
-                        .padding(horizontal = 14.dp, vertical = 10.dp)
-                        .then(
-                            if (onAuthorClick != null && author.id > 0L) {
-                                Modifier.clickable { onAuthorClick(author.id) }
-                            } else {
-                                Modifier
-                            }
+            val hasMenu = onEditClick != null || onDeleteClick != null
+            if (author != null && (showAuthorHeader || post.repostedBy != null || author.ownedKitchen != null || hasMenu)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    if (showAuthorHeader || post.repostedBy != null || author.ownedKitchen != null) {
+                        AuthorIdentityLine(
+                            author = author,
+                            avatarSize = 32.dp,
+                            onKitchenClick = onKitchenClick,
+                            modifier = Modifier
+                                .weight(1f)
+                                .padding(horizontal = 14.dp, vertical = 10.dp)
+                                .then(
+                                    if (onAuthorClick != null && author.id > 0L) {
+                                        Modifier.clickable { onAuthorClick(author.id) }
+                                    } else {
+                                        Modifier
+                                    }
+                                )
                         )
-                )
+                    } else {
+                        Box(modifier = Modifier.weight(1f))
+                    }
+                    if (hasMenu) {
+                        var menuExpanded by remember { mutableStateOf(false) }
+                        Box(modifier = Modifier.padding(end = 4.dp)) {
+                            IconButton(
+                                onClick = { menuExpanded = true },
+                                modifier = Modifier.size(44.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.MoreVert,
+                                    contentDescription = "Post options",
+                                    tint = Tab5aTextSecondary,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                            }
+                            DropdownMenu(expanded = menuExpanded, onDismissRequest = { menuExpanded = false }) {
+                                if (onEditClick != null) {
+                                    DropdownMenuItem(
+                                        text = { Text("Edit Post") },
+                                        onClick = {
+                                            menuExpanded = false
+                                            onEditClick()
+                                        }
+                                    )
+                                }
+                                if (onDeleteClick != null) {
+                                    DropdownMenuItem(
+                                        text = { Text("Delete Post", color = PomegranateRuby) },
+                                        onClick = {
+                                            menuExpanded = false
+                                            onDeleteClick()
+                                        }
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
             }
 
             if (coverUrl != null) {
@@ -239,13 +304,15 @@ fun ProfilePostCard(
                 }
 
                 if (excerpt.isNotEmpty()) {
-                    Text(
+                    MentionText(
                         text = excerpt,
-                        fontSize = 13.sp,
-                        lineHeight = 19.sp,
+                        mentions = post.mentions,
+                        style = LocalTextStyle.current.copy(fontSize = 13.sp, lineHeight = 19.sp),
                         color = Tab5aTextSecondary,
                         maxLines = if (title != null) 2 else 3,
-                        overflow = TextOverflow.Ellipsis
+                        overflow = TextOverflow.Ellipsis,
+                        onUserMentionClick = onAuthorClick,
+                        onKitchenMentionClick = onKitchenClick
                     )
                 }
 
@@ -253,6 +320,8 @@ fun ProfilePostCard(
                     QuotedPostPreview(
                         quoted = post.quotedPost,
                         onClick = onQuotedPostClick,
+                        onUserMentionClick = onAuthorClick,
+                        onKitchenMentionClick = onKitchenClick,
                         modifier = Modifier.padding(top = 4.dp)
                     )
                 }

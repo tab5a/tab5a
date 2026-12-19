@@ -2,6 +2,15 @@ package com.tab5a.backend.community.dto
 import java.time.Instant
 import com.tab5a.backend.community.model.PostCategory
 
+data class PostMentionDto(
+    val targetType: String, // "USER" or "KITCHEN"
+    val targetId: Long,
+    val label: String,
+    val displayName: String? = null,
+    val handle: String? = null,
+    val isActive: Boolean = true
+)
+
 data class QuotedPostSummaryDto(
     val id: Long,
     val authorId: Long,
@@ -12,7 +21,10 @@ data class QuotedPostSummaryDto(
     val isPublic: Boolean = true,
     val thumbnailUrl: String? = null,
     val imageCount: Int = 0,
-    val createdAt: Instant
+    val mentions: List<PostMentionDto> = emptyList(),
+    val createdAt: Instant,
+    val editedAt: Instant? = null,
+    val isEdited: Boolean = editedAt != null
 )
 
 data class PostResponse(
@@ -31,7 +43,10 @@ data class PostResponse(
     val images: List<PostImageResponse>,
     val mentionedUserIds: List<Long>,
     val mentionedKitchenIds: List<Long>,
+    val mentions: List<PostMentionDto> = emptyList(),
     val createdAt: Instant,
+    val editedAt: Instant? = null,
+    val isEdited: Boolean = editedAt != null,
     val isLikedByMe: Boolean = false,
     val isBookmarked: Boolean = false,
     val topComment: CommentResponse? = null,

@@ -41,13 +41,16 @@ fun ProfileFlow(
     onOpenKitchenSettings: () -> Unit,
     onOpenKitchenDetails: (Long) -> Unit,
     onOpenPersonalOrders: () -> Unit = {},
+    onOpenSupport: () -> Unit = {},
     onLogout: () -> Unit,
     onSubRouteChanged: (Boolean) -> Unit = {},
     onNewPostClick: () -> Unit = {},
     onOpenPost: (postId: Long, focusComposer: Boolean) -> Unit = { _, _ -> },
     onLikePost: (CommunityPostDto) -> Unit = {},
     onBookmarkPost: (CommunityPostDto) -> Unit = {},
-    onSharePost: (CommunityPostDto) -> Unit = {}
+    onSharePost: (CommunityPostDto) -> Unit = {},
+    onEditPost: (CommunityPostDto) -> Unit = {},
+    onDeletePost: (CommunityPostDto) -> Unit = {}
 ) {
     val context = LocalContext.current
     val activity = remember(context) { context.findComponentActivity() }
@@ -105,6 +108,7 @@ fun ProfileFlow(
                 onOpenKitchenSettings = onOpenKitchenSettings,
                 onOpenKitchenDetails = onOpenKitchenDetails,
                 onOpenPersonalOrders = onOpenPersonalOrders,
+                onOpenSupport = onOpenSupport,
                 onLogout = {
                     editProfileViewModel.clearDraft()
                     backStack = emptyList()
@@ -138,7 +142,9 @@ fun ProfileFlow(
                 },
                 onLikePost = onLikePost,
                 onBookmarkPost = onBookmarkPost,
-                onSharePost = onSharePost
+                onSharePost = onSharePost,
+                onEditPost = onEditPost,
+                onDeletePost = onDeletePost
             )
         }
 

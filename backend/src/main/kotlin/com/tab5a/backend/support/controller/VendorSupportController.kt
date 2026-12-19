@@ -12,8 +12,8 @@ import org.springframework.web.server.ResponseStatusException
 import java.time.LocalDate
 
 @RestController
-@PreAuthorize("hasRole('VENDOR')")
-@RequestMapping("/api/vendor/support-requests")
+@PreAuthorize("hasAnyRole('CUSTOMER', 'VENDOR')")
+@RequestMapping("/api/vendor/support-requests", "/api/support-requests")
 class VendorSupportController(private val service:VendorSupportService){
     @PostMapping @ResponseStatus(HttpStatus.CREATED) fun submit(@Valid @RequestBody request:SubmitVendorSupportRequest,@CurrentUser user:AuthenticatedUser?)=service.submit(requireId(user),request)
     @GetMapping fun list(@RequestParam(defaultValue="0") page:Int,@RequestParam(defaultValue="20") size:Int,@CurrentUser user:AuthenticatedUser?)=service.listMine(requireId(user),page,size)

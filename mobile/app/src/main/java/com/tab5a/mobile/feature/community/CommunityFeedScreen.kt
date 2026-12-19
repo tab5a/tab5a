@@ -96,6 +96,7 @@ import com.tab5a.mobile.R
 import com.tab5a.mobile.core.network.CommunityKitchenSearchItemDto
 import com.tab5a.mobile.core.network.CommunityUserSearchItemDto
 import com.tab5a.mobile.core.network.MediaUrlResolver
+import com.tab5a.mobile.core.network.PostResponse
 import com.tab5a.mobile.feature.community.components.PostCard
 import com.tab5a.mobile.feature.community.components.ShareSheetTarget
 import com.tab5a.mobile.feature.community.components.toShareTarget
@@ -135,6 +136,8 @@ fun CommunityFeedScreen(
     onOpenUserProfile: (Long) -> Unit = {},
     onOpenAvatar: (displayName: String, imageUrl: String?, userId: Long) -> Unit = { _, _, _ -> },
     onOpenShareSheet: (ShareSheetTarget) -> Unit = {},
+    onEditPost: (PostResponse) -> Unit = {},
+    onDeletePost: (Long) -> Unit = {},
     onFollowStatusChanged: (authorId: Long, status: String?) -> Unit = { _, _ -> }
 ) {
     val context = LocalContext.current
@@ -388,10 +391,11 @@ fun CommunityFeedScreen(
                                         verticalArrangement = Arrangement.spacedBy(Tab5aTokens.SectionSpacing)
                                     ) {
                                         items(uiState.posts, key = { it.stableKey }) { post ->
+                                            val isOwnPost = currentUserId != null && post.author.id == currentUserId
                                             PostCard(
                                                 post = post,
                                                 followStatus = uiState.followStatusByAuthorId[post.author.id],
-                                                isOwnPost = currentUserId != null && post.author.id == currentUserId,
+                                                isOwnPost = isOwnPost,
                                                 isFollowPending = post.author.id in uiState.pendingFollowAuthorIds,
                                                 isLikePending = post.id in uiState.pendingLikePostIds,
                                                 isBookmarkPending = post.id in uiState.pendingBookmarkPostIds,
@@ -401,6 +405,8 @@ fun CommunityFeedScreen(
                                                 onKitchenClick = onOpenKitchen,
                                                 onQuotedPostClick = { quotedId -> onOpenPost(quotedId, false) },
                                                 onRepostedByClick = onOpenUserProfile,
+                                                onEditClick = if (isOwnPost) ({ onEditPost(post) }) else null,
+                                                onDeleteClick = if (isOwnPost) ({ onDeletePost(post.id) }) else null,
                                                 onFollowClick = {
                                                     viewModel.toggleFollow(
                                                         authorId = post.author.id,

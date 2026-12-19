@@ -2,6 +2,7 @@ package com.tab5a.backend.community.service
 
 import com.tab5a.backend.community.dto.AuthorSummaryDto
 import com.tab5a.backend.community.dto.CreateCommentRequest
+import com.tab5a.backend.community.dto.UpdateCommentRequest
 import com.tab5a.backend.community.exception.CommunityException
 import com.tab5a.backend.community.mapper.PostResponseMapper
 import com.tab5a.backend.community.model.Post
@@ -176,25 +177,91 @@ class PostInteractionServiceTest {
     }
 
     @Test
-    fun `getPostComments fetches oldest-first and batches authors in one resolveAll call`() {
+    fun `getPostComments fetches top-level oldest-first and batches nested replies and authors`() {
         val c1 = PostComment(id = 1L, postId = 10L, authorId = 3L, content = "First", createdAt = Instant.ofEpochSecond(100))
         val c2 = PostComment(id = 2L, postId = 10L, authorId = 4L, content = "Second", createdAt = Instant.ofEpochSecond(200))
+        val r1 = PostComment(id = 3L, postId = 10L, authorId = 5L, content = "Reply to first", parentCommentId = 1L, replyToUserId = 3L, createdAt = Instant.ofEpochSecond(150))
         every { postRepository.findById(10L) } returns Optional.of(post())
         every { userRepository.findById(2L) } returns Optional.of(user(2L))
-        every { postCommentRepository.findAllByPostIdOrderByCreatedAtAscIdAsc(10L, any()) } returns
+        every { postCommentRepository.findAllByPostIdAndParentCommentIdIsNullOrderByCreatedAtAscIdAsc(10L, any()) } returns
             PageImpl(listOf(c1, c2), PageRequest.of(0, 20), 2)
-        every { authorSummaryResolver.resolveAll(listOf(3L, 4L)) } returns mapOf(
-            3L to AuthorSummaryDto(3L, "A", null, Role.CUSTOMER, null, false, null),
-            4L to AuthorSummaryDto(4L, "B", null, Role.VENDOR, null, true, null)
+        every { postCommentRepository.findAllByParentCommentIdInOrderByCreatedAtAscIdAsc(listOf(1L, 2L)) } returns listOf(r1)
+        every { authorSummaryResolver.resolveAll(any()) } returns mapOf(
+            3L to AuthorSummaryDto(3L, "A", "alice", Role.CUSTOMER, null, false, null),
+            4L to AuthorSummaryDto(4L, "B", "bob", Role.VENDOR, null, true, null),
+            5L to AuthorSummaryDto(5L, "C", "carol", Role.CUSTOMER, null, false, null)
         )
 
         val page = service.getPostComments(1L, 10L, 0, 20)
         assertEquals(listOf("First", "Second"), page.content.map { it.content })
-        verify(exactly = 1) { authorSummaryResolver.resolveAll(listOf(3L, 4L)) }
+        assertEquals(1, page.content[0].replyCount)
+        assertEquals("Reply to first", page.content[0].replies.single().content)
+        assertEquals("alice", page.content[0].replies.single().replyToAuthorHandle)
+        verify(exactly = 1) { authorSummaryResolver.resolveAll(any()) }
     }
 
     @Test
-    fun `deleteComment enforces owner or post-author, checks postId match, and guards double delete`() {
+    fun `addComment flattens nested replies to 1 level and rejects cross-post parent`() {
+        val viewer = user(5L)
+        val root = PostComment(id = 100L, postId = 10L, authorId = 3L, content = "Root")
+        val child = PostComment(id = 101L, postId = 10L, authorId = 4L, content = "Child", parentCommentId = 100L, replyToUserId = 3L)
+        val otherPostComment = PostComment(id = 200L, postId = 99L, authorId = 3L, content = "Elsewhere")
+        every { postRepository.findById(10L) } returns Optional.of(post(id = 10L))
+        every { userRepository.findById(2L) } returns Optional.of(user(2L))
+        every { userRepository.findById(5L) } returns Optional.of(viewer)
+        every { userRepository.findById(4L) } returns Optional.of(user(4L))
+        every { authorSummaryResolver.resolveOne(viewer) } returns AuthorSummaryDto(5L, "User 5", "u5", Role.CUSTOMER, null, false, null)
+        every { authorSummaryResolver.resolveOne(match { it.id == 4L }) } returns AuthorSummaryDto(4L, "User 4", "u4", Role.CUSTOMER, null, false, null)
+        every { postCommentRepository.findById(100L) } returns Optional.of(root)
+        every { postCommentRepository.findById(101L) } returns Optional.of(child)
+        every { postCommentRepository.findById(200L) } returns Optional.of(otherPostComment)
+
+        val crossPost = assertThrows(CommunityException::class.java) {
+            service.addComment(5L, 10L, CreateCommentRequest("Hi", parentCommentId = 200L))
+        }
+        assertEquals(HttpStatus.BAD_REQUEST, crossPost.status)
+
+        val savedSlot = slot<PostComment>()
+        every { postCommentRepository.save(capture(savedSlot)) } answers {
+            val c = savedSlot.captured
+            PostComment(id = 102L, postId = c.postId, authorId = c.authorId, content = c.content, parentCommentId = c.parentCommentId, replyToUserId = c.replyToUserId)
+        }
+        val nested = service.addComment(5L, 10L, CreateCommentRequest("Replying to child", parentCommentId = 101L))
+        assertEquals(100L, nested.parentCommentId) // flattened to root
+        assertEquals(4L, nested.replyToUserId) // points to child author
+        assertEquals("u4", nested.replyToAuthorHandle)
+    }
+
+    @Test
+    fun `editComment allows comment owner only and rejects post owner and third party with 403`() {
+        val comment = PostComment(id = 50L, postId = 10L, authorId = 3L, content = "Original")
+        every { postCommentRepository.findById(50L) } returns Optional.of(comment)
+
+        // Post owner (user 2) must NOT be able to edit user 3's comment
+        val byPostOwner = assertThrows(CommunityException::class.java) {
+            service.editComment(2L, 50L, UpdateCommentRequest("Tampered"), expectedPostId = 10L)
+        }
+        assertEquals(HttpStatus.FORBIDDEN, byPostOwner.status)
+        assertEquals("COMMENT_EDIT_FORBIDDEN", byPostOwner.code)
+
+        // Third party (user 99)
+        val byThirdParty = assertThrows(CommunityException::class.java) {
+            service.editComment(99L, 50L, UpdateCommentRequest("Tampered"), expectedPostId = 10L)
+        }
+        assertEquals(HttpStatus.FORBIDDEN, byThirdParty.status)
+
+        // Comment owner (user 3) succeeds
+        every { postCommentRepository.save(comment) } returns comment
+        every { authorSummaryResolver.resolveAll(listOf(3L)) } returns mapOf(
+            3L to AuthorSummaryDto(3L, "User 3", "u3", Role.CUSTOMER, null, false, null)
+        )
+        val updated = service.editComment(3L, 50L, UpdateCommentRequest("  <i>Updated</i>  "), expectedPostId = 10L)
+        assertEquals("Updated", updated.content)
+        assertTrue(updated.isEdited)
+    }
+
+    @Test
+    fun `deleteComment enforces owner or post-author, cascades replies, and decrements exact count`() {
         val comment = PostComment(id = 50L, postId = 10L, authorId = 3L, content = "Hi")
         every { postCommentRepository.findById(50L) } returns Optional.of(comment)
         every { postRepository.findById(10L) } returns Optional.of(post(id = 10L, authorId = 2L))
@@ -209,10 +276,17 @@ class PostInteractionServiceTest {
         }
         assertEquals(HttpStatus.FORBIDDEN, forbidden.status)
 
+        every { postCommentRepository.deleteByParentCommentIdReturningCount(50L) } returnsMany listOf(2, 0)
         every { postCommentRepository.deleteByIdReturningCount(50L) } returnsMany listOf(1, 0)
-        service.deleteComment(2L, 50L, expectedPostId = 10L) // post author moderation
-        service.deleteComment(3L, 50L, expectedPostId = 10L) // concurrent second delete returns 0
-        verify(exactly = 1) { postRepository.decrementCommentsCount(10L) }
+        every { postRepository.findCommentsCount(10L) } returns 4
+
+        val first = service.deleteComment(2L, 50L, expectedPostId = 10L) // post author moderation with 2 child replies
+        assertEquals(3, first.deletedCount)
+        assertEquals(4, first.commentsCount)
+
+        val second = service.deleteComment(3L, 50L, expectedPostId = 10L) // concurrent second delete returns 0
+        assertEquals(0, second.deletedCount)
+        verify(exactly = 1) { postRepository.decrementCommentsCountBy(10L, 3) }
     }
 
     @Test

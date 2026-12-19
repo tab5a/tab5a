@@ -1,10 +1,12 @@
 package com.tab5a.backend.community.service
 
+import com.tab5a.backend.community.dto.PostMentionDto
 import com.tab5a.backend.community.dto.PostResponse
 import com.tab5a.backend.community.dto.QuotedPostSummaryDto
 import com.tab5a.backend.community.mapper.PostResponseMapper
 import com.tab5a.backend.community.model.FollowStatus
 import com.tab5a.backend.community.model.Post
+import com.tab5a.backend.community.model.PostMention
 import com.tab5a.backend.community.model.PostRepost
 import com.tab5a.backend.community.repository.PostBookmarkRepository
 import com.tab5a.backend.community.repository.PostCommentRepository
@@ -14,6 +16,7 @@ import com.tab5a.backend.community.repository.PostMentionRepository
 import com.tab5a.backend.community.repository.PostRepostRepository
 import com.tab5a.backend.community.repository.PostRepository
 import com.tab5a.backend.community.repository.UserFollowRepository
+import com.tab5a.backend.discovery.repository.KitchenRepository
 import com.tab5a.backend.identity.repository.UserRepository
 import org.springframework.data.domain.Page
 import org.springframework.stereotype.Component
@@ -51,7 +54,8 @@ class PostHydrator(
     private val authorSummaryResolver: AuthorSummaryResolver,
     private val userFollowRepository: UserFollowRepository,
     private val userRepository: UserRepository,
-    private val postResponseMapper: PostResponseMapper
+    private val postResponseMapper: PostResponseMapper,
+    private val kitchenRepository: KitchenRepository? = null
 ) {
 
     fun mergeSlice(
@@ -166,9 +170,9 @@ class PostHydrator(
             .findAllByPostIdInOrderByPostIdAscDisplayOrderAsc(allImagePostIds)
             .groupBy { it.postId }
 
-        val mentionsByPostId = postMentionRepository
-            .findAllByPostIdIn(postIds)
-            .groupBy { it.postId }
+        val allMentions = postMentionRepository.findAllByPostIdIn(allImagePostIds)
+        val mentionsByPostId = allMentions.groupBy { it.postId }
+        val resolvedMentionsByPostId = resolveMentionsBatch(allMentions)
 
         val likedPostIds = if (viewerUserId != null) {
             postLikeRepository.findLikedPostIds(viewerUserId, postIds).toHashSet()
@@ -208,7 +212,8 @@ class PostHydrator(
             qId to postResponseMapper.toQuotedPostSummary(
                 post = q,
                 author = authorsById[q.authorId],
-                images = imagesByPostId[qId].orEmpty()
+                images = imagesByPostId[qId].orEmpty(),
+                mentions = resolvedMentionsByPostId[qId].orEmpty()
             )
         }.toMap()
 
@@ -233,6 +238,7 @@ class PostHydrator(
                 author = author,
                 images = imagesByPostId[id].orEmpty(),
                 mentions = mentionsByPostId[id].orEmpty(),
+                resolvedMentions = resolvedMentionsByPostId[id].orEmpty(),
                 isLikedByMe = id in likedPostIds,
                 isBookmarked = id in bookmarkedPostIds,
                 topComment = topComment,
@@ -242,6 +248,59 @@ class PostHydrator(
                 repostedBy = reposter,
                 repostedAt = entry.repostedAt
             )
+        }
+    }
+
+    private fun resolveMentionsBatch(mentions: List<PostMention>): Map<Long, List<PostMentionDto>> {
+        if (mentions.isEmpty()) return emptyMap()
+        val userIds = mentions.mapNotNull { it.mentionedUserId }.distinct()
+        val kitchenIds = mentions.mapNotNull { it.mentionedKitchenId }.distinct()
+        val usersById = if (userIds.isEmpty()) emptyMap() else userRepository.findAllById(userIds).associateBy { it.id }
+        val kitchensById = if (kitchenIds.isEmpty() || kitchenRepository == null) {
+            emptyMap()
+        } else {
+            kitchenRepository.findAllById(kitchenIds).associateBy { it.id }
+        }
+        return mentions.groupBy { it.postId }.mapValues { (_, list) ->
+            list.mapNotNull { m ->
+                val uid = m.mentionedUserId
+                val kid = m.mentionedKitchenId
+                when {
+                    uid != null -> {
+                        val user = usersById[uid]
+                        val handle = user?.handle?.trim()?.takeIf { it.isNotEmpty() }
+                        val displayName = user?.name?.trim()?.takeIf { it.isNotEmpty() }
+                        val label = m.label?.trim()?.takeIf { it.isNotEmpty() }
+                            ?: handle
+                            ?: displayName
+                            ?: return@mapNotNull null
+                        PostMentionDto(
+                            targetType = "USER",
+                            targetId = uid,
+                            label = label,
+                            displayName = displayName,
+                            handle = handle,
+                            isActive = user != null && !user.isDeleted && !user.isBanned
+                        )
+                    }
+                    kid != null -> {
+                        val kitchen = kitchensById[kid]
+                        val name = kitchen?.name?.trim()?.takeIf { it.isNotEmpty() }
+                        val label = m.label?.trim()?.takeIf { it.isNotEmpty() }
+                            ?: name
+                            ?: return@mapNotNull null
+                        PostMentionDto(
+                            targetType = "KITCHEN",
+                            targetId = kid,
+                            label = label,
+                            displayName = name,
+                            handle = null,
+                            isActive = kitchen != null && kitchen.isActive
+                        )
+                    }
+                    else -> null
+                }
+            }
         }
     }
 }

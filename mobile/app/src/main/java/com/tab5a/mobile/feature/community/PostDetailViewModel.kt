@@ -25,7 +25,10 @@ data class PostDetailUiState(
     val isLoadingMoreComments: Boolean = false,
     val commentsError: String? = null,
     val isSubmittingComment: Boolean = false,
+    val editingCommentIds: Set<Long> = emptySet(),
     val deletingCommentIds: Set<Long> = emptySet(),
+    val expandedThreadIds: Set<Long> = emptySet(),
+    val isDeletingPost: Boolean = false,
     val isLikePending: Boolean = false,
     val isBookmarkPending: Boolean = false,
     val isRepostPending: Boolean = false,
@@ -70,6 +73,18 @@ class PostDetailViewModel(
                         if (current.author.id == event.userId) {
                             _uiState.update { state ->
                                 state.copy(post = state.post?.copy(authorFollowStatus = event.status))
+                            }
+                        }
+                    }
+                    is PostSyncEvent.PostUpdated -> {
+                        val current = _uiState.value.post ?: return@collect
+                        if (current.id == event.post.id) {
+                            _uiState.update { state ->
+                                state.copy(
+                                    post = event.post.copy(
+                                        authorFollowStatus = current.authorFollowStatus
+                                    )
+                                )
                             }
                         }
                     }
@@ -172,7 +187,22 @@ class PostDetailViewModel(
         }
     }
 
-    fun addComment(rawContent: String, onSuccess: () -> Unit = {}) {
+    fun toggleThreadExpanded(parentCommentId: Long) {
+        _uiState.update { state ->
+            val next = if (parentCommentId in state.expandedThreadIds) {
+                state.expandedThreadIds - parentCommentId
+            } else {
+                state.expandedThreadIds + parentCommentId
+            }
+            state.copy(expandedThreadIds = next)
+        }
+    }
+
+    fun addComment(
+        rawContent: String,
+        parentCommentId: Long? = null,
+        onSuccess: () -> Unit = {}
+    ) {
         val state = _uiState.value
         val post = state.post ?: return
         if (state.isSubmittingComment) return
@@ -188,13 +218,30 @@ class PostDetailViewModel(
 
         _uiState.update { it.copy(isSubmittingComment = true) }
         viewModelScope.launch {
-            repository.addComment(post.id, clean)
+            repository.addComment(post.id, clean, parentCommentId)
                 .onSuccess { created ->
                     _uiState.update { current ->
                         val p = current.post
+                        val targetParentId = created.parentCommentId
+                        val nextComments = if (targetParentId == null) {
+                            current.comments + created
+                        } else {
+                            current.comments.map { parent ->
+                                if (parent.id != targetParentId) parent else {
+                                    val updatedReplies = parent.replies + created
+                                    parent.copy(replies = updatedReplies, replyCount = updatedReplies.size)
+                                }
+                            }
+                        }
+                        val nextExpanded = if (targetParentId != null) {
+                            current.expandedThreadIds + targetParentId
+                        } else {
+                            current.expandedThreadIds
+                        }
                         current.copy(
                             isSubmittingComment = false,
-                            comments = current.comments + created,
+                            comments = nextComments,
+                            expandedThreadIds = nextExpanded,
                             post = p?.copy(commentsCount = p.commentsCount + 1)
                         )
                     }
@@ -217,6 +264,63 @@ class PostDetailViewModel(
         }
     }
 
+    fun editComment(
+        commentId: Long,
+        rawContent: String,
+        onSuccess: () -> Unit = {}
+    ) {
+        val state = _uiState.value
+        val post = state.post ?: return
+        if (commentId in state.editingCommentIds) return
+        val clean = rawContent.trim()
+        if (clean.isEmpty()) {
+            _uiState.update { it.copy(toastMessage = "Comment cannot be blank.") }
+            return
+        }
+        if (clean.length > MAX_COMMENT_LENGTH) {
+            _uiState.update { it.copy(toastMessage = "Comment cannot exceed $MAX_COMMENT_LENGTH characters.") }
+            return
+        }
+
+        _uiState.update { it.copy(editingCommentIds = it.editingCommentIds + commentId) }
+        viewModelScope.launch {
+            repository.editPostComment(post.id, commentId, clean)
+                .onSuccess { updated ->
+                    _uiState.update { current ->
+                        val nextComments = current.comments.map { parent ->
+                            when {
+                                parent.id == commentId -> updated.copy(
+                                    replies = parent.replies,
+                                    replyCount = parent.replies.size,
+                                    isEdited = true
+                                )
+                                parent.replies.any { it.id == commentId } -> parent.copy(
+                                    replies = parent.replies.map { r ->
+                                        if (r.id == commentId) updated.copy(isEdited = true) else r
+                                    }
+                                )
+                                else -> parent
+                            }
+                        }
+                        current.copy(
+                            editingCommentIds = current.editingCommentIds - commentId,
+                            comments = nextComments,
+                            toastMessage = "Comment updated"
+                        )
+                    }
+                    onSuccess()
+                }
+                .onFailure { error ->
+                    _uiState.update {
+                        it.copy(
+                            editingCommentIds = it.editingCommentIds - commentId,
+                            toastMessage = error.message ?: "Couldn't update comment."
+                        )
+                    }
+                }
+        }
+    }
+
     fun deleteComment(commentId: Long) {
         val state = _uiState.value
         val post = state.post ?: return
@@ -225,13 +329,22 @@ class PostDetailViewModel(
         _uiState.update { it.copy(deletingCommentIds = it.deletingCommentIds + commentId) }
         viewModelScope.launch {
             repository.deletePostComment(post.id, commentId)
-                .onSuccess {
+                .onSuccess { res ->
                     _uiState.update { current ->
                         val p = current.post
+                        val nextComments = current.comments
+                            .filterNot { it.id == commentId }
+                            .map { parent ->
+                                if (parent.replies.none { it.id == commentId }) parent else {
+                                    val filtered = parent.replies.filterNot { it.id == commentId }
+                                    parent.copy(replies = filtered, replyCount = filtered.size)
+                                }
+                            }
                         current.copy(
                             deletingCommentIds = current.deletingCommentIds - commentId,
-                            comments = current.comments.filterNot { it.id == commentId },
-                            post = p?.copy(commentsCount = (p.commentsCount - 1).coerceAtLeast(0)),
+                            expandedThreadIds = current.expandedThreadIds - commentId,
+                            comments = nextComments,
+                            post = p?.copy(commentsCount = res.commentsCount.coerceAtLeast(0)),
                             toastMessage = "Comment deleted"
                         )
                     }
@@ -247,6 +360,29 @@ class PostDetailViewModel(
                         it.copy(
                             deletingCommentIds = it.deletingCommentIds - commentId,
                             toastMessage = error.message ?: "Couldn't delete comment."
+                        )
+                    }
+                }
+        }
+    }
+
+    fun deletePost(onDeleted: () -> Unit = {}) {
+        val state = _uiState.value
+        val post = state.post ?: return
+        if (state.isDeletingPost) return
+        _uiState.update { it.copy(isDeletingPost = true) }
+        viewModelScope.launch {
+            repository.deletePost(post.id)
+                .onSuccess {
+                    _uiState.update { it.copy(isDeletingPost = false, post = null, isUnavailable = true) }
+                    CommunityPostSync.emit(PostSyncEvent.PostDeleted(post.id))
+                    onDeleted()
+                }
+                .onFailure { error ->
+                    _uiState.update {
+                        it.copy(
+                            isDeletingPost = false,
+                            toastMessage = error.message ?: "Couldn't delete post."
                         )
                     }
                 }

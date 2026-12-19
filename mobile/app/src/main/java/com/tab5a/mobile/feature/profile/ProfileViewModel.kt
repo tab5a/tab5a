@@ -9,6 +9,7 @@ import com.tab5a.mobile.core.network.UserProfileDto
 import com.tab5a.mobile.data.repository.ProfileRepository
 import com.tab5a.mobile.feature.community.CommunityPostSync
 import com.tab5a.mobile.feature.community.PostSyncEvent
+import com.tab5a.mobile.feature.community.applyUpdatedPost
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -115,16 +116,26 @@ class ProfileViewModel(
                     )
                 }
             }
+            is PostSyncEvent.PostUpdated -> {
+                _uiState.update { state ->
+                    state.copy(
+                        myPosts = state.myPosts.map { p -> if (p.id == event.post.id) p.applyUpdatedPost(event.post) else p },
+                        savedPosts = state.savedPosts.map { p -> if (p.id == event.post.id) p.applyUpdatedPost(event.post) else p }
+                    )
+                }
+            }
             is PostSyncEvent.PostDeleted -> {
                 _uiState.update { state ->
                     val removedFromSaved = state.savedPosts.any { it.id == event.postId }
+                    val removedOwnPost = state.myPosts.any { it.id == event.postId && it.repostedBy == null }
                     state.copy(
                         myPosts = state.myPosts.filterNot { it.id == event.postId },
                         savedPosts = state.savedPosts.filterNot { it.id == event.postId },
                         profile = state.profile?.let { prof ->
-                            if (removedFromSaved) {
-                                prof.copy(savedPostsCount = (prof.savedPostsCount - 1).coerceAtLeast(0))
-                            } else prof
+                            prof.copy(
+                                postsCount = if (removedOwnPost) (prof.postsCount - 1).coerceAtLeast(0) else prof.postsCount,
+                                savedPostsCount = if (removedFromSaved) (prof.savedPostsCount - 1).coerceAtLeast(0) else prof.savedPostsCount
+                            )
                         }
                     )
                 }

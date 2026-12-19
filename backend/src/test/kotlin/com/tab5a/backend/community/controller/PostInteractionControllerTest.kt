@@ -6,10 +6,12 @@ import com.tab5a.backend.community.dto.AuthorSummaryDto
 import com.tab5a.backend.community.dto.BookmarkStatusResponse
 import com.tab5a.backend.community.dto.CommentResponse
 import com.tab5a.backend.community.dto.CreateCommentRequest
+import com.tab5a.backend.community.dto.DeleteCommentResponse
 import com.tab5a.backend.community.dto.LikeStatusResponse
 import com.tab5a.backend.community.dto.PagedCommentsResponse
 import com.tab5a.backend.community.dto.PagedFeedResponse
 import com.tab5a.backend.community.dto.RepostStatusResponse
+import com.tab5a.backend.community.dto.UpdateCommentRequest
 import com.tab5a.backend.community.service.PostInteractionService
 import com.tab5a.backend.identity.model.Role
 import com.tab5a.backend.identity.repository.UserRepository
@@ -30,6 +32,7 @@ import org.springframework.test.web.servlet.MockMvc
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post
+import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.status
 import java.time.Instant
@@ -81,7 +84,10 @@ class PostInteractionControllerTest {
             content = "Looks delicious",
             createdAt = Instant.parse("2026-12-18T12:00:00Z")
         )
+        val edited = created.copy(content = "Even better!", editedAt = Instant.parse("2026-12-18T12:10:00Z"), isEdited = true)
         `when`(postInteractionService.addComment(7L, 10L, CreateCommentRequest("Looks delicious"))).thenReturn(created)
+        `when`(postInteractionService.editComment(7L, 33L, UpdateCommentRequest("Even better!"), 10L)).thenReturn(edited)
+        `when`(postInteractionService.deleteComment(7L, 33L, 10L)).thenReturn(DeleteCommentResponse(33L, 3, 2))
 
         mockMvc.perform(post("/api/community/posts/10/like").with(authentication(authAs(7L, Role.VENDOR))))
             .andExpect(status().isOk)
@@ -124,8 +130,19 @@ class PostInteractionControllerTest {
             .andExpect(status().isCreated)
             .andExpect(jsonPath("$.id").value(33))
 
+        mockMvc.perform(
+            put("/api/community/posts/10/comments/33")
+                .with(authentication(authAs(7L)))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""{"content":"Even better!"}""")
+        )
+            .andExpect(status().isOk)
+            .andExpect(jsonPath("$.isEdited").value(true))
+
         mockMvc.perform(delete("/api/community/posts/10/comments/33").with(authentication(authAs(7L))))
-            .andExpect(status().isNoContent)
+            .andExpect(status().isOk)
+            .andExpect(jsonPath("$.deletedCount").value(3))
+            .andExpect(jsonPath("$.commentsCount").value(2))
         verify(postInteractionService).deleteComment(7L, 33L, 10L)
     }
 
@@ -133,6 +150,12 @@ class PostInteractionControllerTest {
     fun `blank comment returns 400`() {
         mockMvc.perform(
             post("/api/community/posts/10/comments")
+                .with(authentication(authAs(7L)))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""{"content":"   "}""")
+        ).andExpect(status().isBadRequest)
+        mockMvc.perform(
+            put("/api/community/posts/10/comments/33")
                 .with(authentication(authAs(7L)))
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("""{"content":"   "}""")

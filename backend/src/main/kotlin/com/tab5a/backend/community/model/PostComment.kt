@@ -24,6 +24,15 @@ class PostComment(
     @Column(name = "content", nullable = false, length = 1000)
     var content: String,
 
+    @Column(name = "parent_comment_id")
+    val parentCommentId: Long? = null,
+
+    @Column(name = "reply_to_user_id")
+    val replyToUserId: Long? = null,
+
     @Column(name = "created_at", nullable = false, updatable = false)
-    val createdAt: Instant = Instant.now()
+    val createdAt: Instant = Instant.now(),
+
+    @Column(name = "edited_at")
+    var editedAt: Instant? = null
 )

@@ -9,6 +9,7 @@ import com.tab5a.mobile.data.repository.FollowRepository
 import com.tab5a.mobile.data.repository.ProfileRepository
 import com.tab5a.mobile.feature.community.CommunityPostSync
 import com.tab5a.mobile.feature.community.PostSyncEvent
+import com.tab5a.mobile.feature.community.applyUpdatedPost
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -69,6 +70,13 @@ class PublicProfileViewModel(
                                             ?: p.commentsCount
                                     )
                                 }
+                            )
+                        }
+                    }
+                    is PostSyncEvent.PostUpdated -> {
+                        _uiState.update { state ->
+                            state.copy(
+                                posts = state.posts.map { p -> if (p.id == event.post.id) p.applyUpdatedPost(event.post) else p }
                             )
                         }
                     }

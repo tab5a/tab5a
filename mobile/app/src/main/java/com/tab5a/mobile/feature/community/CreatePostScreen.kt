@@ -16,8 +16,11 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
@@ -45,20 +48,31 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import com.tab5a.mobile.R
+import com.tab5a.mobile.core.network.MediaUrlResolver
 import com.tab5a.mobile.core.network.PostResponse
+import com.tab5a.mobile.feature.community.components.MentionAutocompletePanel
 import com.tab5a.mobile.ui.theme.HarissaRed
 import com.tab5a.mobile.ui.theme.PotBrown
 import com.tab5a.mobile.ui.theme.SteamCream
@@ -76,12 +90,25 @@ fun CreatePostScreen(
     authorAvatarUrl: String?,
     onClose: () -> Unit,
     onPostCreated: (PostResponse) -> Unit,
-    viewModel: CreatePostViewModel = remember { CreatePostViewModel() }
+    editingPost: PostResponse? = null,
+    viewModel: CreatePostViewModel = remember(editingPost?.id) { CreatePostViewModel() }
 ) {
     val uiState by viewModel.uiState.collectAsState()
     val context = LocalContext.current
     val snackbarHostState = remember { SnackbarHostState() }
     val scrollState = rememberScrollState()
+    var captionField by remember(editingPost?.id) {
+        val initial = editingPost?.caption.orEmpty()
+        mutableStateOf(TextFieldValue(initial, TextRange(initial.length)))
+    }
+
+    LaunchedEffect(editingPost?.id) {
+        if (editingPost != null) {
+            viewModel.startEditing(editingPost)
+            val initial = editingPost.caption.orEmpty()
+            captionField = TextFieldValue(initial, TextRange(initial.length))
+        }
+    }
 
     val photoPickerLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.PickMultipleVisualMedia(maxItems = 5)
@@ -101,6 +128,11 @@ fun CreatePostScreen(
     Scaffold(
         containerColor = Tab5aBackground,
         snackbarHost = { SnackbarHost(snackbarHostState) },
+        modifier = Modifier
+            .fillMaxSize()
+            .statusBarsPadding()
+            .navigationBarsPadding()
+            .imePadding(),
         topBar = {
             Surface(color = Tab5aSurface, shadowElevation = 1.dp) {
                 Row(
@@ -125,7 +157,7 @@ fun CreatePostScreen(
                     }
 
                     Text(
-                        text = "New Post",
+                        text = if (uiState.isEditing) "Edit Post" else "New Post",
                         style = MaterialTheme.typography.titleMedium,
                         color = Tab5aTextPrimary
                     )
@@ -156,7 +188,7 @@ fun CreatePostScreen(
                             )
                         } else {
                             Text(
-                                text = "Post",
+                                text = if (uiState.isEditing) "Save" else "Post",
                                 style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold)
                             )
                         }
@@ -271,50 +303,149 @@ fun CreatePostScreen(
                 }
             }
 
-            // 3. Caption Box + Counter
-            Surface(
+            // 3. Caption Box + Counter + @Mention Autocomplete
+            Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 16.dp)
-                    .border(1.dp, Tab5aBorder, RoundedCornerShape(14.dp)),
-                shape = RoundedCornerShape(14.dp),
-                color = Tab5aSurface
+                    .padding(horizontal = 16.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                Column(modifier = Modifier.padding(14.dp)) {
-                    OutlinedTextField(
-                        value = uiState.caption,
-                        onValueChange = viewModel::updateCaption,
-                        placeholder = {
-                            Text(
-                                text = uiState.selectedCategory.placeholder,
-                                style = MaterialTheme.typography.bodyLarge,
-                                color = Tab5aTextSecondary.copy(alpha = 0.75f)
-                            )
-                        },
-                        minLines = 4,
-                        maxLines = 8,
-                        colors = OutlinedTextFieldDefaults.colors(
-                            focusedBorderColor = Color.Transparent,
-                            unfocusedBorderColor = Color.Transparent,
-                            focusedContainerColor = Color.Transparent,
-                            unfocusedContainerColor = Color.Transparent
-                        ),
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                    Text(
-                        text = "${uiState.caption.length}/1000",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = Tab5aTextSecondary,
-                        modifier = Modifier.align(Alignment.End)
+                Surface(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .border(1.dp, Tab5aBorder, RoundedCornerShape(14.dp)),
+                    shape = RoundedCornerShape(14.dp),
+                    color = Tab5aSurface
+                ) {
+                    Column(modifier = Modifier.padding(14.dp)) {
+                        OutlinedTextField(
+                            value = captionField,
+                            onValueChange = { next ->
+                                if (next.text.length <= 1000) {
+                                    val textChanged = next.text != captionField.text
+                                    captionField = next
+                                    if (textChanged) {
+                                        viewModel.updateCaption(next.text, next.selection.end)
+                                    } else {
+                                        viewModel.onMentionCursorMoved(next.selection.end)
+                                    }
+                                }
+                            },
+                            placeholder = {
+                                Text(
+                                    text = uiState.selectedCategory.placeholder,
+                                    style = MaterialTheme.typography.bodyLarge,
+                                    color = Tab5aTextSecondary.copy(alpha = 0.75f)
+                                )
+                            },
+                            enabled = !uiState.isSubmitting,
+                            minLines = 4,
+                            maxLines = 8,
+                            colors = OutlinedTextFieldDefaults.colors(
+                                focusedBorderColor = Color.Transparent,
+                                unfocusedBorderColor = Color.Transparent,
+                                focusedContainerColor = Color.Transparent,
+                                unfocusedContainerColor = Color.Transparent
+                            ),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .onPreviewKeyEvent { event ->
+                                    if (event.type != KeyEventType.KeyDown || uiState.activeMentionToken == null) {
+                                        false
+                                    } else when (event.key) {
+                                        Key.DirectionDown -> {
+                                            viewModel.moveMentionSelection(1)
+                                            true
+                                        }
+                                        Key.DirectionUp -> {
+                                            viewModel.moveMentionSelection(-1)
+                                            true
+                                        }
+                                        Key.Enter -> {
+                                            val chosen = uiState.mentionSuggestions.getOrNull(uiState.selectedMentionIndex)
+                                            if (chosen != null) {
+                                                viewModel.applyMention(chosen)?.let { (newText, newCursor) ->
+                                                    captionField = TextFieldValue(newText, TextRange(newCursor))
+                                                }
+                                                true
+                                            } else false
+                                        }
+                                        Key.Escape -> {
+                                            viewModel.dismissMentions()
+                                            true
+                                        }
+                                        else -> false
+                                    }
+                                }
+                        )
+                        Text(
+                            text = "${captionField.text.length}/1000",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = Tab5aTextSecondary,
+                            modifier = Modifier.align(Alignment.End)
+                        )
+                    }
+                }
+
+                if (uiState.activeMentionToken != null) {
+                    MentionAutocompletePanel(
+                        suggestions = uiState.mentionSuggestions,
+                        isLoading = uiState.isSearchingMentions,
+                        selectedIndex = uiState.selectedMentionIndex,
+                        onSelect = { suggestion ->
+                            viewModel.applyMention(suggestion)?.let { (newText, newCursor) ->
+                                captionField = TextFieldValue(newText, TextRange(newCursor))
+                            }
+                        }
                     )
                 }
             }
 
-            // 4. Photo Picker Strip
+            // 4. Photo Picker Strip (existing + newly picked)
             LazyRow(
                 contentPadding = PaddingValues(horizontal = 16.dp),
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
+                items(uiState.existingImages, key = { "existing_${it.id}_${it.imageKey}" }) { img ->
+                    val resolved = remember(img.imageUrl, img.thumbnailUrl) {
+                        MediaUrlResolver.resolve(img.thumbnailUrl?.takeIf { it.isNotBlank() } ?: img.imageUrl)
+                    }
+                    Box(
+                        modifier = Modifier
+                            .size(104.dp)
+                            .clip(RoundedCornerShape(14.dp))
+                            .background(Tab5aFieldBackground)
+                    ) {
+                        if (!resolved.isNullOrBlank()) {
+                            AsyncImage(
+                                model = resolved,
+                                contentDescription = "Existing photo",
+                                contentScale = ContentScale.Crop,
+                                modifier = Modifier.fillMaxSize()
+                            )
+                        }
+                        Box(
+                            modifier = Modifier
+                                .align(Alignment.TopEnd)
+                                .padding(6.dp)
+                                .size(28.dp)
+                                .clip(CircleShape)
+                                .background(Color.Black.copy(alpha = 0.65f))
+                                .clickable(enabled = !uiState.isSubmitting) {
+                                    viewModel.removeExistingImage(img.id, img.imageKey)
+                                },
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Close,
+                                contentDescription = "Remove photo",
+                                tint = Color.White,
+                                modifier = Modifier.size(14.dp)
+                            )
+                        }
+                    }
+                }
+
                 items(uiState.selectedImageUris, key = { it.toString() }) { uri ->
                     Box(
                         modifier = Modifier
@@ -348,7 +479,7 @@ fun CreatePostScreen(
                     }
                 }
 
-                if (uiState.selectedImageUris.size < 5) {
+                if (uiState.totalImageCount < 5) {
                     item {
                         Column(
                             modifier = Modifier
