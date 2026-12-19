@@ -51,7 +51,7 @@ services:
     # Port 3306 intentionally NOT published — reachable only on tab5a-prod-net.
     networks:
       - tab5a-prod-net
-    mem_limit: ${MYSQL_MEM_LIMIT:-512m}
+    mem_limit: 512m
     security_opt:
       - no-new-privileges:true
     healthcheck:
@@ -82,7 +82,7 @@ services:
       - minio_data:/data
     networks:
       - tab5a-prod-net
-    mem_limit: ${MINIO_MEM_LIMIT:-512m}
+    mem_limit: 512m
     security_opt:
       - no-new-privileges:true
     healthcheck:
@@ -200,7 +200,7 @@ services:
           create_host_path: false
     networks:
       - tab5a-prod-net
-    mem_limit: ${BACKEND_MEM_LIMIT:-768m}
+    mem_limit: 768m
     security_opt:
       - no-new-privileges:true
     logging: *default-logging
