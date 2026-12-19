@@ -1,0 +1,216 @@
+# ==============================================================================
+# Tab5a Production Stack (Single Ubuntu 24.04 Azure VM, 2GB-4GB RAM)
+# ==============================================================================
+# Services:
+#   - mysql      : MySQL 8.0 (utf8mb4_unicode_ci, internal network only — no port 3306 exposed)
+#   - minio      : S3-compatible storage (pgsty/silo, console bound strictly to 127.0.0.1:9001)
+#   - minio-init : Idempotent bucket provisioning (public media + private KYC)
+#   - backend    : Spring Boot 3.3.5 / Kotlin / Java 17 (non-root, container-aware JVM heap)
+#
+# Local development remains untouched in docker-compose.yml.
+#
+# Quick start on the VM (from repo root):
+#   1. cp .env.example .env && chmod 600 .env   # fill in all required secrets
+#   2. Place secrets/firebase-key.json on host:
+#        sudo chgrp 1001 secrets/firebase-key.json && chmod 640 secrets/firebase-key.json
+#   3. docker compose -f docker-compose.prod.yml up -d --build
+#   4. docker compose -f docker-compose.prod.yml ps -a
+#   5. Access MinIO console safely via SSH tunnel:
+#        ssh -L 9001:127.0.0.1:9001 azureuser@<VM_IP>
+# ==============================================================================
+
+name: tab5a-prod
+
+x-logging-default: &default-logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
+services:
+  mysql:
+    image: mysql:8.0
+    container_name: tab5a-prod-mysql
+    restart: unless-stopped
+    command:
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_unicode_ci
+      - --skip-character-set-client-handshake
+      # Tuned for a 2GB-4GB VM (default MySQL 8.0 footprint is ~500MB-900MB)
+      - --innodb-buffer-pool-size=256M
+      - --max-connections=100
+      - --performance-schema=OFF
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?MYSQL_ROOT_PASSWORD must be set in .env}
+      MYSQL_DATABASE: ${MYSQL_DATABASE:-tab5a}
+      MYSQL_USER: ${MYSQL_USER:?MYSQL_USER must be set in .env}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:?MYSQL_PASSWORD must be set in .env}
+      TZ: UTC
+    volumes:
+      - mysql_data:/var/lib/mysql
+    # Port 3306 intentionally NOT published — reachable only on tab5a-prod-net.
+    networks:
+      - tab5a-prod-net
+    mem_limit: ${MYSQL_MEM_LIMIT:-512m}
+    security_opt:
+      - no-new-privileges:true
+    healthcheck:
+      # Use TCP 127.0.0.1 + app user so health turns green only after MySQL 8 finishes
+      # its temporary init-socket phase and creates MYSQL_DATABASE + MYSQL_USER.
+      test: ["CMD-SHELL", "MYSQL_PWD=\"$$MYSQL_PASSWORD\" mysqladmin ping -h 127.0.0.1 -u\"$$MYSQL_USER\" --silent"]
+      interval: 10s
+      timeout: 5s
+      retries: 15
+      start_period: 30s
+    logging: *default-logging
+
+  minio:
+    image: pgsty/silo:RELEASE.2026-10-15T00-00-00Z
+    container_name: tab5a-prod-minio
+    restart: unless-stopped
+    command: silo server /data --console-address ":9001"
+    ports:
+      # Set MINIO_API_BIND=127.0.0.1 once fronted by an HTTPS reverse proxy (Caddy/Nginx).
+      - "${MINIO_API_BIND:-0.0.0.0}:${MINIO_API_PORT:-9000}:9000"
+      # Console is strictly loopback-only; tunnel via `ssh -L 9001:127.0.0.1:9001`.
+      - "127.0.0.1:${MINIO_CONSOLE_PORT:-9001}:9001"
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:?MINIO_ROOT_USER must be set in .env}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:?MINIO_ROOT_PASSWORD must be set in .env}
+      MINIO_REGION_NAME: ${S3_REGION:-us-east-1}
+    volumes:
+      - minio_data:/data
+    networks:
+      - tab5a-prod-net
+    mem_limit: ${MINIO_MEM_LIMIT:-512m}
+    security_opt:
+      - no-new-privileges:true
+    healthcheck:
+      test: ["CMD", "curl", "-sf", "http://localhost:9000/minio/health/ready"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 10s
+    logging: *default-logging
+
+  minio-init:
+    image: pgsty/silo:RELEASE.2026-10-15T00-00-00Z
+    container_name: tab5a-prod-minio-init
+    restart: "no"
+    depends_on:
+      minio:
+        condition: service_healthy
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:?MINIO_ROOT_USER must be set in .env}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:?MINIO_ROOT_PASSWORD must be set in .env}
+      S3_BUCKET: ${S3_BUCKET:-tab5a-menu-images}
+      S3_KYC_BUCKET: ${S3_KYC_BUCKET:-tab5a-vendor-kyc}
+    networks:
+      - tab5a-prod-net
+    security_opt:
+      - no-new-privileges:true
+    entrypoint: ["/bin/sh", "-eu", "-c"]
+    command:
+      - |
+        echo "[minio-init] Waiting for MinIO S3 API..."
+        attempt=1
+        until mc alias set local http://minio:9000 "$$MINIO_ROOT_USER" "$$MINIO_ROOT_PASSWORD" >/dev/null 2>&1; do
+          if [ "$$attempt" -ge 30 ]; then
+            echo "[minio-init] ERROR: Timed out connecting to MinIO after 30 attempts." >&2
+            exit 1
+          fi
+          attempt=$$((attempt + 1))
+          sleep 2
+        done
+
+        echo "[minio-init] Provisioning public media bucket: $$S3_BUCKET"
+        mc mb --ignore-existing "local/$$S3_BUCKET"
+        mc anonymous set download "local/$$S3_BUCKET"
+
+        echo "[minio-init] Provisioning private KYC bucket: $$S3_KYC_BUCKET"
+        mc mb --ignore-existing "local/$$S3_KYC_BUCKET"
+        mc anonymous set none "local/$$S3_KYC_BUCKET"
+
+        echo "[minio-init] Bucket policies:"
+        mc anonymous get "local/$$S3_BUCKET"
+        mc anonymous get "local/$$S3_KYC_BUCKET"
+        echo "[minio-init] Done."
+    logging:
+      driver: json-file
+      options:
+        max-size: "5m"
+        max-file: "2"
+
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    image: tab5a-backend:prod
+    container_name: tab5a-prod-backend
+    restart: unless-stopped
+    depends_on:
+      mysql:
+        condition: service_healthy
+      minio:
+        condition: service_healthy
+      minio-init:
+        condition: service_completed_successfully
+    ports:
+      # Set BACKEND_BIND=127.0.0.1 once fronted by an HTTPS reverse proxy (Caddy/Nginx).
+      - "${BACKEND_BIND:-0.0.0.0}:${SERVER_PORT:-8080}:${SERVER_PORT:-8080}"
+    env_file:
+      - .env
+    environment:
+      # Force Spring/Docker-internal values so localhost entries in .env cannot break prod.
+      SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-prod}
+      SERVER_PORT: ${SERVER_PORT:-8080}
+      SERVER_FORWARD_HEADERS_STRATEGY: framework
+
+      # MySQL (matches application.yml's DB_URL / DB_USERNAME / DB_PASSWORD bindings)
+      DB_URL: jdbc:mysql://mysql:3306/${MYSQL_DATABASE:-tab5a}?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC&characterEncoding=UTF-8&connectionCollation=utf8mb4_unicode_ci
+      DB_USERNAME: ${MYSQL_USER:?MYSQL_USER must be set in .env}
+      DB_PASSWORD: ${MYSQL_PASSWORD:?MYSQL_PASSWORD must be set in .env}
+      SPRING_DATASOURCE_HIKARI_MAXIMUM_POOL_SIZE: ${DB_POOL_MAX_SIZE:-10}
+      SPRING_DATASOURCE_HIKARI_MINIMUM_IDLE: ${DB_POOL_MIN_IDLE:-2}
+      SPRING_FLYWAY_CONNECT_RETRIES: 10
+      SPRING_FLYWAY_CONNECT_RETRIES_INTERVAL: 3
+
+      # Firebase Admin SDK JSON (mounted read-only below)
+      FIREBASE_CREDENTIALS_PATH: /app/secrets/firebase-key.json
+
+      # Internal vs. public S3/MinIO endpoints
+      # Backend talks to MinIO over the private Docker network (http://minio:9000).
+      # Android clients receive URLs rooted at S3_PUBLIC_ENDPOINT (do NOT append bucket name).
+      S3_ENDPOINT: http://minio:9000
+      S3_PUBLIC_ENDPOINT: ${S3_PUBLIC_ENDPOINT:?S3_PUBLIC_ENDPOINT must be set in .env (e.g. https://media.example.com or http://<VM_IP>:9000)}
+      S3_BUCKET: ${S3_BUCKET:-tab5a-menu-images}
+      S3_KYC_BUCKET: ${S3_KYC_BUCKET:-tab5a-vendor-kyc}
+      S3_REGION: ${S3_REGION:-us-east-1}
+      AWS_ACCESS_KEY_ID: ${AWS_ACCESS_KEY_ID:-${MINIO_ROOT_USER:?MINIO_ROOT_USER must be set in .env}}
+      AWS_SECRET_ACCESS_KEY: ${AWS_SECRET_ACCESS_KEY:-${MINIO_ROOT_PASSWORD:?MINIO_ROOT_PASSWORD must be set in .env}}
+
+      # Container-aware JVM memory cap (overridable in .env for 4GB VMs)
+      JAVA_OPTS: ${JAVA_OPTS:--XX:+UseContainerSupport -XX:MaxRAMPercentage=75.0 -XX:+ExitOnOutOfMemoryError -Djava.awt.headless=true -Djava.security.egd=file:/dev/./urandom}
+    volumes:
+      - type: bind
+        source: ${FIREBASE_CREDENTIALS_HOST_PATH:-./secrets/firebase-key.json}
+        target: /app/secrets/firebase-key.json
+        read_only: true
+        bind:
+          create_host_path: false
+    networks:
+      - tab5a-prod-net
+    mem_limit: ${BACKEND_MEM_LIMIT:-768m}
+    security_opt:
+      - no-new-privileges:true
+    logging: *default-logging
+
+networks:
+  tab5a-prod-net:
+    driver: bridge
+
+volumes:
+  mysql_data:
+    driver: local
+  minio_data:
+    driver: local
