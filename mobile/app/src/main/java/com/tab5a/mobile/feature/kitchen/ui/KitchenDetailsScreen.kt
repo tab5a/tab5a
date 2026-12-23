@@ -340,8 +340,16 @@ private fun KitchenProfileContent(
                     onFollowClick = onFollowClick
                 )
                 if (!isOwnKitchen) {
-                    OutlinedButton(onClick = onComplaintClick, modifier = Modifier.fillMaxWidth()) {
-                        Text("Report a problem with this kitchen")
+                    TextButton(
+                        onClick = onComplaintClick,
+                        modifier = Modifier.align(Alignment.CenterHorizontally)
+                    ) {
+                        Text(
+                            text = "Report a problem with this kitchen",
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.Medium,
+                            color = Tab5aTextSecondary
+                        )
                     }
                 }
                 Spacer(modifier = Modifier.height(8.dp))

@@ -96,11 +96,10 @@ fun LoginContent(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center
         ) {
-            // brand logo (animates smoothly while signing in / verifying)
-            AnimatedTab5aLogo(
-                size = 104.dp,
-                isAnimating = uiState.isLoading,
-                ringColor = Color.White
+            Image(
+                painter = painterResource(id = R.drawable.ic_tabkha_logo),
+                contentDescription = "Tab5a Logo",
+                modifier = Modifier.size(104.dp)
             )
 
             Spacer(modifier = Modifier.height(20.dp))
@@ -139,13 +138,13 @@ fun LoginContent(
                     onNext = { focusManager.moveFocus(FocusDirection.Down) }
                 ),
                 colors = OutlinedTextFieldDefaults.colors(
-                    focusedTextColor = Color(0xFF1F2937),
-                    unfocusedTextColor = Color(0xFF1F2937),
-                    focusedContainerColor = Color.White,
-                    unfocusedContainerColor = Color.White,
+                    focusedTextColor = Tab5aTextPrimary,
+                    unfocusedTextColor = Tab5aTextPrimary,
+                    focusedContainerColor = Tab5aSurface,
+                    unfocusedContainerColor = Tab5aSurface,
                     focusedLabelColor = SteamCream,
-                    unfocusedLabelColor = Color(0xFF6B7280),
-                    focusedBorderColor = Color.White,
+                    unfocusedLabelColor = Tab5aTextSecondary,
+                    focusedBorderColor = Tab5aSurface,
                     unfocusedBorderColor = Color.Transparent
                 ),
                 shape = RoundedCornerShape(16.dp),
@@ -186,13 +185,13 @@ fun LoginContent(
                     }
                 },
                 colors = OutlinedTextFieldDefaults.colors(
-                    focusedTextColor = Color(0xFF1F2937),
-                    unfocusedTextColor = Color(0xFF1F2937),
-                    focusedContainerColor = Color.White,
-                    unfocusedContainerColor = Color.White,
+                    focusedTextColor = Tab5aTextPrimary,
+                    unfocusedTextColor = Tab5aTextPrimary,
+                    focusedContainerColor = Tab5aSurface,
+                    unfocusedContainerColor = Tab5aSurface,
                     focusedLabelColor = SteamCream,
-                    unfocusedLabelColor = Color(0xFF6B7280),
-                    focusedBorderColor = Color.White,
+                    unfocusedLabelColor = Tab5aTextSecondary,
+                    focusedBorderColor = Tab5aSurface,
                     unfocusedBorderColor = Color.Transparent
                 ),
                 shape = RoundedCornerShape(16.dp),
