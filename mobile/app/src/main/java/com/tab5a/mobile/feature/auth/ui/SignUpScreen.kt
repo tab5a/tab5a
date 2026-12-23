@@ -69,13 +69,13 @@ fun SignUpContent(
     var passwordVisible by rememberSaveable { mutableStateOf(false) }
 
     val fieldColors = OutlinedTextFieldDefaults.colors(
-        focusedTextColor = Color(0xFF1F2937),
-        unfocusedTextColor = Color(0xFF1F2937),
-        focusedContainerColor = Color.White,
-        unfocusedContainerColor = Color.White,
+        focusedTextColor = Tab5aTextPrimary,
+        unfocusedTextColor = Tab5aTextPrimary,
+        focusedContainerColor = Tab5aSurface,
+        unfocusedContainerColor = Tab5aSurface,
         focusedLabelColor = SteamCream,
-        unfocusedLabelColor = Color(0xFF6B7280),
-        focusedBorderColor = Color.White,
+        unfocusedLabelColor = Tab5aTextSecondary,
+        focusedBorderColor = Tab5aSurface,
         unfocusedBorderColor = Color.Transparent
     )
     val fieldShape = RoundedCornerShape(16.dp)
@@ -91,8 +91,8 @@ fun SignUpContent(
         ) {
             Image(
                 painter = painterResource(id = R.drawable.ic_tabkha_logo),
-                contentDescription = "Tabkha Logo",
-                modifier = Modifier.size(100.dp)
+                contentDescription = "Tab5a Logo",
+                modifier = Modifier.size(104.dp)
             )
 
             Spacer(modifier = Modifier.height(20.dp))
@@ -104,7 +104,7 @@ fun SignUpContent(
                 color = Color.White
             )
             Text(
-                text = "Join Tabkha and enjoy authentic home-cooked food",
+                text = "Join Tab5a and enjoy authentic home-cooked food",
                 fontSize = 14.sp,
                 fontWeight = FontWeight.Medium,
                 color = SteamCream,
