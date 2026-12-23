@@ -204,7 +204,7 @@ fun PublicProfileScreen(
                     ) {
                         item(key = "public_identity") {
                             ProfileIdentityCard(
-                                displayName = profile.name.ifBlank { "tab5a member" },
+                                displayName = profile.name.ifBlank { "tabخa member" },
                                 handle = profile.handle,
                                 role = profile.role,
                                 bio = profile.bio,
@@ -390,7 +390,7 @@ fun PublicProfileScreen(
 
     if (showAvatarViewer && profile != null) {
         AvatarViewerDialog(
-            displayName = profile.name.ifBlank { "tab5a member" },
+            displayName = profile.name.ifBlank { "tabخa member" },
             imageUrl = profile.profileImageUrl,
             pendingAvatar = null,
             isOwnProfile = false,

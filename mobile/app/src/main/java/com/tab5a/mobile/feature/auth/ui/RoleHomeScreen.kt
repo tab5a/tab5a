@@ -85,7 +85,7 @@ fun RoleHomeScreen(
     }
 
     val displayName = uiState.userName.ifBlank {
-        uiState.userEmail.substringBefore("@").ifBlank { "Tab5a Foodie" }
+        uiState.userEmail.substringBefore("@").ifBlank { "tabخa Foodie" }
     }
     val latestApp = onboardingState.latestApplication
     val decisionBannerApp = latestApp?.takeIf { app ->
@@ -259,7 +259,7 @@ fun RoleHomeScreen(
 
                         Text(
                             text = if (latestApp == null) {
-                                "Become a Vendor on Tab5a"
+                                "Become a Vendor on tabخa"
                             } else {
                                 "Your Kitchen Application: ${latestApp.kitchenName}"
                             },

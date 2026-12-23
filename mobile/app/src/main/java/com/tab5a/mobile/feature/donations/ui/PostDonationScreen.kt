@@ -173,7 +173,7 @@ fun PostDonationScreen(
                         }
                         Surface(color = PistachioWash, shape = CircleShape, modifier = Modifier.padding(end = 8.dp)) {
                             Text(
-                                text = "Tab5a Bzyada",
+                                text = "tabخa Bzyada",
                                 fontSize = 10.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = ToastedPistachio,

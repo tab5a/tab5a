@@ -465,7 +465,7 @@ private fun FollowUserRow(
                 horizontalArrangement = Arrangement.spacedBy(4.dp)
             ) {
                 Text(
-                    text = user.name.ifBlank { "tab5a member" },
+                    text = user.name.ifBlank { "tabخa member" },
                     fontSize = 14.5.sp,
                     fontWeight = FontWeight.Bold,
                     color = Tab5aTextPrimary,

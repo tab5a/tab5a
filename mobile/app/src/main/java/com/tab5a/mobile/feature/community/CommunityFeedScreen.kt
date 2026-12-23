@@ -481,7 +481,7 @@ fun CommunityFeedScreen(
                                             title = if (searchTab == CommunitySearchTab.KITCHENS) {
                                                 "Search home kitchens"
                                             } else {
-                                                "Search Tab5a users"
+                                                "Search tabخa users"
                                             },
                                             subtitle = if (searchTab == CommunitySearchTab.KITCHENS) {
                                                 "Type a kitchen name or neighborhood to discover and follow kitchens."

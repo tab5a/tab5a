@@ -244,7 +244,7 @@ private fun AdminHomeHeader(
                     horizontalArrangement = Arrangement.spacedBy(7.dp)
                 ) {
                     Text(
-                        text = "tab5a",
+                        text = "tabخa",
                         color = AdminPageOrange,
                         fontSize = 20.sp,
                         fontWeight = FontWeight.Bold

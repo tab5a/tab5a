@@ -349,7 +349,7 @@ fun Tab5aBzyadaScreen(
                             }
                             Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                                 Text(
-                                    text = "Tab5a Bzyada Freshness Pledge",
+                                    text = "tabخa Bzyada Freshness Pledge",
                                     fontSize = 14.sp,
                                     fontWeight = FontWeight.Bold,
                                     color = Tab5aTextPrimary
@@ -441,7 +441,7 @@ private fun ImpactHeroBanner(impact: DonationImpactDto) {
                         )
                     }
                     Text(
-                        text = "Tab5a Bzyada",
+                        text = "tabخa Bzyada",
                         fontSize = 20.sp,
                         fontWeight = FontWeight.Bold,
                         color = Tab5aSurface

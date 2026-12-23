@@ -325,7 +325,7 @@ fun ProfileScreen(
                         }
 
                         if (profile != null) {
-                            val displayName = profile.name.ifBlank { fallbackName.ifBlank { "Tab5a Foodie" } }
+                            val displayName = profile.name.ifBlank { fallbackName.ifBlank { "tabخa Foodie" } }
                             item(key = "profile_identity_card") {
                                 ProfileIdentityCard(
                                     displayName = displayName,
@@ -601,7 +601,7 @@ fun ProfileScreen(
     val currentProfile = uiState.profile
     if (showAvatarDialog && currentProfile != null) {
         AvatarViewerDialog(
-            displayName = currentProfile.name.ifBlank { fallbackName.ifBlank { "Tab5a Foodie" } },
+            displayName = currentProfile.name.ifBlank { fallbackName.ifBlank { "tabخa Foodie" } },
             imageUrl = currentProfile.profileImageUrl,
             pendingAvatar = pendingAvatar,
             isOwnProfile = true,

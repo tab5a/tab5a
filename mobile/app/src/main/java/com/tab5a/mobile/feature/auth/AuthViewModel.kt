@@ -116,7 +116,7 @@ class AuthViewModel(
             val status = e.code()
             val message = when (status) {
                 409 -> SYNC_CONFLICT_MESSAGE
-                403 -> parseErrorBodyMessage(e) ?: "This account cannot access Tab5a."
+                403 -> parseErrorBodyMessage(e) ?: "This account cannot access tabخa."
                 401 -> SYNC_UNAUTHORIZED_MESSAGE
                 else -> SYNC_FAILED_MESSAGE
             }

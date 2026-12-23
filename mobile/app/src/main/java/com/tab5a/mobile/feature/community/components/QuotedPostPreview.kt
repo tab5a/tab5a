@@ -73,7 +73,7 @@ fun QuotedPostPreview(
         return
     }
 
-    val authorName = quoted.author?.name?.takeIf { it.isNotBlank() } ?: "Tab5a member"
+    val authorName = quoted.author?.name?.takeIf { it.isNotBlank() } ?: "tabخa member"
     val avatarUrl = remember(quoted.author?.profileImageUrl) {
         MediaUrlResolver.resolve(quoted.author?.profileImageUrl)
     }

@@ -224,7 +224,7 @@ fun AuthorIdentityLine(
         horizontalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         UserAvatar(
-            name = author.name.ifBlank { "Tab5a Member" },
+            name = author.name.ifBlank { "tabخa Member" },
             imageUrl = author.profileImageUrl,
             size = avatarSize
         )
@@ -237,7 +237,7 @@ fun AuthorIdentityLine(
                 horizontalArrangement = Arrangement.spacedBy(4.dp)
             ) {
                 Text(
-                    text = author.name.ifBlank { "Tab5a Member" },
+                    text = author.name.ifBlank { "tabخa Member" },
                     fontSize = 13.5.sp,
                     fontWeight = FontWeight.Bold,
                     color = Tab5aTextPrimary,

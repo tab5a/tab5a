@@ -52,7 +52,7 @@ enum class PostCategoryOption(
         apiValue = "QA",
         emoji = "❓",
         label = "Q&A",
-        placeholder = "Ask the Tab5a food community a question... Type @ to mention"
+        placeholder = "Ask the tabخa food community a question... Type @ to mention"
     ),
     HEALTHY(
         apiValue = "HEALTHY",

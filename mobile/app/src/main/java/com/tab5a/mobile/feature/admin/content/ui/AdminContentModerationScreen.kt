@@ -109,7 +109,7 @@ fun AdminContentModerationScreen(
             modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 3.dp)
         )
         Text(
-            text = "Review live dishes and inspect kitchens across Tab5a.",
+            text = "Review live dishes and inspect kitchens across tabخa.",
             color = Tab5aTextSecondary,
             fontSize = 13.sp,
             modifier = Modifier.padding(horizontal = 16.dp, vertical = 3.dp)

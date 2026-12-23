@@ -485,10 +485,10 @@ fun CustomerMainShell(
                             text = deliveryDetailsResponse?.let {
                                 String.format(
                                     java.util.Locale.US,
-                                    "Send %.2f EGP to Tab5a (tab5a@instapay) to complete your order.",
+                                    "Send %.2f EGP to tabخa (tab5a@instapay) to complete your order.",
                                     it.total
                                 )
-                            } ?: "Send payment to Tab5a (tab5a@instapay) to complete your order."
+                            } ?: "Send payment to tabخa (tab5a@instapay) to complete your order."
                         )
                         OutlinedTextField(
                             value = instaPayHandle,
@@ -977,7 +977,7 @@ fun CustomerMainShell(
 
                             MainShellTab.PROFILE -> {
                                 val fallbackName = authUiState.userName.ifBlank {
-                                    authUiState.userEmail.substringBefore("@").ifBlank { "Tab5a Foodie" }
+                                    authUiState.userEmail.substringBefore("@").ifBlank { "tabخa Foodie" }
                                 }
                                 ProfileFlow(
                                     profileViewModel = profileViewModel,
@@ -1047,7 +1047,7 @@ fun CustomerMainShell(
         // Fullscreen overlay back-stack (keeps tab & feed scroll position intact underneath)
         val topOverlay = overlayStack.lastOrNull()
         val currentAuthorName = profileUiState.profile?.name?.takeIf { it.isNotBlank() }
-            ?: authUiState.userName.ifBlank { authUiState.userEmail.substringBefore("@").ifBlank { "Tab5a User" } }
+            ?: authUiState.userName.ifBlank { authUiState.userEmail.substringBefore("@").ifBlank { "tabخa User" } }
         val currentAuthorAvatar = profileUiState.profile?.profileImageUrl
 
         if (editingPostTarget != null) {
@@ -1210,7 +1210,7 @@ fun CustomerMainShell(
         avatarLightboxTarget?.let { target ->
             val isSelf = currentUserId != null && target.userId == currentUserId
             AvatarViewerDialog(
-                displayName = target.displayName.ifBlank { "Tab5a member" },
+                displayName = target.displayName.ifBlank { "tabخa member" },
                 imageUrl = target.imageUrl,
                 pendingAvatar = null,
                 isOwnProfile = false,
@@ -1503,7 +1503,7 @@ private fun CustomerShellTopBar(
                                 showCardFrame = false
                             )
                             Text(
-                                text = "Tab5a",
+                                text = "tabخa",
                                 style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
                                 color = HarissaRed
                             )
@@ -1580,7 +1580,7 @@ private fun CustomerShellTopBar(
                             showCardFrame = false
                         )
                         Text(
-                            text = "Tab5a",
+                            text = "tabخa",
                             style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
                             color = HarissaRed
                         )

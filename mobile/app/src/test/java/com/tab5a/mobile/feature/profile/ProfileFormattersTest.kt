@@ -80,19 +80,19 @@ class ProfileFormattersTest {
             ownedKitchen = OwnedKitchenSummaryDto(id = 3L, name = "Salma's Oven")
         )
         assertEquals(
-            "Salma (@salma_eats) · Salma's Oven on tab5a\nHome baker\nMaadi, Cairo\ntab5a://profile/7\ntab5a. made with love for home chefs",
+            "Salma (@salma_eats) · Salma's Oven on tabخa\nHome baker\nMaadi, Cairo\ntab5a://profile/7\ntabخa. made with love for home chefs",
             ProfileFormatters.buildShareProfileText(vendorProfile)
         )
 
         val customerProfile = UserProfileDto(id = 8L, name = "Omar")
         assertEquals(
-            "Omar on tab5a\ntab5a://profile/8\ntab5a. made with love for home chefs",
+            "Omar on tabخa\ntab5a://profile/8\ntabخa. made with love for home chefs",
             ProfileFormatters.buildShareProfileText(customerProfile)
         )
 
         val publicProfile = PublicProfileDto(id = 9L, name = "Nada", handle = "nada_k", location = "Giza")
         assertEquals(
-            "Nada (@nada_k) on tab5a\nGiza\ntab5a://profile/9\ntab5a. made with love for home chefs",
+            "Nada (@nada_k) on tabخa\nGiza\ntab5a://profile/9\ntabخa. made with love for home chefs",
             ProfileFormatters.buildShareProfileText(publicProfile)
         )
     }

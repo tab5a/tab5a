@@ -70,7 +70,7 @@ fun ForgotPasswordContent(
         ) {
             Image(
                 painter = painterResource(id = R.drawable.ic_tabkha_logo),
-                contentDescription = "Tab5a Logo",
+                contentDescription = "tabخa Logo",
                 modifier = Modifier.size(104.dp)
             )
 

@@ -235,7 +235,7 @@ private fun KitchenEmptyState(
         subtitle = if (hasActiveFilters) {
             "Try a different kitchen name, dish, or culinary category."
         } else {
-            "Check back soon as new verified home kitchens join Tab5a."
+            "Check back soon as new verified home kitchens join tabخa."
         },
         actionLabel = if (hasActiveFilters) "Reset Filters" else null,
         onAction = if (hasActiveFilters) onResetFilters else null

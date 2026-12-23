@@ -685,7 +685,7 @@ fun BecomeVendorContent(
                                         FieldErrorText(nameError)
                                     } else {
                                         Text(
-                                            text = "This will be displayed as your brand name on tab5a.",
+                                            text = "This will be displayed as your brand name on tabخa.",
                                             fontSize = 11.5.sp,
                                             color = Tab5aTextSecondary
                                         )

@@ -91,7 +91,7 @@ fun SignUpContent(
         ) {
             Image(
                 painter = painterResource(id = R.drawable.ic_tabkha_logo),
-                contentDescription = "Tab5a Logo",
+                contentDescription = "tabخa Logo",
                 modifier = Modifier.size(104.dp)
             )
 
@@ -104,7 +104,7 @@ fun SignUpContent(
                 color = Color.White
             )
             Text(
-                text = "Join Tab5a and enjoy authentic home-cooked food",
+                text = "Join tabخa and enjoy authentic home-cooked food",
                 fontSize = 14.sp,
                 fontWeight = FontWeight.Medium,
                 color = SteamCream,

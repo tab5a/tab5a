@@ -109,7 +109,7 @@ fun CommunityPostDto.toShareTarget(): ShareSheetTarget {
     }
     return ShareSheetTarget(
         postId = id,
-        authorName = author?.name?.takeIf { it.isNotBlank() } ?: "Tab5a member",
+        authorName = author?.name?.takeIf { it.isNotBlank() } ?: "tabخa member",
         caption = caption,
         category = category,
         isRepostedByMe = isRepostedByMe,
@@ -205,13 +205,13 @@ fun PostShareSheet(
                 onClick = {
                     val snippet = target.caption?.trim()?.take(120)?.takeIf { it.isNotEmpty() }
                     val shareText = if (snippet != null) {
-                        "${target.authorName} on Tab5a: \"$snippet\"\n$postUrl"
+                        "${target.authorName} on tabخa: \"$snippet\"\n$postUrl"
                     } else {
-                        "Check out ${target.authorName}'s post on Tab5a\n$postUrl"
+                        "Check out ${target.authorName}'s post on tabخa\n$postUrl"
                     }
                     val sendIntent = Intent(Intent.ACTION_SEND).apply {
                         type = "text/plain"
-                        putExtra(Intent.EXTRA_SUBJECT, "Tab5a Post")
+                        putExtra(Intent.EXTRA_SUBJECT, "tabخa Post")
                         putExtra(Intent.EXTRA_TEXT, shareText)
                     }
                     try {
@@ -244,7 +244,7 @@ fun PostShareSheet(
 
 private fun copyLinkToClipboard(context: Context, url: String) {
     val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
-    clipboard?.setPrimaryClip(ClipData.newPlainText("Tab5a Post Link", url))
+    clipboard?.setPrimaryClip(ClipData.newPlainText("tabخa Post Link", url))
     Toast.makeText(context, "Link copied!", Toast.LENGTH_SHORT).show()
 }
 
