@@ -318,7 +318,7 @@ private fun OfferCard(item: CustomerMenuItemDto, now: Instant, onClick: () -> Un
                     fontSize = 15.sp,
                     fontWeight = FontWeight.Bold,
                     color = Tab5aTextPrimary,
-                    maxLines = 1,
+                    maxLines = 2,
                     overflow = TextOverflow.Ellipsis
                 )
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
