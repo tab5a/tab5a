@@ -148,7 +148,17 @@ gradle -p mobile :app:testDebugUnitTest
 
 ## Presentation
 
-- [tabخa Final Presentation (PDF)](docs/presentation/tabkha-presentation.pdf)
+<div align="center">
+  <a href="docs/presentation/tabkha-presentation.pdf">
+    <img src="docs/presentation/cover-preview.png" width="75%" alt="tabخa Final Presentation Cover" />
+  </a>
+</div>
+
+**18-slide final deck** — [Open full presentation (PDF)](docs/presentation/tabkha-presentation.pdf):
+- **Product & Roles:** Home-cooked food & cloud kitchens across Alexandria for Customer, Vendor, and Admin flows
+- **Requirements & Baselines:** `FR-AUTH`, `FR-KITCH`, `FR-CART`, `FR-ORD`, `FR-COMM`, `FR-ADM` with security, `< 1.0s` latency, and soft-delete / idempotent payment baselines
+- **Delivery Summary:** **83 stories done** across **3 sprints** (Sprint 1: 14/14, Sprint 2: 33/33, Sprint 3: 36/36) and team story-point breakdown
+- **Engineering Highlights:** Key PR review catches (`PR #28`, `PR #34`, `PR #13`) and lessons learned
 
 ---
 
