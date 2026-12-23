@@ -795,7 +795,7 @@ internal fun ProfileBrandFooter(modifier: Modifier = Modifier) {
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .padding(top = 6.dp, bottom = 8.dp),
+            .padding(top = 8.dp, bottom = 84.dp),
         horizontalArrangement = Arrangement.Center,
         verticalAlignment = Alignment.CenterVertically
     ) {
