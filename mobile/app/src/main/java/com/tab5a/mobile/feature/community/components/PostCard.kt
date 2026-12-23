@@ -169,8 +169,16 @@ fun PostCard(
                 onDeleteClick = onDeleteClick
             )
 
-            // 2. Category Pill
-            CategoryBadge(category = post.category)
+            // 2. Category Pill + Optional Review Verdict Badge
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                CategoryBadge(category = post.category)
+                if (post.category == "REVIEWS" && post.isRecommended != null) {
+                    VerdictBadge(isRecommended = post.isRecommended)
+                }
+            }
 
             // 3. Caption / Kitchen Hack Highlight Box
             val isTextHackCard = post.category == "KITCHEN_HACKS" && post.images.isEmpty()
@@ -487,6 +495,31 @@ private fun CategoryBadge(category: String) {
         "REVIEWS" -> Quad("⭐", "Review", Tab5aFieldBackground, Tab5aTextPrimary)
         "HEALTHY" -> Quad("🥗", "Healthy", Color(0xFFE6F4EA), Color(0xFF137333))
         else -> Quad("🍽️", category.lowercase().replaceFirstChar { it.uppercase() }, Tab5aFieldBackground, Tab5aTextPrimary)
+    }
+
+    Row(
+        modifier = Modifier
+            .clip(CircleShape)
+            .background(bgColor)
+            .padding(horizontal = 10.dp, vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(4.dp)
+    ) {
+        Text(text = emoji, fontSize = 12.sp)
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+            color = textColor
+        )
+    }
+}
+
+@Composable
+private fun VerdictBadge(isRecommended: Boolean) {
+    val (emoji, label, bgColor, textColor) = if (isRecommended) {
+        Quad("👍", "Recommended", Color(0xFFE6F4EA), Color(0xFF137333))
+    } else {
+        Quad("👎", "Not Recommended", Color(0xFFFCE8E6), Color(0xFFC5221F))
     }
 
     Row(
