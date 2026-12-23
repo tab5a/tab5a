@@ -599,6 +599,7 @@ fun CustomerMainShell(
                 }
             },
             bottomBar = {
+                if (checkoutStep == CheckoutStep.NONE) {
                 Column(modifier = Modifier.fillMaxWidth()) {
                     HorizontalDivider(color = Tab5aBorder, thickness = 1.dp)
                     NavigationBar(containerColor = Tab5aSurface, tonalElevation = 0.dp) {
@@ -681,6 +682,7 @@ fun CustomerMainShell(
                         )
                     }
                     }
+                }
                 }
             }
         ) { innerPadding ->
