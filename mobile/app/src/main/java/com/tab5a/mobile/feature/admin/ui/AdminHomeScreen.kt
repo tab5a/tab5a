@@ -1,5 +1,6 @@
 package com.tab5a.mobile.feature.admin.ui
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -21,11 +22,13 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ExitToApp
+import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.filled.Menu
+import androidx.compose.material.icons.filled.Email
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -33,10 +36,12 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
@@ -82,6 +87,7 @@ import com.tab5a.mobile.ui.theme.RosewaterWash
 import com.tab5a.mobile.ui.theme.Tab5aBackground
 import com.tab5a.mobile.ui.theme.Tab5aBorder
 import com.tab5a.mobile.ui.theme.Tab5aOnError
+import com.tab5a.mobile.ui.theme.Tab5aSurface
 import com.tab5a.mobile.ui.theme.Tab5aTextPrimary
 import com.tab5a.mobile.ui.theme.Tab5aTextSecondary
 import com.tab5a.mobile.ui.theme.Tab5aTheme
@@ -129,42 +135,55 @@ fun AdminHomeScreen(
                 )
             },
             bottomBar = {
-                NavigationBar(containerColor = Color.White) {
+                val navItemColors = NavigationBarItemDefaults.colors(
+                    selectedIconColor = PomegranateRuby,
+                    selectedTextColor = PomegranateRuby,
+                    indicatorColor = RosewaterWash,
+                    unselectedIconColor = Tab5aTextSecondary,
+                    unselectedTextColor = Tab5aTextSecondary
+                )
+                NavigationBar(containerColor = Tab5aSurface, tonalElevation = 0.dp) {
                     NavigationBarItem(
                         selected = selectedPage == AdminHomePage.DETAILS,
                         onClick = { selectedPageIndex = AdminHomePage.DETAILS.ordinal },
                         icon = { Icon(Icons.Default.Person, contentDescription = null) },
-                        label = { Text("Admin details") }
+                        label = { Text("Profile", maxLines = 1, softWrap = false, fontSize = 10.sp) },
+                        colors = navItemColors
                     )
                     NavigationBarItem(
                         selected = selectedPage == AdminHomePage.USERS,
                         onClick = { selectedPageIndex = AdminHomePage.USERS.ordinal },
                         icon = { Icon(Icons.Default.Search, contentDescription = null) },
-                        label = { Text("Users") }
+                        label = { Text("Users", maxLines = 1, softWrap = false, fontSize = 10.sp) },
+                        colors = navItemColors
                     )
                     NavigationBarItem(
                         selected = selectedPage == AdminHomePage.APPLICATIONS,
                         onClick = { selectedPageIndex = AdminHomePage.APPLICATIONS.ordinal },
                         icon = { Icon(Icons.Default.CheckCircle, contentDescription = null) },
-                        label = { Text("Applications") }
+                        label = { Text("Apps", maxLines = 1, softWrap = false, fontSize = 10.sp) },
+                        colors = navItemColors
                     )
                     NavigationBarItem(
                         selected = selectedPage == AdminHomePage.CONTENT,
                         onClick = { selectedPageIndex = AdminHomePage.CONTENT.ordinal },
-                        icon = { Icon(Icons.Default.Menu, contentDescription = null) },
-                        label = { Text("Content") }
+                        icon = { Icon(Icons.AutoMirrored.Filled.List, contentDescription = null) },
+                        label = { Text("Content", maxLines = 1, softWrap = false, fontSize = 10.sp) },
+                        colors = navItemColors
                     )
                     NavigationBarItem(
                         selected = selectedPage == AdminHomePage.COMPLAINTS,
                         onClick = { selectedPageIndex = AdminHomePage.COMPLAINTS.ordinal },
-                        icon = { Icon(Icons.Default.Refresh, contentDescription = null) },
-                        label = { Text("Complaints") }
+                        icon = { Icon(Icons.Default.Warning, contentDescription = null) },
+                        label = { Text("Reports", maxLines = 1, softWrap = false, fontSize = 10.sp) },
+                        colors = navItemColors
                     )
                     NavigationBarItem(
                         selected = selectedPage == AdminHomePage.SUPPORT,
                         onClick = { selectedPageIndex = AdminHomePage.SUPPORT.ordinal },
-                        icon = { Icon(Icons.Default.Refresh, contentDescription = null) },
-                        label = { Text("Support") }
+                        icon = { Icon(Icons.Default.Email, contentDescription = null) },
+                        label = { Text("Support", maxLines = 1, softWrap = false, fontSize = 10.sp) },
+                        colors = navItemColors
                     )
                 }
             }
@@ -225,7 +244,7 @@ private fun AdminHomeHeader(
                     horizontalArrangement = Arrangement.spacedBy(7.dp)
                 ) {
                     Text(
-                        text = "tab5a",
+                        text = "tabخa",
                         color = AdminPageOrange,
                         fontSize = 20.sp,
                         fontWeight = FontWeight.Bold
@@ -464,21 +483,28 @@ private fun AdminUsersPage(
             )
         )
 
+        val adminChipColors = FilterChipDefaults.filterChipColors(
+            selectedContainerColor = PomegranateRuby,
+            selectedLabelColor = Tab5aSurface
+        )
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             FilterChip(
                 selected = state.banFilter == null,
                 onClick = { viewModel.setBanFilter(null) },
-                label = { Text("All") }
+                label = { Text("All") },
+                colors = adminChipColors
             )
             FilterChip(
                 selected = state.banFilter == false,
                 onClick = { viewModel.setBanFilter(false) },
-                label = { Text("Active") }
+                label = { Text("Active") },
+                colors = adminChipColors
             )
             FilterChip(
                 selected = state.banFilter == true,
                 onClick = { viewModel.setBanFilter(true) },
-                label = { Text("Banned") }
+                label = { Text("Banned") },
+                colors = adminChipColors
             )
         }
 
@@ -635,10 +661,11 @@ private fun AdminUserCard(
                     user.isBanned -> OutlinedButton(onClick = onToggleBan, enabled = !user.isDeleted) {
                         Text("Unban")
                     }
-                    else -> Button(
+                    else -> OutlinedButton(
                         onClick = onToggleBan,
                         enabled = !user.isDeleted,
-                        colors = ButtonDefaults.buttonColors(containerColor = Tab5aOnError),
+                        border = BorderStroke(1.dp, Tab5aOnError),
+                        colors = ButtonDefaults.outlinedButtonColors(contentColor = Tab5aOnError),
                         shape = RoundedCornerShape(50)
                     ) {
                         Text("Ban")

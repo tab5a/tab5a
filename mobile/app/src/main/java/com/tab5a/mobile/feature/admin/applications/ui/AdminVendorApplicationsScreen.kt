@@ -738,7 +738,7 @@ private fun AdminPortalTopBar(
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     Text(
-                        text = "tab5a",
+                        text = "tabخa",
                         fontSize = 20.sp,
                         fontWeight = FontWeight.Bold,
                         color = AdminBurntOrange

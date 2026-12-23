@@ -280,7 +280,7 @@ fun QuotePostScreen(
                     }
                 }
                 Text(
-                    text = authorName.ifBlank { "Tab5a User" },
+                    text = authorName.ifBlank { "tabخa User" },
                     style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
                     color = Tab5aTextPrimary
                 )

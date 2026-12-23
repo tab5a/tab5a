@@ -38,7 +38,7 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ExtendedFloatingActionButton
+import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.FloatingActionButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Surface
@@ -325,7 +325,7 @@ fun ProfileScreen(
                         }
 
                         if (profile != null) {
-                            val displayName = profile.name.ifBlank { fallbackName.ifBlank { "Tab5a Foodie" } }
+                            val displayName = profile.name.ifBlank { fallbackName.ifBlank { "tabخa Foodie" } }
                             item(key = "profile_identity_card") {
                                 ProfileIdentityCard(
                                     displayName = displayName,
@@ -553,7 +553,7 @@ fun ProfileScreen(
             }
         }
 
-        ExtendedFloatingActionButton(
+        FloatingActionButton(
             onClick = onNewPostClick,
             shape = CircleShape,
             containerColor = PomegranateRuby,
@@ -562,24 +562,16 @@ fun ProfileScreen(
                 defaultElevation = 6.dp,
                 pressedElevation = 8.dp
             ),
-            icon = {
-                Icon(
-                    imageVector = Icons.Default.Edit,
-                    contentDescription = null,
-                    modifier = Modifier.size(18.dp)
-                )
-            },
-            text = {
-                Text(
-                    text = "New Post",
-                    fontSize = 14.sp,
-                    fontWeight = FontWeight.Bold
-                )
-            },
             modifier = Modifier
                 .align(Alignment.BottomEnd)
                 .padding(end = 16.dp, bottom = 16.dp)
-        )
+        ) {
+            Icon(
+                imageVector = Icons.Default.Edit,
+                contentDescription = "New Post",
+                modifier = Modifier.size(22.dp)
+            )
+        }
     }
 
     if (showSettingsSheet) {
@@ -609,7 +601,7 @@ fun ProfileScreen(
     val currentProfile = uiState.profile
     if (showAvatarDialog && currentProfile != null) {
         AvatarViewerDialog(
-            displayName = currentProfile.name.ifBlank { fallbackName.ifBlank { "Tab5a Foodie" } },
+            displayName = currentProfile.name.ifBlank { fallbackName.ifBlank { "tabخa Foodie" } },
             imageUrl = currentProfile.profileImageUrl,
             pendingAvatar = pendingAvatar,
             isOwnProfile = true,
@@ -800,7 +792,7 @@ internal fun ProfileBrandFooter(modifier: Modifier = Modifier) {
         verticalAlignment = Alignment.CenterVertically
     ) {
         Text(
-            text = "tab5a. made with ",
+            text = "tabخa. made with ",
             fontSize = 11.5.sp,
             color = Tab5aTextSecondary.copy(alpha = 0.78f)
         )

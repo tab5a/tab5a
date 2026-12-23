@@ -46,7 +46,7 @@ fun RoleResolutionScreen(
                 )
                 Spacer(Modifier.height(14.dp))
                 Text(
-                    text = "Tab5a",
+                    text = "tabخa",
                     color = HarissaRed,
                     fontSize = 24.sp,
                     fontWeight = FontWeight.Bold

@@ -13,7 +13,7 @@ import java.util.Locale
 
 object ProfileFormatters {
 
-    const val BRAND_TAGLINE = "tab5a. made with love for home chefs"
+    const val BRAND_TAGLINE = "tabخa. made with love for home chefs"
 
     fun formatCompactCount(count: Long): String {
         if (count <= 0L) return "0"
@@ -137,7 +137,7 @@ object ProfileFormatters {
         location: String?,
         kitchenName: String?
     ): String {
-        val displayName = name.trim().ifEmpty { "a tab5a member" }
+        val displayName = name.trim().ifEmpty { "a tabخa member" }
         val handlePart = handle?.trim()?.removePrefix("@")?.takeIf { it.isNotEmpty() }
             ?.let { " (@$it)" }
             .orEmpty()
@@ -146,7 +146,7 @@ object ProfileFormatters {
             .orEmpty()
 
         return buildString {
-            append("$displayName$handlePart$kitchenPart on tab5a")
+            append("$displayName$handlePart$kitchenPart on tabخa")
             val firstBioLine = bio?.lineSequence()?.map { it.trim() }?.firstOrNull { it.isNotEmpty() }
             if (firstBioLine != null) {
                 append('\n')
@@ -166,20 +166,20 @@ object ProfileFormatters {
 
     fun buildShareProfileIntent(profile: UserProfileDto): Intent =
         buildShareIntent(
-            displayName = profile.name.trim().ifEmpty { "tab5a member" },
+            displayName = profile.name.trim().ifEmpty { "tabخa member" },
             text = buildShareProfileText(profile)
         )
 
     fun buildShareProfileIntent(profile: PublicProfileDto): Intent =
         buildShareIntent(
-            displayName = profile.name.trim().ifEmpty { "tab5a member" },
+            displayName = profile.name.trim().ifEmpty { "tabخa member" },
             text = buildShareProfileText(profile)
         )
 
     private fun buildShareIntent(displayName: String, text: String): Intent {
         val sendIntent = Intent(Intent.ACTION_SEND).apply {
             type = "text/plain"
-            putExtra(Intent.EXTRA_SUBJECT, "$displayName on tab5a")
+            putExtra(Intent.EXTRA_SUBJECT, "$displayName on tabخa")
             putExtra(Intent.EXTRA_TITLE, "Share $displayName's profile")
             putExtra(Intent.EXTRA_TEXT, text)
         }
