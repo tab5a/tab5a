@@ -53,6 +53,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
+import coil.compose.AsyncImage
+import com.tab5a.mobile.core.network.MediaUrlResolver
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -68,6 +71,7 @@ import com.tab5a.mobile.ui.theme.HarissaRed
 import com.tab5a.mobile.ui.theme.SteamCream
 import com.tab5a.mobile.ui.theme.Tab5aBorder
 import com.tab5a.mobile.ui.theme.Tab5aErrorContainer
+import com.tab5a.mobile.ui.theme.Tab5aFieldBackground
 import com.tab5a.mobile.ui.theme.Tab5aOnError
 import com.tab5a.mobile.ui.theme.Tab5aTextPrimary
 import com.tab5a.mobile.ui.theme.PistachioWash
@@ -496,6 +500,7 @@ private fun CartItemRowCard(
             horizontalArrangement = Arrangement.spacedBy(12.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
+            val resolvedImageUrl = remember(item.imageKey) { MediaUrlResolver.resolve(item.imageKey) }
             Box(
                 modifier = Modifier
                     .size(72.dp)
@@ -509,6 +514,14 @@ private fun CartItemRowCard(
                     fontWeight = FontWeight.Bold,
                     color = HarissaRed
                 )
+                if (resolvedImageUrl != null) {
+                    AsyncImage(
+                        model = resolvedImageUrl,
+                        contentDescription = item.name,
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.fillMaxSize()
+                    )
+                }
             }
 
             Column(
@@ -584,7 +597,7 @@ private fun CartItemRowCard(
                     ) {
                         Surface(
                             shape = CircleShape,
-                            color = Color(0xFFF3F4F6),
+                            color = Tab5aFieldBackground,
                             modifier = Modifier
                                 .size(28.dp)
                                 .clickable(enabled = !isMutating, onClick = onDecrement)
@@ -723,7 +736,7 @@ private fun CartCheckoutFooter(
 
             if (closedReason != null) {
                 Surface(
-                    color = Color(0xFFF5F5F4),
+                    color = Tab5aFieldBackground,
                     shape = RoundedCornerShape(14.dp),
                     modifier = Modifier.fillMaxWidth()
                 ) {
