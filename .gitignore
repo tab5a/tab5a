@@ -16,12 +16,18 @@ build/
 
 # Gradle (Android)
 .gradle/
+.kotlin/
+mobile/.gradle/
+mobile/.kotlin/
 mobile/build/
 mobile/app/build/
+mobile/gradle/gradle-daemon-jvm.properties
 local.properties
 Captures/
 *.apk
 *.aab
+hs_err_pid*.log
+replay_pid*.log
 
 # IDE & Editor Specifics
 .idea/
@@ -35,10 +41,12 @@ Thumbs.db
 *.tmp
 
 # Sensitive & Secret Files (NFR-SEC-03)
-.env
+backend/.env
 *.env
+.env.prod
+.env.*.local
 secrets/
-firebase-key.json
+secrets/firebase-key.json
 google-services.json
 *.pem
 *.key
@@ -47,3 +55,4 @@ google-services.json
 
 # Reference Chats (keep repo lightweight)
 docs/chat_references/
+.serena/

@@ -1,0 +1,30 @@
+# Version control & IDE
+.git
+.gitignore
+.idea
+*.iml
+.vscode
+.DS_Store
+Thumbs.db
+
+# Build outputs & Maven cache (built cleanly inside Docker)
+target/
+build/
+.mvn/wrapper/maven-wrapper.jar
+*.log
+
+# Secrets & local environment files (NEVER bake into image)
+.env
+*.env
+.env.*
+secrets/
+*.json
+*.pem
+*.key
+*.jks
+*.keystore
+
+# Docs & helper scripts not needed for compilation
+*.md
+Dockerfile*
+.dockerignore
