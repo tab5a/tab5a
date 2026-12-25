@@ -194,7 +194,7 @@ fun ProfileSettingsSheet(
                     iconBg = RosewaterWash,
                     title = if (latestApplication == null) "Become a Vendor" else "Kitchen Application",
                     subtitle = if (latestApplication == null) {
-                        "Share your homemade dishes on Tab5a"
+                        "Share your homemade dishes on tabخa"
                     } else {
                         "Track ${latestApplication.kitchenName}"
                     },
@@ -250,7 +250,7 @@ fun ProfileSettingsSheet(
                 iconBg = Tab5aErrorContainer,
                 title = "Sign Out",
                 titleColor = Tab5aOnError,
-                subtitle = "Log out of your Tab5a account",
+                subtitle = "Log out of your tabخa account",
                 showChevron = false,
                 onClick = {
                     onDismiss()

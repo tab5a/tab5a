@@ -453,7 +453,7 @@ fun ProfileScreen(
                                         ProfileEmptyCard(
                                             iconRes = R.drawable.ic_photo_library,
                                             title = "No posts yet",
-                                            subtitle = "Share your favorite homemade recipes, reviews, and kitchen stories with Tab5a."
+                                            subtitle = "Share your favorite homemade recipes, reviews, and kitchen stories with tabخa."
                                         )
                                     } else {
                                         ProfileEmptyCard(

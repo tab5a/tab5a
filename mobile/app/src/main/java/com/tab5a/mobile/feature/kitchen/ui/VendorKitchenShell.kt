@@ -75,7 +75,7 @@ enum class VendorKitchenTab(val label: String, val iconRes: Int) {
     MENU("Menu", R.drawable.ic_restaurant_menu),
     ORDERS("Orders", R.drawable.ic_receipt_long),
     ANALYTICS("Analytics", R.drawable.ic_monitoring),
-    BZYADA("Tab5a Bzyada", R.drawable.ic_volunteer_activism)
+    BZYADA("tabخa Bzyada", R.drawable.ic_volunteer_activism)
 }
 
 enum class VendorOrdersSubTab(val label: String) {

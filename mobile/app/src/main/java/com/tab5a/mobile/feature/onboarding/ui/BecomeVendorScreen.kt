@@ -1005,7 +1005,7 @@ fun BecomeVendorContent(
                                                         append("Why we request this: ")
                                                     }
                                                     withStyle(SpanStyle(color = Color(0xFF4B433C))) {
-                                                        append("We request your National ID and selfie to verify your identity and to provide high quality and security to our customers. Your photos are stored privately and are only accessible to authorized Tab5a admins during review.")
+                                                        append("We request your National ID and selfie to verify your identity and to provide high quality and security to our customers. Your photos are stored privately and are only accessible to authorized tabخa admins during review.")
                                                     }
                                                 },
                                                 fontSize = 12.sp,
@@ -1115,7 +1115,7 @@ fun BecomeVendorContent(
                                                 )
                                             )
                                             Text(
-                                                text = "I accept the tab5a Partner Terms and Food Quality Standards.",
+                                                text = "I accept the tabخa Partner Terms and Food Quality Standards.",
                                                 fontSize = 12.5.sp,
                                                 lineHeight = 17.sp,
                                                 color = Tab5aTextPrimary
@@ -1211,7 +1211,7 @@ fun BecomeVendorContent(
                         }
 
                         Text(
-                            text = "By continuing, you agree to tab5a Partner Terms and Food Quality Standards.",
+                            text = "By continuing, you agree to tabخa Partner Terms and Food Quality Standards.",
                             fontSize = 11.5.sp,
                             lineHeight = 16.sp,
                             color = Tab5aTextSecondary,

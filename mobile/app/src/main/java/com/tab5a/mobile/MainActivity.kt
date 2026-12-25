@@ -354,7 +354,7 @@ class MainActivity : ComponentActivity() {
                                 CreatePostScreen(
                                     authorName = authorProfile?.name?.takeIf { it.isNotBlank() }
                                         ?: state.userName.ifBlank {
-                                            state.userEmail.substringBefore("@").ifBlank { "Tab5a User" }
+                                            state.userEmail.substringBefore("@").ifBlank { "tabخa User" }
                                         },
                                     authorAvatarUrl = MediaUrlResolver.resolve(authorProfile?.profileImageUrl),
                                     onClose = { showCreatePost = false },
