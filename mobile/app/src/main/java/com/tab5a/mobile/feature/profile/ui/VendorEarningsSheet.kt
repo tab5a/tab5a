@@ -90,7 +90,7 @@ fun VendorEarningsSheet(
                 }
                 Column {
                     Text(
-                        text = "What you've earned with tab5a",
+                        text = "What you've earned with tabخa",
                         fontSize = 18.sp,
                         fontWeight = FontWeight.Bold,
                         color = Tab5aTextPrimary
