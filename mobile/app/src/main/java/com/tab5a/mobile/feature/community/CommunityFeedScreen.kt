@@ -649,13 +649,6 @@ private fun CommunityDualModeHeader(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    // Anchored logo — never jumps or moves during search expand/collapse
-                    AnimatedTab5aLogo(
-                        size = 34.dp,
-                        isAnimating = false,
-                        showCardFrame = false
-                    )
-
                     BoxWithConstraints(
                         modifier = Modifier
                             .weight(1f)

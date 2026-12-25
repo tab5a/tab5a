@@ -1350,8 +1350,7 @@ private fun CustomerShellTopBar(
         openKitchenId != null ||
         selectedTab == MainShellTab.HOME ||
         selectedTab == MainShellTab.ORDERS ||
-        selectedTab == MainShellTab.SUPPORT ||
-        selectedTab == MainShellTab.PROFILE
+        selectedTab == MainShellTab.SUPPORT
 
     Surface(color = Tab5aSurface, shadowElevation = if (rendersContent) Tab5aTokens.TopBarElevation else 0.dp) {
         Column(modifier = Modifier.fillMaxWidth()) {
@@ -1480,7 +1479,7 @@ private fun CustomerShellTopBar(
                 }
             }
 
-            // Home tab - show Tab5a title, search bar, and cart icon
+            // Home tab - delivery location selector, notifications, cart, and search bar
             selectedTab == MainShellTab.HOME -> {
                 Column(
                     modifier = Modifier
@@ -1494,24 +1493,73 @@ private fun CustomerShellTopBar(
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
                         Row(
+                            modifier = Modifier
+                                .weight(1f)
+                                .padding(end = 8.dp)
+                                .clip(RoundedCornerShape(10.dp))
+                                .clickable(onClick = onLocationClick)
+                                .padding(horizontal = 4.dp, vertical = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.LocationOn,
+                                contentDescription = null,
+                                tint = HarissaRed,
+                                modifier = Modifier.size(20.dp)
+                            )
+                            Spacer(modifier = Modifier.size(6.dp))
+                            Column(modifier = Modifier.weight(1f, fill = false)) {
+                                Text(
+                                    text = "DELIVER TO",
+                                    fontSize = 10.sp,
+                                    lineHeight = 12.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    letterSpacing = 0.6.sp,
+                                    color = Tab5aTextSecondary,
+                                    maxLines = 1
+                                )
+                                Text(
+                                    text = profileLocation.ifBlank { "Set delivery location" },
+                                    fontSize = 14.sp,
+                                    lineHeight = 18.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = Tab5aTextPrimary,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                            Spacer(modifier = Modifier.size(4.dp))
+                            Icon(
+                                imageVector = Icons.Default.KeyboardArrowDown,
+                                contentDescription = "Select location",
+                                tint = Tab5aTextSecondary,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
+
+                        Row(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            AnimatedTab5aLogo(
-                                size = 34.dp,
-                                isAnimating = false,
-                                showCardFrame = false
-                            )
-                            Text(
-                                text = "tabخa",
-                                style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
-                                color = HarissaRed
+                            IconButton(
+                                onClick = onNotificationsClick,
+                                modifier = Modifier
+                                    .size(40.dp)
+                                    .clip(CircleShape)
+                                    .background(Tab5aFieldBackground)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.Notifications,
+                                    contentDescription = "Notifications",
+                                    tint = Tab5aTextPrimary,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                            }
+                            ShellCartIconButton(
+                                cartItemCount = cartItemCount,
+                                onClick = onOpenCartClick
                             )
                         }
-                        ShellCartIconButton(
-                            cartItemCount = cartItemCount,
-                            onClick = onOpenCartClick
-                        )
                     }
 
                     Tab5aSearchField(
@@ -1561,92 +1609,8 @@ private fun CustomerShellTopBar(
                 }
             }
 
-            // Profile tab — aligned with Home & Community top bar; Settings gear lives in ProfileScreen's header row beside Share
-            selectedTab == MainShellTab.PROFILE -> {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = Tab5aTokens.ScreenHorizontalPadding, vertical = 12.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        AnimatedTab5aLogo(
-                            size = 34.dp,
-                            isAnimating = false,
-                            showCardFrame = false
-                        )
-                        Text(
-                            text = "tabخa",
-                            style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
-                            color = HarissaRed
-                        )
-                    }
-
-                    Row(
-                        modifier = Modifier
-                            .weight(1f)
-                            .padding(horizontal = 8.dp)
-                            .clip(RoundedCornerShape(10.dp))
-                            .clickable(onClick = onLocationClick)
-                            .padding(horizontal = 6.dp, vertical = 6.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.Center
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.LocationOn,
-                            contentDescription = null,
-                            tint = HarissaRed,
-                            modifier = Modifier.size(18.dp)
-                        )
-                        Spacer(modifier = Modifier.size(4.dp))
-                        Column(modifier = Modifier.weight(1f, fill = false)) {
-                            Text(
-                                text = "DELIVER TO",
-                                fontSize = 9.sp,
-                                lineHeight = 11.sp,
-                                fontWeight = FontWeight.Bold,
-                                letterSpacing = 0.6.sp,
-                                color = Tab5aTextSecondary,
-                                maxLines = 1
-                            )
-                            Text(
-                                text = profileLocation.ifBlank { "Set delivery location" },
-                                fontSize = 12.sp,
-                                lineHeight = 15.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                color = Tab5aTextPrimary,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        }
-                        Icon(
-                            imageVector = Icons.Default.KeyboardArrowDown,
-                            contentDescription = "Select location",
-                            tint = Tab5aTextSecondary,
-                            modifier = Modifier.size(16.dp)
-                        )
-                    }
-
-                    IconButton(
-                        onClick = onNotificationsClick,
-                        modifier = Modifier
-                            .size(44.dp)
-                            .clip(CircleShape)
-                            .background(Tab5aFieldBackground)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.Notifications,
-                            contentDescription = "Notifications",
-                            tint = Tab5aTextPrimary,
-                            modifier = Modifier.size(20.dp)
-                        )
-                    }
-                }
-            }
+            // Profile tab renders its own clean header row inside ProfileScreen
+            selectedTab == MainShellTab.PROFILE -> Unit
 
             else -> Unit
         }
